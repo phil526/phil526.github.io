@@ -1,6 +1,6 @@
-# Phil526 Arcade
+# Trocadero Arcade
 
-The landing page for all of Phil526's browser games: https://phil526.github.io/
+The landing page for all of Philip's browser games: https://phil526.github.io/
 
 Each game still lives in its own repository and GitHub Pages site; this page only shows a thumbnail for each and links to it.
 
