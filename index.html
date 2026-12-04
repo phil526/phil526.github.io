@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Phil526 Arcade</title>
+<meta name="description" content="Every Phil526 browser game in one place. Pick a game and play it.">
+<meta name="theme-color" content="#0e0c14">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e0c14'/%3E%3Cpath d='M32 8l6.5 15.5L55 25l-12.5 11 4 16.5L32 44l-14.5 8.5 4-16.5L9 25l16.5-1.5z' fill='%23ffc43a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a games arcade, loud but tidy
+   IDEA an arcade cabinet's game-select screen: marquee, a big attract screen for the chosen game, a rack of cartridges
+   PICTURE the focused game's own key art, full-bleed in the attract screen, swapping as you move
+   COLOUR near-black cabinet #0e0c14, warm white ink, gold #ffc43a for focus and stars, marquee red #ff3d4a for PLAY
+   TYPE Bungee (marquee lettering) + Rubik
+   LAYOUT laptop/TV: marquee bar, attract screen ~45% tall, rack of 6 across below; phone: marquee, then one card per row with its blurb */
+:root{color-scheme:dark;--bg:#0e0c14;--panel:#17141f;--edge:#2a2535;--ink:#f6f1e7;--dim:#b9b0c4;--gold:#ffc43a;--red:#ff3d4a;--safe:0px}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+a{color:inherit}
+.wrap{padding-left:max(4vw,16px,env(safe-area-inset-left,0px),var(--safe));padding-right:max(4vw,16px,env(safe-area-inset-right,0px),var(--safe))}
+.tv{--safe:3vw}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:calc(14px + env(safe-area-inset-top,0px)) 14px;border-bottom:3px solid var(--red);background:linear-gradient(#1b1726,#120f1a)}
+.logo{display:flex;align-items:center;gap:12px;font:clamp(20px,2.4vw,34px)/1 Bungee,Impact,sans-serif;letter-spacing:.01em;text-decoration:none}
+.logo svg{width:1.3em;height:1.3em;flex:none}
+.logo b{color:var(--gold);font-weight:400}
+.hud{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--edge);border-radius:99px;background:var(--panel);white-space:nowrap}
+.btn-ic{font:inherit;color:var(--ink);cursor:pointer}
+.btn-ic:hover,.btn-ic:focus-visible{border-color:var(--gold);outline:none}
+.pad-dot{width:8px;height:8px;border-radius:50%;background:#5b5468}
+.pad-on .pad-dot{background:#4cd97b;box-shadow:0 0 8px #4cd97b}
+.spot{position:relative;display:none;overflow:hidden;background:#000;border-bottom:1px solid var(--edge)}
+.spot .art{position:absolute;inset:0 0 0 30%;background:center/cover no-repeat;transition:opacity .35s}
+.spot .art.b{opacity:0}
+.spot::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--bg) 28%,rgba(14,12,20,.85) 38%,rgba(14,12,20,0) 62%),linear-gradient(0deg,var(--bg) 0,rgba(14,12,20,0) 22%)}
+.spot .info{position:relative;z-index:1;max-width:min(44%,640px);padding-block:clamp(24px,4vh,48px);display:flex;flex-direction:column;justify-content:center;gap:12px;height:100%}
+.genre{align-self:flex-start;font-size:13px;font-weight:700;color:var(--bg);background:var(--gold);padding:3px 10px;border-radius:4px}
+.spot h1{margin:0;font:clamp(32px,4.2vw,72px)/1.02 Bungee,Impact,sans-serif;letter-spacing:-.01em;text-shadow:0 3px 0 #000}
+.spot p{margin:0;font-size:clamp(16px,1.25vw,21px);color:var(--dim);max-width:34em}
+.meta{font-size:14px;color:var(--dim)}
+.meta a{color:var(--dim)}
+.play{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;margin-top:6px;padding:12px 26px 12px 20px;font:clamp(18px,1.5vw,26px)/1 Bungee,Impact,sans-serif;color:#fff;background:var(--red);border:0;border-radius:10px;box-shadow:0 5px 0 #a3121d,inset 0 2px 0 rgba(255,255,255,.35);text-decoration:none;cursor:pointer}
+.play:active{transform:translateY(3px);box-shadow:0 2px 0 #a3121d}
+.play:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.play svg{width:1em;height:1em}
+main{padding-block:clamp(18px,2.4vw,32px) 24px}
+.rack-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 14px}
+.rack-h h2{margin:0;font:clamp(18px,1.6vw,26px)/1.1 Bungee,Impact,sans-serif}
+.rack-h span{color:var(--dim);font-size:14px}
+.rack{display:grid;gap:clamp(12px,1.3vw,22px);grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));list-style:none;margin:0;padding:0}
+.card{position:relative;display:flex;flex-direction:column;height:100%;text-decoration:none;background:var(--panel);border:2px solid var(--edge);border-radius:12px;overflow:hidden;transition:transform .15s,border-color .15s,box-shadow .15s;outline:none;-webkit-tap-highlight-color:transparent}
+.thumb{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 4s ease-out}
+.card .t{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.card h3{margin:0;font:clamp(15px,1.1vw,19px)/1.15 Bungee,Impact,sans-serif;letter-spacing:.01em}
+.card .g{font-size:13px;color:var(--gold);font-weight:500}
+.card .d{font-size:14px;color:var(--dim);margin:2px 0 0}
+.card:hover,.card.on{border-color:var(--gold);transform:translateY(-4px);box-shadow:0 0 0 2px var(--gold),0 10px 28px rgba(255,196,58,.22)}
+.card:hover img,.card.on img{transform:scale(1.08)}
+.card:focus-visible{border-color:var(--gold)}
+.tag{position:absolute;top:8px;left:8px;z-index:1;font-size:12px;font-weight:700;padding:3px 8px;border-radius:4px;background:var(--gold);color:var(--bg)}
+.tag.last{background:#fff}
+.go .thumb::after{content:"";position:absolute;inset:0;background:var(--gold);animation:flash .4s ease-out forwards}
+@keyframes flash{from{opacity:.7}to{opacity:0}}
+.star{position:fixed;z-index:60;width:16px;height:16px;margin:-8px 0 0 -8px;pointer-events:none;background:var(--gold);clip-path:polygon(50% 0,62% 36%,100% 38%,70% 60%,80% 100%,50% 76%,20% 100%,30% 60%,0 38%,38% 36%);animation:pop .55s ease-out forwards}
+@keyframes pop{from{transform:translate(0,0) scale(.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg);opacity:0}}
+.loading{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(14,12,20,.9);font:clamp(22px,3vw,44px)/1.2 Bungee,Impact,sans-serif;text-align:center;padding:24px}
+.loading small{display:block;font:16px Rubik,sans-serif;color:var(--dim);margin-top:10px}
+.tv .rack-h span{color:var(--ink);font-size:15px;text-align:right}
+footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var(--dim);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;border-top:1px solid var(--edge)}
+.keys{display:flex;flex-wrap:wrap;gap:6px 14px}
+.k{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin-right:4px;border-radius:12px;background:#2c2738;color:var(--ink);font-size:12px;font-weight:700}
+.k.a{background:#3fae4a;color:#fff}
+@media(min-width:900px){
+ .spot{display:block;height:clamp(300px,44vh,520px)}
+ .rack{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .card .d{display:none}
+}
+@media(min-width:1300px){.rack{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(min-width:900px){.tv .spot{height:36vh}.tv main{padding-block:16px}.tv .rack-h{margin-bottom:10px}}
+@media(max-width:899px){.hud .help{display:none}}
+@media(max-width:520px){.hud .padstat{display:none}}
+@media(prefers-reduced-motion:reduce){.card,.thumb img,.spot .art{transition:none}.star{display:none}.card:hover img,.card.on img{transform:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+ <a class="logo" href="./" aria-label="Phil526 Arcade home">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="40" width="44" height="16" rx="5" fill="#ff3d4a"/><rect x="29" y="16" width="6" height="28" rx="3" fill="#d9d2e3"/><circle cx="32" cy="14" r="10" fill="#ffc43a"/><circle cx="28.5" cy="10.5" r="3" fill="#fff6d6"/></svg>
+  <span>Phil526 <b>Arcade</b></span>
+ </a>
+ <div class="hud">
+  <span class="pill padstat" id="padstat"><span class="pad-dot"></span><span id="padtxt">No controller</span></span>
+  <button class="pill btn-ic" id="mute" type="button" aria-pressed="false">Sound on</button>
+ </div>
+</header>
+
+<section class="spot wrap" id="spot" aria-live="polite">
+ <div class="art" id="artA"></div><div class="art b" id="artB"></div>
+ <div class="info">
+  <span class="genre" id="sGenre">Beat 'em up</span>
+  <h1 id="sTitle">NEON WARD</h1>
+  <p id="sBlurb"></p>
+  <span class="meta" id="sMeta"></span>
+  <a class="play" id="sPlay" href="#"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2l14 8-14 8z" fill="currentColor"/></svg>Play</a>
+ </div>
+</section>
+
+<main class="wrap">
+ <div class="rack-h"><h2>Pick a game</h2><span id="count"></span></div>
+ <ul class="rack" id="rack"></ul>
+</main>
+
+<footer class="wrap">
+ <span class="keys"><span><span class="k a">A</span>or Enter to play</span><span><span class="k">✥</span>D-pad, stick or arrows to move</span></span>
+ <span>Each game runs from its own <a href="https://github.com/phil526">GitHub</a> page.</span>
+</footer>
+
+<script>
+{
+const USER='phil526';
+const GAMES=[
+ {repo:'elevens',title:'Elevens',genre:'Football',blurb:'Broadcast-style football, eleven a side. Walk out of the tunnel, hear the crowd and chase the cup.'},
+ {repo:'palax',title:'PALAX First Flight',genre:'Rail shooter',blurb:'Fly the Sunlance through canyon stages, grab the charge shot and bring down the Scrap-Hauler.'},
+ {repo:'chalk-court',title:'Chalk Court',genre:'Basketball',blurb:'Three-on-three hoops with a cute 16-bit crew, on the playground, the pier and the rooftop.'},
+ {repo:'harlow-heat',title:'Harlow Heat',genre:"Beat 'em up",blurb:'Brick and Kat take back Kessler Avenue in an 80s street brawler. Break the bikes, break the gangs.'},
+ {repo:'skyforge',title:"Rocket Ronnie's Adventures",genre:'Build and fly',blurb:'Build your own rocket suit in the workshop, then fly free over the island chasing rings and stars.'},
+ {repo:'rush-hour',title:'Rush Hour',genre:'Endless BMX',blurb:'Dodge buses, cabs and puddles on a BMX dash through Camden, the City, South Bank and Soho.'},
+ {repo:'dead-air',title:'DEAD AIR',genre:'Twin-stick shooter',blurb:'A deadly game show broadcast live from Studio 13. Survive the arenas and win the crowd.'},
+ {repo:'dead_mans_swing',title:"Dead Man's Swing",genre:'Run and gun',blurb:'Two bounty hunters, five stages and a runaway train, drawn like a 90s anime western.'},
+ {repo:'neon_ward',title:'NEON WARD',genre:"Beat 'em up",blurb:'Ren and Kyoko fight through a demon-haunted city, starting with the last train to Kurozaki.'},
+ {repo:'order-up',title:'ORDER UP!',genre:'Co-op cooking',blurb:'Team up as young chefs to run a sandwich bar, a burger drive-thru and a fried chicken shop.'},
+ {repo:'overgrown-city',title:'The Overgrown City',genre:'Adventure',blurb:'Explore a ruined city gone green: hidden rooms, seeds to plant and trials after dark.'}
+];
+const urlOf=g=>`https://${USER}.github.io/${g.repo}/`;
+const framed=(()=>{try{return window.top!==window.self}catch(e){return true}})();
+const isXbox=/\bXbox\b/i.test(navigator.userAgent)||/[?&]xbox\b/.test(location.search);
+if(isXbox)document.documentElement.classList.add('tv');
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- rack ---------- */
+const rack=document.getElementById('rack');
+const last=store.get('arcade.last');
+rack.innerHTML=GAMES.map((g,i)=>`<li><a class="card" href="${urlOf(g)}" data-i="${i}"${framed?' target="_blank" rel="noopener"':''}>
+ <span class="thumb">${g.repo===last?'<span class="tag last">Last played</span>':''}<span class="tag upd" hidden></span><img src="thumbs/${g.repo}.webp" alt="" loading="${i<6?'eager':'lazy'}" width="640" height="360"></span>
+ <span class="t"><span class="g">${esc(g.genre)}</span><h3>${esc(g.title)}</h3><span class="d">${esc(g.blurb)}</span></span></a></li>`).join('');
+const countEl=document.getElementById('count');countEl.textContent=isXbox?'The pointer works now. For the D-pad, hold Menu and choose Use game controls. Hold View for full screen.':`${GAMES.length} games`;
+const cards=[...rack.querySelectorAll('.card')];
+
+/* ---------- sound: the PALAX menu tick and three-bell chime ---------- */
+let ac=null,bufs={},muted=store.get('arcade.mute')==='1';
+const muteBtn=document.getElementById('mute');
+const showMute=()=>{muteBtn.textContent=muted?'Sound off':'Sound on';muteBtn.setAttribute('aria-pressed',String(muted))};
+showMute();
+muteBtn.addEventListener('click',()=>{muted=!muted;store.set('arcade.mute',muted?'1':'0');showMute();if(!muted){unlock();play('tick')}});
+function synth(dur,fn){const sr=ac.sampleRate,n=Math.ceil(dur*sr),b=ac.createBuffer(1,n,sr),d=b.getChannelData(0);fn(d,sr);let m=1e-6;for(const v of d)m=Math.max(m,Math.abs(v));const k=1/m;for(let i=0;i<n;i++)d[i]*=k;return b}
+function bell(d,sr,f,t0,tau,gain){const s=Math.round(t0*sr);let pc=0,pm=0;for(let i=s;i<d.length;i++){const t=(i-s)/sr,env=t<.002?t/.002:Math.exp(-(t-.002)/tau);const idx=3.5*Math.exp(-t/(tau*.5));const v=.7*Math.sin(6.2832*pc+idx*Math.sin(6.2832*pm))+.5*Math.sin(6.2832*f*t)+.15*Math.sin(6.2832*f*2.01*t);d[i]+=v*env*gain;pc+=f/sr;pm+=f*3.5/sr}}
+function build(){
+ bufs.tick=synth(.05,(d,sr)=>{for(let i=0;i<d.length;i++){const t=i/sr;d[i]=Math.sin(6.2832*900*t)*Math.exp(-t/.012)+(Math.random()*2-1)*.3*Math.exp(-t/.002)}});
+ bufs.chime=synth(1.1,(d,sr)=>{bell(d,sr,1319,0,.3,1);bell(d,sr,1976,.085,.34,.8);bell(d,sr,2637,.17,.22,.3)});
+}
+function unlock(){try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();build()}if(ac.state==='suspended')ac.resume()}catch(e){}}
+function play(name,vol){if(muted||!ac||!bufs[name])return;try{const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=vol??(name==='tick'?.18:.32);s.buffer=bufs[name];s.connect(g).connect(ac.destination);s.start()}catch(e){}}
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
+
+/* ---------- spotlight ---------- */
+const spot=document.getElementById('spot'),A=document.getElementById('artA'),B=document.getElementById('artB');
+const sT=document.getElementById('sTitle'),sG=document.getElementById('sGenre'),sB=document.getElementById('sBlurb'),sM=document.getElementById('sMeta'),sP=document.getElementById('sPlay');
+let front=A,cur=-1,pushed={};
+function ago(iso){const s=(Date.now()-Date.parse(iso))/1000;if(!(s>=0))return'';if(s<3600)return'within the hour';if(s<86400){const h=Math.round(s/3600);return`${h} hour${h>1?'s':''} ago`}const d=Math.round(s/86400);return d===1?'yesterday':`${d} days ago`}
+function meta(i){const g=GAMES[i],p=pushed[g.repo];sM.innerHTML=(p?`Updated ${esc(ago(p))} · `:'')+`<a href="https://github.com/${USER}/${g.repo}"${framed?' target="_blank" rel="noopener"':''}>Source on GitHub</a>`}
+function focusCard(i,{sound=true,scroll=true}={}){
+ if(i<0||i>=cards.length)return;
+ if(cur===i)return;
+ if(cur>=0)cards[cur].classList.remove('on');
+ cur=i;const c=cards[i],g=GAMES[i];c.classList.add('on');
+ if(scroll&&document.activeElement!==c)c.focus({preventScroll:true});
+ if(scroll){const r=c.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-10)c.scrollIntoView({block:'nearest',behavior:'smooth'})}
+ const back=front===A?B:A;back.style.backgroundImage=`url("thumbs/${g.repo}.webp")`;back.style.opacity=1;front.style.opacity=0;front=back;
+ sT.textContent=g.title;sG.textContent=g.genre;sB.textContent=g.blurb;sP.href=urlOf(g);sP.setAttribute('aria-label',`Play ${g.title}`);
+ if(framed){sP.target='_blank';sP.rel='noopener'}
+ meta(i);
+ if(sound)play('tick');
+}
+cards.forEach((c,i)=>{
+ c.addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover)').matches)focusCard(i,{scroll:false})});
+ c.addEventListener('focus',()=>focusCard(i,{scroll:false}));
+ c.addEventListener('click',e=>launch(i,e));
+});
+sP.addEventListener('click',e=>launch(cur,e));
+
+/* ---------- launch ---------- */
+let launching=false;
+function stars(el){const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.35;for(let k=0;k<7;k++){const s=document.createElement('i');s.className='star';const a=k/7*6.283+Math.random()*.5,dist=40+Math.random()*40;s.style.left=cx+'px';s.style.top=cy+'px';s.style.setProperty('--dx',Math.cos(a)*dist+'px');s.style.setProperty('--dy',Math.sin(a)*dist+'px');document.body.appendChild(s);setTimeout(()=>s.remove(),600)}}
+function launch(i,e){
+ if(i<0)return;const g=GAMES[i],c=cards[i];
+ unlock();play('chime');store.set('arcade.last',g.repo);
+ c.classList.remove('go');void c.offsetWidth;c.classList.add('go');stars(c);
+ if(framed)return; /* inside a preview frame the link opens a new tab by itself */
+ if(e)e.preventDefault();
+ if(launching)return;launching=true;
+ const ov=document.createElement('div');ov.className='loading';ov.innerHTML=`<div>Loading ${esc(g.title)}<small>The bigger games can take a few seconds.</small></div>`;
+ setTimeout(()=>{document.body.appendChild(ov);location.href=urlOf(g)},380);
+}
+addEventListener('pageshow',()=>{launching=false;document.querySelectorAll('.loading').forEach(n=>n.remove())});
+
+/* ---------- moving between cards: arrows, Xbox D-pad keys, Gamepad API ---------- */
+function move(dir){
+ if(cur<0){focusCard(0);return}
+ const r0=cards[cur].getBoundingClientRect(),x0=r0.left+r0.width/2,y0=r0.top+r0.height/2;
+ let best=-1,bs=1e9;
+ cards.forEach((c,i)=>{if(i===cur)return;const r=c.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,dx=x-x0,dy=y-y0;
+  const ok=dir==='l'?dx<-4:dir==='r'?dx>4:dir==='u'?dy<-4:dy>4;if(!ok)return;
+  const main=dir==='l'||dir==='r'?Math.abs(dx):Math.abs(dy),side=dir==='l'||dir==='r'?Math.abs(dy):Math.abs(dx);
+  const sc=main+side*3;if(sc<bs){bs=sc;best=i}});
+ if(best<0&&(dir==='r'||dir==='l')){best=cur+(dir==='r'?1:-1);if(best<0||best>=cards.length)best=-1}
+ if(best>=0)focusCard(best);
+}
+const KEYMAP={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',GamepadDPadLeft:'l',GamepadDPadRight:'r',GamepadDPadUp:'u',GamepadDPadDown:'d',GamepadLeftThumbstickLeft:'l',GamepadLeftThumbstickRight:'r',GamepadLeftThumbstickUp:'u',GamepadLeftThumbstickDown:'d'};
+addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
+ const d=KEYMAP[e.key];
+ if(d){e.preventDefault();move(d);return}
+ if(e.key==='GamepadA'||((e.key==='Enter'||e.key===' ')&&document.activeElement===document.body)){e.preventDefault();launch(cur<0?0:cur)}
+});
+/* Gamepad API, once the browser hands the pad to the page */
+const padTxt=document.getElementById('padtxt'),padStat=document.getElementById('padstat');
+let held={},nextAt={},frames={};
+function padState(){let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean)}catch(e){}return pads}
+function setPad(on){padStat.classList.toggle('pad-on',on);padTxt.textContent=on?'Controller ready':'No controller';if(on&&isXbox)countEl.textContent=`${GAMES.length} games`}
+addEventListener('gamepadconnected',()=>setPad(true));
+addEventListener('gamepaddisconnected',()=>setPad(padState().length>0));
+function loop(t){
+ const pads=padState();
+ if(pads.length){
+  const p=pads[0],b=i=>!!(p.buttons[i]&&p.buttons[i].pressed),ax=p.axes[0]||0,ay=p.axes[1]||0;
+  const want={u:b(12)||ay<-.5,d:b(13)||ay>.5,l:b(14)||ax<-.5,r:b(15)||ax>.5,a:b(0)};
+  if(Object.values(want).some(Boolean)){setPad(true);unlock()}
+  for(const k of ['u','d','l','r']){
+   if(want[k]){
+    if(!held[k]){held[k]=true;frames[k]=0;nextAt[k]=t+380;move(k)}
+    else{frames[k]++;if(t>=nextAt[k]&&frames[k]>=8){nextAt[k]=t+140;frames[k]=0;move(k)}}
+   }else held[k]=false;
+  }
+  if(want.a&&!held.a){held.a=true;launch(cur<0?0:cur)}else if(!want.a)held.a=false;
+ }
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- live "updated" info straight from GitHub ---------- */
+function applyPushed(){
+ const now=Date.now();
+ cards.forEach((c,i)=>{const p=pushed[GAMES[i].repo],tag=c.querySelector('.upd');if(!p||c.querySelector('.last'))return;const days=(now-Date.parse(p))/864e5;if(days<1){tag.textContent='Updated today';tag.hidden=false}});
+ if(cur>=0)meta(cur);
+}
+(async()=>{
+ try{const c=JSON.parse(store.get('arcade.pushed')||'null');if(c&&Date.now()-c.at<36e5){pushed=c.map;applyPushed();return}}catch(e){}
+ try{const r=await fetch(`https://api.github.com/users/${USER}/repos?per_page=100`);if(!r.ok)return;const list=await r.json();list.forEach(x=>{pushed[x.name]=x.pushed_at});store.set('arcade.pushed',JSON.stringify({at:Date.now(),map:pushed}));applyPushed()}catch(e){}
+})();
+
+/* start on the last game played, or the first */
+const start=Math.max(0,GAMES.findIndex(g=>g.repo===last));
+focusCard(start,{sound:false,scroll:false});
+}
+</script>
+</body>
+</html>
