@@ -169,7 +169,7 @@ function build(){
  bufs.chime=synth(1.1,(d,sr)=>{bell(d,sr,1319,0,.3,1);bell(d,sr,1976,.085,.34,.8);bell(d,sr,2637,.17,.22,.3)});
 }
 function unlock(){try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();build()}if(ac.state==='suspended')ac.resume()}catch(e){}}
-function play(name,vol){if(muted||!ac||!bufs[name])return;try{const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=vol??(name==='tick'?.18:.32);s.buffer=bufs[name];s.connect(g).connect(ac.destination);s.start()}catch(e){}}
+function play(name,vol){if(muted||!ac||!bufs[name])return;try{const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=vol??(name==='tick'?.18:.26);s.buffer=bufs[name];s.connect(g).connect(ac.destination);s.start()}catch(e){}}
 ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
 
 /* ---------- spotlight ---------- */
