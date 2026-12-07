@@ -10,7 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e0c14'/%3E%3Cpath d='M32 8l6.5 15.5L55 25l-12.5 11 4 16.5L32 44l-14.5 8.5 4-16.5L9 25l16.5-1.5z' fill='%23ffc43a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a games arcade, loud but tidy
    IDEA an arcade cabinet's game-select screen: marquee, a big attract screen for the chosen game, a rack of cartridges
@@ -90,6 +90,7 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 @media(max-width:520px){.hud .padstat{display:none}}
 @media(prefers-reduced-motion:reduce){.card,.thumb img,.spot .art{transition:none}.star{display:none}.card:hover img,.card.on img{transform:none}}
 </style>
+<script src="intro.js"></script>
 </head>
 <body>
 <header class="wrap">
@@ -245,6 +246,7 @@ function setPad(on){padStat.classList.toggle('pad-on',on);padTxt.textContent=on?
 addEventListener('gamepadconnected',()=>setPad(true));
 addEventListener('gamepaddisconnected',()=>setPad(padState().length>0));
 function loop(t){
+ if(document.documentElement.classList.contains('intro-on')){held={u:1,d:1,l:1,r:1,a:1};requestAnimationFrame(loop);return} /* the intro has the pad */
  const pads=padState();
  if(pads.length){
   const p=pads[0],b=i=>!!(p.buttons[i]&&p.buttons[i].pressed),ax=p.axes[0]||0,ay=p.axes[1]||0;
