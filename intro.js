@@ -6,8 +6,8 @@
 'use strict';
 const D = document, R = D.documentElement, Q = location.search;
 const CAP = /[?&]introcapture\b/.test(Q);
-const DUR = 14.6;              /* seconds until it hands over to the arcade by itself */
-const SPAWN0 = 6.3, IV = 0.24, FLY = 1.3;   /* game reel timing */
+const DUR = 16.6;              /* seconds until it hands over to the arcade by itself */
+const SPAWN0 = 6.3, IV = 0.3, FLY = 1.6;   /* game reel timing */
 const store = {
   get(s, k) { try { return s.getItem(k) } catch (e) { return null } },
   set(s, k, v) { try { s.setItem(k, v) } catch (e) {} }
@@ -149,12 +149,13 @@ function score(ac, out, from, nGames) {
   /* neon flicker and hum */
   [[4.55, .05], [4.68, .04], [4.8, 1.25]].forEach(([s, d], j) => at(s, x => k.osc('sawtooth', 118, x, d + .02, j < 2 ? .05 : .03, { bp: 900, q: 2, a: .004, hold: d })));
 
-  /* music: A minor, 120 bpm, bars of 2 s from 3.0 to 11.0 */
+  /* music: A minor, 120 bpm, bars of 2 s from 3.0 to 13.0 */
   const bars = [
     { t: 3, r: 110, arp: [440, 523.25, 659.25, 880], pad: [220, 261.63, 329.63] },
     { t: 5, r: 87.31, arp: [349.23, 440, 523.25, 698.46], pad: [174.61, 220, 261.63] },
     { t: 7, r: 130.81, arp: [523.25, 659.25, 783.99, 1046.5], pad: [261.63, 329.63, 392] },
-    { t: 9, r: 98, arp: [392, 493.88, 587.33, 783.99], pad: [196, 246.94, 293.66] }
+    { t: 9, r: 98, arp: [392, 493.88, 587.33, 783.99], pad: [196, 246.94, 293.66] },
+    { t: 11, r: 87.31, arp: [349.23, 440, 523.25, 698.46], pad: [174.61, 220, 261.63] }
   ];
   bars.forEach(b => {
     b.pad.forEach(f => [-8, 8].forEach(det => at(b.t, x => k.osc('sawtooth', f, x, 2.1, .02, { a: .35, hold: 1.6, lp: 1300, det }))));
@@ -164,21 +165,21 @@ function score(ac, out, from, nGames) {
       at(b.t + s * .125, x => k.osc('square', f, x, .11, .04, { send: dl }));
     }
   });
-  for (let h = 0; h < 16; h++) at(3 + h * .5 + .25, x => k.hat(x, .8));
+  for (let h = 0; h < 20; h++) at(3 + h * .5 + .25, x => k.hat(x, .8));
   for (let h = 0; h < 8; h++) at(3 + h * .5, x => k.hat(x, .5));
-  for (let b = 0; b < 12; b++) {
+  for (let b = 0; b < 16; b++) {
     const t = 5 + b * .5;
     at(t, x => k.kick(x)); at(t, x => k.hat(x));
-    if (b % 2 && t < 10.4) at(t, x => k.snare(x));
+    if (b % 2 && t < 12.4) at(t, x => k.snare(x));
   }
-  for (let s = 0; s < 8; s++) at(10.5 + s * .0625, x => k.snare(x, .4 + s * .08));
+  for (let s = 0; s < 8; s++) at(12.5 + s * .0625, x => k.snare(x, .4 + s * .08));
   /* reel whooshes */
   for (let g = 0; g < nGames; g++) at(SPAWN0 + g * IV + FLY * .66, x => k.noise(x, .32, .05, 'bandpass', 500, { f1: 2600, q: 1.5, a: .12 }));
   /* PRESS START: the big Am landing, then a slow twinkle */
-  at(11, x => { k.crash(x); k.kick(x); [440, 523.25, 659.25, 880].forEach(f => k.osc('square', f, x, .9, .035, { send: dl })) });
-  [220, 261.63, 329.63, 440].forEach(f => [-7, 7].forEach(det => at(11, x => k.osc('sawtooth', f, x, 3.6, .018, { a: .25, hold: 2.6, lp: 1600, det }))));
-  at(11, x => k.osc('sawtooth', 55, x, 3.4, .22, { a: .01, hold: 2.4, lp: 300 }));
-  [880, 659.25, 523.25, 659.25, 880, 1046.5, 880].forEach((f, i) => at(11.6 + i * .42, x => k.osc('triangle', f, x, .35, .05, { send: dl })));
+  at(13, x => { k.crash(x); k.kick(x); [440, 523.25, 659.25, 880].forEach(f => k.osc('square', f, x, .9, .035, { send: dl })) });
+  [220, 261.63, 329.63, 440].forEach(f => [-7, 7].forEach(det => at(13, x => k.osc('sawtooth', f, x, 3.6, .018, { a: .25, hold: 2.6, lp: 1600, det }))));
+  at(13, x => k.osc('sawtooth', 55, x, 3.4, .22, { a: .01, hold: 2.4, lp: 300 }));
+  [880, 659.25, 523.25, 659.25, 880, 1046.5, 880].forEach((f, i) => at(13.6 + i * .42, x => k.osc('triangle', f, x, .35, .05, { send: dl })));
   return k;
 }
 function masterChain(ac) {
@@ -332,7 +333,7 @@ function makeRenderer(cv, games) {
     const fg = c.createLinearGradient(0, hz, 0, H);
     fg.addColorStop(0, '#2a0a2e'); fg.addColorStop(.35, '#12061a'); fg.addColorStop(1, '#05020a');
     c.fillStyle = fg; c.fillRect(0, hz, W, H - hz);
-    const pos = 1.1 * t + 4.2 * trapI(t, 6, 6.7, 10.7, 11.5);
+    const pos = 1.1 * t + 4.2 * trapI(t, 6, 6.7, 12.7, 13.5);
     const ph = pos % 1;
     c.save(); c.beginPath();
     for (let j = 0; j < 30; j++) {
@@ -407,7 +408,7 @@ function makeRenderer(cv, games) {
       const side = i % 2 ? 1 : -1, s = .05 + 1.45 * Math.pow(p, 2.3);
       const cw = baseW * s, ch = cw * 9 / 16;
       const x = W / 2 + side * (W * .05 * p + W * .48 * Math.pow(p, 3)), y = hz - ch * .55 - H * .03 + H * .16 * Math.pow(p, 3);
-      const a = Math.min(1, p / .12) * (p > .88 ? (1 - p) / .12 : 1) * (1 - seg(t, 10.85, 11.1));
+      const a = Math.min(1, p / .12) * (p > .88 ? (1 - p) / .12 : 1) * (1 - seg(t, 12.85, 13.1));
       c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(side * .14 * p * p);
       const bw = Math.max(1, 2.5 * U * s);
       c.shadowColor = 'rgba(255,196,58,.6)'; c.shadowBlur = 10 * U * s; c.fillStyle = '#ffc43a'; c.fillRect(-cw / 2 - bw, -ch / 2 - bw, cw + bw * 2, ch + bw * 2); c.shadowBlur = 0;
@@ -418,12 +419,12 @@ function makeRenderer(cv, games) {
     }
   }
   function caption(t, barH) {
-    if (t < SPAWN0 + FLY * .6 || t > 11) return;
+    if (t < SPAWN0 + FLY * .6 || t > 13) return;
     let k = -1;
     games.forEach((g, i) => { if (t >= SPAWN0 + i * IV + FLY * .6) k = i });
     if (k < 0) return;
     const since = t - (SPAWN0 + k * IV + FLY * .6), g = games[k];
-    const fade = 1 - seg(t, 10.8, 11);
+    const fade = 1 - seg(t, 12.8, 13);
     let size = PX * 2; c.font = `${size}px ${FONT_PX}`;
     while (size > 8 && c.measureText(g.title.toUpperCase()).width > W * .9) { size -= 8; c.font = `${size}px ${FONT_PX}` }
     const y = H - barH - size - PX * 3.2, dx = (1 - eOut(seg(since, 0, .12))) * 24 * U;
@@ -447,10 +448,10 @@ function makeRenderer(cv, games) {
     c.globalAlpha = 1;
   }
   function attract(t, hz, barH) {
-    const a = seg(t, 11, 11.35); if (a <= 0) return;
+    const a = seg(t, 13, 13.35); if (a <= 0) return;
     c.globalAlpha = a;
     const size = PX * 2, y = Math.round(Math.min(hz + (H - hz) * .34, H - barH - PX * 7));
-    if ((t - 11) % .8 < .52) {
+    if ((t - 13) % .8 < .52) {
       c.font = `${size}px ${FONT_PX}`; const w = c.measureText('PRESS START').width;
       c.fillStyle = 'rgba(8,5,14,.7)'; c.fillRect(W / 2 - w / 2 - PX, y - PX * .6, w + PX * 2, size + PX * 1.2);
       pxText('PRESS START', W / 2, y, size, '#ffc43a', 'center');
@@ -485,7 +486,7 @@ function makeRenderer(cv, games) {
     const lyC = hz - H * (W < H ? .3 : .3), sD = W < H ? .62 : .52;
     const lyD = Math.round(PX * 4.6 + L.fs * .5 * sD + 4 * U);
     const lyE = W < H ? hz - H * .3 : hz - H * .34;
-    const q1 = eInOut(seg(t, 6, 6.6)), q2 = eInOut(seg(t, 10.7, 11.3));
+    const q1 = eInOut(seg(t, 6, 6.6)), q2 = eInOut(seg(t, 12.7, 13.3));
     const ly = lerp(lerp(lyC, lyD, q1), lyE, q2), sc = lerp(lerp(1, sD, q1), W < H ? 1 : .9, q2);
     cards(t, hz);
     logo(t, W / 2, ly, sc);
@@ -532,7 +533,7 @@ function start() {
   /* sound: plays straight away where the browser allows it, otherwise the Sound button turns it on */
   const siteMuted = LS && store.get(LS, 'arcade.mute') === '1';
   let ac = null, master = null, scheduled = false, soundOn = false, t = 0;
-  const label = () => { sBtn.querySelector('.lbl').textContent = soundOn ? 'Sound on' : 'Sound off'; sBtn.classList.toggle('nudge', !soundOn && !siteMuted && t < 11) };
+  const label = () => { sBtn.querySelector('.lbl').textContent = soundOn ? 'Sound on' : 'Sound off'; sBtn.classList.toggle('nudge', !soundOn && !siteMuted && t < 13) };
   const begin = () => { if (scheduled || !ac || ac.state !== 'running') return; master = masterChain(ac); score(ac, master, t, games.length); scheduled = true; soundOn = true; label() };
   try { if (!siteMuted) { const C = window.AudioContext || window.webkitAudioContext; if (C) { ac = new C(); if (ac.state === 'running') begin(); else ac.resume().then(() => { if (running && !scheduled && soundOn) begin() }).catch(() => {}) } } } catch (e) {}
   label();
@@ -600,7 +601,7 @@ function start() {
     const dt = Math.min(.25, (now - last) / 1000); last = now; t += dt;
     pollPads();
     rd.draw(t, barCss);
-    if (t > 11 && sBtn.classList.contains('nudge')) label();
+    if (t > 13 && sBtn.classList.contains('nudge')) label();
     if (t >= DUR) exit();
     if (!done || ov.isConnected) raf = requestAnimationFrame(frame);
   }
