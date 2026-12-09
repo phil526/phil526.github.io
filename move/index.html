@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Move my saves · Trocadero Arcade</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e0c14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Carries every game's saves from phil526.github.io to trocaderoarcade.com.
+   Browsers keep saves per web address. On the old address this page packs them all into its own link (#s=...).
+   GitHub's redirect to the new address keeps that part of the link, so reloading this page after the move
+   lands here on trocaderoarcade.com with the saves, and they are unpacked into the new address. */
+:root{color-scheme:dark;--bg:#0e0c14;--panel:#17141f;--edge:#2a2535;--ink:#f6f1e7;--dim:#b9b0c4;--gold:#ffc43a;--red:#ff3d4a;--green:#4cd97b}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) max(5vw,18px) 14px;border-bottom:3px solid var(--red);background:linear-gradient(#1b1726,#120f1a);font:clamp(20px,2.4vw,30px)/1 Bungee,Impact,sans-serif}
+header b{color:var(--gold);font-weight:400}
+main{flex:1;width:min(760px,100%);margin:0 auto;padding:clamp(22px,4vw,44px) max(5vw,18px) 40px}
+h1{margin:0 0 10px;font:clamp(26px,4vw,44px)/1.08 Bungee,Impact,sans-serif}
+p{margin:0 0 14px;color:var(--dim)}
+p strong{color:var(--ink)}
+.step{display:flex;gap:14px;align-items:flex-start;margin:0 0 14px;padding:14px 16px;background:var(--panel);border:1px solid var(--edge);border-radius:12px}
+.step .n{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gold);color:var(--bg);font:16px/1 Bungee,Impact,sans-serif}
+.step p{margin:0}
+.list{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 18px;padding:0;list-style:none}
+.list li{padding:5px 12px;border-radius:99px;background:#221d2d;border:1px solid var(--edge);font-size:15px}
+.list li.ok{border-color:var(--green)}
+.btn{display:inline-flex;align-items:center;gap:10px;margin:6px 10px 6px 0;padding:13px 24px;font:18px/1 Bungee,Impact,sans-serif;color:#fff;background:var(--red);border:0;border-radius:10px;box-shadow:0 5px 0 #a3121d,inset 0 2px 0 rgba(255,255,255,.35);text-decoration:none;cursor:pointer}
+.btn.alt{background:#2c2738;box-shadow:0 5px 0 #15121c}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a3121d}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.big{font-size:clamp(18px,2vw,21px);color:var(--ink)}
+.good{color:var(--green)}
+.warn{color:var(--gold)}
+small{color:var(--dim)}
+footer{padding:18px max(5vw,18px) calc(22px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--edge);color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<header><span>Trocadero <b>Arcade</b></span></header>
+<main id="out"><h1>One moment…</h1></main>
+<footer>Your saves never leave your device: they travel inside this page's own link.</footer>
+<script>
+(async()=>{
+const OLD='phil526.github.io', NEW_HOSTS=['trocaderoarcade.com','www.trocaderoarcade.com'];
+const out=document.getElementById('out');
+const host=location.hostname;
+const onOld=host===OLD, onNew=NEW_HOSTS.includes(host);
+const SKIP=new Set(['arcade.pushed']); /* only a cache */
+const GAMES=[
+ [/^elevens/,'Elevens'],[/^palax/,'PALAX'],[/^chalkcourt/,'Chalk Court'],[/^hh_/,'Harlow Heat'],
+ [/^skyforge/,"Rocket Ronnie's Adventures"],[/^(ldnrush|rush)/,'Rush Hour'],[/^deadair/,'DEAD AIR'],[/^dms_/,"Dead Man's Swing"],
+ [/^nw_/,'NEON WARD'],[/^orderup/,'ORDER UP!'],[/^oc_/,'The Overgrown City'],[/^tollbreakers/,'Toll Breakers'],
+ [/^halvane/,'Halvane in Bloom'],[/^hedgehold/,'Hedgehold'],[/^powderpanic/,'Powder Panic'],[/^arcade\./,'Arcade settings']
+];
+const nameOf=k=>{for(const [re,n] of GAMES)if(re.test(k))return n;return 'Other settings'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const names=keys=>[...new Set(keys.map(nameOf))].sort((a,b)=>(a==='Other settings')-(b==='Other settings')||a.localeCompare(b));
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+async function pack(obj){
+ const raw=new TextEncoder().encode(JSON.stringify(obj));
+ if(window.CompressionStream){try{const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return 'g.'+b64(z)}catch(e){}}
+ return 'j.'+b64(raw);
+}
+async function unpack(s){
+ const kind=s.slice(0,2),u=unb64(s.slice(2));
+ let raw=u;
+ if(kind==='g.')raw=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ return JSON.parse(new TextDecoder().decode(raw));
+}
+const ls={keys(){const k=[];try{for(let i=0;i<localStorage.length;i++)k.push(localStorage.key(i))}catch(e){}return k},
+ get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+const hash=new URLSearchParams(location.hash.slice(1)),data=hash.get('s');
+const home=onNew?'/':(onOld?'/':'https://phil526.github.io/');
+
+if(onNew&&data){
+ /* ---------- unpack on the new address ---------- */
+ let saves;
+ try{saves=await unpack(data)}catch(e){out.innerHTML=`<h1>That link got cut short</h1><p>The saves in this link couldn't be read. Open the bookmark or tab you made on the old address again and reload it.</p><a class="btn" href="${home}">Go to the arcade</a>`;return}
+ const done=[],kept=[],failed=[];
+ for(const [k,v] of Object.entries(saves)){
+  const cur=ls.get(k);
+  if(cur===null){(ls.set(k,v)?done:failed).push(k)}
+  else if(cur===v)done.push(k);
+  else kept.push(k);
+ }
+ history.replaceState(null,'',location.pathname);
+ ls.set('arcade.moved',String(Date.now()));
+ const got=names(done);
+ out.innerHTML=`<h1 class="good">Saves unpacked!</h1>
+ <p class="big">Your progress is now on <strong>trocaderoarcade.com</strong> on this device.</p>
+ ${got.length?`<ul class="list">${got.map(n=>`<li class="ok">${esc(n)}</li>`).join('')}</ul>`:''}
+ ${kept.length?`<p class="warn">You'd already played ${esc(names(kept).join(', '))} on the new address on this device, so that newer progress was kept.</p>`:''}
+ ${failed.length?`<p class="warn">The browser refused to store ${esc(names(failed).join(', '))} (storage full or private browsing).</p>`:''}
+ <p>You can delete the bookmark now. Do the same on your other devices.</p>
+ <a class="btn" href="${home}">Play</a>`;
+ document.querySelector('.btn').focus();
+ return;
+}
+
+if(onNew){
+ out.innerHTML=`<h1>The arcade has moved</h1>
+ <p class="big">This is the new address. To bring saves across, open the bookmark (or the tab) you made on the old address and reload it. It comes straight here with your saves.</p>
+ <p>No bookmark? Saves made on the old address can't be reached any more, so the games start fresh on this device.</p>
+ <a class="btn" href="${home}">Go to the arcade</a>`;
+ return;
+}
+
+/* ---------- pack on the old address ---------- */
+const keys=ls.keys().filter(k=>k&&!SKIP.has(k)&&!k.startsWith('arcade.intro'));
+const saves={};keys.forEach(k=>{const v=ls.get(k);if(v!==null)saves[k]=v});
+if(!keys.length){
+ out.innerHTML=`<h1>Nothing to move here</h1><p class="big">This browser has no saved games from the arcade, so there's nothing to carry over. You can just use <strong>trocaderoarcade.com</strong> once it's live.</p><a class="btn" href="${home}">Back to the arcade</a>`;
+ return;
+}
+const packed=await pack(saves);
+const link=`${location.origin}${location.pathname}#s=${packed}`;
+history.replaceState(null,'',`${location.pathname}#s=${packed}`);
+ls.set('arcade.packedAt',String(Date.now()));
+const list=names(keys);
+out.innerHTML=`<h1>Saves packed</h1>
+ <p class="big">Found saves for:</p>
+ <ul class="list">${list.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>
+ <div class="step"><span class="n">1</span><p><strong>Bookmark this page now</strong> (or just leave this tab open). Your saves are inside its link. <small>(${Math.round(link.length/1024)||1} KB)</small></p></div>
+ <div class="step"><span class="n">2</span><p>When the arcade has moved to <strong>trocaderoarcade.com</strong>, open the bookmark (or reload this tab). It takes you there and unpacks your saves.</p></div>
+ <div class="step"><span class="n">3</span><p>Do this on every device you play on: PC, iPad, Xbox, phone.</p></div>
+ <p>Played again since packing? Open this page again just before the move and bookmark it again, so the newest progress goes with you.</p>
+ <button class="btn alt" id="copy" type="button">Copy the link</button><a class="btn" href="${home}">Back to the arcade</a>`;
+const cp=document.getElementById('copy');
+cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(link);cp.textContent='Copied'}catch(e){cp.textContent='Bookmark it instead'}});
+})().catch(e=>{document.getElementById('out').innerHTML='<h1>Something went wrong</h1><p>'+String(e&&e.message||e)+'</p>'});
+</script>
+</body>
+</html>

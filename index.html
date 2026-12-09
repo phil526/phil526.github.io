@@ -79,6 +79,11 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 .keys{display:flex;flex-wrap:wrap;gap:6px 14px}
 .k{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin-right:4px;border-radius:12px;background:#2c2738;color:var(--ink);font-size:12px;font-weight:700}
 .k.a{background:#3fae4a;color:#fff}
+.moving{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-block:10px;background:#2a1f0a;border-bottom:1px solid #6b5212;font-size:15px}
+.moving b{color:var(--gold)}
+.moving a{font:15px/1 Bungee,Impact,sans-serif;color:var(--bg);background:var(--gold);padding:8px 14px;border-radius:8px;text-decoration:none;white-space:nowrap}
+.moving a:focus-visible,.moving a:hover{outline:3px solid #fff;outline-offset:2px}
+.moving[hidden]{display:none}
 @media(min-width:900px){
  .spot{display:block;height:clamp(300px,44vh,520px)}
  .rack{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -103,6 +108,8 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
   <button class="pill btn-ic" id="mute" type="button" aria-pressed="false">Sound on</button>
  </div>
 </header>
+
+<div class="moving wrap" id="moving" hidden><span>The arcade is moving to <b>trocaderoarcade.com</b>. Bring your progress with you:</span><a href="move/">Pack my saves</a></div>
 
 <section class="spot wrap" id="spot" aria-live="polite">
  <div class="art" id="artA"></div><div class="art b" id="artB"></div>
@@ -148,10 +155,13 @@ const GAMES=[
  {repo:'kagura-line',title:'Kagura Line',genre:'Top-down shooter',blurb:'Something went quiet at the top of the space elevator. Climb the tether floor by floor, clear the locked rooms and face the Warden Core.'},
  {repo:'night-sortie',title:'Night Sortie',genre:'Mecha action',blurb:'Skate the KESTREL frame across a moonlit dry sea on thrusters. Break the Sable packs, take their parts and bring down the commander\'s heavy frame.'}
 ];
-const urlOf=g=>`https://${USER}.github.io/${g.repo}/`;
+const ARCADE_HOSTS=['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'];
+const onArcadeHost=ARCADE_HOSTS.includes(location.hostname);
+const urlOf=g=>onArcadeHost?`/${g.repo}/`:`https://${USER}.github.io/${g.repo}/`;
 const framed=(()=>{try{return window.top!==window.self}catch(e){return true}})();
 const isXbox=/\bXbox\b/i.test(navigator.userAgent)||/[?&]xbox\b/.test(location.search);
 if(isXbox)document.documentElement.classList.add('tv');
+if(location.hostname==='phil526.github.io')document.getElementById('moving').hidden=false;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
