@@ -136,6 +136,7 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 {
 const USER='phil526';
 const GAMES=[
+ {repo:'gangs-of-london',focus:'center 10%',title:'Gangs of London',genre:'First-person shooter',blurb:'Pick one of four crews for a 3v3 scrap in Brixton. Smash shop windows, dodge flying tea and race to 20 points.'},
  {repo:'elevens',title:'Elevens',genre:'Football',blurb:'Broadcast-style football, eleven a side. Walk out of the tunnel, hear the crowd and chase the cup.'},
  {repo:'palax',title:'PALAX First Flight',genre:'Rail shooter',blurb:'Fly the Sunlance through canyon stages, grab the charge shot and bring down the Scrap-Hauler.'},
  {repo:'chalk-court',title:'Chalk Court',genre:'Basketball',blurb:'Three-on-three hoops with a cute 16-bit crew, on the playground, the pier and the rooftop.'},
@@ -206,7 +207,7 @@ function focusCard(i,{sound=true,scroll=true}={}){
  cur=i;const c=cards[i],g=GAMES[i];c.classList.add('on');
  if(scroll&&document.activeElement!==c)c.focus({preventScroll:true});
  if(scroll){const r=c.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-10)c.scrollIntoView({block:'nearest',behavior:'smooth'})}
- const back=front===A?B:A;back.style.backgroundImage=`url("thumbs/${g.repo}.webp")`;back.style.opacity=1;front.style.opacity=0;front=back;
+ const back=front===A?B:A;back.style.backgroundImage=`url("thumbs/${g.repo}.webp")`;back.style.backgroundPosition=g.focus||'';back.style.opacity=1;front.style.opacity=0;front=back;
  sT.textContent=g.title;sG.textContent=g.genre;sB.textContent=g.blurb;sP.href=urlOf(g);sP.setAttribute('aria-label',`Play ${g.title}`);
  if(framed){sP.target='_blank';sP.rel='noopener'}
  meta(i);
