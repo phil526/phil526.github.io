@@ -1,0 +1,1 @@
+{"name":"blackwake-serpent-sea","private":true,"scripts":{"build":"esbuild main.js --bundle --minify --outfile=bundle.js && node standalone.cjs"},"devDependencies":{"esbuild":"0.28.2","three":"0.187.0"}}

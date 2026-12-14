@@ -136,6 +136,7 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 {
 const USER='phil526';
 const GAMES=[
+ {repo:'blackwake',source:'phil526.github.io/tree/main/blackwake',title:'Blackwake',genre:'Naval combat',blurb:'Sail the Serpent Sea, trade broadsides with two pirate fleets and break free of the Kraken’s grip.'},
  {repo:'gangs-of-london',focus:'center 10%',title:'Gangs of London',genre:'Shooter & driving',blurb:'Drive the West End, deliver to rival crews and dodge police, or pick a crew for 5v5 across eight London maps.'},
  {repo:'elevens',title:'Elevens',genre:'Football',blurb:'Broadcast-style football, eleven a side. Walk out of the tunnel, hear the crowd and chase the cup.'},
  {repo:'palax',title:'PALAX First Flight',genre:'Rail shooter',blurb:'Fly the Sunlance through canyon stages, grab the charge shot and bring down the Scrap-Hauler.'},
@@ -199,7 +200,7 @@ const spot=document.getElementById('spot'),A=document.getElementById('artA'),B=d
 const sT=document.getElementById('sTitle'),sG=document.getElementById('sGenre'),sB=document.getElementById('sBlurb'),sM=document.getElementById('sMeta'),sP=document.getElementById('sPlay');
 let front=A,cur=-1,pushed={};
 function ago(iso){const s=(Date.now()-Date.parse(iso))/1000;if(!(s>=0))return'';if(s<3600)return'within the hour';if(s<86400){const h=Math.round(s/3600);return`${h} hour${h>1?'s':''} ago`}const d=Math.round(s/86400);return d===1?'yesterday':`${d} days ago`}
-function meta(i){const g=GAMES[i],p=pushed[g.repo];sM.innerHTML=(p?`Updated ${esc(ago(p))} · `:'')+`<a href="https://github.com/${USER}/${g.repo}"${framed?' target="_blank" rel="noopener"':''}>Source on GitHub</a>`}
+function meta(i){const g=GAMES[i],p=pushed[g.repo];sM.innerHTML=(p?`Updated ${esc(ago(p))} · `:'')+`<a href="https://github.com/${USER}/${g.source||g.repo}"${framed?' target="_blank" rel="noopener"':''}>Source on GitHub</a>`}
 function focusCard(i,{sound=true,scroll=true}={}){
  if(i<0||i>=cards.length)return;
  if(cur===i)return;
