@@ -65,7 +65,7 @@ let life=now-a.born
 ink.beginPath();ink.lineWidth=1.15+life*.23;ink.arc(a.x,a.z,life*3.66+.2,0,pi*2)
 ink.strokeStyle='rgba(0,255,0,'+Math.pow(1-life/3.5,1.4)+')';ink.stroke()}
 ink.globalCompositeOperation='source-over';historyMap.needsUpdate=true
-storm.value+=((level===2?1:level===3?.24:0)-storm.value)*(1-Math.exp(-dt*.72))
+storm.value+=((level===2?(phase==="combat"?1:.5):level===3?.24:0)-storm.value)*(1-Math.exp(-dt*.72))
 ambient.intensity=1.36-.38*storm.value
 sun.intensity=2.35-1.59*storm.value
 const fire=foes.find(e=>!e.boss&&e.hp<e.max)||debris.find(e=>e.section&&!e.mast&&e.age<2)
@@ -83,7 +83,7 @@ heat.value.copy(hot.position);burn.value=Math.min(1,hot.intensity/(hot===blaze?2
 }
 const fleet=Array.from({length:4},()=>new V(1e5,1e5,0))
 const boat={value:new V},time={value:0},glsl=`
-uniform float t,storm,burn;
+uniform float t,storm,burn,underway;
 uniform vec3 heat;
 uniform sampler2D mirrorTex,washMap;
 uniform mat4 mirrorVP;
@@ -98,7 +98,7 @@ vec3 light=normalize(vec3(.044,.132,-1.));
 vec3 clouds(vec3 d){
 float r=distance(d,light);
 vec2 uv=vec2(.703+atan(d.x,-d.z)*.159155,asin(clamp(d.y,0.,1.))*.71+.018);
-vec3 c=texture2D(skyMap,uv).rgb;
+vec3 c=textureLod(skyMap,uv,0.6).rgb;
 c=pow(c,vec3(1.72))*vec3(.82,.91,.98);
 c=mix(c,c*vec3(.48,.62,.81),storm);
 c=mix(c,vec3(.11,.17,.235),.36*smoothstep(.14,.52,d.y));
@@ -107,7 +107,7 @@ c+=(1.-.89*storm)*vec3(1.,.69,.37)*(.24*exp(-3.4*r)+.4*exp(-12.*r)+.35*exp(-24.*
 return mix(c,vec3(1.,.99,.91),(1.-.97*storm)*(1.-smoothstep(.019,.027,r)));
 }
 `
-function shader(geo,vert,frag){let m=new T.Mesh(geo,new T.ShaderMaterial({uniforms:{t:time,boat,storm,burn,heat,mirrorVP:{value:new T.Matrix4()},mirrorTex:{value:mirror.texture},washMap:{value:historyMap},ships:{value:fleet},skyMap:{value:skyMap}},side:T.DoubleSide,vertexShader:glsl+vert,fragmentShader:glsl+frag}));scene.add(m);return m}
+function shader(geo,vert,frag){let m=new T.Mesh(geo,new T.ShaderMaterial({uniforms:{t:time,boat,storm,burn,underway:{value:1},heat,mirrorVP:{value:new T.Matrix4()},mirrorTex:{value:mirror.texture},washMap:{value:historyMap},ships:{value:fleet},skyMap:{value:skyMap}},side:T.DoubleSide,vertexShader:glsl+vert,fragmentShader:glsl+frag}));scene.add(m);return m}
 const sky=shader(new T.SphereGeometry(770,48,32),`void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,`
 void main(){vec3 d=normalize(p);d.y=max(0.,d.y);vec3 col=clouds(d);
 vec2 delta=d.xy-light.xy;
@@ -115,7 +115,7 @@ float ray=atan(delta.x,-delta.y);
 float fade=(1.-smoothstep(.04,.52,length(delta)))*smoothstep(-.05,.095,-delta.y)*max(0.,-d.z);
 float beams=noise(vec2(ray*10.,t*.032))*.6+noise(vec2(ray*28.,t*.021))*.4;
 col+=vec3(1.,.8,.5)*fade*(beams-.19)*.113*(1.-storm);
-float layer=fb(vec2(atan(d.x,-d.z)*3.+t*.009,d.y*14.));
+float layer=fb(vec2(d.x*3.+t*.009,d.y*14.+d.z));
 float veil=smoothstep(.40,.70,layer)*smoothstep(.01,.19,d.y);
 col=mix(col,vec3(.115,.155,.215),veil*(.24+.71*storm)*smoothstep(.015,.18,length(delta)));
 col=mix(col,vec3(.16,.22,.29),.4*storm);
@@ -188,7 +188,7 @@ foam=smoothstep(.83,1.32,grain+marks.r*.56+marks.g*.63)*min(1.,4.*(marks.r+marks
 float filaments=abs(noise(q*.29+drift+vec2(.17*t,0.))-.52);
 float lace=(1.-smoothstep(.01,.046,filaments))*smoothstep(.63,1.05,grain);
 foam=max(foam,lace*.21);
-trail(boat,1.,grain);
+if(underway>0.)trail(boat,1.,grain);
 for(int i=0;i<4;i++)trail(ships[i],.75,grain);
 col*=1.-shade*.68;
 float cap=smoothstep(.77,1.48,p.y+.24*g.y);
@@ -416,8 +416,10 @@ gulls.children.forEach((b,i)=>{b.rotation.y=sin(i+t*.44);b.children.forEach(m=>m
 let l=(cam.aspect<1?46:31)+(cd[2]>8?1.8*sin((cd[2]-8)*pi/3):0)
 cam.position.set(hero.position.x+l*sin(yaw+(cam.aspect<1?.33:.65)),9.68+.13*sin(t*1.3),hero.position.z+l*cos(yaw+(cam.aspect<1?.33:.65)))
 cam.rotation.order='YXZ';cam.rotation.y=yaw+(cam.aspect<1?.225:.39);cam.rotation.x=-.119+.003*sin(t*.85)
+if(phase==='departure')departureShot()
 sky.position.copy(cam.position);sea.position.set(Math.round(cam.position.x),0,Math.round(cam.position.z));land.position.copy(hero.position)
-fleet.forEach((v,i)=>{const e=foes[i];if(!e||e.boss)v.set(1e5,1e5,0);else v.set(e.o.position.x,e.o.position.z,e.o.rotation.y)})
+fleet.forEach((v,i)=>{const e=foes[i];if(!e&&escorts[i]?.vessel.visible){let a=escorts[i].vessel;v.set(a.position.x,a.position.z,a.rotation.y)}
+else if(!e||e.boss)v.set(1e5,1e5,0);else v.set(e.o.position.x,e.o.position.z,e.o.rotation.y)})
 reflected.copy(cam)
 reflected.position.y*=-1;reflected.rotation.x*=-1
 reflected.updateMatrixWorld()
@@ -504,17 +506,170 @@ let arm=group(g),d=j%2?1:-1,k=Math.floor(j/2),x=8+k*3.3,z=9-k*4.6,h=[9,13,20,11,
 tentacle(arm,[[d*4,-5,z],[d*(x+1),-1,z],[d*(x+2),h*.55,z+2],[d*x,h,z],[d*(x-4),h-1,z+1],[d*(x-4.6),h-4,z+3.6],[d*(x-2.6),h-5,z+5]],2.72,skin,true)
 bake(arm);arm.userData.arm=j}
 return g}
+// Departure is a real-time camera sequence in the same world as the voyage.
+const duration=13, departure=76, escorts=[], shores=[], pickups=[]
+let phase='departure',clock=0,legOrigin=new V(),bearing=0,contact=new V(),helm=false,clearance=0
+const seaNames=['','Red Corsairs','Storm Fleet','Kraken waters']
+const clamp01=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp01(x);return x*x*(3-2*x)}
+function island(x,z,r,port=false){
+const isle=group(),stone=0x49484a,sand=0xd3aa72
+isle.position.set(x,0,z)
+for(let j=0;j<28;j++){
+let a=j*2.4,w=r*(.38+random()*.42)
+let rock=mesh(isle,new T.DodecahedronGeometry(1,0),j%4?stone:sand,w*sin(a),-.68,w*cos(a))
+rock.scale.set(r*.35,1.5+random()*3.1,r*.34);rock.rotation.y=a}
+rod(isle,sand,[0,-3,0],[0,2.9,0],r*1.04,r*.8)
+rod(isle,0x52633c,[0,2.85,0],[0,3.24,0],r*.8,r*.69)
+for(let i=0;i<10;i++){
+let a=i*2.38,u=r*.6*sin(a),v=r*.6*cos(a),h=6+random()*4
+rod(isle,wood,[u,2,v],[u+.7,h,v],.25,.12)
+for(let k=0;k<7;k++){
+let f=k*2*pi/7+a
+let leaf=mesh(isle,new T.OctahedronGeometry(1),k%2?0x416032:0x617c3b,u+.7+sin(f)*1.5,h-.2,v+cos(f)*1.5)
+leaf.scale.set(.6,.24,2.1);leaf.rotation.set(.27,f,0,'YXZ')}}
+if(port){
+for(let j=0;j<7;j++){
+let u=6*cos(j*.9),v=6*sin(j*.9)
+box(isle,0xcda26d,u,4.55,v,3.6,3.1,3.6)
+let roof=mesh(isle,new T.ConeGeometry(3.3,2.35,4),0x81341f,u,7.17,v);roof.rotation.y=pi/4
+for(let d of [-1,1])box(isle,lamp,u+1.81*d,4.7,v,.1,.94,.8)}
+rod(isle,0xe3cda1,[0,3,0],[0,16,0],3.35,1.8)
+rod(isle,0x8d3925,[0,10,0],[0,12.5,0],2.56,2.28)
+rod(isle,dark,[0,15.95,0],[0,16.58,0],2.62)
+rod(isle,lamp,[0,16.6,0],[0,19.2,0],1.53)
+for(let j=0;j<8;j++)rod(isle,dark,[1.53*sin(j*pi/4),16,1.53*cos(j*pi/4)],[1.53*sin(j*pi/4),19.2,1.53*cos(j*pi/4)],.087)
+rod(isle,0x492d24,[0,19.2,0],[0,21.33,0],2.18,.1)
+for(let j=0;j<14;j++){
+box(isle,wood,Math.sign(-x)*(r+j*.56-1),1.66,0,.52,.22,3)
+if(j%3===0)for(let d of [-1,1])rod(isle,dark,[Math.sign(-x)*(r+j*.56-1),-2,d*1.36],[Math.sign(-x)*(r+j*.56-1),2.55,d*1.36],.16)}
+}
+bake(isle)
+if(port)gleam(isle,0,18,1.6,11)
+shores.push({isle,r:r+(port?9:4)})
+return isle}
+island(-41,43,14,true);island(48,68,16,true)
+const firstCay=island(53,-78,11)
+shores.push({isle:firstCay.clone(),r:15})
+scene.add(shores[3].isle);shores[3].isle.position.set(-81,0,-129)
+const cays=[]
+for(let j=0;j<9;j++){
+let isle=firstCay.clone();scene.add(isle);cays.push(isle);shores.push({isle,r:15})}
+const chest=group()
+box(chest,wood,0,.56,0,2.35,1.45,1.46)
+for(let x of [-.83,.83])box(chest,gold,x,.56,0,.18,1.53,1.56)
+box(chest,gold,0,.65,0,2.42,.14,1.54);bake(chest);gleam(chest,0,1.7,0,4)
+scene.remove(chest)
+for(let j=0;j<9;j++){let o=chest.clone();scene.add(o);pickups.push(o)}
+const salvaged=new Set()
+function chart(){
+const pos=hero.position
+let i=0
+for(let x=Math.round(pos.x/290)-1;x<=Math.round(pos.x/290)+1;x++)
+for(let z=Math.round(pos.z/290)-1;z<=Math.round(pos.z/290)+1;z++){
+let isle=cays[i],o=pickups[i++],id=x+','+z
+let a=x*132.7+z*81.3
+isle.position.set(x*290+89*cos(a),0,z*290+73*sin(a))
+isle.visible=!!(x||z)&&isle.position.distanceTo(pos)<240
+o.position.set(isle.position.x-26,o.position.y,isle.position.z+9)
+if(!x&&!z)o.position.set(2,o.position.y,-80)
+o.userData.id=id;o.visible=!salvaged.has(id)&&o.position.distanceTo(pos)<145
+if(!o.visible)continue
+o.position.y=swell(o.position.x,o.position.z,time.value)+.28;o.rotation.y=time.value*.53
+if(phase==='sailing'&&o.position.distanceTo(pos)<8){
+salvaged.add(id);o.visible=false;hp=Math.min(100,hp+18);cd[0]=cd[2]=0
+tell('Salvage collected • Repairs and boost ready')}}
+for(let {isle,r} of shores){
+if(!isle.visible)continue
+let dx=pos.x-isle.position.x,dz=pos.z-isle.position.z,d=Math.hypot(dx,dz)
+if(d<r+6&&phase!=='departure'){
+let push=(r+6-d)/(d||1);pos.x+=push*dx;pos.z+=push*dz
+if(d<r+5.93)tell('Shallows • Steer away from shore')}}
+}
+for(let side of [-1,1]){
+let vessel=hero.clone()
+vessel.scale.setScalar(.72);vessel.traverse(m=>{m.castShadow=false;m.receiveShadow=false})
+scene.add(vessel);escorts.push({vessel,side})}
+function convoy(dt){
+for(let {vessel,side} of escorts){
+let travel=clamp01(clock/duration)
+let spread=Math.max(0,clock-duration)
+vessel.position.set(side*(14+4*travel+spread*6),0,departure*(1-travel)-13-side*5-spread*4)
+floatShip(vessel,side*(-.08-.88*ease(spread/3)),time.value,0,dt)
+vessel.visible=spread<32&&vessel.position.distanceTo(hero.position)<210
+if(spread>=32)scene.remove(vessel)}}
+function departureShot(){
+let t=clock,wide=cam.aspect>=1,zoom=wide?1:1.52
+let pos=hero.position,look=new V(),offset=new V()
+if(t<4.5){
+let u=t/4.5
+offset.set((8-11*u)*zoom,14.5-6*u,wide?-(52-9*u):-(109-8*u))
+look.set(0,4.6,-3)
+}else if(t<8.65){
+let u=(t-4.5)/4.15
+offset.set(-31*zoom,6.8+2.6*u,(-3+21*u)*zoom)
+look.set(0,5.9,-2)
+}else{
+let u=ease((t-8.65)/4.35),a=.98+((wide?.65:.33)-.98)*u
+let l=zoom*44*(1-u)+(wide?31:46)*u
+offset.set(l*sin(a),24-14.32*u,l*cos(a))
+look.set(4*u,5.6,-4*u)}
+cam.position.copy(pos).setY(0).add(offset)
+cam.lookAt(look.x+pos.x,look.y,look.z+pos.z)
+if(t>10.5){
+let u=ease((t-10.5)/2.5)
+cam.rotation.y+=((wide?.39:.225)-cam.rotation.y)*u
+cam.rotation.x+=(-.119-cam.rotation.x)*u}
+$('legend').style.opacity=String(ease((t-.12)/.9)*(1-ease((t-3.25)/1.22)))
+$('cinema').style.opacity=String(1-ease((t-duration+.9)/.9))
+}
+function sail(){
+phase='sailing';clock=duration;hero.position.set(0,0,0);speed=0;tracks.length=0;parts.length=0
+$('cinema').hidden=true;$('hud').hidden=false
+$('tip').textContent='';notice=0
+beginLeg()
+}
+function beginLeg(){
+phase='sailing';legOrigin.copy(hero.position);bearing=angle
+$('boss').hidden=true;$('wave').textContent='0'+level
+$('route').hidden=false
+}
+function patrol(dt){
+let forward=new V(-sin(bearing),0,-cos(bearing))
+let right=new V(cos(bearing),0,-sin(bearing))
+let offset=hero.position.clone().sub(legOrigin),span=460
+let x=Math.round(offset.dot(right)/span),z=Math.floor(offset.dot(forward)/span)
+if(offset.length()<36){x=0;z=0}
+let dest=legOrigin.clone().addScaledVector(forward,(z+.5)*span).addScaledVector(right,x*span+19*sin(time.value*.09))
+if(foes.length&&dest.distanceTo(contact)>120){
+for(let e of foes){scene.remove(e.o);e.bar.remove()}
+foes=[]}
+let shift=dest.clone().sub(contact);contact.copy(dest)
+for(let e of foes)e.o.position.add(shift)
+let d=hero.position.distanceTo(contact)
+if(level<3&&!foes.length&&d<178)spawn()
+let range=foes.length?Math.min(...foes.map(distance)):d
+if(helm&&(range<78||((keys[' ']||taps[' '])&&range<145&&foes.length))){
+phase='combat';$('route').hidden=true
+if(!foes.length)spawn()
+tell(level===3?'The Kraken rises':seaNames[level]+' • Battle stations')
+return}
+let delta=(foes.length?foes.reduce((a,b)=>distance(a)<distance(b)?a:b).o.position:contact).clone().sub(hero.position),a=Math.atan2(-delta.x,-delta.z)-angle
+let deg=Math.round(Math.atan2(sin(a),cos(a))*180/pi)
+$('route').textContent=!helm?'Take the helm  •  Press W or ▲ to sail':(Math.abs(deg)<7?'◆ ':deg>0?'‹ ':'› ')+seaNames[level]+'  ·  '+Math.round(range)+' m'+(Math.abs(deg)<7?'  ·  Ahead':'  ·  '+Math.abs(deg)+'° '+(deg>0?'left':'right'))
+if(range<145&&level<3&&clearance!==level){clearance=level;tell('Sails sighted • Close in or turn away')}
+}
+
 function spawn(){
 $('wave').textContent='0'+level;$('boss').hidden=level!==3
-let coords=level===1?[[7,-24],[31,-46],[-38,-68]]:level===2?[[6,-32],[34,-30],[-25,-42],[-10,45]]:[[5,-49]]
+let coords=level===1?[[0,0],[30,-25],[-34,-32]]:level===2?[[0,0],[29,-20],[-30,-17],[-10,-44]]:[[0,0]]
 coords.forEach(([x,z],i)=>{
-let boss=level===3,o=boss?kraken():(i===0||i===3?sloop:brig).clone();scene.add(o);o.position.copy(hero.position).add(new V(x,0,z).applyAxisAngle(new V(0,1,0),angle))
-o.rotation.y=angle+(i%2?-1:1)*(i===0?1.38:1.11);o.scale.setScalar(boss?1:i===0?.84:.94)
+let boss=level===3,o=boss?kraken():(i===0||i===3?sloop:brig).clone();scene.add(o);o.position.copy(contact).add(new V(x,0,z).applyAxisAngle(new V(0,1,0),bearing))
+o.rotation.y=bearing+(i%2?-1:1)*(i===0?1.38:1.11);o.scale.setScalar(boss?1:i===0?.84:.94)
 let bar=document.createElement('div');bar.style.cssText='position:absolute;width:80px;transform:translate(-50%,-100%);text-align:center;color:#ffe1a0;font: bold 11px Arial;white-space:nowrap;letter-spacing:1px'
 bar.innerHTML='<span></span><div style="margin:5px auto;border:1px solid #ffdf98;background:#321a18;height:6px"><div style="height:100%;background:#f25739"></div></div>'
 $('hud').append(bar)
-let max=boss?360:level===1?60:90;foes.push({o,bar,hp:max,max,boss,reload:3+i*1.3,dir:i%2?-1:1})})}
-spawn()
+let max=boss?360:level===1?60:90;foes.push({o,bar,hp:max,max,boss,emerge:0,reload:3+i*1.3,dir:i%2?-1:1})})}
+hero.position.z=departure
 let orb=new T.IcosahedronGeometry(1,1),colors=[0xfff3a1,0xff8a19,0xff3b08,0x493b38,0x828181,0xbdecff].map(color=>new T.MeshBasicMaterial({color}))
 // Billboards for foam plumes, black powder smoke, glowing splinters and flame.
 const count=2900,parts=[],pg=new T.BufferGeometry(),attrs={}
@@ -560,12 +715,12 @@ for(let [a,b,c,d] of [[.15,-.115,.34,1.13],[.29,.21,.62,1.46],[-.18,.52,.38,-1.7
 let s=sin(a*x+b*z+t*d+.64*sin((x*b+z*a)*.61+t*d*.29));h+=c*(s+.24*s*s-.12)}
 return h}
 function floatShip(o,yaw,t,lean,dt){
-trace(o,dt)
+if(o!==hero||phase==='departure'||speed>0)trace(o,dt)
 let {x,z}=o.position,s=sin(yaw),c=cos(yaw)
 let fore=swell(x-6*s,z-6*c,t),aft=swell(x+6*s,z+6*c,t)
 o.position.y=(fore+aft)*.32+.36*swell(x,z,t)-.37
 o.rotation.set((fore-aft)*.082,yaw,.035*sin(t*1.4)+(swell(x+2*c,z-2*s,t)-swell(x-2*c,z+2*s,t))*.078+lean,'YXZ')
-for(let i=0;i<dt*110;i++){
+for(let i=0;i<dt*(o===hero&&speed===0?9:110);i++){
 let d=rand()<.5?1:-1,w=(2+rand()*.52)*d*o.scale.x,l=(rand()*11-5.2)*o.scale.x
 let a=x+w*c+l*s,b=z-w*s+l*c
 emit(new V(a,swell(a,b,t),b),new V(d*c+2*s,rand()*3.1,-d*s+2*c),.46+rand()*.93,.35+rand()*.52,0)}
@@ -702,27 +857,36 @@ let p=m.geometry.attributes.position
 for(let i=0;i<p.count;i++){let u=-p.getX(i)/3
 p.setZ(i,m.geometry.userData.mast+u*(.69+.49*sin(10*u-5*t+p.getY(i)*.78)))}
 p.needsUpdate=true})
-let steer=(keys.a?1:0)-(keys.d?1:0)
+if(clock<duration+32){clock+=dt;convoy(dt)}
+if(phase==='departure'){
+hero.position.z=departure*(1-clock/duration)
+if(clock>=duration)sail()}
+let steer=(keys.a||taps.a?1:0)-(keys.d||taps.d?1:0)
 if(running){
 angle+=steer*dt*.72
 speed=T.MathUtils.clamp(speed+((keys.w?1:0)-(keys.s?1:0))*dt*10,0,24)
 let motion=dt*(cd[2]>8?19:speed*.46);hero.position.x-=motion*sin(angle);hero.position.z-=motion*cos(angle)
-if(!drag)orbit*=Math.exp(-dt*1.6)
+if(drag===null)orbit*=Math.exp(-dt*1.6)
 cd=cd.map(n=>Math.max(0,n-dt))
 if((keys.q||taps.q)&&!cd[0]){if(hp<100){hp=Math.min(100,hp+36);cd[0]=18;tell('Hull repaired')}else tell('Hull at full strength')}
 if((keys.e||taps.e)&&!cd[2]){grip=0;cd[2]=11;tell('Full sail')}
 if(grip>0){grip-=dt;hero.position.add(new V(sin(angle)*motion,0,cos(angle)*motion));if(grip<=0)damage(10);else tell('Kraken grip • Boost to escape')}
-if(!foes.length&&(delay-=dt)<=0){if(level===3){menu('Seas conquered');return}level++;hp=Math.min(100,hp+20);spawn();tell(level===3?'The Kraken rises':'Wave 02 • Reinforcements')}
+if(phase==='combat'&&!foes.length&&(delay-=dt)<=0){if(level===3){menu('Seas conquered');return}level++;hp=Math.min(100,hp+20);beginLeg();tell('Waters clear • Hull repaired')}
 }
+chart()
+if(phase==='sailing')patrol(dt)
 floatShip(hero,angle,t,-steer*.085,dt)
+sea.material.uniforms.underway.value=phase==="departure"||cd[2]>8?1:speed
 boat.value.set(hero.position.x,hero.position.z,angle)
 foes.sort((a,b)=>distance(a)-distance(b))
 let target=foes[0]
-if((keys[' ']||taps[' '])&&!cd[1]&&target){if(distance(target)<160){shoot(target,true);cd[1]=1.55}else tell('Close to within 160 m')}
+if(phase==='combat'&&(!target?.boss||target.emerge>.47)&&(keys[' ']||taps[' '])&&!cd[1]&&target){if(distance(target)<160){shoot(target,true);cd[1]=1.55}else tell('Close to within 160 m')}
 for(let e of foes){
 let {o,boss}=e,d=distance(e),v=o.position.clone().sub(hero.position),a=Math.atan2(v.x,v.z)
 o.position.y=.35*sin(t*1.6+v.x)
-if(boss){o.rotation.y=a+pi;
+if(boss){o.rotation.y=a+pi
+e.emerge=Math.min(1,e.emerge+dt*.45);o.position.y-=18*(1-ease(e.emerge))
+if(e.emerge<1)shake=Math.max(shake,.18)
 for(let j=0;j<dt*192;j++){
 let u=rand()*pi*2
 emit(o.position.clone().add(new V(sin(u)*12,0,cos(u)*10)),new V(sin(u)*4,rand()*7,cos(u)*5),2.25,.83,0)
@@ -735,7 +899,7 @@ let a=o.position.clone();a.y+=2.35
 for(let i=0;i<Math.ceil(dt*45);i++)emit(a,new V(rand()-.5,rand()*4,rand()*4-2),2.13,rand()*.95+.41,3)
 if(rand()<dt*17)emit(a,new V(-1,3.2,rand()-.5),2.23,2.43,1)
 }}
-if(!running)continue
+if(phase!=='combat')continue
 let heading=a+e.dir*Math.max(0,1.7-(d-27)*.038)
 if(!boss)o.rotation.y+=Math.atan2(sin(heading-o.rotation.y),cos(heading-o.rotation.y))*dt*1.6
 let move=boss?Math.min(13,(d-32)*.6):d>65?12:4.8
@@ -745,7 +909,7 @@ if((e.reload-=dt)<=0&&d<90){shoot(e,false);e.reload=boss?2.7:5+rand()*2;if(boss&
 }
 shots=shots.filter(s=>{
 let u=s.t+=dt/s.duration,{enemy:e,own,end}=s
-if(own)end.copy(e.o.position).y=e.boss?6:2
+if(own)end.copy(e.o.position).y=e.boss?Math.max(.5,e.o.position.y+6):2
 s.balls.forEach((m,i)=>{m.position.lerpVectors(m.userData.origin,end,u);m.position.y+=sin(u*pi)*(own?3:8);m.position.z+=(i-2)*u*1.04;if(u>=1)scene.remove(m);else emit(m.position,new V(0,.48,0),.44,.29,4)})
 if(u<1)return true
 if(own&&e.hp>0){e.hp-=30;burst(end,2);boom(.75)
@@ -762,16 +926,17 @@ shake=Math.max(0,shake-dt)
 updatePlumes(dt)
 wash(dt)
 taps={}
-if(running&&target&&drag===null&&(!debris.some(b=>b.section&&b.age<1.42))){
+if(phase==="combat"&&target&&drag===null&&(!debris.some(b=>b.section&&b.age<1.42))){
 let v=target.o.position.clone().sub(hero.position)
 let a=Math.atan2(-v.x,-v.z)-angle-focus+(cam.aspect<1?-.06:target.boss?.236:.025)
 focus+=Math.atan2(sin(a),cos(a))*Math.min(1,dt*2.1)
-}else if(drag===null&&!target)focus*=Math.exp(-dt*1.7)
+}else if(drag===null&&(!target||phase!=="combat"))focus*=Math.exp(-dt*1.7)
 view(angle+focus+orbit+shake*(rand()-.5)*.085)
+if(phase==='departure')return
 if((notice-=dt)<=0)$('tip').textContent=''
 $('health').value=hp;$('hp').textContent=hp+'%';$('speed').textContent=(grip>0?0:cd[2]>8?38:speed).toFixed(1);$('sunk').textContent=String(sunk).padStart(2,'0')
 actions.forEach((b,i)=>{b.style.opacity=cd[i]?.62:1;b.lastElementChild.textContent=cd[i]?cd[i].toFixed(1)+'s':labels[i]})
-for(let e of foes){let b=e.bar,p=e.o.position.clone();p.y+=e.o.scale.x<.9?11.8:15.7;p.project(cam);b.hidden=e.boss||(iHidden(p,e,target))||p.z>1||Math.abs(p.x)>.96||p.y>.68
+for(let e of foes){let b=e.bar,p=e.o.position.clone();p.y+=e.o.scale.x<.9?11.8:15.7;p.project(cam);b.hidden=phase!=="combat"||e.boss||(iHidden(p,e,target))||p.z>1||Math.abs(p.x)>.96||p.y>.68
 b.style.left=(p.x+1)*50+'%';b.style.top=(1-p.y)*50+'%';b.firstChild.textContent=(e===target?'◆  ':'')+Math.round(distance(e))+' m';b.lastChild.firstChild.style.width=e.hp/e.max*100+'%'}
 instruments()}
 function iHidden(p,e,target){return e!==target&&e.hp===e.max&&distance(e)>50}
@@ -792,7 +957,15 @@ function ring(x,y,r,fill,line,width=2){c.beginPath();c.arc(x,y,r,0,pi*2);c.fillS
 ring(0,0,169,'#031822cb','#f0cb81',4);ring(0,0,160,'transparent','#b19660');ring(0,0,84,'transparent','#e7cc8a44')
 c.fillStyle='#ffdd90';c.font='bold 23px Georgia';c.textAlign='center'
 for(let i=0;i<32;i++){if(i%8===0)c.fillText('NESW'[i/8],0,-128);else c.fillRect(-1,-157,2,i%4?7:16);c.rotate(pi/16)}
-for(let e of foes){let v=e.o.position.clone().sub(hero.position).multiplyScalar(1.67).clampLength(0,128);ring(v.x,v.z,8,'#ff5036','#ffb568');if(e===foes[0])ring(v.x,v.z,15,'transparent','#ffd58a')}
+let scale=phase==='sailing'?.53:1.67
+for(let {isle,r} of shores){
+let v=isle.position.clone().sub(hero.position).multiplyScalar(scale)
+if(isle.visible&&v.length()<124)ring(v.x,v.z,r*scale,'#957940','#f3d38e')}
+for(let m of pickups){let v=m.position.clone().sub(hero.position).multiplyScalar(scale)
+if(m.visible&&v.length()<126)ring(v.x,v.z,5,'#ffda65','#fff9c3')}
+if(phase==='sailing'){let v=contact.clone().sub(hero.position).multiplyScalar(scale).clampLength(0,126)
+ring(v.x,v.z,12,'#fb532440','#ff7550')}
+for(let e of foes){let v=e.o.position.clone().sub(hero.position).multiplyScalar(scale).clampLength(0,128);ring(v.x,v.z,8,'#ff5036','#ffb568');if(e===foes[0])ring(v.x,v.z,15,'transparent','#ffd58a')}
 c.rotate(-angle);c.fillStyle='#fff3c9';c.fill(new Path2D('M0 -20 L12 14 L0 8 L-12 14 Z'));c.restore()}
 function menu(title){paused=true;keys={};taps={};$('titleText').textContent=title;$('resume').style.display=title==='Battle paused'?'grid':'none';$('menu').showModal()}
 $('pause').onclick=()=>menu('Battle paused')
@@ -800,19 +973,26 @@ $('restart').onclick=()=>location.reload()
 $('resume').onclick=()=>{$('menu').close();paused=false}
 $('menu').oncancel=e=>e.preventDefault()
 $('sound').onclick=()=>{muted=!muted;$('waves').setAttribute('d',muted?'M16 9l6 6m0-6l-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')}
-function press(k){if(paused)return;audio??=new AudioContext;running=true;keys[k]=taps[k]=true}
-onkeydown=e=>{let k=e.key.toLowerCase();if(k==='escape'&&!e.repeat){if(!paused)menu('Battle paused');else if($('resume').style.display==='grid')$('resume').click()}
+function press(k){if(paused)return
+if(phase==='departure')sail()
+if(!helm&&'wasde'.includes(k)){helm=true;speed=k==='s'?0:12;tell('Follow the red marker or explore')}
+audio??=new AudioContext;running=true;keys[k]=taps[k]=true}
+$('skip').onclick=()=>sail()
+onkeydown=e=>{let k=e.key.toLowerCase()
+if(phase==='departure'&&['escape','enter',' '].includes(k)){e.preventDefault();sail();return}
+if(k==='escape'&&!e.repeat){if(!paused)menu('Battle paused');else if($('resume').style.display==='grid')$('resume').click()}
 if(k.length===1&&'wasdqe '.includes(k)&&!paused){e.preventDefault();press(k)}}
 onkeyup=e=>keys[e.key.toLowerCase()]=false
-onblur=()=>{if(running&&!paused)menu('Battle paused')}
+onblur=()=>{if(helm&&!paused)menu('Battle paused')}
 for(let b of document.querySelectorAll('[data-key]')){
 b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key)}
 b.onlostpointercapture=()=>keys[b.dataset.key]=false}
-renderer.domElement.onpointerdown=e=>{drag=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)}
+renderer.domElement.onpointerdown=e=>{if(phase==='departure'||paused)return;drag=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)}
 renderer.domElement.onpointermove=e=>{if(drag!==null){orbit+=(e.clientX-drag)*.008;drag=e.clientX}}
 renderer.domElement.onlostpointercapture=()=>drag=null
 let last=performance.now()
 function loop(now){fast=now-last<25?fast+1:0;if(fast>140&&limit<Math.min(devicePixelRatio,1.5,1600/innerWidth)){limit=Math.min(1.5,limit+.1);fast=0;resize()}
 slow=now-last>48?slow+1:0;if(slow>=5&&limit>.61){limit=Math.max(.6,Math.min(renderer.getPixelRatio()*.78,1));resize();slow=0}
-let dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;if(!paused){time.value+=dt;step(dt)}requestAnimationFrame(loop)}
+let dt=Math.min(phase==="departure"?1.25:.15,Math.max(0,(now-last)/1000));last=now;if(!paused&&!document.hidden){time.value+=dt;step(dt)}requestAnimationFrame(loop)}
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)sail()
 loop(last)
