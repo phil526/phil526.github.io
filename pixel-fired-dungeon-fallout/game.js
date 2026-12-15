@@ -6,16 +6,18 @@
     modal = $('#modal'),
     hud = $('#hud');
   const { classes, stock, foes, places } = DB;
-  const storageKey = 'pixelFired.v1';
-  const load = () => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey));
-    } catch {}
-  };
-  const saved = load() || {};
-  let data = saved.data || { wins: 0, best: 0, runs: 0 },
-    muted = !!saved.muted;
-  let g = DB.restore(saved.run || null),
+  let front = 'title',
+    files = [],
+    mode = 'load',
+    pending,
+    slot = null,
+    saveStatus = '',
+    intro,
+    landscape = '',
+    inn,
+    data = {},
+    muted = Saves.muted(),
+    g = null,
     squad = [],
     dialog = '',
     selected = 0,
@@ -29,25 +31,121 @@
     lastScreen = '',
     padStates = {},
     enemyTimer;
-  let lastSaved = saved.run || null;
-  let previewZone = data.zone || 0;
-  const screen = () => g?.screen || 'roster';
-  function store() {
-    if (!busy)
-      lastSaved = g && !['victory', 'defeat'].includes(g.screen) ? JSON.parse(JSON.stringify(g)) : null;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({ run: lastSaved, data, muted }));
-    } catch {}
-  }
-  // Inn savings are separate from a climb’s temporary coin purse.
+  let previewZone = 0;
+  const screen = () => front || g?.screen || 'roster';
   const activeRun = () => (g && !['victory', 'defeat'].includes(g.screen) ? g : null);
-  DB.lodge(data, activeRun());
-  TowerExtras.ready(data);
-  // Legacy victories were all at Ember Keep. An active run has its own immutable destination.
-  if (!Number.isInteger(data.zone) || !DB.zones[data.zone]) data.zone = g?.zone || 0;
-  data.clears = DB.zones.map((_, i) =>
-    Math.max(0, Math.floor(Number(data.clears?.[i] ?? (i === 0 ? data.wins : 0)) || 0)),
-  );
+  function store() {
+    if (!slot || busy) return;
+    const run = activeRun();
+    const next = Saves.write(slot, { run, data, muted, squad: g ? [] : squad });
+    if (next !== saveStatus && next !== 'saved')
+      tip(
+        next === 'temporary'
+          ? 'Storage unavailable. Saves last only in this tab.'
+          : 'Slot changed in another tab. Return to the title to reload.',
+      );
+    saveStatus = next;
+  }
+  function selectFile(file, fresh) {
+    if (Saves.read(file.id).source !== file.source) {
+      showSlots(mode);
+      return warn('This slot changed. Choose a slot again.');
+    }
+    const saved = fresh ? {} : file;
+    data = { wins: 0, best: 0, runs: 0, ...saved.data };
+    g = DB.restore(saved.run || null);
+    DB.lodge(data, activeRun());
+    TowerExtras.ready(data);
+    if (!Number.isInteger(data.zone) || !DB.zones[data.zone]) data.zone = g?.zone || 0;
+    data.clears = DB.zones.map((_, i) =>
+      Math.max(0, Math.floor(Number(data.clears?.[i] ?? (i === 0 ? data.wins : 0)) || 0)),
+    );
+    data.favourites ??= fresh ? {} : Saves.favourites(file);
+    Commands.profile(data.favourites, store);
+    squad =
+      !g && Array.isArray(saved.squad)
+        ? [...new Set(saved.squad)].filter((i) => classes[i] && DB.unlocked(data, i)).slice(0, 4)
+        : [];
+    inn = makeInn();
+    previewZone = data.zone;
+    selected = 0;
+    saveStatus = '';
+    slot = file;
+    front = '';
+    music.sfx('pick');
+    if (fresh) {
+      store();
+      showIntro();
+    } else render();
+  }
+  function toTitle() {
+    clearTimeout(enemyTimer);
+    clearTimeout(toastID);
+    $('#toast').classList.remove('show');
+    dialog = previous = bagKey = '';
+    modal.replaceChildren();
+    hud.inert = stage.inert = false;
+    currentBattle = action = slot = g = inn = pending = null;
+    data = {};
+    squad = [];
+    front = 'title';
+    render();
+  }
+  function showSlots(which) {
+    mode = which;
+    front = 'slots';
+    music.sfx('pick');
+    render();
+  }
+  function showIntro() {
+    front = 'prologue';
+    intro = Opening.begin(reduced.matches);
+    render();
+  }
+  function storyControl(id) {
+    if (id === 'skipintro' || (id === 'nextintro' && intro.scene === Opening.count - 1)) {
+      intro = null;
+      front = slot ? '' : 'title';
+      return render();
+    }
+    if (id === 'pauseintro') {
+      intro.paused = !intro.paused;
+      Opening.playControl(intro);
+      return;
+    }
+    if (id !== 'nextintro' && id !== 'previntro') return;
+    intro.scene += id === 'nextintro' ? 1 : -1;
+    intro.elapsed = 0;
+    intro.scene = Math.max(0, intro.scene);
+    drawFront();
+    updateFocus(id === 'previntro' && intro.scene === 0 ? 'nextintro' : id);
+  }
+  function drawFront() {
+    if (front === 'prologue') {
+      stage.innerHTML = Opening.story(intro, button, !!slot);
+      Opening.playControl(intro);
+    } else {
+      files = Saves.list();
+      stage.innerHTML = Opening.home(front, files, mode, button);
+    }
+  }
+  function frontAction(id) {
+    if (id === 'title') return toTitle();
+    if (id === 'newgame' || id === 'loadgame') return showSlots(id === 'newgame' ? 'new' : 'load');
+    if (id === 'prologue') return showIntro();
+    if (front !== 'slots') return;
+    const file = files[number(id) - 1];
+    if (!file) return;
+    if (actName(id) === 'loadslot') {
+      if (file.damaged) return warn('This slot could not be read.');
+      return selectFile(file, false);
+    }
+    if (actName(id) === 'newslot') {
+      if (file.empty) return selectFile(file, true);
+      pending = file;
+      openDialog('replace');
+    }
+  }
   const realm = () => DB.zones[g?.zone ?? data.zone];
   function pickDungeon(i) {
     if (!DB.zones[i]) return;
@@ -126,19 +224,20 @@
   const heroName = (h) => classes[h.id].name;
   const showGold = (n) => span(icon('gold') + ' ' + n, 'money');
   const lit = (content, color) => '<span style="color:' + color + '">' + content + '</span>';
-  const inn = createInn({
-    data,
-    activeRun,
-    modal,
-    button,
-    tip,
-    warn,
-    store,
-    updateFocus,
-    showGold,
-    leaveInn,
-    pickDungeon,
-  });
+  const makeInn = () =>
+    createInn({
+      data,
+      activeRun,
+      modal,
+      button,
+      tip,
+      warn,
+      store,
+      updateFocus,
+      showGold,
+      leaveInn,
+      pickDungeon,
+    });
   const innButton = () =>
     button('inn', uiIcon('inn') + 'Inn', 'tool btn innlink', 'title="Visit the inn (H)"');
   function sparks(id) {
@@ -167,6 +266,7 @@
     let left = row(
       button('guide', uiIcon('book') + 'How to play', 'tool btn guide') + (!g ? innButton() : ''),
     );
+    if (front) left = '<span></span>';
     if (g && !['victory', 'defeat'].includes(screen())) {
       left = row(
         button('bag', uiIcon('bag') + 'Bag', 'tool btn') +
@@ -180,7 +280,7 @@
       row(
         tool('audio', muted ? 'Turn sound on' : 'Mute sound', muted ? 'muted' : 'sound') +
           (document.fullscreenEnabled ? tool('full', 'Toggle fullscreen', 'expand') : '') +
-          tool('menu', 'Game menu', 'menu'),
+          (front === 'prologue' ? '' : tool('menu', 'Game menu', 'menu')),
       );
   }
 
@@ -286,6 +386,7 @@
       music.sfx('pick');
     } else return warn('Party full! Deselect a hero to swap.');
     refreshRoster();
+    store();
   }
   function start() {
     if (squad.length < 4)
@@ -321,28 +422,34 @@
     const now = screen();
     document.body.dataset.scene = now;
     const place = g?.path?.length || 0;
-    const zone = g?.zone ?? data.zone;
+    const zone = g?.zone ?? data.zone ?? 0;
     document.body.dataset.zone = zone;
     document.body.dataset.boss =
       now === 'combat' && place === 6 ? (g.enemy.enraged ? 'enraged' : 'boss') : '';
     document.body.style.setProperty('--vista', DungeonViews.scene(zone));
+    landscape = zone
+      ? ['', 'briar', 'rime', 'eclipse'][zone]
+      : place === 6
+        ? 'summit'
+        : place <= 2
+          ? 'garden'
+          : 'keep';
     document.body.style.setProperty(
       '--land',
-      zone
-        ? DungeonViews.scene(zone)
-        : place === 6
-          ? 'var(--summit)'
-          : place <= 2
-            ? 'var(--court)'
-            : 'var(--keep)',
+      'var(--' + (landscape === 'garden' ? 'court' : landscape) + ')',
     );
     $('#world').style.transform = '';
     $('#world').style.transformOrigin = 'center center';
     music.scene(
-      now === 'combat' ? (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '') : 'menu',
+      now === 'combat'
+        ? (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
+        : front === 'prologue'
+          ? 'prologue'
+          : 'menu',
     );
     drawHUD();
-    if (now === 'roster') drawRoster();
+    if (front) drawFront();
+    else if (now === 'roster') drawRoster();
     else if (now === 'provisions' || now === 'shop')
       stage.innerHTML = Traders.view(g, button, now === 'shop');
     else if (now === 'promotion') stage.innerHTML = TowerExtras.promotion(g, button);
@@ -372,12 +479,17 @@
       lastScreen = now;
       $('#announce').textContent = now;
     }
-    store();
+    if (!front) store();
     updateFocus(defaultFocus());
   }
   function defaultFocus() {
     if (dialog) return modal.querySelector('[data-act]:not(.x)')?.dataset.act || 'close';
     switch (screen()) {
+      case 'prologue':
+        return 'nextintro';
+      case 'slots':
+      case 'title':
+        return stage.querySelector('[data-default]')?.dataset.act;
       case 'roster':
         return 'hero-0';
       case 'ascent':
@@ -517,8 +629,13 @@
     if (key === 'escape') return back();
     if (key === 'm') return activate('audio');
     if (key === 'h' && !dialog) return activate('inn');
-    if (key === '?' && !dialog) return activate('guide');
+    if (key === '?' && !dialog && front !== 'prologue') return activate('guide');
     if (key === 'i' && !dialog && g) return activate('bag');
+    if (!dialog && front === 'slots' && Number(key)) {
+      const el = stage.querySelectorAll('.file-button')[Number(key) - 1];
+      if (el) activate(el.dataset.act);
+      return;
+    }
     if (!dialog && Number(key)) {
       const i = Number(key) - 1,
         name = { roster: 'hero', reward: 'claim', combat: 'skill', map: 'node' }[screen()];
@@ -589,7 +706,10 @@
         cycleTarget(k === 'inn' ? -1 : 1);
       else if (k === 'back') back();
       else if (k === 'ok') activate(focusID || defaultFocus());
-      else if (k === 'start') dialog ? back() : activate(!g ? 'start' : 'menu');
+      else if (k === 'start')
+        dialog
+          ? back()
+          : activate(front === 'prologue' ? 'skipintro' : front ? focusID : !g ? 'start' : 'menu');
       else if (k === 'bag' && g && !dialog) activate('bag');
       else if (k === 'inn' && !dialog) activate('inn');
       else if (k === 'guide' && !dialog) activate('guide');
@@ -597,6 +717,8 @@
   }
   function back() {
     if (dialog) closeDialog();
+    else if (front === 'slots') toTitle();
+    else if (front === 'prologue') storyControl('skipintro');
     else if (screen() === 'combat' && !busy && Commands.back()) return;
     else if (!g && squad.length) toggleHero(squad.at(-1));
     else activate('menu');
@@ -609,11 +731,11 @@
     }
     if (id === 'audio') {
       muted = !muted;
+      Saves.mute(muted);
       music.mute(muted);
       if (!muted) music.sfx('pick');
       drawHUD();
       if (dialog) drawDialog();
-      store();
       updateFocus(focusID);
       return;
     }
@@ -625,6 +747,7 @@
       return;
     }
     if (busy && !dialog) return;
+    if (front === 'prologue') return storyControl(id);
     if (dialog === 'inn') return inn.act(id);
     if (id === 'inn') return visitInn();
     if (id === 'destination' && !g) return visitInn('dungeons');
@@ -634,6 +757,7 @@
       return;
     }
     if (dialog) return dialogAction(id);
+    if (front) return frontAction(id);
     const n = number(id);
     if (!g) {
       if (id === 'start') return start();
@@ -2498,16 +2622,31 @@
         const url =
           location.protocol.startsWith('http') && document.documentElement.dataset.build === 'online';
         text =
-          row(
-            span('Runs ' + data.runs) +
-              span('Highest floor ' + data.highest) +
-              span('Summits ' + data.summits),
-            'summary',
-          ) +
+          (front
+            ? ''
+            : row(
+                span('Slot ' + slot.id) +
+                  span('Runs ' + data.runs) +
+                  span('Best floor ' + data.highest) +
+                  span('Summits ' + data.summits),
+                'summary',
+              )) +
+          (saveStatus === 'temporary' && slot
+            ? '<p>Storage blocked. Progress lasts only in this tab.</p>'
+            : saveStatus === 'conflict' && slot
+              ? '<p>Another tab changed this slot. Your recent changes have not been saved.</p>'
+              : '') +
           stack(
             primary('resume', 'Resume') +
               button('guide', uiIcon('book') + 'How to play') +
               button('audio', uiIcon(muted ? 'muted' : 'sound') + (muted ? 'Sound off' : 'Sound on')) +
+              (front
+                ? ''
+                : button(
+                    'title',
+                    uiIcon('gate') +
+                      (saveStatus === 'conflict' ? 'Return to title' : 'Save &amp; return to title'),
+                  )) +
               extras,
             'menuitems',
           ) +
@@ -2526,6 +2665,12 @@
               : '');
         break;
       }
+      case 'replace':
+        title = 'Replace slot ' + pending.id + '?';
+        text =
+          '<p>Starting a new game will erase this slot’s party, inn progress and unlocks. This cannot be undone.</p>' +
+          row(button('resume', 'Cancel') + button('overwrite', 'Replace save', 'btn danger'));
+        break;
       case 'abandon':
         title = 'End this run?';
         text =
@@ -2727,6 +2872,14 @@
       drawDialog();
       return updateFocus(reply.focus);
     }
+    if (id === 'title') {
+      if (saveStatus !== 'conflict') store();
+      return toTitle();
+    }
+    if (id === 'overwrite' && dialog === 'replace') {
+      closeDialog();
+      return selectFile(pending, true);
+    }
     if (id === 'reset') return reset();
     if (id === 'lootbag') return openDialog('lootbag');
     if (id === 'suppliesback') return openDialog('bag');
@@ -2775,7 +2928,13 @@
     const w = dust.width,
       h = dust.height;
     ctx.clearRect(0, 0, w, h);
-    if (!reduced.matches) {
+    const motion = !reduced.matches;
+    Ambience.draw(motion && screen() === 'combat' ? landscape : null, t);
+    if (front) {
+      if (Opening.frame(front, intro, t, motion)) storyControl('nextintro');
+      return;
+    }
+    if (motion) {
       const zone = g?.zone ?? data.zone;
       if (zone) DungeonViews.weather(ctx, w, h, t, zone);
       else

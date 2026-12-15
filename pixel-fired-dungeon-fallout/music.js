@@ -99,6 +99,24 @@
     'F F4 - - . C4 F4',
   ].map(measure);
 
+  // A Light in the Window · three four-bar movements in 6/8.
+  const prologue = [
+    'd . A4 D5 - - E5',
+    'f C5 - - A4 - G4',
+    'b F4 A4 D5 - F5 -',
+    'c E5 - D5 C5 - .',
+
+    'P Eb4 - Bb3 G3 - -',
+    'D A3 D4 - F4 - D4',
+    'a C#4 E4 A4 - G4 E4',
+    'D D4 - - . A3 C4',
+
+    'B D4 - F4 Bb4 - A4',
+    'G G4 - D4 F4 G4 Bb4',
+    'C C5 - G4 E4 G4 Bb4',
+    'F A4 - G4 F4 - -',
+  ].map(measure);
+
   // Each dungeon has a field theme, two linking passages and a boss theme.
   // The boss reprises the other passages in reverse order in a new key.
   const briar = [
@@ -240,8 +258,8 @@
     step = 0,
     when = 0,
     timer;
-  const tempo = { menu: 86, battle: 112, boss: 122, inn: 88 };
-  const nextBar = { menu: 0, battle: 8, boss: 0, inn: 0 };
+  const tempo = { menu: 86, battle: 112, boss: 122, inn: 88, prologue: (24 * 30) / 8.5 };
+  const nextBar = { menu: 0, battle: 8, boss: 0, inn: 0, prologue: 0 };
   const areas = {};
   function area(id, tune, bpm, key, voice) {
     const boss = id.startsWith('boss');
@@ -257,7 +275,10 @@
   area('boss2', rime, 115, 1, 'glass');
   area('battle3', spire, 115, -1, 'organ');
   area('boss3', spire, 126, 1, 'organ');
-  const track = () => areas[mode]?.bars || (mode === 'inn' ? tavern : score);
+  const track = () => {
+    if (mode === 'prologue') return prologue;
+    return areas[mode]?.bars || (mode === 'inn' ? tavern : score);
+  };
   const meter = () => track()[0].melody.length;
   const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
@@ -377,6 +398,38 @@
     }
   }
 
+  function playPrologue(bar, i, t, beat) {
+    const { melody, chord } = prologue[bar];
+    const night = bar >= 4 && bar < 8;
+    const home = bar >= 8;
+    if (!i) {
+      // Rolled harmonies linger just across each bar line.
+      for (let j = 1; j <= 4; j++) {
+        tone(musicBus, wave.pad, chord[j], t + j * 0.025, beat * 7, 0.017, beat * 4.55, 0.28);
+      }
+      tone(musicBus, night ? wave.organ : wave.bass, chord[0], t, beat * 6.6,
+        night ? 0.064 : 0.043, beat * 3.85, night ? 0.12 : 0.27);
+    }
+    const note = melody[i];
+    if (note) {
+      const length = beat * (note.beats - 0.14);
+      const voice = night ? wave.organ : home ? wave.flute : wave.glass;
+      tone(lead, voice, note.pitch, t, length + 0.41, 0.045, length, night ? 0.08 : 0.048);
+      if (!night) tone(lead, wave.harp, note.pitch, t, 0.63, 0.025, 0, 0.016);
+    }
+    if (night) {
+      // The organ's answering figure folds down and rises like a wingbeat.
+      const pitch = chord[[4, 3, 2, 1, 2, 3][i]];
+      tone(musicBus, wave.reed, pitch, t, beat * 1.82, 0.022, beat * 0.52, 0.051);
+      if (!i && bar !== 7) rustle(musicBus, t, 0.34, 0.041, 570);
+    } else {
+      const pitch = chord[[1, 2, 3, 4, 3, 2][i]];
+      tone(musicBus, home ? wave.lute : wave.harp, pitch, t, beat * 2.6,
+        home ? 0.036 : 0.025, 0.048, 0.014);
+      if (home && i === 3) tone(musicBus, wave.harp, chord[0] + 12, t, 0.95, 0.036);
+    }
+  }
+
   function playArea(area, bar, i, t, beat) {
     const { boss, voice, key, bars } = area;
     const { melody, chord } = bars[bar];
@@ -453,6 +506,7 @@
     const bar = Math.floor(n / meter()),
       i = n % meter();
     if (mode === 'inn') return playTavern(bar, i, t, beat);
+    if (mode === 'prologue') return playPrologue(bar, i, t, beat);
     if (areas[mode]) return playArea(areas[mode], bar, i, t, beat);
     const { melody, chord } = score[bar];
     const combat = mode !== 'menu',
@@ -564,7 +618,7 @@
   function scene(next) {
     if (typeof tempo[next] !== 'number' || next === mode) return;
     // Re-enter a scene on a fresh bar without repeating the opening phrase.
-    if (ctx) nextBar[mode] = Math.ceil(step / meter()) % track().length;
+    if (ctx && mode !== 'prologue') nextBar[mode] = Math.ceil(step / meter()) % track().length;
     mode = next;
     if (ctx) startScene();
   }

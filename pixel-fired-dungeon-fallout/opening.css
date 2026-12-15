@@ -1,0 +1,536 @@
+/* The battle illustrations are stretched in landscape, then cropped in
+   portrait. The overlay shares the exact crop and its parent's camera. */
+#ambience {
+  position: absolute;
+  display: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+body[data-scene='combat'] #world {
+  overflow: hidden;
+}
+body[data-scene='combat'] #ambience {
+  display: block;
+}
+@media (max-aspect-ratio: 9/10) {
+  body[data-scene='combat'] #ambience {
+    width: calc(800rem * 1672 / 941);
+    height: 800rem;
+    inset: auto;
+    left: 50%;
+    top: calc(50% - 145rem);
+    transform: translate(-50%, -50%);
+  }
+}
+body:is([data-scene='title'], [data-scene='slots'], [data-scene='prologue']) #game {
+  overflow: hidden;
+  background: #080e19;
+}
+.vista {
+  --anchor: 88%;
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: var(--anchor);
+  translate: calc(-1 * var(--anchor)) 0;
+  height: 100%;
+  width: max(100vw, 177.68vh);
+  background: var(--view) center/100% 100% no-repeat;
+}
+.vista.beacon {
+  --view: url(art/beacon.webp);
+}
+.vista.eclipse {
+  --view: var(--eclipse);
+  --anchor: 50%;
+}
+.vista.tavern {
+  --view: var(--tavern);
+  --anchor: 84%;
+}
+.vista canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.title-shade,
+.film-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.title-shade {
+  background:
+    linear-gradient(90deg, #0308157d, #0710235c 34%, transparent 61%),
+    radial-gradient(ellipse 32% 53% at 25% 52%, #020e21ba, transparent),
+    linear-gradient(0deg, #050d1a5c, transparent 11%);
+}
+.start-menu {
+  position: absolute;
+  left: 25%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 570rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #fff5dc;
+  font:
+    500 19rem/1.4 Book,
+    Georgia,
+    serif;
+  animation: appear-menu 0.55s ease-out backwards;
+}
+@keyframes appear-menu {
+  from {
+    opacity: 0;
+    transform: translateY(6rem);
+  }
+}
+.royal-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14rem;
+  font:
+    600 22rem/1.4 Display,
+    Georgia,
+    serif;
+  letter-spacing: 6rem;
+  text-transform: uppercase;
+  color: #ffe1a2;
+  text-shadow: 0 2rem 4rem #050609;
+}
+.royal-caption .flourish {
+  width: 123rem;
+}
+.start-menu h1,
+.narration h1 {
+  font:
+    800 86rem/0.97 Display,
+    Georgia,
+    serif;
+  letter-spacing: 2rem;
+  text-transform: uppercase;
+  color: transparent;
+  background: linear-gradient(
+    #fff4ca 6%,
+    #fffae7 26%,
+    #f7d697 45%,
+    #d59e51 63%,
+    #ffe0a0 82%,
+    #fbeac8 91%
+  );
+  background-size: 100% 50%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 2rem #885027) drop-shadow(0 3rem #392116) drop-shadow(0 6rem 10rem #030509);
+  margin: 12rem 0;
+}
+.title-options {
+  width: 363rem;
+  margin-top: 48rem;
+  display: grid;
+  gap: 6rem;
+}
+.main-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 65rem;
+  padding-left: 64rem;
+  gap: 23rem;
+  font:
+    600 25rem/1.3 Display,
+    Georgia,
+    serif;
+  letter-spacing: 1.6rem;
+  text-shadow: 0 3rem 5rem #020308;
+  color: #fff5df;
+  transition: color 0.22s;
+}
+.main-choice .ui {
+  color: #eeca86;
+  width: 26rem;
+  height: 26rem;
+}
+.main-choice .pointer {
+  position: absolute;
+  left: -7rem;
+  width: 46rem;
+  opacity: 0;
+}
+.main-choice:before,
+.main-choice:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent, #caa87096 23%, #caa87099 70%, transparent);
+}
+.main-choice:after {
+  inset: 1px 0;
+  background: linear-gradient(90deg, transparent, #081525 23%, #0f1b2b 70%, transparent);
+}
+.title-options:not(:has(.hover, .focus, :focus-visible)) [data-default],
+.main-choice:is(.hover, .focus, :focus-visible) {
+  color: #ffe1a4;
+  --lit: 1;
+}
+.main-choice:after {
+  opacity: calc(1 - var(--lit, 0) * 0.25);
+}
+.main-choice .pointer {
+  opacity: var(--lit, 0);
+  filter: drop-shadow(0 0 5rem #ffc4539e);
+  animation: beckon 1.4s ease-in-out infinite alternate;
+}
+@keyframes beckon {
+  to {
+    transform: translateX(6rem);
+  }
+}
+.save-menu h1,
+.narration h1 {
+  background-size: 100% 100%;
+  font-size: 49rem;
+}
+.save-menu .royal-caption {
+  font-size: 17rem;
+}
+.files {
+  width: 490rem;
+  display: grid;
+  gap: 12rem;
+  margin: 21rem 0;
+}
+.file-button {
+  border: 1px solid #bda170ab;
+  display: flex;
+  align-items: center;
+  height: 98rem;
+  gap: 17rem;
+  padding: 8rem 18rem;
+  box-shadow:
+    inset 0 0 0 4rem #0c111b,
+    inset 0 0 0 5rem #ceb48633,
+    0 4rem 12rem #03071061;
+  background: linear-gradient(100deg, #151e2e, #0c111aea);
+  text-align: left;
+}
+.file-button .folio {
+  display: grid;
+  justify-items: center;
+  line-height: 1.2;
+  color: #f2cf8c;
+  font:
+    600 27rem/1.1 Display,
+    serif;
+  padding-right: 16rem;
+  border-right: 1px solid #dfb87259;
+}
+.folio small {
+  font-size: 13rem;
+  letter-spacing: 2rem;
+  text-transform: uppercase;
+}
+.file-state {
+  display: grid;
+  gap: 5rem;
+  flex-grow: 1;
+}
+.file-state b {
+  font:
+    600 18rem/1.3 Book,
+    Georgia,
+    serif;
+  color: var(--ivory);
+}
+.file-state small,
+.save-menu p {
+  font-size: 14rem;
+  color: #dfd7ca;
+}
+.file-state small {
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.file-button .ui {
+  width: 19rem;
+  color: var(--relic);
+}
+.saved-faces {
+  display: flex;
+}
+.saved-faces i {
+  position: relative;
+  width: 29rem;
+  height: 40rem;
+  margin-left: -4rem;
+  overflow: hidden;
+  border: 1rem solid #be9a68;
+  transform: skew(-6deg);
+}
+.saved-faces .face {
+  scale: 1.18;
+  transform: skew(6deg);
+}
+.file-back,
+.film-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rem;
+  color: #f8e2b9;
+  padding: 8rem 12rem;
+  font:
+    500 17rem/1.2 Book,
+    serif;
+}
+.file-back {
+  margin-top: 12rem;
+}
+.file-back .icon,
+.film-prev .icon {
+  scale: -1 1;
+}
+.file-back .icon,
+.film-btn .icon {
+  width: 21rem;
+  height: 21rem;
+}
+.file-back:is(.focus, .hover, :focus-visible),
+.film-btn:is(.focus, .hover, :focus-visible),
+.files:not(:has(.hover, .focus, :focus-visible)) [data-default],
+.file-button:is(.focus, .hover, :focus-visible) {
+  background: linear-gradient(100deg, #57402a, #251d1beb);
+  color: #fff4db;
+  border-color: #ffd686;
+  outline: 1rem solid #f5ce87;
+}
+#modal .dialog.replace {
+  text-align: center;
+  width: 510rem;
+}
+#modal .dialog.replace p {
+  margin: 14rem 0 25rem;
+}
+/* The opening film */
+.film-shade {
+  background:
+    linear-gradient(0deg, #040710 0%, #060a14f5 15%, #070b13be 28%, transparent 54%),
+    radial-gradient(ellipse at 50% 40%, transparent 55%, #05081582);
+}
+.story-frame {
+  position: absolute;
+  inset: auto 0 0;
+  padding-bottom: max(env(safe-area-inset-bottom), 19rem);
+  text-align: center;
+}
+.narration {
+  animation: appear-menu 0.8s 0.1s backwards;
+}
+.narration h1 {
+  font-size: 36rem;
+  line-height: 1.28;
+}
+.narration .royal-caption {
+  font-size: 15rem;
+  letter-spacing: 4rem;
+  gap: 8rem;
+}
+.narration .flourish {
+  width: 74rem;
+}
+.narration p {
+  width: 760rem;
+  min-height: 67rem;
+  margin: auto;
+  font:
+    500 20rem/1.57 Book,
+    Georgia,
+    serif;
+  text-wrap: balance;
+  text-shadow: 0 2rem 4rem #01030a;
+}
+.story-frame nav {
+  display: flex;
+  align-items: center;
+  gap: 12rem;
+  margin: 24rem 34rem 0;
+}
+.chapters {
+  display: flex;
+  flex: auto;
+  gap: 8rem;
+  margin: 0 15rem;
+}
+.chapters i {
+  flex: auto;
+  height: 2rem;
+  background: #ceb9924a;
+}
+.chapters .past {
+  background: #d5b47b;
+}
+.chapters .current {
+  background: linear-gradient(90deg, #fece79 var(--read, 0%), #ceb9924a var(--read, 0%));
+}
+.film-next {
+  color: #ffe3ac;
+}
+body[data-scene='prologue'] .vista {
+  animation: fade-shot 0.8s ease-out both;
+}
+@keyframes fade-shot {
+  from {
+    opacity: 0.18;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-aspect-ratio: 3/2) {
+  .start-menu {
+    left: 27%;
+  }
+  .vista.beacon {
+    --anchor: 90%;
+  }
+}
+@media (max-aspect-ratio: 6/5) {
+  .start-menu {
+    left: 28%;
+  }
+  .title-shade {
+    background: linear-gradient(90deg, #030815cb, #07102399 35%, transparent 74%);
+  }
+  .vista.beacon {
+    --anchor: 94%;
+  }
+}
+@media (max-aspect-ratio: 9/10) {
+  body:is([data-scene='title'], [data-scene='slots'], [data-scene='prologue']) #hud {
+    inset: 12rem 14rem auto;
+  }
+  body:is([data-scene='title'], [data-scene='slots'], [data-scene='prologue']) #hud .tool.icononly {
+    width: 55rem;
+  }
+  .vista {
+    width: auto;
+    aspect-ratio: 1672 / 941;
+    height: 62%;
+  }
+  .vista.beacon {
+    --anchor: 98%;
+    height: min(64%, 125vw);
+  }
+  .vista {
+    mask-image: linear-gradient(0deg, transparent, #000 16%);
+  }
+  body[data-scene='prologue'] #game {
+    background: #040710;
+  }
+  .title-shade {
+    background: linear-gradient(0deg, #060b15 5%, #0a1323 36%, transparent 61%);
+  }
+  .start-menu {
+    left: 50%;
+    top: auto;
+    bottom: 6.5%;
+    translate: -50% 0;
+  }
+  .masthead {
+    filter: drop-shadow(0 3rem 12rem #02050d);
+  }
+  .main-choice {
+    height: 85rem;
+    padding-left: 76rem;
+    font-size: 32rem;
+  }
+  .main-choice .icon {
+    width: 34rem;
+    height: 34rem;
+  }
+  .title-options {
+    width: 429rem;
+    margin-top: 40rem;
+    gap: 8rem;
+  }
+  .start-menu .royal-caption {
+    font-size: 25rem;
+  }
+  .save-menu {
+    bottom: 10%;
+  }
+  body[data-scene='slots'] .title-shade {
+    background: linear-gradient(0deg, #060b15, #0a1323de 52%, transparent 86%);
+  }
+  .files {
+    width: min(596rem, 94vw);
+    gap: 19rem;
+  }
+  .file-button {
+    height: 135rem;
+    gap: 18rem;
+  }
+  .file-state b {
+    font-size: 24rem;
+  }
+  .file-state small,
+  .save-menu p {
+    font-size: 19rem;
+  }
+  .file-button .folio {
+    font-size: 36rem;
+  }
+  .folio small {
+    font-size: 18rem;
+  }
+  .saved-faces i {
+    width: 34rem;
+    height: 48rem;
+  }
+  .file-back,
+  .film-btn {
+    font-size: 25rem;
+    min-height: 68rem;
+  }
+  .file-back .icon,
+  .film-btn .icon {
+    width: 30rem;
+    height: 30rem;
+  }
+  .film-shade {
+    background: linear-gradient(0deg, #040710 30%, #070b13f7 39%, transparent 56%);
+  }
+  .narration .royal-caption {
+    font-size: 21rem;
+  }
+  .narration h1 {
+    font-size: 39rem;
+    letter-spacing: 1rem;
+    width: 90vw;
+    margin: 20rem auto;
+  }
+  .narration p {
+    font-size: 26rem;
+    width: 89vw;
+    min-height: 178rem;
+  }
+  .story-frame nav {
+    margin: 30rem 15rem 0;
+    gap: 6rem;
+  }
+  .chapters {
+    margin: 0 6rem;
+  }
+  #modal .dialog.replace {
+    width: 604rem;
+  }
+}

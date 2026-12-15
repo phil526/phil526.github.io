@@ -3,14 +3,13 @@
 window.Commands = (() => {
   'use strict';
   const main = ['skill-0', 'skills', 'skill-3', 'supplies'];
-  const preferences = 'pixelFired.favourites.v1';
   const strikes = new WeakMap();
-  let favourites = {};
-  try {
-    const saved = JSON.parse(localStorage.getItem(preferences));
-    if (saved && typeof saved === 'object') favourites = saved;
-  } catch {}
-
+  let favourites = {},
+    saveFavourites;
+  function profile(preferences, store) {
+    favourites = preferences;
+    saveFavourites = store;
+  }
   let run, battle, hooks, hero, choices, order, expanded, selected, page;
   const panel = () => document.querySelector('.commands.tactics');
   const style = () => strikes.get(hero) || choices?.[0];
@@ -282,9 +281,7 @@ window.Commands = (() => {
       const unpin = favourites[hero.id] === i;
       if (unpin) delete favourites[hero.id];
       else favourites[hero.id] = i;
-      try {
-        localStorage.setItem(preferences, JSON.stringify(favourites));
-      } catch {}
+      saveFavourites();
       redraw(key(i), unpin ? 'remove' : 'pick');
       const status = document.querySelector('#announce');
       if (status) status.textContent = skill(i).name + (unpin ? ' unstarred.' : ' saved as favourite.');
@@ -317,5 +314,5 @@ window.Commands = (() => {
     }
     return true;
   }
-  return { list, preview, refresh, navigate, act, back, shortcut, style };
+  return { profile, list, preview, refresh, navigate, act, back, shortcut, style };
 })();

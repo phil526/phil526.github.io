@@ -8,6 +8,10 @@ Legend promises the power of the gods to anyone who reaches the summit of the Tr
 
 Open `index.html` in a browser. For local development or controller testing, serve this folder from your machine with `python3 -m http.server 3000 --bind 127.0.0.1` and open `http://localhost:3000`. The game uses plain JavaScript, CSS and HTML. Art, fonts and music are included.
 
+Choose **New Game** and one of three slots, or **Load Game** to continue. A previous single save appears in slot 1. Each slot has its own party, items, training, recruits, crystals and favourite skills. **Save & return to title** in the game menu lets you switch slots. Starting a new game in an occupied slot requires confirmation and replaces all progress in that slot.
+
+New games open with three animated scenes. Use **Skip** to go straight to party selection, or watch again with **Prologue** on the title screen. The system’s reduced motion setting disables moving scenery and starts the story in manual mode. Use **Next** to advance.
+
 Click a foe to target it. Cycle the attack type with the chevrons beside Attack. Open Skills to choose a class ability or star a favourite. Defend halves the next hit and recovers 4 MP. Items are free actions. A matching weakness adds 50% damage. A resistance cuts damage by 30%. Check the preview when the boss changes form.
 
 - On a keyboard, use arrows or WASD to move, Space to select, Enter to confirm and Esc to go back. Number keys activate rows. Left and Right on Attack change its damage type. Tab cycles targets. Press H for the inn, I for the bag and M for sound.
@@ -49,12 +53,13 @@ Visit **Recruit allies** to meet other travellers. A single support ally adds a 
 
 Bosses award 3, 5 and 7 crystals. Use the **Crystal shrine** for permanent health, mana and potion upgrades. Defeat ten foes with the poison tick and spend five crystals to unlock the Saboteur.
 
-Progress saves locally in each browser. The game resumes after the last completed action. Run gold, trinkets, provisions, temporary levels and ordinary passives expire after the climb. The inn keeps its own purse for trading outside a run. Weapons, treasure, permanent training, crystals and recruits survive defeat. Each site and browser profile has a separate save.
+Progress saves locally in each browser. The game resumes after the last completed action. Run gold, trinkets, provisions, temporary levels and ordinary passives expire after the climb. The inn keeps its own purse for trading outside a run. Weapons, treasure, permanent training, crystals and recruits survive defeat. Each site and browser profile has its own three slots. Clearing site data deletes them.
 
 ## Where to make changes
 
 - `model.js` holds classes, rooms, combat rules, progression, gear and loot. Initiative IDs 0–3 identify heroes in party order. IDs 4–6 identify enemies.
-- `game.js` manages rendering, input and saves. `commands.js` handles the combat menu. `dungeons.js` draws dungeon previews, crests and weather.
+- `game.js` manages rendering and input. `saves.js` reads and writes the three slots. `commands.js` handles the combat menu. `dungeons.js` draws dungeon previews, crests and weather.
+- `opening.js` draws the title and animated prologue. `ambience.js` animates the six battle landscapes.
 - `tower.js` holds companions, blessings and promotions. `inn.js` manages training and the permanent merchant. `traders.js` and `equipment.js` manage trinkets and the two travelling shops.
 - `heroes.js`, `monsters.js`, `wilds.js`, `poses.js` and `effects.js` draw the combat animations. Backgrounds and portraits were generated for this prototype. `wares.js` draws the item illustrations.
 - `music.js` generates the soundtrack and effects with Web Audio. Font licenses for Cinzel, Literata, Jersey 10 and Jersey 15 are in `art/OFL*.txt`.
@@ -65,6 +70,7 @@ Use Node.js 20 or newer. These tests exercise combat, training, saves, dungeons,
 
 ```sh
 node test-rules/check.js
+node test-rules/saves.js
 node test-rules/lodge.js
 node test-rules/realms.js
 node test-rules/tower.js
