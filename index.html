@@ -91,10 +91,10 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 }
 @media(min-width:1300px){.rack{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(min-width:900px){.tv .spot{height:36vh}.tv main{padding-block:16px}.tv .rack-h{margin-bottom:10px}}
-/* Keep the long Dungeon Fallout title and the Play button in view. */
-.spot:has(.play[href$="/pixel-fired-dungeon-fallout/"]){min-height:300px}
-.spot:has(.play[href$="/pixel-fired-dungeon-fallout/"]) .info{gap:clamp(5px,1.15vh,12px);padding-block:10px}
-.spot:has(.play[href$="/pixel-fired-dungeon-fallout/"]) h1{text-wrap:balance;font-size:clamp(24px,min(3.25vw,5.7vh),62px)}
+/* Keep the Tower of the Abyss title and the Play button in view. */
+.spot:has(.play[href$="/tower-of-the-abyss/"]){min-height:300px}
+.spot:has(.play[href$="/tower-of-the-abyss/"]) .info{gap:clamp(5px,1.15vh,12px);padding-block:10px}
+.spot:has(.play[href$="/tower-of-the-abyss/"]) h1{text-wrap:balance;font-size:clamp(24px,min(3.25vw,5.7vh),62px)}
 @media(max-width:899px){.hud .help{display:none}}
 @media(max-width:520px){.hud .padstat{display:none}}
 @media(prefers-reduced-motion:reduce){.card,.thumb img,.spot .art{transition:none}.star{display:none}.card:hover img,.card.on img{transform:none}}
@@ -140,7 +140,7 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 {
 const USER='phil526';
 const GAMES=[
- {repo:'pixel-fired-dungeon-fallout',source:'phil526.github.io/tree/main/pixel-fired-dungeon-fallout',title:'Pixel-Fired Dungeon Fallout',genre:'Turn-based RPG',blurb:'Recruit allies, equip four heroes and climb three floors of the Transcendent Tower.'},
+ {repo:'tower-of-the-abyss',source:'phil526.github.io/tree/main/tower-of-the-abyss',title:'Tower of the Abyss',genre:'Turn-based RPG',blurb:'Recruit allies, equip four heroes and climb three floors of the Transcendent Tower.'},
  {repo:'blackwake',source:'phil526.github.io/tree/main/blackwake',title:'Blackwake',genre:'Naval combat',blurb:'Sail the Serpent Sea, trade broadsides with two pirate fleets and break free of the Kraken’s grip.'},
  {repo:'gangs-of-london',focus:'center 10%',title:'Gangs of London',genre:'Shooter & driving',blurb:'Pick one of ten crews for 5v5 across ten London maps, or race rival riders for phones on West End e-bikes and scooters.'},
  {repo:'elevens',title:'Elevens',genre:'Football',blurb:'Broadcast-style football, eleven a side. Walk out of the tunnel, hear the crowd and chase the cup.'},
@@ -177,7 +177,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 /* ---------- rack ---------- */
 const rack=document.getElementById('rack');
-const last=store.get('arcade.last');
+const previousGame=store.get('arcade.last');
+const last=previousGame==='pixel-fired-dungeon-fallout'?'tower-of-the-abyss':previousGame;
 rack.innerHTML=GAMES.map((g,i)=>`<li><a class="card" href="${urlOf(g)}" data-i="${i}"${framed?' target="_blank" rel="noopener"':''}>
  <span class="thumb">${g.repo===last?'<span class="tag last">Last played</span>':''}<span class="tag upd" hidden></span><img src="thumbs/${g.repo}.webp" alt="" loading="${i<6?'eager':'lazy'}" width="640" height="360"></span>
  <span class="t"><span class="g">${esc(g.genre)}</span><h3>${esc(g.title)}</h3><span class="d">${esc(g.blurb)}</span></span></a></li>`).join('');

@@ -132,6 +132,26 @@ body:is([data-scene='title'], [data-scene='slots'], [data-scene='prologue']) #ga
   filter: drop-shadow(0 2rem #885027) drop-shadow(0 3rem #392116) drop-shadow(0 6rem 10rem #030509);
   margin: 12rem 0;
 }
+.masthead h1 {
+  font-size: 100rem;
+  letter-spacing: 5rem;
+  line-height: 1;
+  background-size: 100% 50%;
+}
+.masthead h1 > span {
+  display: block;
+}
+.masthead h1 .royal-caption {
+  display: flex;
+  margin-block: 4rem;
+  font-size: 23rem;
+  letter-spacing: 6rem;
+  line-height: 1;
+  text-shadow: none;
+}
+.masthead h1 .flourish {
+  width: 137rem;
+}
 .title-options {
   width: 363rem;
   margin-top: 48rem;

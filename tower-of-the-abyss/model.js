@@ -1,4 +1,4 @@
-/* Dungeon Fallout • data and turn rules. All run state is JSON serializable. */
+/* Tower of the Abyss • data and turn rules. All run state is JSON serializable. */
 const DB = (() => {
   const classes = [
     {

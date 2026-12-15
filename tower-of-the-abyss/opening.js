@@ -55,8 +55,13 @@ const Opening = (() => {
       );
     return (
       '<section class="start-menu"><div class="masthead">' +
-      heading('Pixel-Fired') +
-      '<h1>Dungeon<br>Fallout</h1></div><div class="title-options">' +
+      '<h1 aria-label="Tower of the Abyss"><span>Tower</span> ' +
+      '<span class="royal-caption">' +
+      royalLine() +
+      'of the' +
+      royalLine() +
+      '</span> ' +
+      '<span>Abyss</span></h1></div><div class="title-options">' +
       option('newgame', 'New Game', 'Duel', !games) +
       option('loadgame', 'Load Game', 'book', games) +
       option('prologue', 'Prologue', 'moon', false) +

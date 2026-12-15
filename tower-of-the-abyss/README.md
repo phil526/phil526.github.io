@@ -1,8 +1,8 @@
-# Pixel-Fired Dungeon Fallout
+# Tower of the Abyss
 
 Legend promises the power of the gods to anyone who reaches the summit of the Transcendent Tower. Few return. Choose four heroes and take a support ally through three floors of this single-player, turn-based browser RPG.
 
-[Play in your browser](https://phil526.github.io/pixel-fired-dungeon-fallout/) · [Trocadero Arcade](https://phil526.github.io/)
+[Play in your browser](https://phil526.github.io/tower-of-the-abyss/) · [Trocadero Arcade](https://phil526.github.io/)
 
 ## Play and edit
 

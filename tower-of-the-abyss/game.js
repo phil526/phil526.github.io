@@ -326,9 +326,9 @@
       })
       .join('');
     const logo =
-      '<div class="crest" aria-label="Pixel-Fired Dungeon Fallout">' +
-      row(royalLine() + 'Pixel-Fired' + royalLine(), 'subtitle') +
-      '<h1>Dungeon Fallout</h1></div>';
+      '<div class="crest">' +
+      row(royalLine() + '<i></i>' + royalLine(), 'subtitle') +
+      '<h1>Tower <span>of the</span> Abyss</h1></div>';
     const headline = row('<i></i>Choose your party' + span('0 / 4', 'count') + '<i></i>', 'assemble');
     stage.innerHTML = stack(
       logo +
@@ -2684,12 +2684,12 @@
             location.hostname,
           )
             ? row(
-                '<a href="/" data-act="arcade">Back to arcade</a><a href="https://github.com/phil526/phil526.github.io/tree/main/pixel-fired-dungeon-fallout" data-act="source" target="_blank" rel="noopener">Source code</a>',
+                '<a href="/" data-act="arcade">Back to arcade</a><a href="https://github.com/phil526/phil526.github.io/tree/main/tower-of-the-abyss" data-act="source" target="_blank" rel="noopener">Source code</a>',
                 'downloads',
               )
             : url
               ? row(
-                  '<a href="Dungeon-Fallout.html" download data-act="download">Download game</a><a href="Dungeon-Fallout-source.zip" download data-act="source">Source code</a>',
+                  '<a href="Tower-of-the-Abyss.html" download data-act="download">Download game</a><a href="Tower-of-the-Abyss-source.zip" download data-act="source">Source code</a>',
                   'downloads',
                 )
               : '');

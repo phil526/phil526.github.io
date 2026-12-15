@@ -1,4 +1,4 @@
-/* Dungeon Fallout · short, layered sounds for the interface and combat.
+/* Tower of the Abyss · short, layered sounds for the interface and combat.
    All scheduling uses the audio clock, including the lead-in before a hit. */
 function createFoley(ctx, output) {
   'use strict';
