@@ -38,6 +38,35 @@
       localStorage.setItem(storageKey, JSON.stringify({ run: lastSaved, data, muted }));
     } catch {}
   }
+  // Only the active party owns the purse during a run. It returns to the inn once.
+  const activeRun = () => (g && !['victory', 'defeat'].includes(g.screen) ? g : null);
+  DB.lodge(data, activeRun());
+  function settleRun() {
+    if (!g || g.banked) return;
+    if (g.screen === 'victory') g.gold += 10;
+    data.lodge.gold = g.gold;
+    g.banked = true;
+  }
+  function visitInn(view = 'hall', hero) {
+    if (busy || !['map', 'roster', 'victory', 'defeat', 'shop'].includes(screen())) return;
+    if (!dialog) previous = focusID;
+    dialog = 'inn';
+    hud.inert = stage.inert = true;
+    music.scene('inn');
+    inn.open(view, hero);
+  }
+  function leaveInn() {
+    dialog = '';
+    modal.replaceChildren();
+    hud.inert = stage.inert = false;
+    music.sfx('back');
+    if (g && g.banked) g.gold = data.lodge.gold;
+    clearTimeout(toastID);
+    $('#toast').classList.remove('show');
+    const keep = previous;
+    render();
+    if (keep && document.querySelector('[data-act="' + keep + '"]')) updateFocus(keep);
+  }
   music.mute(muted);
   const actName = (id) => id.split('-')[0];
   const number = (id) => Number(id.split('-')[1]);
@@ -65,6 +94,20 @@
   const heroName = (h) => classes[h.id].name;
   const showGold = (n) => span(icon('gold') + ' ' + n, 'money');
   const lit = (content, color) => '<span style="color:' + color + '">' + content + '</span>';
+  const inn = createInn({
+    data,
+    activeRun,
+    modal,
+    button,
+    tip,
+    warn,
+    store,
+    updateFocus,
+    showGold,
+    leaveInn,
+  });
+  const innButton = () =>
+    button('inn', uiIcon('inn') + 'Inn', 'tool btn innlink', 'title="Visit the inn (H)"');
   function sparks(id) {
     let html = '';
     for (let i = 0; i < 23; i++) {
@@ -88,11 +131,14 @@
     return html;
   }
   function drawHUD() {
-    let left = button('guide', uiIcon('book') + 'How to play', 'tool btn guide');
+    let left = row(
+      button('guide', uiIcon('book') + 'How to play', 'tool btn guide') + (!g ? innButton() : ''),
+    );
     if (g && !['victory', 'defeat'].includes(screen())) {
       left = row(
         button('bag', uiIcon('bag') + 'Bag', 'tool btn') +
           button('party', uiIcon('party') + 'Party', 'tool btn') +
+          (['map', 'shop'].includes(screen()) ? innButton() : '') +
           showGold(g.gold),
       );
     }
@@ -108,14 +154,17 @@
   function drawRoster() {
     const cards = classes
       .map((c, i) => {
+        const profile = data.lodge.heroes[i],
+          [hp, mp] = DB.values(profile);
         const heir = data.heirloom?.id === i;
         const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff'][i];
         const label = '<h2>' + c.name + '</h2>' + span(c.role, 'role');
         const art = face(i) + span(uiIcon(role), 'classseal');
-        const stats = row(span(icon('heart') + c.hp) + span(icon('mana') + c.mp), 'statline');
+        const stats = row(span(icon('heart') + hp) + span(icon('mana') + mp), 'statline');
         return button(
           'hero-' + i,
           art +
+            (profile.level > 1 ? span('Lv. ' + profile.level, 'char-level') : '') +
             stack(label + stats, 'heroname') +
             corners() +
             (heir ? span(icon('star'), 'heir') : '') +
@@ -130,9 +179,9 @@
             ', ' +
             c.role +
             ', ' +
-            c.hp +
+            hp +
             ' HP, ' +
-            c.mp +
+            mp +
             ' MP"',
         );
       })
@@ -262,7 +311,7 @@
     focusID = id || '';
     const el = focusID && (dialog ? modal : document).querySelector('[data-act="' + focusID + '"]');
     if (keyboard && !dialog && screen() === 'combat' && !busy && el?.classList.contains('command'))
-      previewSkill(id === 'supplies' ? 4 : number(id));
+      previewSkill(id === 'supplies' ? -1 : number(id));
     if (el && keyboard) {
       el.classList.add('focus');
       if (dialog) el.scrollIntoView({ block: 'nearest' });
@@ -278,9 +327,10 @@
     ) {
       if (busy) return;
       if (dir === 'left' || dir === 'right') return cycleTarget(dir === 'left' ? -1 : 1);
-      const i = focusID === 'supplies' ? 4 : number(focusID),
-        j = (i + (dir === 'up' ? -1 : 1) + 5) % 5;
-      updateFocus(j === 4 ? 'supplies' : 'skill-' + j);
+      const commands = $$('.commands .command').map((b) => b.dataset.act);
+      const j =
+        (commands.indexOf(focusID) + (dir === 'up' ? -1 : 1) + commands.length) % commands.length;
+      updateFocus(commands[j]);
       music.sfx('move');
       return;
     }
@@ -326,7 +376,7 @@
     el.classList.add('hover');
     if (el.classList.contains('command') && !busy && !dialog && e.pointerType !== 'touch') {
       focusID = el.dataset.act;
-      previewSkill(focusID === 'supplies' ? 4 : number(focusID));
+      previewSkill(focusID === 'supplies' ? -1 : number(focusID));
     }
     if (el.dataset.act.startsWith('hero-')) music.sfx('move');
   });
@@ -381,13 +431,18 @@
       return;
     }
     if (e.target.matches('button,a') && !keyboard && (key === 'enter' || key === ' ')) return;
-    if (!dir && ![' ', 'enter', 'escape', 'm', 'i', '?', '1', '2', '3', '4', '5'].includes(key)) return;
+    if (
+      !dir &&
+      ![' ', 'enter', 'escape', 'm', 'i', '?', 'h', '1', '2', '3', '4', '5', '6'].includes(key)
+    )
+      return;
     e.preventDefault();
     setMode(false);
     if (dir) return navigate(dir);
     if (e.repeat) return;
     if (key === 'escape') return back();
     if (key === 'm') return activate('audio');
+    if (key === 'h' && !dialog) return activate('inn');
     if (key === '?' && !dialog) return activate('guide');
     if (key === 'i' && !dialog && g) return activate('bag');
     if (!dialog && Number(key)) {
@@ -436,6 +491,7 @@
       start: b(9),
       bag: b(2),
       guide: b(3),
+      inn: b(4),
     };
     for (const [k, on] of Object.entries(keys)) {
       if (!on) {
@@ -452,6 +508,7 @@
       else if (k === 'ok') activate(focusID || defaultFocus());
       else if (k === 'start') dialog ? back() : activate(!g ? 'start' : 'menu');
       else if (k === 'bag' && g && !dialog) activate('bag');
+      else if (k === 'inn' && !dialog) activate('inn');
       else if (k === 'guide' && !dialog) activate('guide');
     }
   }
@@ -484,6 +541,8 @@
       return;
     }
     if (busy && !dialog) return;
+    if (dialog === 'inn') return inn.act(id);
+    if (id === 'inn') return visitInn();
     if (!dialog && ['guide', 'menu', 'bag', 'party'].includes(id)) {
       if (['bag', 'party'].includes(id) && (!g || ['victory', 'defeat'].includes(screen()))) return;
       openDialog(id);
@@ -514,6 +573,7 @@
         if (id === 'supplies' && DB.current(g)) return openDialog('bag');
         if (id === 'cycle' && DB.current(g)) return cycleTarget(1);
         if (actName(id) === 'skill' && DB.current(g)) {
+          if (!DB.actions(DB.current(g)).includes(n)) return;
           const fx = DB.act(g, n);
           if (!fx) return warn('Not enough MP. Your basic attack restores 2 MP.');
           runFX(fx);
@@ -525,7 +585,12 @@
             if (id === 'skip') data.tonic = true;
             else data.heirloom = { id: g.heroes[n].id, perk: g.loot[n] };
           }
+          const firstLesson = g.kills === 1 && !data.innTip;
           DB.claim(g, id === 'skip' ? -1 : n);
+          if (firstLesson && g.screen === 'map') {
+            data.innTip = true;
+            tip('Visit the inn to train your heroes and equip your loot.');
+          }
           music.sfx('pick');
           finishRoom();
         }
@@ -560,6 +625,7 @@
     }
   }
   function reset() {
+    settleRun();
     hud.inert = stage.inert = false;
     g = null;
     squad = [];
@@ -962,6 +1028,7 @@
     data.best = Math.max(data.best, g.path.length);
     if (g.screen === 'victory') {
       data.wins++;
+      settleRun();
       music.sfx('win');
     } else {
       g.screen = 'map';
@@ -1010,11 +1077,7 @@
     } else {
       const won = now === 'victory';
       const unlock =
-        won && data.wins === 1
-          ? 'Future runs start with 10 extra gold.'
-          : data.best >= 3
-            ? 'Your next party starts with a free Ether.'
-            : 'Clear three rooms to unlock a starting Ether.';
+        (won ? 'Clear bonus +10 gold. ' : '') + 'Gold, loot and hero training stay with you at the inn.';
       body =
         icon(won ? 'treasure' : 'hard', 'sign') +
         '<h1>' +
@@ -1035,7 +1098,10 @@
         '<p>' +
         strong(unlock) +
         '</p>' +
-        primary('again', 'New run', 'battle');
+        row(
+          primary('again', 'New run', 'battle') +
+            button('inn', uiIcon('inn') + 'Visit inn', 'btn visitend'),
+        );
     }
     stage.innerHTML = panel(body, 'special column arrive');
   }
@@ -1649,7 +1715,7 @@
             rim +
             rim +
             '<span class="relic-kind">' +
-            p.kind +
+            (p.kind === 'Equipment' ? 'Run relic' : p.kind) +
             '</span>' +
             rewardArt(p.name, i) +
             '<span class="relic-sash">' +
@@ -1680,6 +1746,21 @@
         flourish +
         '</h1>' +
         row(label + '<i></i><span>+' + g.goldGain + ' gold</span>', 'relic-note') +
+        (g.haul
+          ? '<div class="spoils">' +
+            '<span>Each hero <b>+' +
+            g.haul.xp +
+            ' XP</b> <em>+' +
+            g.haul.ap +
+            ' AP</em></span>' +
+            g.haul.items
+              .map((id) => {
+                const item = DB.catalog.find((o) => o.id === id);
+                return span(wareArt(item) + item.name);
+              })
+              .join('') +
+            '</div>'
+          : '') +
         '<div class="relic-deck">' +
         cards +
         '</div>' +
@@ -1873,7 +1954,8 @@
   }
   function commandList(who) {
     if (!who) return '';
-    const skills = [0, 1, 2, 3]
+    const actions = DB.actions(who);
+    const skills = actions
       .map((i) => {
         const s = DB.skill(g, i),
           low = s.cost > who.mp;
@@ -1887,8 +1969,10 @@
       .join('');
     const active = currentBattle.points[g.order[0]];
     return (
-      '<section class="commands" style="--menu-top:' +
-      clamp(active.foot - 136, 179, 384) +
+      '<section class="commands moves-' +
+      actions.length +
+      '" style="--menu-top:' +
+      clamp(active.foot - 136, 179, 384 - 30 * (actions.length - 4)) +
       'rem">' +
       '<h2>' +
       heroName(who) +
@@ -1922,8 +2006,10 @@
     if (!DB.current(g) || !currentBattle || busy || !$('.insight')) return;
     const avail = $$('.command');
     currentBattle.skill = i;
-    avail.forEach((el, j) => el.classList.toggle('pointed', i === j));
-    if (i === 4) {
+    avail.forEach((el) =>
+      el.classList.toggle('pointed', el.dataset.act === (i === -1 ? 'supplies' : 'skill-' + i)),
+    );
+    if (i === -1) {
       $('.insight').innerHTML = '<h3>Items</h3><p>Use supplies without spending your turn.</p>';
       return;
     }
@@ -1952,7 +2038,7 @@
     }
     $('.intel').innerHTML = enemyInfo(slot);
     const i = currentBattle.skill || 0;
-    updateFocus(i === 4 ? 'supplies' : 'skill-' + i);
+    updateFocus(i === -1 ? 'supplies' : 'skill-' + i);
     previewSkill(i);
     store();
     music.sfx('move');
@@ -2053,11 +2139,12 @@
     busy = false;
     action = null;
     if (fx.result === 'won') {
-      DB.reward(g);
+      DB.reward(g, data);
       music.sfx('reward');
     }
     if (fx.result === 'lost') {
       g.screen = 'defeat';
+      settleRun();
       music.sfx('lose');
     }
     render();
@@ -2220,6 +2307,8 @@
     updateFocus(defaultFocus());
   }
   function closeDialog() {
+    if (dialog === 'inn') return inn.back();
+    if (dialog === 'lootbag') return openDialog('bag');
     if (dialog === 'bag' && bagKey) {
       bagKey = '';
       drawDialog();
@@ -2254,7 +2343,7 @@
   const effectText = [
     [
       'Hero effects',
-      'Guard halves the next hit. Taunt draws the next single strike and halves it. Ward blocks damage until depleted. Power boosts the next attack by 35%.',
+      'Guard halves the next hit. Taunt draws the next single strike and halves it. Ward blocks damage until depleted. Power boosts the next attack by 35% or more.',
     ],
     [
       'Enemy effects',
@@ -2266,7 +2355,7 @@
     ],
     [
       'Supplies',
-      'Open the Bag to use potions, ethers and sun feathers without spending a turn. The shop sells replacements. Gold and items last until the run ends.',
+      'Use supplies from the Bag for free. The shop sells replacements. At the inn, trade weapons and treasure or spend XP on stats and AP on skills.',
     ],
   ];
   const controlText = [
@@ -2276,15 +2365,15 @@
     ],
     [
       'Keyboard',
-      'Use arrows or WASD to move. Space selects and Enter confirms. Number keys select heroes, actions, rooms and rewards. Esc goes back. I opens the bag and M toggles sound.',
+      'Use arrows or WASD to move. Space selects and Enter confirms. Number keys select heroes, actions, rooms and rewards. Esc goes back. H visits the inn between rooms. I opens the bag and M toggles sound.',
     ],
     [
       'Controller',
-      'D-pad or left stick to move, A to select, B to go back. Left and right switch targets. Start enters the dungeon or opens the menu. X opens the bag. Y opens this guide.',
+      'D-pad or left stick to move, A to select, B to go back. Left and right switch targets. Start enters the dungeon or opens the menu. X opens the bag. Y opens this guide. LB visits the inn between rooms.',
     ],
     [
       'Lasting bonuses',
-      'Clear three rooms to start future runs with an Ether. Defeat the Cinder Drake to start with 10 extra gold.',
+      'Gold, weapons, treasure and hero upgrades carry over. Clear three rooms to start with an Ether. Defeat the Cinder Drake for 10 extra gold.',
     ],
   ];
   function drawDialog() {
@@ -2292,6 +2381,8 @@
     let text = '',
       title = '';
     switch (dialog) {
+      case 'inn':
+        return inn.draw();
       case 'guide':
       case 'effects':
       case 'controls': {
@@ -2309,7 +2400,10 @@
       }
       case 'menu': {
         title = 'Game menu';
-        const extras = g ? button('abandon', 'End run', 'btn danger') : '';
+        const extras =
+          (['map', 'shop', 'roster', 'defeat', 'victory'].includes(screen())
+            ? button('inn', uiIcon('inn') + 'Visit inn')
+            : '') + (activeRun() ? button('abandon', 'End run', 'btn danger') : '');
         const url =
           location.protocol.startsWith('http') && document.documentElement.dataset.build === 'online';
         text =
@@ -2344,7 +2438,7 @@
       case 'abandon':
         title = 'End this run?';
         text =
-          '<p>You’ll lose this party and its rewards. Your records will stay.</p>' +
+          '<p>You’ll lose this run’s bonuses and supplies. Gold, loot and hero upgrades stay at the inn.</p>' +
           row(button('resume', 'Keep playing') + button('reset', 'End run', 'btn danger'));
         break;
       case 'party':
@@ -2352,14 +2446,15 @@
         text = g.heroes
           .map((h, i) => {
             const perks = h.perks.map((p) => strong(p.name) + ' · ' + DB.perkText(p.key, p.n));
-            if (h.power > h.perks.filter((p) => p.key === 'power').reduce((n, p) => n + p.n, 0))
-              perks.push(strong('Ashen pact') + ' · +2 base damage.');
+            if (h.weapon)
+              perks.unshift(strong(DB.catalog.find((o) => o.id === h.weapon).name) + ' · Equipped.');
+            if (g.altar) perks.push(strong('Ashen pact') + ' · +2 base damage.');
             return row(
               spr(h.id) +
                 stack(
                   row(
                     '<h3>' +
-                      lit(heroName(h), classes[h.id].color) +
+                      lit(heroName(h) + ' · Lv. ' + h.level, classes[h.id].color) +
                       '</h3>' +
                       span(
                         icon('heart') + h.hp + '/' + h.maxhp + ' ' + icon('mana') + h.mp + '/' + h.maxmp,
@@ -2368,13 +2463,60 @@
                     span(badges(h)) +
                     '<p>' +
                     (perks.join(' ') || 'No bonuses yet.') +
-                    '</p>',
+                    '</p>' +
+                    (['map', 'shop'].includes(screen())
+                      ? button(
+                          'trainhero-' + h.id,
+                          uiIcon('tree') +
+                            'Train · ' +
+                            data.lodge.heroes[h.id].xp +
+                            ' XP · ' +
+                            data.lodge.heroes[h.id].ap +
+                            ' AP',
+                          'trainlink',
+                        )
+                      : ''),
                 ),
               'partyline',
             );
           })
           .join('');
         break;
+      case 'lootbag': {
+        title = 'Dungeon loot';
+        const owned = DB.catalog.filter((o) => data.lodge.bag[o.id]);
+        const safe = ['map', 'shop'].includes(screen());
+        text =
+          '<p>' +
+          (owned.length
+            ? 'These items carry over. Trade or equip them at the inn between rooms.'
+            : 'Win battles to collect weapons and treasure.') +
+          '</p>' +
+          '<div class="bag-grid">' +
+          owned
+            .map((o) => {
+              const worn = data.lodge.heroes[o.owner]?.weapon === o.id;
+              return (
+                '<div>' +
+                wareArt(o) +
+                '<span><b>' +
+                o.name +
+                ' × ' +
+                data.lodge.bag[o.id] +
+                '</b><small>' +
+                (worn ? 'Equipped · ' : '') +
+                o.desc +
+                '</small></span></div>'
+              );
+            })
+            .join('') +
+          '</div>' +
+          row(
+            button('suppliesback', 'Supplies') +
+              (safe ? button('inn', uiIcon('inn') + 'Visit inn', 'btn primary') : ''),
+          );
+        break;
+      }
       case 'bag':
         title = 'Supply bag';
         if (!bagKey) {
@@ -2391,6 +2533,13 @@
                 )
                 .join(''),
               'stock',
+            ) +
+            button(
+              'lootbag',
+              uiIcon('Gold') +
+                'Dungeon loot · ' +
+                Object.values(data.lodge.bag).reduce((a, b) => a + b, 0),
+              'btn bagloot',
             );
         } else {
           text =
@@ -2436,6 +2585,9 @@
     if (id === 'close' || id === 'resume') return closeDialog();
     if (['guide', 'controls', 'effects', 'abandon'].includes(id)) return openDialog(id);
     if (id === 'reset') return reset();
+    if (id === 'lootbag') return openDialog('lootbag');
+    if (id === 'suppliesback') return openDialog('bag');
+    if (actName(id) === 'trainhero') return visitInn('train', n);
     if (actName(id) === 'item') {
       const key = Object.keys(stock)[n];
       if (!g.items[key]) return warn('Out of stock. Find a shop to buy more.');

@@ -67,9 +67,114 @@ const DB = (() => {
       ],
     },
   ];
+  // Slot 3 always defends. The final two skills become available independently.
+  const learned = [
+    [
+      ['Blood Edge', 'Slash', 6, 22, 'drain'],
+      ['Earthsplitter', 'Blunt', 6, 24, 'weaken'],
+    ],
+    [
+      ['Aegis Blow', 'Blunt', 6, 15, 'ward'],
+      ['Judgment', 'Light', 5, 21, 'taunt'],
+    ],
+    [
+      ['Starfall', 'Light', 6, 21, 'expose'],
+      ['Sanctuary', 'Buff', 6, 0, 'ward'],
+    ],
+    [
+      ['Backstab', 'Dagger', 5, 22, 'expose'],
+      ['Black Lotus', 'Dark', 6, 18, 'poison'],
+    ],
+    [
+      ['Thunderclap', 'Light', 5, 22, 'weaken'],
+      ['Meteor', 'Fire', 7, 30, 'expose'],
+    ],
+  ];
+  classes.forEach((c, id) => c.skills.push(['Defend', 'Guard', 0, 0, 'guard'], ...learned[id]));
+  const stats = [
+    { name: 'HP', desc: '+5 maximum HP', max: 5 },
+    { name: 'MP', desc: '+2 maximum MP', max: 5 },
+    { name: 'Power', desc: '+1 base damage', max: 4 },
+    { name: 'Armor', desc: 'Take 1 less damage per hit', max: 3 },
+  ];
+  const statCost = (profile, idx) => 10 + 6 * (profile.stats[idx] || 0);
+  const unlocks = [
+    ['Heal weakest ally 9 HP.', 'Weaken by 35%.'],
+    ['Shield all for 5.', 'Taunt and halve hit.'],
+    ['Expose for +25%.', 'Shield all for 14.'],
+    ['Expose for +25%.', 'Add 9 poison.'],
+    ['Weaken by 35%.', 'Expose for +25%.'],
+  ];
+  const trees = classes.map((c, id) =>
+    [1, 2, 4, 5, 4, 5].map((slot, i) => {
+      const [name, type, mp, base, effect] = c.skills[slot];
+      const unlock = i === 2 || i === 3;
+      const upgrade = base
+        ? '+' + (i < 2 ? 3 : 4) + ' base damage per rank.'
+        : effect === 'rally'
+          ? '+10% attack boost per rank.'
+          : effect === 'ward'
+            ? '+3 shield per hero per rank.'
+            : '+3 healing per hero per rank.';
+      return {
+        name: name + (i >= 4 ? '+' : ''),
+        desc: unlock
+          ? mp + ' MP · ' + (base ? base + ' ' + type + '. ' : '') + unlocks[id][i - 2]
+          : upgrade,
+        max: unlock ? 1 : 2,
+        cost: i < 2 ? 1 : i < 4 ? 2 : 3,
+        requires: i < 2 ? [] : [i - 2],
+        skill: slot,
+      };
+    }),
+  );
+  function actions(h) {
+    if (!h) return [];
+    const slots = [0, 1, 2, 3];
+    if (h.nodes?.[2]) slots.push(4);
+    if (h.nodes?.[3]) slots.push(5);
+    return slots;
+  }
+  const weapons = [
+    ['Iron Blade', 'Emberbrand'],
+    ['War Hammer', 'Dawn Maul'],
+    ['Pilgrim Staff', 'Sun Scepter'],
+    ['Twin Knives', 'Nightfang'],
+    ['Willow Wand', 'Star Rod'],
+  ];
+  const catalog = weapons.flatMap((pair, owner) =>
+    pair.map((name, tier) => {
+      const power = tier ? 4 : 2;
+      return {
+        id: 'w' + owner + (tier ? 'b' : 'a'),
+        name,
+        owner,
+        power,
+        price: tier ? 68 : 15,
+        sell: tier ? 30 : 7,
+        desc: '+' + power + ' Power for ' + classes[owner].name + '.',
+      };
+    }),
+  );
+  for (const [id, name, sell] of [
+    ['amber', 'River Amber', 10],
+    ['opal', 'Moon Opal', 16],
+    ['ruby', 'Fire Ruby', 24],
+    ['crown', 'Ancient Crown', 45],
+  ])
+    catalog.push({
+      id,
+      name,
+      owner: null,
+      price: sell * 2,
+      sell,
+      desc: 'Treasure worth ' + sell + ' gold.',
+      power: 0,
+    });
+  const itemById = new Map(catalog.map((item) => [item.id, item]));
   const places = {
     battle: ['Battle', 'Defeat the patrol for gold and a new passive ability.'],
-    treasure: ['Treasure Room', 'Beat the guards and choose a piece of equipment.'],
+    treasure: ['Treasure Room', 'Beat the guards for loot and a relic that lasts this run.'],
     event: ['Event', 'Take a chance on a mystery. You might find help, trouble or a fight.'],
     fountain: ['Healing Fountain', 'Restore 60% HP and MP, even for fallen heroes. No fight or loot.'],
     hard: ['Hard Battle', 'Face an elite squad for extra gold and a rare passive ability.'],
@@ -203,6 +308,127 @@ const DB = (() => {
     h[stat] = Math.max(0, Math.min(h['max' + stat], before + n));
     return h[stat] - before;
   };
+  function values(profile) {
+    const base = classes[profile.id];
+    const [hp, mp, power, armor] = profile.stats;
+    return [
+      base.hp + hp * 5,
+      base.mp + mp * 2,
+      power + (itemById.get(profile.weapon)?.power || 0),
+      armor,
+    ];
+  }
+  // Profiles are permanent. Run heroes carry a copy of the last applied upgrades,
+  // so reloading or swapping weapons cannot erase temporary perks or refill health.
+  function syncHero(h, profile) {
+    const old = h.stats || [0, 0, 0, 0];
+    const ranks = profile.stats;
+    const weaponBonus = (id) => itemById.get(id)?.power || 0;
+    const hp = 5 * (ranks[0] - old[0]);
+    const mp = 2 * (ranks[1] - old[1]);
+    h.maxhp += hp;
+    h.maxmp += mp;
+    if (hp && h.hp) gain(h, 'hp', hp);
+    if (mp) gain(h, 'mp', mp);
+    h.power += ranks[2] - old[2] + weaponBonus(profile.weapon) - weaponBonus(h.weapon);
+    h.armor += ranks[3] - old[3];
+    h.level = profile.level;
+    h.stats = [...ranks];
+    h.nodes = [...profile.nodes];
+    h.weapon = profile.weapon;
+  }
+  const natural = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
+  const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+  function lodge(data, g) {
+    if (!record(data.lodge)) data.lodge = { gold: g ? 0 : data.wins ? 25 : 15 };
+    const home = data.lodge;
+    home.gold = natural(home.gold);
+    if (!record(home.bag)) home.bag = {};
+    for (const key of Object.keys(home.bag)) {
+      if (!itemById.has(key) || !natural(home.bag[key])) delete home.bag[key];
+    }
+    if (!Array.isArray(home.heroes)) home.heroes = [];
+    home.heroes.length = classes.length;
+    for (let id = 0; id < classes.length; id++) {
+      if (!record(home.heroes[id])) home.heroes[id] = {};
+      const p = home.heroes[id];
+      p.id = id;
+      p.xp = natural(p.xp);
+      p.ap = natural(p.ap);
+      p.stats = stats.map((def, i) => Math.min(def.max, natural(p.stats?.[i])));
+      p.nodes = trees[id].map((def, i) => Math.min(def.max, natural(p.nodes?.[i])));
+      trees[id].forEach((def, i) => {
+        if (def.requires.some((req) => !p.nodes[req])) p.nodes[i] = 0;
+      });
+      p.level = 1 + p.stats.reduce((sum, n) => sum + n, 0);
+      if (itemById.get(p.weapon)?.owner !== id || !home.bag[p.weapon]) p.weapon = null;
+    }
+    if (g) {
+      // The legacy altar choice gave the party two power without storing a flag.
+      g.altar ??= g.heroes.some(
+        (h) =>
+          !h.stats &&
+          h.power >
+            h.perks.filter((perk) => perk.key === 'power').reduce((sum, perk) => sum + perk.n, 0),
+      );
+      for (const h of g.heroes) syncHero(h, home.heroes[h.id]);
+      if (g.screen === 'reward' && !g.haul) awardHaul(g, home);
+    }
+    return home;
+  }
+  function spend(data, g, heroID, kind, idx) {
+    const home = lodge(data, g);
+    const p = home.heroes[heroID];
+    if (!Number.isInteger(heroID) || !p || !Number.isInteger(idx))
+      return 'Select a hero and an upgrade.';
+    const isStat = kind === 'stats';
+    const def = isStat ? stats[idx] : kind === 'nodes' ? trees[heroID][idx] : null;
+    if (!def) return 'Select an upgrade.';
+    if (p[kind][idx] >= def.max) return 'Already at maximum rank.';
+    if (!isStat) {
+      const missing = def.requires.find((i) => !p.nodes[i]);
+      if (missing !== undefined) return 'Learn ' + trees[heroID][missing].name + ' first.';
+    }
+    const resource = isStat ? 'xp' : 'ap',
+      cost = isStat ? statCost(p, idx) : def.cost;
+    if (p[resource] < cost)
+      return 'Need ' + (cost - p[resource]) + ' more ' + resource.toUpperCase() + '.';
+    p[resource] -= cost;
+    p[kind][idx]++;
+    if (isStat) p.level++;
+    const hero = g?.heroes.find((h) => h.id === heroID);
+    if (hero) syncHero(hero, p);
+    return '';
+  }
+  function trade(data, g, id, mode) {
+    const item = itemById.get(id);
+    if (!item) return 'Choose an item.';
+    const home = lodge(data, g),
+      purse = g || home;
+    const count = home.bag[id] || 0;
+    const owner = item.owner === null ? null : home.heroes[item.owner];
+    const equipped = owner?.weapon === id;
+    if (mode === 'buy') {
+      if (purse.gold < item.price) return 'Not enough gold.';
+      purse.gold -= item.price;
+      home.bag[id] = count + 1;
+    } else if (mode === 'sell') {
+      if (!count) return 'You do not own this item.';
+      if (equipped && count === 1) return 'Unequip this weapon before selling it.';
+      purse.gold += item.sell;
+      if (count === 1) delete home.bag[id];
+      else home.bag[id] = count - 1;
+    } else if (mode === 'equip' || mode === 'unequip') {
+      if (!owner) return 'Treasures cannot be equipped.';
+      if (!count) return 'You do not own this weapon.';
+      if (mode === 'unequip' && !equipped) return 'This weapon is not equipped.';
+      if (mode === 'equip' && equipped) return 'Already equipped.';
+      owner.weapon = mode === 'equip' ? id : null;
+      const hero = g?.heroes.find((h) => h.id === item.owner);
+      if (hero) syncHero(hero, owner);
+    } else return 'Choose a trade.';
+    return '';
+  }
   const start = (party, meta = {}) => {
     const heroes = party.map((id) => {
       const c = classes[id];
@@ -241,12 +467,17 @@ const DB = (() => {
         return { type, foe, foes: patrol(foe, type, i + 1), i, j };
       }),
     );
+    const home = lodge(meta);
+    const carried = home.gold;
+    home.gold = 0;
+    for (const h of heroes) syncHero(h, home.heroes[h.id]);
     return {
       screen: 'map',
+      altar: false,
       heroes,
       grid,
       path: [],
-      gold: meta.wins ? 25 : 15,
+      gold: carried,
       items: { potion: meta.tonic ? 3 : 2, ether: meta.best >= 3 ? 1 : 0, wings: 1 },
       events: [],
       kills: 0,
@@ -312,6 +543,7 @@ const DB = (() => {
     }
     if (id === 'altar') {
       cost(10);
+      g.altar = true;
       g.heroes.forEach((h) => (h.power += 2));
       return (g.result = 'The altar flares red. Each hero loses up to 10 HP and gains +2 attack.');
     }
@@ -424,15 +656,22 @@ const DB = (() => {
   function skill(g, n) {
     const h = current(g),
       e = g.enemy;
-    const [name, type, cost, base = 0, effect] =
-      n === 3 ? ['Defend', 'Guard', 0, 0, 'guard'] : classes[h.id].skills[n];
+    const [name, type, cost, base = 0, effect] = classes[h.id].skills[n];
+    // Learned abilities are upgraded in nodes 4 and 5. Basic attack and Defend have no ranks.
+    const rank = n === 0 || n === 3 ? 0 : h.nodes?.[n < 3 ? n - 1 : n] || 0;
+    const extraDamage = rank * (n >= 4 ? 4 : 3);
+    const rally = 35 + 10 * rank;
+    const heal = 11 + h.healing + 3 * rank;
+    const ward = (n === 4 ? 5 : n === 5 ? 14 : 10) + (base ? 0 : 3 * rank);
+    const poison = n === 5 ? 9 : 7;
+    const boosted = h.buffs.rally === 1 ? 35 : h.buffs.rally || 0; // Legacy saves used a boolean flag.
     const good = weak(e).includes(type),
       bad = resist(e) === type;
     const damage = base
       ? Math.round(
-          (base + h.power) *
+          (base + h.power + extraDamage) *
             (good ? 1.5 : bad ? 0.7 : 1) *
-            (h.buffs.rally ? 1.35 : 1) *
+            (1 + boosted / 100) *
             (h.buffs.Hex ? 0.75 : 1) *
             (e.buffs.expose ? 1.25 : 1) *
             (type === 'Fire' ? 1 + h.fire / 100 : 1),
@@ -441,17 +680,17 @@ const DB = (() => {
     const tip =
       {
         expose: 'Expose for 25% more damage until this enemy acts.',
-        rally: 'Boost the party’s next attacks by 35%.',
+        rally: 'Boost the party’s next attacks by ' + rally + '%.',
         taunt: 'Draw the next single hit. Halve its damage.',
-        ward: 'Give each hero 10 shield for this fight.',
-        heal: 'Heal the party for ' + (11 + h.healing) + ' HP each.',
+        ward: 'Give each hero ' + ward + ' shield for this fight.',
+        heal: 'Heal the party for ' + heal + ' HP each.',
         drain: 'Heal the weakest living ally for ' + (9 + h.healing) + ' HP.',
-        poison: 'Add 7 poison for 3 enemy actions.',
+        poison: 'Add ' + poison + ' poison for 3 enemy actions.',
         weaken: 'Weaken this enemy’s next attack by 35%.',
         burn: 'Deal 5 burn damage for 2 enemy actions.',
         guard: 'Halve the next hit. Recover 4 MP.',
       }[effect] || 'Recover 2 MP.';
-    return { name, type, cost, damage, effect, tip, good, bad };
+    return { name, type, cost, damage, effect, tip, good, bad, rally, ward, heal, poison };
   }
   const advance = (g) => {
     g.order.shift();
@@ -484,7 +723,7 @@ const DB = (() => {
     const h = current(g),
       e = g.enemy,
       b = e.buffs;
-    if (!h || !h.hp) return;
+    if (!h || !h.hp || !actions(h).includes(n)) return;
     const s = skill(g, n);
     if (h.mp < s.cost) return;
     const fx = { source: g.order[0], hits: [], sound: 'hit', name: s.name, type: s.type };
@@ -517,7 +756,7 @@ const DB = (() => {
       case 'rally':
         g.heroes.forEach((a, i) => {
           if (a.hp) {
-            a.buffs.rally = 1;
+            a.buffs.rally = s.rally;
             fx.hits.push([i, 'Power', 'buff']);
           }
         });
@@ -528,13 +767,13 @@ const DB = (() => {
       case 'ward':
         g.heroes.forEach((a, i) => {
           if (a.hp) {
-            a.buffs.ward = (a.buffs.ward || 0) + 10;
-            fx.hits.push([i, '+10', 'buff']);
+            a.buffs.ward = (a.buffs.ward || 0) + s.ward;
+            fx.hits.push([i, '+' + s.ward, 'buff']);
           }
         });
         break;
       case 'heal':
-        g.heroes.forEach((a) => heal(a, 11 + h.healing));
+        g.heroes.forEach((a) => heal(a, s.heal));
         break;
       case 'drain':
         heal(
@@ -543,7 +782,7 @@ const DB = (() => {
         );
         break;
       case 'poison':
-        b.poison = (b.poison || 0) + 7;
+        b.poison = (b.poison || 0) + s.poison;
         e.poisonTurns = 3;
         break;
       case 'burn':
@@ -652,7 +891,28 @@ const DB = (() => {
       fire: 'Increase Fire damage by ' + n + '%.',
     }[type];
   }
-  function reward(g) {
+  function awardHaul(g, home) {
+    const type = g.enemy.type;
+    const boss = type === 'boss';
+    const rare = boss || type === 'hard';
+    const xp = boss ? 24 : rare ? 18 : 12;
+    const ap = xp / 6;
+    const owner = choose(g.heroes).id;
+    const weapon = 'w' + owner + (rare || (type === 'treasure' && Math.random() < 0.4) ? 'b' : 'a');
+    const treasure = boss ? 'crown' : rare ? 'ruby' : choose(['amber', 'opal']);
+    const items = [weapon, treasure];
+    if (home) {
+      for (const h of g.heroes) {
+        const profile = home.heroes[h.id];
+        profile.xp += xp;
+        profile.ap += ap;
+      }
+      for (const id of items) home.bag[id] = (home.bag[id] || 0) + 1;
+    }
+    g.haul = { xp, ap, items };
+  }
+  function reward(g, data) {
+    if (g.screen === 'reward' || !g.enemy) return;
     const type = g.enemy.type,
       rare = ['hard', 'boss'].includes(type);
     g.heroes.forEach((h) => {
@@ -674,6 +934,8 @@ const DB = (() => {
       };
     });
     g.screen = 'reward';
+    if (data) lodge(data, g);
+    else awardHaul(g);
   }
   function grant(h, perk) {
     const { key, n } = perk;
@@ -691,6 +953,7 @@ const DB = (() => {
     delete g.enemies;
     delete g.target;
     delete g.loot;
+    delete g.haul;
   }
   return {
     classes,
@@ -700,6 +963,15 @@ const DB = (() => {
     rooms,
     stories,
     conditions,
+    lodge,
+    values,
+    trade,
+    catalog,
+    stats,
+    statCost,
+    trees,
+    spend,
+    actions,
     start,
     restore,
     target,

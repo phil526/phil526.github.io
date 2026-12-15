@@ -22,6 +22,16 @@
   const ruby = ['#9b173f', '#ff314b', '#ff914a', '#fff5ad'];
   const mint = ['#078786', '#00d5bc', '#92ffe8', '#fdfff5'];
   const hues = {
+    'Blood Edge': ruby,
+    Earthsplitter: ['#522737', '#ae533e', '#e69c56', '#fff1af'],
+    'Aegis Blow': ice,
+    Judgment: sun,
+    Starfall: ['#4b39b0', '#8487fa', '#ffdb78', '#fff9e4'],
+    Sanctuary: sun,
+    Backstab: mint,
+    'Black Lotus': ['#251239', '#5b2084', '#ea47c3', '#ffd4fb'],
+    Thunderclap: ice,
+    Meteor: fire,
     Fire: fire,
     Ice: ice,
     Dark: ether,
@@ -521,6 +531,116 @@
       }
     }
   }
+  // The learned techniques keep their detail near the target, leaving the rest
+  // of the party visible. Secondary effects (wards and healing) follow hits.
+  function technique(name, cast, p, r, col, t) {
+    const q = at(t, 0.24, 0.53);
+    const u = at(t, 0.47, 0.92);
+    const glow = sin(PI * at(t, 0.2, 0.8));
+    const foot = add(p, 0, r * 0.72);
+    switch (name) {
+      case 'Blood Edge':
+        slash(p, r * 1.35, 2.58, col, t, r * 0.7, 1.22);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * PI) / 3 + u * 2.4;
+          const orb = ray(p, a, r * (1.26 - ease(q) + u * 0.6));
+          streak(ray(orb, a + 0.64, 24), orb, 5, col[1], glow);
+          disk(orb, 4, col[3], glow);
+        }
+        break;
+      case 'Earthsplitter':
+        slash(p, r * 1.08, PI / 2, col, t, 14);
+        disk(foot, r * ease(u * 2), col[2], sin(PI * u), r * 0.24, 4);
+        for (let j = -3; j <= 3; j++) {
+          const tip = add(foot, j * r * 0.33 * ease(u * 2), -sin(PI * u) * r * (0.41 + rand(j) * 0.75));
+          shard(add(tip, 5, 23), tip, 11, col, sin(PI * u));
+        }
+        break;
+      case 'Aegis Blow': {
+        const center = between(cast || p, p, q * q);
+        const shield = [
+          [-0.55, -0.35],
+          [0, -0.61],
+          [0.55, -0.35],
+          [0.41, 0.23],
+          [0, 0.65],
+          [-0.41, 0.23],
+          [-0.55, -0.35],
+        ];
+        const border = shield.map(([x, y]) => add(center, x * r, y * r));
+        path(border, col[0], glow * 0.74);
+        path(border, col[2], glow, 4);
+        star(center, r * 0.49, col[3], glow);
+        physical(p, r, col, t, name);
+        break;
+      }
+      case 'Judgment': {
+        const center = add(p, 0, r * (q * q - 1.3));
+        seal(foot, r * 0.79, col, glow, t * 3, 0.24);
+        shard(center, add(center, 0, r), r * 0.12, col, glow);
+        box(center, r * 0.68, 8, col[2], glow);
+        box(add(center, 0, -r * 0.19), 8, r * 0.38, col[3], glow);
+        star(center, r * 0.27, col[3], glow, t * 4);
+        break;
+      }
+      case 'Starfall':
+        for (let i = -2; i <= 2; i++) {
+          const v = at(t - i * 0.041, 0.2, 0.57);
+          const tip = add(p, r * (i * 0.36 + 0.62 * (1 - v)), r * (v * v * 1.62 - 1.48));
+          streak(add(tip, r * 0.29, -r * 0.61), tip, 6, col[1], sin(PI * v));
+          star(tip, r * 0.31, col[2], sin(PI * v), t * 6 + i);
+          star(tip, r * 0.2, col[3], sin(PI * v), t * 6 + i + 0.77);
+        }
+        break;
+      case 'Backstab':
+        for (const dir of [-1, 1]) {
+          const tip = add(p, dir * r * (1.38 - q * q * 1.47), dir * r * 0.13);
+          shard(add(tip, dir * r * 0.67, -r * 0.23), tip, r * 0.085, col, glow);
+          slash(p, r * 1.18, dir === 1 ? 3.5 : -0.39, col, t, 0, 0.44);
+        }
+        break;
+      case 'Black Lotus':
+        comet(cast || p, p, col, t, name, 0, 0.54);
+        for (let i = 0; i < 8; i++) {
+          const a = (i * PI) / 4 + u * 0.75;
+          const tip = ray(p, a, r * ease(u * 2.47));
+          const petals = [p, ray(p, a - 0.4, r * 0.53), tip, ray(p, a + 0.4, r * 0.53), p];
+          path(petals, col[0], sin(PI * u) * 0.65);
+          path(petals, col[2], sin(PI * u), 3);
+          star(tip, 8, col[3], sin(PI * u));
+        }
+        break;
+      case 'Thunderclap':
+        for (let j = -1; j <= 1; j++) {
+          const v = at(t - abs(j) * 0.058, 0.34, 0.69);
+          const bolt = [];
+          for (let k = 0; k <= round(12 * ease(v * 2)); k++) {
+            const dx = (1 - k / 12) * (j * 0.86 + (rand(k + round(t * 22)) - 0.5) * 0.75);
+            bolt.push(add(p, r * dx, r * (k / 12 - 1) * 1.54));
+          }
+          path(bolt, col[1], sin(PI * v) * 0.73, 10);
+          path(bolt, col[3], sin(PI * v), 3);
+        }
+        break;
+      case 'Meteor': {
+        const top = add(p, r * 1.43, -r * 1.69);
+        const rock = between(top, p, q * q);
+        const alpha = at(t, 0.2, 0.36) * (1 - at(t, 0.51, 0.64));
+        for (let j = -2; j <= 2; j++) {
+          const tail = add(rock, q * r * (0.9 + j * 0.21), q * r * (-1 + j * 0.16));
+          streak(tail, rock, r * 0.21, col[2 - abs(j)], alpha);
+        }
+        fireOrb(rock, r * 0.45, col, alpha);
+        disk(rock, r * 0.31, '#74273c', alpha);
+        for (let i = 0; i < 5; i++) disk(ray(rock, i * 2.4 + t * 5, r * 0.19), r * 0.07, col[1], alpha);
+        erupt(p, r, col, t);
+        break;
+      }
+      default:
+        return false;
+    }
+    return true;
+  }
   function render(fx, points, t) {
     const { name, type, source, hits } = fx;
     const col = hues[name] || hues[type] || ruby;
@@ -547,7 +667,16 @@
       }
       if (kind === 'heal' || (kind === 'buff' && !enemy)) {
         const tint = kind === 'heal' && source !== -1 ? leaf : col;
-        blessing(p, field, tint, t, name, i);
+        if (name === 'Sanctuary') {
+          const alpha = sin(PI * t);
+          seal(add(p, 0, field * 0.68), field * 0.82, sun, alpha, -t * 2, 0.29);
+          disk(add(p, 0, -field * 0.79), field * 0.41, sun[2], alpha, field * 0.11, 3);
+          blessing(p, field, sun, t, 'Bulwark', i);
+        } else blessing(p, field, tint, t, name === 'Aegis Blow' ? 'Bulwark' : name, i);
+        continue;
+      }
+      if (technique(name, cast, p, field, col, t)) {
+        impact(p, field * (kind === 'crit' ? 0.9 : 0.71), col, t);
         continue;
       }
       if (name === 'Inferno') {

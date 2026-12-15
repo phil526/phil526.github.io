@@ -1,0 +1,1452 @@
+/* The Lantern Inn */
+body {
+  --tavern: url(art/inn.webp);
+}
+#hud .tool.innlink {
+  color: #ffe2a0;
+  background: linear-gradient(120deg, #4b2a13f5, #231608e3);
+  border-color: #dfb96c;
+}
+#hud .innlink .ui {
+  color: #ffcf75;
+}
+#hud .tool.innlink:is(.hover, .focus, :focus-visible) {
+  background: #654423;
+}
+.char-level {
+  position: absolute;
+  left: 10rem;
+  top: 10rem;
+  font:
+    700 15rem Book,
+    serif;
+  color: #ffe2a9;
+  background: #100e0bd4;
+  padding: 3rem 7rem;
+  border: 1rem solid #e9bf7185;
+}
+.charter:has(.heir) .char-level {
+  top: 45rem;
+}
+.trainlink {
+  display: flex;
+  color: #ffda8e;
+  margin-top: 6rem;
+  align-items: center;
+  gap: 6rem;
+  font-size: 16rem;
+}
+.trainlink:is(.focus, .hover, :focus-visible) {
+  text-decoration: underline;
+  color: #fff;
+}
+.trainlink .ui {
+  width: 19rem;
+  height: 19rem;
+}
+.reliquary:has(.spoils) .relic-note {
+  margin-bottom: 3rem;
+}
+.spoils {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 19rem;
+  font:
+    500 15rem Book,
+    serif;
+  margin-bottom: 24rem;
+  color: #fff3d9;
+}
+.spoils span {
+  display: flex;
+  align-items: center;
+  gap: 6rem;
+}
+.spoils b,
+.balances b {
+  color: #91e3fa;
+}
+.spoils em,
+.balances em {
+  color: #d7afff;
+  font-weight: 700;
+  font-style: normal;
+}
+.spoils .ware-art {
+  width: 33rem;
+  height: 33rem;
+  filter: drop-shadow(0 2rem 2rem #07040b);
+}
+.commands:is(.moves-5, .moves-6) .command {
+  height: 34rem;
+  padding-inline: 6rem;
+  gap: 7rem;
+  font-size: 16rem;
+  white-space: nowrap;
+}
+.commands [data-act='skill-4'],
+.commands [data-act='skill-5'] {
+  color: #fadb99;
+}
+.commands .command.low {
+  color: #ccbfae;
+}
+.lodging {
+  --tone: #ffd181;
+  --lamplight: #f8d595;
+  --bronze: #c6a163;
+  --muted: #d8c9b9;
+  --shade: #100e11;
+  --keyline: 1rem solid #c69c6080;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  font:
+    500 17rem/1.35 Book,
+    Georgia,
+    serif;
+  color: #f9ecd8;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2rem 4rem #090504;
+  background: #100b0a;
+}
+.lodging:before,
+.lodging:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.lodging:before {
+  background: var(--tavern) 68% 32% / cover no-repeat;
+  filter: blur(4rem) brightness(0.36);
+  scale: 1.03;
+}
+.lodging:after {
+  background:
+    linear-gradient(#140c11ab, transparent 28%, transparent 75%, #0f080ca6),
+    radial-gradient(ellipse, transparent 50%, #0d070abe);
+}
+.inn-hall:before {
+  filter: none;
+  scale: 1;
+  background-position: 69% 26%;
+}
+.inn-hall:after {
+  background:
+    linear-gradient(90deg, #07060ac9, #0e0b10ad 34%, #150b0a09 66%),
+    linear-gradient(#0f070a70, transparent 23%, transparent 80%, #100709a1);
+}
+.lodging h1,
+.lodging h2,
+.lodging h3 {
+  font:
+    700 34rem/1.1 Display,
+    Georgia,
+    serif;
+  letter-spacing: 0.5rem;
+  color: #ffedc8;
+}
+.lodging h2 {
+  font-size: 31rem;
+}
+.lodging h3 {
+  font-size: 24rem;
+}
+.lodging small {
+  font:
+    500 15rem/1.35 Book,
+    serif;
+  color: var(--muted);
+}
+.lodging .money {
+  font:
+    700 18rem Book,
+    serif;
+  background: none;
+  padding: 0;
+  display: inline-flex;
+  gap: 6rem;
+  align-items: center;
+  color: #ffda80;
+}
+.lodging .money .icon {
+  width: 21rem;
+  height: 21rem;
+}
+.lodging .ui {
+  width: 21rem;
+  height: 21rem;
+}
+.lodging button {
+  position: relative;
+  transition:
+    background-color 0.12s,
+    box-shadow 0.15s,
+    filter 0.15s;
+}
+.lodging button:is(.hover, .focus, :focus-visible) {
+  filter: brightness(1.21);
+  box-shadow:
+    0 0 0 2rem #ffdc97,
+    0 0 18rem #dc8c3670;
+  z-index: 2;
+}
+.lodging .unavailable {
+  cursor: default;
+}
+.lodging .unavailable:is(.hover, .focus, :focus-visible) {
+  box-shadow: 0 0 0 1rem #d7b573;
+  filter: brightness(1.09);
+}
+.inn-space {
+  position: relative;
+  width: 1190rem;
+  height: 702rem;
+}
+.inn-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 55rem;
+}
+.inn-header h1 {
+  grid-column: 2;
+  text-align: center;
+}
+.inn-back,
+.inn-purse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rem 16rem;
+  height: 43rem;
+  background: #0c090bd4;
+  border: 1rem solid #dab57b9c;
+  gap: 10rem;
+  color: #ffe1a7;
+}
+.inn-back {
+  justify-self: start;
+}
+.inn-back .ui {
+  transform: scaleX(-1);
+}
+.inn-purse {
+  justify-self: end;
+  grid-column: 3;
+  gap: 5rem;
+}
+.inn-purse .money {
+  gap: 9rem;
+}
+.welcome {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-45%);
+  left: 36rem;
+  width: 485rem;
+  text-align: center;
+}
+.inn-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13rem;
+  text-transform: uppercase;
+  font:
+    700 16rem Display,
+    serif;
+  letter-spacing: 4rem;
+  color: #fdda99;
+}
+.inn-kicker .flourish {
+  width: 87rem;
+}
+.welcome h1 {
+  font-size: 50rem;
+  color: #fff2ce;
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-shadow:
+    0 2rem #78502e,
+    0 4rem 9rem #09070a;
+}
+.inn-list {
+  display: grid;
+  gap: 13rem;
+  margin: 34rem auto 24rem;
+  width: 446rem;
+}
+.inn-choice {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 19rem;
+  width: 100%;
+  min-height: 94rem;
+  padding: 15rem 21rem 15rem 23rem;
+  border: 1rem solid #debb78c2;
+  background: linear-gradient(120deg, #3a2518f2, #180f10ed 79%);
+  box-shadow:
+    inset 0 0 0 3rem #1f110dbc,
+    inset 0 0 0 4rem #b0864c7d,
+    0 5rem 14rem #0a070aa8;
+}
+.inn-choice span:not(.money) {
+  display: grid;
+  gap: 5rem;
+}
+.inn-choice strong {
+  font:
+    700 22rem/1.2 Display,
+    serif;
+  color: #ffe7b5;
+}
+.inn-choice .money {
+  margin-left: auto;
+}
+.inn-signet {
+  display: grid;
+  place-items: center;
+  width: 43rem;
+  height: 43rem;
+  flex-shrink: 0;
+  rotate: 45deg;
+  border: 1rem solid #dfa956;
+  background: #1a100c;
+  box-shadow: inset 0 0 10rem #94542066;
+  margin-inline: 6rem;
+}
+.inn-signet .ui {
+  rotate: -45deg;
+  color: #ffce70;
+  width: 28rem;
+  height: 28rem;
+}
+.inn-chevron {
+  display: flex;
+  align-items: center;
+  color: var(--bronze);
+  margin-left: auto;
+}
+.inn-choice.unavailable {
+  filter: saturate(0.45);
+  background: #171213e6;
+}
+.inn-choice.unavailable span {
+  opacity: 0.8;
+}
+.inn-choice:is(.hover, .focus, :focus-visible) {
+  background: linear-gradient(120deg, #643c18fa, #211008ef);
+}
+.inn-save {
+  font-size: 15rem;
+  color: #eedacf;
+}
+.inn-save .ui {
+  color: #ffd894;
+  width: 17rem;
+  height: 17rem;
+  margin-right: 7rem;
+}
+.inn-talk {
+  position: absolute;
+  bottom: 51rem;
+  right: 43rem;
+  min-width: 362rem;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, #110b0bd9 8%, #120e0dec 92%, transparent);
+  padding: 19rem 42rem;
+  font-size: 18rem;
+}
+.inn-talk:before,
+.inn-talk:after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1rem;
+  background: linear-gradient(90deg, transparent, #fcd290 28%, #fcd290 72%, transparent);
+}
+.inn-talk:after {
+  top: auto;
+  bottom: 0;
+}
+.inn-talk b {
+  display: inline-block;
+  font:
+    700 18rem Display,
+    serif;
+  letter-spacing: 3rem;
+  margin-bottom: 5rem;
+}
+.inn-board {
+  position: relative;
+  width: 1056rem;
+  margin-inline: auto;
+  display: grid;
+  border: 1rem solid #e1b472;
+  background:
+    radial-gradient(ellipse at 14% -10%, #c37c3425, transparent 57%),
+    linear-gradient(115deg, #1a1718eb, #101217f7 60%, #19161bf7);
+  box-shadow:
+    inset 0 0 0 5rem #130f10,
+    inset 0 0 0 6rem #bd94585c,
+    0 19rem 57rem #070509a1;
+}
+.inn-board .corners {
+  z-index: 2;
+}
+.inn-label {
+  display: block;
+  color: var(--lamplight);
+  font:
+    700 15rem Display,
+    serif;
+  letter-spacing: 1.6rem;
+}
+.inn-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #0c0b0c91;
+  border-bottom: 1rem solid #efc88655;
+}
+.inn-tabs button {
+  height: 49rem;
+  color: #d5c6af;
+  font:
+    700 19rem Display,
+    serif;
+  letter-spacing: 0.6rem;
+}
+.inn-tabs .on {
+  color: #ffe3a5;
+  background: linear-gradient(#b4773718, #a4723744);
+  box-shadow: inset 0 -2rem #f6ca7d;
+}
+.inn-tabs .on:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4rem;
+  background: #f6ca7d;
+  width: 9rem;
+  height: 9rem;
+  rotate: 45deg;
+}
+.inn-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7rem;
+  min-height: 48rem;
+  background: linear-gradient(#ffe3a4, #d5964d);
+  box-shadow:
+    inset 0 0 0 3rem #d79b56,
+    inset 0 0 0 4rem #9a643c;
+  color: #2b1b11;
+  font:
+    700 18rem Display,
+    serif;
+  text-shadow: none;
+  border: 1rem solid #ffe5aa;
+  padding: 8rem 16rem;
+}
+.inn-action .money {
+  color: inherit;
+  text-shadow: none;
+}
+.inn-action.quiet,
+.inn-action.unavailable {
+  background: #2b2421;
+  box-shadow: none;
+  color: #f7dda4;
+  border-color: #bd955d;
+}
+.inn-action.unavailable {
+  background: #211f22;
+  color: #c3b39d;
+  border-color: #78654c;
+}
+.market-board {
+  margin-top: 22rem;
+  grid-template-columns: 595rem 1fr;
+  height: 606rem;
+  padding: 36rem 35rem 35rem 40rem;
+  gap: 32rem;
+}
+.market-stock {
+  min-width: 0;
+}
+.goods-group > .inn-label {
+  display: flex;
+  align-items: center;
+  gap: 13rem;
+  margin: 21rem 0 11rem;
+}
+.goods-group > .inn-label:after {
+  height: 1rem;
+  content: '';
+  flex: 1;
+  background: linear-gradient(90deg, #b4915899, transparent);
+}
+.goods {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12rem;
+}
+.ware {
+  min-height: 117rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 32%, #55413083, #100e11de 82%);
+  border: var(--keyline);
+  gap: 3rem;
+}
+.ware .ware-art {
+  width: 76rem;
+  height: 76rem;
+  filter: drop-shadow(0 4rem 5rem #050408);
+}
+.ware .money {
+  font-size: 15rem;
+  gap: 5rem;
+}
+.ware .money .icon {
+  width: 17rem;
+  height: 17rem;
+}
+.ware.on {
+  background: radial-gradient(ellipse at 50% 33%, #88521b97, #211810);
+  border-color: #ffdc93;
+  box-shadow:
+    inset 0 0 0 3rem #21130c,
+    inset 0 0 0 4rem #e8ae62,
+    0 0 10rem #e297343b;
+}
+.quantity,
+.worn {
+  position: absolute;
+  top: 4rem;
+  right: 4rem;
+  padding: 1rem 6rem;
+  border-radius: 2rem;
+  background: #100e11d9;
+  color: #ffebc5;
+  font-size: 14rem;
+}
+.worn {
+  right: auto;
+  left: 4rem;
+  color: #86e6b8;
+  padding: 0;
+}
+.worn .ui {
+  width: 18rem;
+  height: 18rem;
+}
+.market-side {
+  border-left: var(--keyline);
+  padding: 0 5rem 0 31rem;
+  display: grid;
+  place-items: center;
+}
+.trade-detail,
+.market-empty,
+.no-goods {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  align-items: center;
+  gap: 15rem;
+  width: 100%;
+}
+.trade-detail {
+  height: 100%;
+  justify-content: center;
+}
+.market-empty {
+  padding-top: 111rem;
+}
+.market-empty .ui,
+.no-goods .ui {
+  width: 63rem;
+  height: 63rem;
+  color: var(--bronze);
+}
+.item-light {
+  position: relative;
+  isolation: isolate;
+  width: 189rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--tone) 23%, transparent),
+    transparent 71%
+  );
+}
+.item-light:before,
+.item-light:after {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  border: 1rem solid #d9aa5947;
+  border-radius: 50%;
+  z-index: -1;
+}
+.item-light:after {
+  inset: 10%;
+  border: 1rem dashed #fcd48951;
+}
+.item-light .ware-art {
+  width: 89%;
+  height: 89%;
+  filter: drop-shadow(0 5rem 8rem #000);
+}
+.trade-copy {
+  display: grid;
+  gap: 6rem;
+}
+.trade-copy .inn-label {
+  color: var(--tone);
+}
+.trade-copy h2 {
+  font-size: 30rem;
+  margin-bottom: 6rem;
+}
+.trade-copy small,
+.held {
+  font-size: 15rem;
+  color: #ddcab1;
+}
+.held {
+  color: #ffda8c;
+}
+.trade-ctrl {
+  display: grid;
+  gap: 10rem;
+  min-width: 240rem;
+  max-width: 100%;
+}
+.trade-ctrl small,
+.learn-ctrl small {
+  color: #eacfa9;
+}
+.lodging p {
+  font:
+    500 17rem/1.4 Book,
+    serif;
+  color: #f8ead4;
+}
+.lodging .inn-save {
+  font-size: 15rem;
+}
+.hero-picks {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 16rem auto 14rem;
+  gap: 11rem;
+  width: 1056rem;
+}
+.hero-pick {
+  height: 66rem;
+  display: flex;
+  gap: 13rem;
+  align-items: center;
+  background: linear-gradient(120deg, #201d1c, #100e0fd6);
+  border: var(--keyline);
+  font:
+    700 18rem Display,
+    serif;
+  color: #e6d6c3;
+}
+.hero-pick > i {
+  position: relative;
+  width: 63rem;
+  height: 100%;
+  overflow: hidden;
+  filter: saturate(0.78);
+}
+.hero-pick > i .face {
+  background-position: var(--image) 12%;
+}
+.hero-pick small {
+  color: #eed197;
+  font-size: 10rem;
+}
+.hero-pick.on {
+  border-color: #eabe73;
+  background: linear-gradient(90deg, #352312, #51341c);
+  color: #ffe9b7;
+  box-shadow:
+    inset 0 0 0 3rem #1b120c,
+    inset 0 0 0 4rem #c79d5c;
+}
+.hero-pick.on i {
+  filter: none;
+}
+.training-board {
+  height: 545rem;
+  grid-template-columns: 306rem 1fr;
+  gap: 36rem;
+  padding: 30rem 40rem 30rem 30rem;
+}
+.training-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 12rem;
+  min-width: 0;
+}
+.hero-paint {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border: 1rem solid #d5b27899;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.hero-paint .face {
+  background-position: var(--image) 9%;
+}
+.hero-paint > div {
+  position: relative;
+  text-align: center;
+  background: linear-gradient(transparent, #100d10ed 56%, #100d10);
+  padding: 75rem 0 13rem;
+  width: 100%;
+}
+.hero-paint .inn-label {
+  color: var(--tone);
+  margin-bottom: 3rem;
+  font-size: 14rem;
+}
+.balances {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  background: #0c0a0c99;
+  padding: 11rem 0;
+  font-size: 18rem;
+  border-block: var(--keyline);
+}
+.balances span {
+  font-weight: 700;
+  color: #ffe3aa;
+}
+.weapon-link {
+  width: 100%;
+  height: 78rem;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 7rem 14rem;
+  background: linear-gradient(90deg, #30261e, #221a17);
+  border: var(--keyline);
+  gap: 13rem;
+}
+.weapon-link .ware-art {
+  height: 55rem;
+  width: 55rem;
+}
+.weapon-link strong {
+  font-size: 17rem;
+  color: #fae5c3;
+}
+.weapon-link .inn-label {
+  font-size: 13rem;
+  color: #e3b169;
+}
+.lodging .level-tip {
+  text-align: center;
+  color: #ecdbc1;
+  margin: 20rem 0;
+  font-size: 17rem;
+}
+.stat-list {
+  display: grid;
+  gap: 10rem;
+}
+.stat-edit {
+  background: linear-gradient(90deg, #ffffff08, #ffffff03);
+  border: 1rem solid #bf9f6a57;
+  display: flex;
+  align-items: center;
+  gap: 15rem;
+  height: 78rem;
+  padding: 0 17rem;
+  text-align: left;
+}
+.stat-edit .talent-art {
+  width: 51rem;
+  height: 51rem;
+}
+.stat-name {
+  display: grid;
+  gap: 3rem;
+  flex: 1;
+}
+.stat-name strong {
+  font:
+    700 20rem Display,
+    serif;
+  color: #ffe8c0;
+}
+.stat-name b {
+  font:
+    700 18rem Book,
+    serif;
+  color: #ffedcc;
+  margin-left: 6rem;
+}
+.rank-pips {
+  display: inline-flex;
+  gap: 6rem;
+  align-items: center;
+  justify-content: center;
+}
+.rank-pips i {
+  width: 9rem;
+  height: 9rem;
+  transform: rotate(45deg);
+  border: 1rem solid #a8906c;
+  background: #191310;
+}
+.rank-pips .lit {
+  background: #ffce7c;
+  border-color: #ffedb9;
+  box-shadow: 0 0 8rem #ffa92870;
+}
+.stat-cost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10rem;
+  min-width: 111rem;
+  font:
+    700 17rem Book,
+    serif;
+  color: #a0e6ff;
+}
+.stat-cost i {
+  border: 1rem solid #e4bf74;
+  background: #67401e;
+  color: #ffde9c;
+  display: inline-grid;
+  place-items: center;
+  width: 32rem;
+  height: 32rem;
+  font:
+    500 24rem/1 Book,
+    serif;
+}
+.unavailable .stat-cost,
+.unavailable .stat-cost i {
+  color: #b5a9a3;
+}
+.unavailable .stat-cost i {
+  border-color: #7b6b60;
+  background: #292320;
+}
+.lodging .level-help {
+  display: block;
+  text-align: center;
+  margin-top: 16rem;
+  font-size: 14rem;
+}
+.tree-body {
+  display: grid;
+  grid-template-columns: 1fr 236rem;
+  gap: 19rem;
+  margin-top: 24rem;
+}
+.skill-paths {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 25rem 14rem;
+  padding: 1rem 0;
+}
+.branch {
+  border: 1rem solid #b78e52aa;
+  background: linear-gradient(120deg, #36241b99, #15141a);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 3rem;
+  height: 118rem;
+  font-size: 16rem;
+}
+.branch > i {
+  display: block;
+  width: 58rem;
+  height: 58rem;
+}
+.branch .talent-art {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2rem 4rem #09060a);
+}
+.branch .rank-pips {
+  height: 15rem;
+}
+.branch .rank-pips i {
+  height: 7rem;
+  width: 7rem;
+}
+.branch:nth-child(n + 3):before {
+  content: '';
+  position: absolute;
+  height: 25rem;
+  bottom: 100%;
+  left: 50%;
+  width: 1.5rem;
+  background: var(--bronze);
+}
+.branch:nth-child(n + 3):after {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 9rem);
+  left: calc(50% - 3rem);
+  width: 7rem;
+  height: 7rem;
+  background: #d6a964;
+  rotate: 45deg;
+}
+.branch.locked > i {
+  filter: saturate(0.35);
+  opacity: 0.58;
+}
+.branch.locked {
+  color: #c1b7a9;
+  background: #0d0d1194;
+  border-color: #b49d754a;
+}
+.branch.locked:after,
+.branch.locked:before {
+  background: #746149;
+}
+.branch.mastered {
+  background: linear-gradient(120deg, #274237ab, #172324ab);
+  border-color: #82c698;
+}
+.branch.on {
+  border-color: #fdd690;
+  box-shadow:
+    inset 0 0 0 3rem #140f0b,
+    inset 0 0 0 4rem #bf935f,
+    0 0 11rem #f2992d36;
+  background: radial-gradient(ellipse at center, #734d23a1, #261913);
+}
+.node-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 23rem;
+  text-align: center;
+  border-left: var(--keyline);
+  padding-left: 15rem;
+}
+.node-summary h3 {
+  color: #ffebb9;
+  margin: 12rem auto;
+  font-size: 23rem;
+}
+.node-summary .inn-label {
+  color: var(--tone);
+  font-size: 14rem;
+}
+.lodging .skill-detail p {
+  font-size: 16rem;
+  color: #ddd2c4;
+  text-wrap: balance;
+}
+.learn-ctrl {
+  display: grid;
+  gap: 10rem;
+}
+.learn-ctrl .inn-action {
+  font-size: 16rem;
+  padding-inline: 7rem;
+}
+body:has(.lodging) #toast {
+  top: auto;
+  bottom: 1.3%;
+  padding: 7rem 16rem;
+  font-size: 15rem;
+}
+@media (max-aspect-ratio: 9/10) {
+  #hud > .row {
+    gap: 6rem;
+  }
+  body:is([data-scene='map'], [data-scene='shop']) #hud .tool:not(.icononly) {
+    padding-inline: 10rem;
+    gap: 4rem;
+  }
+  body:is([data-scene='map'], [data-scene='shop']) #hud .tool:not(.icononly) .ui {
+    display: none;
+  }
+  #hud .money {
+    font-size: 21rem;
+    padding-inline: 3rem;
+  }
+  .trainlink {
+    font-size: 20rem;
+    gap: 9rem;
+    padding-block: 6rem;
+  }
+  .trainlink .ui {
+    width: 21rem;
+    height: 21rem;
+  }
+  .reliquary:has(.spoils) .relic-note {
+    margin-top: 6rem;
+    font-size: 18rem;
+  }
+  .spoils {
+    font-size: 17rem;
+    width: 604rem;
+    gap: 0 15rem;
+    margin-bottom: 16rem;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .spoils span:first-child {
+    width: 100%;
+    justify-content: center;
+    font-size: 19rem;
+  }
+  .reliquary:has(.spoils) .relic-skip {
+    margin-top: 25rem;
+  }
+  .commands:is(.moves-5, .moves-6) .command {
+    height: 40rem;
+    padding: 0 5rem;
+    gap: 5rem;
+    font-size: 18rem;
+  }
+  .commands.moves-6 .command {
+    height: 35rem;
+  }
+  .commands:is(.moves-5, .moves-6) .cost {
+    font-size: 15rem;
+  }
+  .lodging {
+    font-size: 21rem;
+  }
+  .lodging small {
+    font-size: 19rem;
+  }
+  .inn-space {
+    width: 608rem;
+    height: 1110rem;
+  }
+  .inn-header {
+    height: 66rem;
+  }
+  .inn-header h1 {
+    font-size: 27rem;
+  }
+  .inn-back,
+  .inn-purse {
+    height: 58rem;
+    font-size: 20rem;
+    padding-inline: 13rem;
+    gap: 7rem;
+  }
+  .lodging .money {
+    font-size: 21rem;
+  }
+  .inn-hall:before {
+    background-size: auto 64%;
+    background-position: 85% top;
+  }
+  .inn-hall:after {
+    background: linear-gradient(#0c070940, transparent 20%, #100b0f01 31%, #110b0eee 53%, #110b0e);
+  }
+  .welcome {
+    position: absolute;
+    transform: none;
+    bottom: 9rem;
+    top: auto;
+    left: 0;
+    width: 100%;
+  }
+  .welcome h1 {
+    font-size: 52rem;
+  }
+  .inn-kicker {
+    font-size: 18rem;
+  }
+  .inn-list {
+    width: 567rem;
+    gap: 14rem;
+    margin: 28rem auto;
+  }
+  .inn-choice {
+    min-height: 104rem;
+    padding: 13rem 26rem;
+    gap: 21rem;
+  }
+  .inn-choice strong {
+    font-size: 26rem;
+  }
+  .inn-choice small {
+    font-size: 20rem;
+  }
+  .inn-choice .money {
+    gap: 5rem;
+  }
+  .lodging .inn-save {
+    font-size: 19rem;
+  }
+  .inn-talk {
+    bottom: 604rem;
+    right: auto;
+    left: 0;
+    max-width: 354rem;
+    min-width: 0;
+    text-align: left;
+    padding: 17rem 23rem;
+  }
+  .inn-talk b {
+    font-size: 20rem;
+  }
+  .lodging .inn-talk p {
+    font-size: 21rem;
+  }
+  .inn-board {
+    width: 100%;
+  }
+  .market-board {
+    grid-template-columns: 1fr;
+    grid-template-rows: 603rem 1fr;
+    gap: 18rem;
+    height: 1002rem;
+    padding: 25rem;
+    margin-top: 20rem;
+  }
+  .inn-label {
+    font-size: 18rem;
+  }
+  .inn-tabs button {
+    height: 60rem;
+    font-size: 23rem;
+  }
+  .goods-group > .inn-label {
+    margin: 16rem 0 11rem;
+  }
+  .goods {
+    gap: 10rem;
+  }
+  .ware {
+    height: 132rem;
+    min-height: 0;
+  }
+  .ware .money {
+    font-size: 19rem;
+  }
+  .quantity,
+  .worn {
+    font-size: 17rem;
+    padding: 0 4rem;
+  }
+  .market-side {
+    padding: 8rem 0 0;
+    border-left: none;
+    border-top: var(--keyline);
+  }
+  .trade-detail {
+    display: grid;
+    grid-template-columns: 192rem 1fr;
+    grid-template-rows: 1fr auto;
+    gap: 8rem 10rem;
+  }
+  .trade-copy {
+    text-align: left;
+    gap: 5rem;
+  }
+  .trade-copy h2 {
+    font-size: 32rem;
+  }
+  .trade-copy small,
+  .held,
+  .lodging .trade-copy p {
+    font-size: 19rem;
+  }
+  .trade-ctrl {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10rem;
+    flex-wrap: wrap;
+    padding-bottom: 7rem;
+  }
+  .inn-action {
+    min-height: 62rem;
+    font-size: 21rem;
+  }
+  .trade-ctrl .inn-action {
+    flex: 1;
+  }
+  .trade-ctrl small {
+    flex-basis: 100%;
+  }
+  .hero-picks {
+    width: 100%;
+    gap: 7rem;
+    margin: 15rem auto;
+  }
+  .hero-pick {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 4rem;
+    height: 115rem;
+    font-size: 18rem;
+  }
+  .hero-pick > i {
+    width: 100%;
+    height: 82rem;
+  }
+  .hero-pick > i .face {
+    background-position: var(--image) 28%;
+  }
+  .hero-pick small {
+    position: absolute;
+    right: 7rem;
+    top: 5rem;
+  }
+  .training-board {
+    grid-template-columns: 1fr;
+    grid-template-rows: 158rem 1fr;
+    height: 885rem;
+    padding: 27rem;
+    gap: 21rem;
+  }
+  .training-profile {
+    display: grid;
+    grid-template-columns: 189rem 1fr;
+    gap: 8rem 14rem;
+    grid-template-rows: 56rem 1fr;
+  }
+  .hero-paint {
+    grid-row: span 2;
+  }
+  .hero-paint .face {
+    background-position: var(--image) 19%;
+  }
+  .hero-paint > div {
+    padding: 33rem 0 9rem;
+  }
+  .hero-paint h2 {
+    font-size: 26rem;
+  }
+  .hero-paint .inn-label {
+    display: none;
+  }
+  .balances {
+    font-size: 21rem;
+    padding: 4rem;
+  }
+  .weapon-link {
+    height: 100%;
+    gap: 12rem;
+  }
+  .weapon-link strong {
+    font-size: 21rem;
+  }
+  .weapon-link .inn-label {
+    font-size: 17rem;
+  }
+  .weapon-link .ware-art {
+    width: 63rem;
+    height: 63rem;
+  }
+  .stat-list {
+    gap: 15rem;
+  }
+  .stat-edit {
+    height: 97rem;
+    gap: 13rem;
+    padding-inline: 13rem;
+  }
+  .stat-edit .talent-art {
+    width: 54rem;
+    height: 54rem;
+  }
+  .stat-name strong {
+    font-size: 24rem;
+  }
+  .stat-name b {
+    font-size: 21rem;
+  }
+  .stat-name small {
+    font-size: 17.5rem;
+  }
+  .rank-pips {
+    gap: 5rem;
+  }
+  .stat-cost {
+    font-size: 19rem;
+    gap: 9rem;
+  }
+  .stat-cost i {
+    width: 36rem;
+    height: 36rem;
+  }
+  .lodging .level-tip {
+    font-size: 21rem;
+    margin: 25rem auto;
+  }
+  .lodging .level-help {
+    font-size: 17rem;
+    margin-top: 22rem;
+  }
+  .tree-body {
+    display: flex;
+    flex-direction: column;
+    gap: 23rem;
+    margin-top: 22rem;
+  }
+  .skill-paths {
+    gap: 26rem 18rem;
+  }
+  .branch {
+    display: grid;
+    grid-template-columns: 63rem 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    height: 99rem;
+    gap: 5rem;
+    font-size: 20rem;
+    padding-inline: 9rem;
+  }
+  .branch > i {
+    grid-row: span 2;
+    width: 66rem;
+    height: 66rem;
+  }
+  .branch .rank-pips i {
+    width: 9rem;
+    height: 9rem;
+  }
+  .node-summary {
+    flex-direction: row;
+    gap: 10rem;
+    border-left: none;
+    border-top: var(--keyline);
+    align-items: center;
+    text-align: left;
+    padding: 22rem 0 0;
+  }
+  .skill-detail {
+    flex: 1;
+  }
+  .node-summary h3 {
+    margin: 6rem 0;
+    font-size: 24rem;
+  }
+  .node-summary .inn-label {
+    font-size: 18rem;
+  }
+  .lodging .skill-detail p {
+    font-size: 19rem;
+  }
+  .learn-ctrl {
+    width: 222rem;
+    text-align: center;
+  }
+  .learn-ctrl .inn-action {
+    font-size: 19rem;
+  }
+  body:has(.lodging) #toast {
+    font-size: 19rem;
+  }
+}
+
+.bag-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8rem;
+  margin: 17rem 0 22rem;
+}
+.bag-grid > div {
+  background: #ffffff06;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 9rem;
+  padding: 8rem 7rem;
+  border: 1rem solid #977f564f;
+}
+.bag-grid small {
+  display: block;
+  color: #d5c5ae;
+  font-size: 13rem;
+}
+.bag-grid b {
+  font:
+    700 15rem Book,
+    serif;
+}
+.bag-grid .ware-art {
+  width: 53rem;
+  height: 53rem;
+  flex-shrink: 0;
+}
+#modal .bag .bagloot {
+  margin: 19rem auto 0;
+  display: flex;
+}
+@media (max-aspect-ratio: 9/10) {
+  .inn-hall .inn-header {
+    position: fixed;
+    inset: max(11rem, env(safe-area-inset-top)) 3.5vw auto;
+  }
+  .bag-grid b {
+    font-size: 19rem;
+  }
+  .bag-grid small {
+    font-size: 17rem;
+  }
+  .bag-grid > div {
+    min-height: 100rem;
+  }
+  .hero-pick small {
+    font-size: 11rem;
+  }
+  .special .visitend .ui {
+    width: 22rem;
+    height: 22rem;
+  }
+}
+
+@media (min-aspect-ratio: 9/10) {
+  #modal .dialog.lootbag {
+    width: 775rem;
+    padding-block: 28rem;
+  }
+  .bag-grid > div {
+    padding: 6rem 8rem;
+  }
+  .bag-grid .ware-art {
+    width: 48rem;
+    height: 48rem;
+  }
+  .bag-grid {
+    gap: 6rem;
+    margin: 12rem 0 17rem;
+  }
+}

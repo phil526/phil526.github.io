@@ -1,5 +1,5 @@
 /* The Lantern Stair · original score in D minor
-   Each measure has a chord and eight eighth-note slots. Dashes hold a note. */
+   Each bar starts with a chord. A dash holds a note for one more eighth. */
 (() => {
   'use strict';
   const chords = {
@@ -12,6 +12,12 @@
     h: [41, 50, 53, 57, 62], // Dm/F
     e: [40, 52, 55, 58, 62], // Em half-diminished
     f: [41, 53, 57, 60, 64], // F major 7
+    F: [41, 53, 57, 60, 65], // F
+    B: [34, 50, 53, 58, 62], // Bb
+    C: [36, 52, 55, 58, 60], // C7
+    D: [38, 53, 57, 62, 65], // D minor
+    G: [43, 50, 55, 58, 62], // G minor
+    A: [45, 52, 57, 60, 64], // A minor
   };
   const score = [
     'd . A4 D5 - - C5 A4 E4',
@@ -49,7 +55,48 @@
     'g G4 Bb4 D5 - F5 E5 D5 Bb4',
     's A4 - G4 E4 - D4 - -',
     'a C#4 - - E4 - G4 A4 -',
-  ].map((line) => {
+  ].map(measure);
+
+  // Hearthside · a lilting 6/8 tune in the relative major.
+  const tavern = [
+    'F A4 - C5 A4 G4 F4',
+    'B D4 - F4 G4 A4 Bb4',
+    'C G4 - E4 C4 E4 G4',
+    'F A4 - - . C4 F4',
+    'D A4 - D5 C5 A4 F4',
+    'G Bb4 - A4 G4 F4 D4',
+    'C E4 - G4 C5 Bb4 G4',
+    'F A4 - G4 F4 - -',
+
+    'F A4 - C5 A4 G4 F4',
+    'B D4 - F4 Bb4 - D5',
+    'C C5 Bb4 G4 E4 - G4',
+    'F A4 - - C5 - A4',
+    'D F4 - A4 D5 C5 A4',
+    'B Bb4 - F4 D4 - F4',
+    'C E4 F4 G4 C5 - Bb4',
+    'F A4 - F4 . . C5',
+
+    'B D5 - - F5 E5 D5',
+    'F C5 - A4 F4 - G4',
+    'G Bb4 A4 G4 D4 F4 G4',
+    'D A4 - - . A4 C5',
+    'B D5 - Bb4 F4 - Bb4',
+    'A C5 - A4 E4 - C4',
+    'G D4 - G4 Bb4 A4 F4',
+    'C G4 - - . E4 G4',
+
+    'F A4 - C5 A4 G4 F4',
+    'B D4 - F4 G4 A4 Bb4',
+    'C G4 - E4 C4 E4 G4',
+    'D A4 - D5 F5 E5 D5',
+    'B Bb4 - D5 F4 G4 A4',
+    'G Bb4 - A4 G4 F4 D4',
+    'C E4 F4 G4 C5 Bb4 G4',
+    'F F4 - - . C4 F4',
+  ].map(measure);
+
+  function measure(line) {
     const [key, ...notes] = line.split(' ');
     const melody = notes.map((note, i) => {
       if (note === '-' || note === '.') return null;
@@ -62,7 +109,7 @@
       return { pitch, beats };
     });
     return { chord: chords[key], melody };
-  });
+  }
 
   let ctx, output, musicBus, lead, effects, noise, wave;
   let muted = false,
@@ -70,8 +117,10 @@
     step = 0,
     when = 0,
     timer;
-  const tempo = { menu: 86, battle: 112, boss: 122 };
-  const nextBar = { menu: 0, battle: 8, boss: 0 };
+  const tempo = { menu: 86, battle: 112, boss: 122, inn: 88 };
+  const nextBar = { menu: 0, battle: 8, boss: 0, inn: 0 };
+  const track = () => (mode === 'inn' ? tavern : score);
+  const meter = () => track()[0].melody.length;
   const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
   function gain(to, level) {
@@ -93,6 +142,7 @@
       flute: instrument(1, 0.14, 0.28, 0.035, 0.065, 0, 0.014),
       reed: instrument(1, 0.36, 0.19, 0.09, 0.12, 0.08, 0.03),
       harp: instrument(1, 0.28, 0.09, 0.12, 0.03),
+      lute: instrument(1, 0.43, 0.2, 0.14, 0.05, 0.03),
       bass: instrument(1, 0.52, 0.21, 0.15, 0.055),
       pad: instrument(1, 0.16, 0.09, 0.05, 0.025, 0.012),
     };
@@ -110,16 +160,16 @@
       setTimeout(() => previous.disconnect(), 400);
     }
     musicBus = gain(output, 0.61);
-    // Dotted-eighth echo on the lead only, keeping the rhythm section crisp.
+    // A little room ambience on the lead, keeping the rhythm section crisp.
     lead = gain(musicBus, 1);
     const echo = ctx.createDelay();
-    echo.delayTime.value = 45 / tempo[mode];
+    echo.delayTime.value = (mode === 'inn' ? 15 : 45) / tempo[mode];
     const filter = ctx.createBiquadFilter();
     filter.frequency.value = 1800;
     lead.connect(echo);
     echo.connect(filter);
-    filter.connect(gain(musicBus, 0.22));
-    step = nextBar[mode] * 8;
+    filter.connect(gain(musicBus, mode === 'inn' ? 0.14 : 0.22));
+    step = nextBar[mode] * meter();
     when = ctx.currentTime + 0.08;
   }
 
@@ -157,9 +207,40 @@
     src.stop(t + length);
   }
 
+  function playTavern(bar, i, t, beat) {
+    const { melody, chord } = tavern[bar];
+    const note = melody[i];
+    const bridge = bar >= 16 && bar < 24;
+    if (note) {
+      const held = beat * (note.beats - 0.13);
+      tone(lead, bridge ? wave.flute : wave.pad, note.pitch, t, held + 0.25, 0.057, held, 0.038);
+      tone(lead, wave.lute, note.pitch, t, 0.58, 0.036);
+    }
+
+    // A walking bass under brushed lute chords. Reverse the upstroke.
+    if (i % 3 === 0) {
+      const skip = bar % 4 === 3 ? 12 : 7;
+      tone(musicBus, wave.bass, chord[0] + (i ? skip : 0), t, beat * 3, i ? 0.055 : 0.072, beat, 0.017);
+      if (bridge && !i) {
+        for (const pitch of chord.slice(1, 4)) {
+          tone(musicBus, wave.pad, pitch, t, beat * 6.5, 0.016, beat * 4, 0.17);
+        }
+      }
+    } else if (i % 3 === 1) {
+      for (let j = 1; j <= 3; j++) {
+        const pitch = chord[i === 1 ? j : 4 - j];
+        tone(musicBus, wave.lute, pitch, t + 0.013 * j, 0.8, 0.031, 0.052);
+      }
+    } else {
+      const index = i === 2 ? 4 : 2 + (bar % 2);
+      tone(musicBus, wave.harp, chord[index], t, 0.62, 0.039, 0.043);
+    }
+  }
+
   function playStep(n, t, beat) {
-    const bar = n >> 3,
-      i = n % 8;
+    const bar = Math.floor(n / meter()),
+      i = n % meter();
+    if (mode === 'inn') return playTavern(bar, i, t, beat);
     const { melody, chord } = score[bar];
     const combat = mode !== 'menu',
       boss = mode === 'boss';
@@ -237,7 +318,7 @@
     if (when < ctx.currentTime) when = ctx.currentTime + 0.025;
     while (when < ctx.currentTime + 0.16) {
       playStep(step, when, beat);
-      step = (step + 1) % (score.length * 8);
+      step = (step + 1) % (track().length * meter());
       when += beat;
     }
   }
@@ -277,7 +358,7 @@
   function scene(next) {
     if (typeof tempo[next] !== 'number' || next === mode) return;
     // Re-enter a scene on a fresh bar without repeating the opening phrase.
-    if (ctx) nextBar[mode] = Math.ceil(step / 8) % score.length;
+    if (ctx) nextBar[mode] = Math.ceil(step / meter()) % track().length;
     mode = next;
     if (ctx) startScene();
   }
@@ -334,6 +415,25 @@
         break;
       case 'reward':
         chime([74, 77, 81, 86], 0.077, 0.44, 0.088);
+        break;
+      case 'trade':
+        rustle(effects, t, 0.087, 0.051, 2150);
+        chime([81, 88], 0.081, 0.31, 0.073);
+        chime([88, 93], 0.081, 0.19, 0.026, 'sine');
+        break;
+      case 'learn':
+        chime([60, 65, 69, 72, 77, 81], 0.065, 0.47, 0.086, wave.flute);
+        tone(effects, wave.pad, 65, t + 0.32, 0.84, 0.047, 0.21, 0.042);
+        break;
+      case 'rest':
+        [72, 69, 65, 60].forEach((pitch, i) =>
+          tone(effects, wave.pad, pitch, t + i * 0.17, 1.15, 0.063, 0.24, 0.085),
+        );
+        break;
+      case 'equip':
+        sweep(56, 38, 0.14, 0.124, wave.bass);
+        rustle(effects, t + 0.069, 0.12, 0.087, 1650);
+        tone(effects, wave.harp, 77, t + 0.082, 0.39, 0.071);
         break;
       case 'win':
       case 'lose': {

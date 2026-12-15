@@ -1,0 +1,485 @@
+'use strict';
+/* The Lantern Inn is a safe stop outside the room graph. The saved profile is
+   authoritative. The dialog only owns the current page and selection. */
+function createInn({
+  data,
+  activeRun,
+  modal,
+  button,
+  tip,
+  warn,
+  store,
+  updateFocus,
+  showGold,
+  leaveInn,
+}) {
+  let page = 'hall',
+    hero = 0,
+    tab = 'stats',
+    node = 0,
+    mode = 'buy',
+    picked = '',
+    returnTo = '';
+  const home = () => data.lodge;
+  const purse = () => activeRun() || home();
+  const profile = () => home().heroes[hero];
+  const byId = (id) => DB.catalog.find((i) => i.id === id);
+  const owns = (item) => home().bag[item.id] || 0;
+  const equipped = (item) => item.owner !== null && home().heroes[item.owner].weapon === item.id;
+  const price = (item) => (mode === 'buy' ? item.price : item.sell);
+  const stock = () => DB.catalog.filter((i) => mode === 'buy' || owns(i));
+  const restCost = 20;
+  const needsRest = () => activeRun()?.heroes.some((h) => h.hp < h.maxhp || h.mp < h.maxmp);
+  const action = (id, title, cls = '', blocked = false) =>
+    button(id, title, cls + (blocked ? ' unavailable' : ''), 'aria-disabled="' + !!blocked + '"');
+  const option = (id, html, selected, cls = '') =>
+    button(id, html, cls + (selected ? ' on' : ''), 'aria-pressed="' + selected + '"');
+  const label = (text) => '<span class="inn-label">' + text + '</span>';
+  const line = (caption) => '<div class="inn-kicker">' + royalLine() + caption + royalLine() + '</div>';
+  const tabs = (items, current) =>
+    '<div class="inn-tabs">' +
+    items.map(([key, title]) => option(key, title, current === key)).join('') +
+    '</div>';
+  const arrow = () => '<i class="inn-chevron">' + uiIcon('arrow') + '</i>';
+  const plates = (i, n) =>
+    '<span class="rank-pips" aria-hidden="true">' +
+    Array.from({ length: n }, (_, j) => '<i class="' + (j < i ? 'lit' : '') + '"></i>').join('') +
+    '</span>';
+  function open(view, id) {
+    hero = id ?? activeRun()?.heroes[0]?.id ?? 0;
+    page = view;
+    tab = 'stats';
+    node = 0;
+    mode = 'buy';
+    picked = '';
+    returnTo = '';
+    music.sfx('pick');
+    draw();
+  }
+  function back() {
+    if (page === 'hall') return leaveInn();
+    music.sfx('back');
+    if (page === 'merchant' && returnTo === 'train') {
+      returnTo = '';
+      page = 'train';
+      draw('armory');
+      return;
+    }
+    const old = page;
+    page = 'hall';
+    draw(old);
+  }
+  function draw(focus) {
+    const hall = page === 'hall',
+      trade = page === 'merchant';
+    const backTitle = hall
+      ? activeRun()
+        ? activeRun().screen === 'shop'
+          ? 'Back to shop'
+          : 'Back to map'
+        : 'Leave inn'
+      : returnTo
+        ? 'Training'
+        : 'Inn';
+    const header =
+      '<header class="inn-header">' +
+      button(hall ? 'exitinn' : 'backinn', uiIcon('arrow') + backTitle, 'inn-back') +
+      (hall ? '' : '<h1>' + (trade ? 'Merchant' : 'Hero training') + '</h1>') +
+      '<div class="inn-purse" aria-label="' +
+      purse().gold +
+      ' gold">' +
+      showGold(purse().gold) +
+      ' gold</div></header>';
+    modal.innerHTML =
+      '<section class="lodging inn-' +
+      page +
+      '" role="dialog" aria-modal="true" aria-label="The Lantern Inn">' +
+      '<div class="inn-space">' +
+      header +
+      (hall ? hallView() : trade ? marketView() : trainingView()) +
+      '</div></section>';
+
+    const fallback = hall
+      ? 'merchant'
+      : trade
+        ? picked
+          ? 'ware-' + picked
+          : 'buytab'
+        : tab === 'skills'
+          ? 'nodeperk-' + node
+          : 'stats';
+    updateFocus(focus && modal.querySelector('[data-act="' + focus + '"]') ? focus : fallback);
+  }
+  function hallView() {
+    const run = activeRun(),
+      tired = needsRest();
+    const path = (act, glyph, caption, hint, extra = '', blocked = false) =>
+      action(
+        act,
+        '<i class="inn-signet">' +
+          uiIcon(glyph) +
+          '</i><span><strong>' +
+          caption +
+          '</strong><small>' +
+          hint +
+          '</small></span>' +
+          extra +
+          arrow(),
+        'inn-choice',
+        blocked,
+      );
+    return (
+      '<div class="welcome">' +
+      line('The Ember Keep') +
+      '<h1>The Lantern Inn</h1>' +
+      '<div class="inn-list">' +
+      path('merchant', 'scale', 'Merchant', 'Buy, sell and equip dungeon loot') +
+      path('train', 'tree', 'Train heroes', 'Spend XP on stats and AP on skills') +
+      path(
+        'rest',
+        'moon',
+        'Rest',
+        !run
+          ? 'Available between rooms'
+          : !tired
+            ? 'Your party is fully rested'
+            : 'Restore all party HP and MP',
+        showGold(restCost),
+        !tired || purse().gold < restCost,
+      ) +
+      '</div><p class="inn-save">' +
+      uiIcon('Gold') +
+      'Gold, loot and training carry over to your next run.</p></div>' +
+      '<aside class="inn-talk"><b>Bram</b><p>“' +
+      (run?.kills ? 'Find anything worth a few coins?' : 'Warm yourself by the fire, friend.') +
+      '”</p></aside>'
+    );
+  }
+  function marketView() {
+    const items = stock(),
+      buying = mode === 'buy';
+    const selected = items.find((o) => o.id === picked);
+    const group = (treasure) => {
+      const list = items.filter((o) => (o.owner === null) === treasure);
+      if (!list.length) return '';
+      return (
+        '<div class="goods-group">' +
+        label(treasure ? 'Treasure' : 'Weapons') +
+        '<div class="goods">' +
+        list
+          .map((o) =>
+            button(
+              'ware-' + o.id,
+              wareArt(o) +
+                showGold(price(o)) +
+                (owns(o) ? '<i class="quantity">×' + owns(o) + '</i>' : '') +
+                (equipped(o) ? '<i class="worn">' + uiIcon('tick') + '</i>' : ''),
+              'ware' + (o === selected ? ' on' : ''),
+              'aria-label="' +
+                o.name +
+                ', ' +
+                price(o) +
+                ' gold, ' +
+                owns(o) +
+                ' owned" aria-pressed="' +
+                (o === selected) +
+                '" title="' +
+                o.name +
+                '"',
+            ),
+          )
+          .join('') +
+        '</div></div>'
+      );
+    };
+    const empty =
+      '<div class="market-empty">' +
+      uiIcon('bag') +
+      '<h3>Your pack is empty</h3><p>Win a battle to find a weapon and treasure.</p>' +
+      button('buytabempty', 'Browse goods', 'inn-action') +
+      '</div>';
+    const left =
+      '<div class="market-stock">' +
+      tabs(
+        [
+          ['buytab', 'Buy'],
+          ['selltab', 'Sell'],
+        ],
+        mode + 'tab',
+      ) +
+      (items.length ? group(false) + group(true) : empty) +
+      '</div>';
+    let detail =
+      '<div class="no-goods">' + uiIcon('scale') + '<p>Choose an item to see its value.</p></div>';
+    if (selected) {
+      const o = selected,
+        n = owns(o),
+        isWorn = equipped(o),
+        c = DB.classes[o.owner];
+      const old = c ? byId(home().heroes[o.owner].weapon) : null;
+      const txt = !c ? 'Trade treasure' : c.name + ' weapon';
+      const amount = buying ? o.price : o.sell;
+      const blocked = buying ? purse().gold < amount : isWorn && n === 1;
+      const compare = c
+        ? isWorn
+          ? 'Equipped by ' + c.name
+          : old
+            ? 'Equipped · ' + old.name + ' (+' + old.power + ')'
+            : 'No weapon equipped'
+        : 'Sell value · ' + o.sell + ' gold';
+      const why = blocked
+        ? buying
+          ? 'Need ' + (o.price - purse().gold) + ' more gold to buy'
+          : 'Unequip to sell'
+        : '';
+      detail =
+        '<div class="trade-detail" style="--tone:' +
+        (c?.color || '#ffca77') +
+        '">' +
+        '<div class="item-light">' +
+        wareArt(o) +
+        '</div><div class="trade-copy">' +
+        label(txt) +
+        '<h2>' +
+        o.name +
+        '</h2><p>' +
+        (c ? o.desc : 'A collectible from the Ember Keep.') +
+        '</p>' +
+        '<small>' +
+        compare +
+        '</small><span class="held">Owned × ' +
+        n +
+        '</span></div>' +
+        '<div class="trade-ctrl">' +
+        action('trade', (buying ? 'Buy' : 'Sell') + ' · ' + showGold(amount), 'inn-action', blocked) +
+        (c && n ? action('wear', isWorn ? 'Unequip' : 'Equip for ' + c.name, 'inn-action quiet') : '') +
+        (why ? '<small>' + why + '</small>' : '') +
+        '</div></div>';
+    }
+    return (
+      '<div class="inn-board market-board">' +
+      corners() +
+      left +
+      '<aside class="market-side">' +
+      detail +
+      '</aside></div>'
+    );
+  }
+  function trainingView() {
+    const p = profile(),
+      c = DB.classes[hero],
+      run = activeRun(),
+      gear = byId(p.weapon);
+    const strip =
+      '<nav class="hero-picks" aria-label="Choose a hero">' +
+      DB.classes
+        .map((h, i) => {
+          const inParty = run?.heroes.some((a) => a.id === i);
+          return option(
+            'trainee-' + i,
+            '<i>' + face(i) + '</i><span>' + h.name + '</span>' + (inParty ? '<small>◆</small>' : ''),
+            i === hero,
+            'hero-pick',
+          );
+        })
+        .join('') +
+      '</nav>';
+    const bio =
+      '<aside class="training-profile"><div class="hero-paint">' +
+      face(hero) +
+      '<div>' +
+      label(c.role) +
+      '<h2>' +
+      c.name +
+      '</h2></div></div>' +
+      '<div class="balances"><span>Lv. ' +
+      p.level +
+      '</span><b>' +
+      p.xp +
+      ' XP</b><em>' +
+      p.ap +
+      ' AP</em></div>' +
+      button(
+        'armory',
+        wareArt(gear) +
+          '<div>' +
+          label('Weapon') +
+          '<strong>' +
+          (gear?.name || 'Unequipped') +
+          '</strong></div>' +
+          arrow(),
+        'weapon-link',
+      ) +
+      '</aside>';
+    return (
+      strip +
+      '<div class="inn-board training-board" style="--tone:' +
+      c.color +
+      '">' +
+      corners() +
+      bio +
+      '<div class="training-body">' +
+      tabs(
+        [
+          ['stats', 'Stats'],
+          ['skills', 'Skill tree'],
+        ],
+        tab,
+      ) +
+      (tab === 'skills' ? skillView(p) : statView(p)) +
+      '</div></div>'
+    );
+  }
+  function statView(p) {
+    const values = DB.values(p);
+    return (
+      '<p class="level-tip">Spend XP to raise a stat and gain one level.</p><div class="stat-list">' +
+      DB.stats
+        .map((s, i) => {
+          const cost = DB.statCost(p, i),
+            r = p.stats[i],
+            maxed = r >= s.max;
+          return action(
+            'stat-' + i,
+            talentArt(['hp', 'mp', 'power', 'armor'][i], hero) +
+              '<div class="stat-name"><strong>' +
+              s.name +
+              ' <b>' +
+              values[i] +
+              '</b></strong><small>' +
+              s.desc +
+              '</small></div>' +
+              plates(r, s.max) +
+              '<span class="stat-cost">' +
+              (maxed ? 'Max' : cost + ' XP <i>+</i>') +
+              '</span>',
+            'stat-edit',
+            maxed || p.xp < cost,
+          );
+        })
+        .join('') +
+      '</div><small class="level-help">Includes your weapon. Temporary bonuses appear in Party.</small>'
+    );
+  }
+  function skillView(p) {
+    const list = DB.trees[hero],
+      missing = (def) => def.requires.find((i) => !p.nodes[i]);
+    const current = list[node],
+      rank = p.nodes[node],
+      pre = missing(current),
+      maxed = rank === current.max;
+    const verb = current.max === 1 ? 'Learn' : 'Improve';
+    const grid =
+      '<div class="skill-paths">' +
+      list
+        .map((s, i) => {
+          const v = p.nodes[i],
+            locked = missing(s) !== undefined;
+          return option(
+            'nodeperk-' + i,
+            '<i>' + talentArt(i, hero) + '</i><span>' + s.name + '</span>' + plates(v, s.max),
+            i === node,
+            'branch' + (locked ? ' locked' : '') + (v ? ' mastered' : ''),
+          );
+        })
+        .join('') +
+      '</div>';
+    const kind = current.max === 1 ? 'New ability' : 'Rank ' + rank + ' / ' + current.max;
+    const info = maxed
+      ? 'Mastered'
+      : pre !== undefined
+        ? 'Requires ' + list[pre].name + ' rank 1'
+        : p.ap < current.cost
+          ? 'Need ' + (current.cost - p.ap) + ' more AP'
+          : '';
+    return (
+      '<div class="tree-body">' +
+      grid +
+      '<div class="node-summary">' +
+      '<div class="skill-detail">' +
+      label(kind) +
+      '<h3>' +
+      current.name +
+      '</h3><p>' +
+      current.desc +
+      '</p></div>' +
+      '<div class="learn-ctrl">' +
+      action('learn', maxed ? 'Mastered' : verb + ' · ' + current.cost + ' AP', 'inn-action', !!info) +
+      (info && !maxed ? '<small>' + info + '</small>' : '') +
+      '</div></div></div>'
+    );
+  }
+  function saved(msg, cue, focus) {
+    store();
+    draw(focus);
+    music.sfx(cue);
+    tip(msg);
+  }
+  function act(id) {
+    if (id === 'exitinn' || id === 'backinn') return back();
+    const run = activeRun();
+    if (id === 'rest') {
+      if (!run) return warn('Enter the dungeon before resting.');
+      if (!needsRest()) return warn('Everyone is fully rested.');
+      if (run.gold < restCost) return warn('You need ' + restCost + ' gold to rest.');
+      run.gold -= restCost;
+      run.heroes.forEach((h) => {
+        h.hp = h.maxhp;
+        h.mp = h.maxmp;
+      });
+      return saved('Party fully rested · All HP and MP restored', 'rest', 'rest');
+    }
+    if (id === 'merchant' || id === 'armory') {
+      page = 'merchant';
+      const owned = DB.catalog.find((i) => i.owner === hero && owns(i));
+      returnTo = id === 'armory' ? 'train' : '';
+      mode = returnTo && owned ? 'sell' : 'buy';
+      picked = returnTo ? profile().weapon || owned?.id || 'w' + hero + 'a' : stock()[0].id;
+    } else if (id === 'train') {
+      page = 'train';
+      tab = 'stats';
+      node = 0;
+    } else if (id === 'buytab' || id === 'selltab' || id === 'buytabempty') {
+      mode = id === 'selltab' ? 'sell' : 'buy';
+      if (!stock().some((o) => o.id === picked)) picked = stock()[0]?.id || '';
+    } else if (id.startsWith('ware-')) {
+      picked = id.slice(5);
+    } else if (id === 'trade' || id === 'wear') {
+      const item = byId(picked);
+      if (!item) return warn('Choose an item first.');
+      const kind = id === 'wear' ? (equipped(item) ? 'unequip' : 'equip') : mode;
+      const err = DB.trade(data, run, picked, kind);
+      if (err) return warn(err);
+      const text =
+        { buy: 'Bought', sell: 'Sold', equip: 'Equipped', unequip: 'Unequipped' }[kind] +
+        ' ' +
+        item.name;
+      if (!stock().some((o) => o.id === picked)) picked = '';
+      return saved(text, id === 'wear' ? 'equip' : 'trade', picked ? 'ware-' + picked : 'selltab');
+    } else if (id.startsWith('trainee-')) {
+      hero = Number(id.split('-')[1]);
+      node = 0;
+    } else if (id === 'stats' || id === 'skills') {
+      tab = id;
+    } else if (id.startsWith('nodeperk-')) {
+      node = Number(id.split('-')[1]);
+    } else if (id === 'learn' || id.startsWith('stat-')) {
+      const train = id === 'learn',
+        idx = train ? node : Number(id.split('-')[1]);
+      const err = DB.spend(data, run, hero, train ? 'nodes' : 'stats', idx);
+      if (err) return warn(err);
+      const def = train ? DB.trees[hero][idx] : DB.stats[idx];
+      const msg = train
+        ? def.name + (def.max === 1 ? ' learned!' : ' · Rank ' + profile().nodes[idx])
+        : 'Level ' + profile().level + ' · ' + def.desc;
+      return saved(DB.classes[hero].name + ' · ' + msg, 'learn', train ? 'nodeperk-' + idx : id);
+    } else return;
+    music.sfx('pick');
+    // Move directly into the selected panel so the next controller input is predictable.
+    if (id === 'skills') return draw('nodeperk-' + node);
+    if (id.startsWith('nodeperk-')) return draw('learn');
+    if (id.startsWith('ware-')) return draw(returnTo && owns(byId(picked)) ? 'wear' : 'trade');
+    draw(id);
+  }
+  return { open, draw, act, back };
+}

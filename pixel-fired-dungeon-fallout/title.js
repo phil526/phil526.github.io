@@ -1,6 +1,10 @@
 /* Original heraldic icons shared between the party builder and command list. */
 function uiIcon(id) {
   const paths = {
+    inn: 'M2 10 12 2l10 8M5 9v12h14V9M10 21v-7h4v7M18 6V3h2v5M12 7v3m-1.5-1.5h3',
+    moon: 'M20 15A9.5 9.5 0 0 1 9 3a9.5 9.5 0 1 0 11 12ZM16 3v6m-3-3h6m1 4v3m-1.5-1.5h3',
+    scale: 'M12 2v18M6 21h12M3 6h18M5 6l-4 9h8L5 6m14 0-4 9h8l-4-9M1 15q4 6 8 0m6 0q4 6 8 0',
+    tree: 'M12 2l4 4-4 4-4-4zm0 8v3m-7 3v-3h14v3M5 16l3 3-3 3-3-3zm14 0 3 3-3 3-3-3z',
     sound: 'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m3-11q7 7 0 14',
     muted: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m-6 0 6-6',
     book: 'M12 7Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 2v13 M6 8.5l2 .4m-2 3 2 .4m8-3.4 2-.4m-2 3.8 2-.4',
