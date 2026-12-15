@@ -5,6 +5,8 @@ function uiIcon(id) {
     moon: 'M20 15A9.5 9.5 0 0 1 9 3a9.5 9.5 0 1 0 11 12ZM16 3v6m-3-3h6m1 4v3m-1.5-1.5h3',
     scale: 'M12 2v18M6 21h12M3 6h18M5 6l-4 9h8L5 6m14 0-4 9h8l-4-9M1 15q4 6 8 0m6 0q4 6 8 0',
     tree: 'M12 2l4 4-4 4-4-4zm0 8v3m-7 3v-3h14v3M5 16l3 3-3 3-3-3zm14 0 3 3-3 3-3-3z',
+    map: 'M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
+    gate: 'M2 21h20M4 20V4h4v4h8V4h4v16M9 20v-5a3 3 0 0 1 6 0v5M4 3V2m4 1V2m8 1V2m4 1V2',
     sound: 'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m3-11q7 7 0 14',
     muted: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m-6 0 6-6',
     book: 'M12 7Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 2v13 M6 8.5l2 .4m-2 3 2 .4m8-3.4 2-.4m-2 3.8 2-.4',
@@ -18,6 +20,7 @@ function uiIcon(id) {
     Fire: 'M12 22C-1 21 5 9 8 7c0 4 2 5 2 5-2-5 5-7 3-11 6 4 10 20-1 21ZM12 21c-5 0-1-5 1-7 2 4 3 7-1 7Z',
     Slash: 'M6 14 17 3l5-1-1 5-11 11M3 12l9 9m-4-5-5 5m-1-2 3 3M11 13l7-7',
     Blunt: 'M3 20l9-10 3 3-10 9zM6 5l4-4 13 11-4 5L6 5Zm3 0 3-2m4 11 4-4',
+    Piercing: 'M2 21 17 6m-5 1L22 2l-5 10L12 7ZM3 16l5 5',
     Dagger: 'M7 15Q17 4 21 2q0 10-10 16zM4 13l9 8M9 17l-4 5-3-3 5-4',
     Dark: 'M15 2a10 10 0 1 0 7 14A10 10 0 0 1 15 2ZM18 6l1 2 2 1-2 1-1 2-1-2-2-1 2-1z',
     Light:
@@ -68,5 +71,6 @@ function sigil(type) {
   );
 }
 function face(id) {
+  if (id === 5) return '<span aria-hidden="true" class="face alchemist"></span>';
   return '<span aria-hidden="true" class="face" style="--image:' + id * 25 + '%"></span>';
 }

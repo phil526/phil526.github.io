@@ -42,14 +42,14 @@ const DB = (() => {
     },
     {
       name: 'Thief',
-      role: 'Saboteur',
+      role: 'Rogue',
       color: '#78eda4',
       hp: 39,
       mp: 14,
       art: [1283, 111, 416, 486],
       skills: [
-        ['Quick Stab', 'Dagger', 0, 11],
-        ['Venom', 'Dagger', 4, 14, 'poison'],
+        ['Quick Stab', 'Piercing', 0, 11],
+        ['Venom', 'Piercing', 4, 14, 'poison'],
         ['Nightfall', 'Dark', 4, 17, 'weaken'],
       ],
     },
@@ -66,8 +66,20 @@ const DB = (() => {
         ['Frostbite', 'Ice', 4, 16, 'weaken'],
       ],
     },
+    {
+      name: 'Saboteur',
+      role: 'Alchemist',
+      color: '#50e8dc',
+      hp: 40,
+      mp: 16,
+      skills: [
+        ['Toxic Dart', 'Piercing', 0, 9, 'dart'],
+        ['Venom Flask', 'Piercing', 4, 13, 'poison'],
+        ['Fireburst', 'Fire', 4, 17, 'burn'],
+      ],
+    },
   ];
-  // Slot 3 always defends. The final two skills become available independently.
+  // Slot 3 always defends. Training unlocks 4 and 5 independently.
   const learned = [
     [
       ['Blood Edge', 'Slash', 6, 22, 'drain'],
@@ -82,15 +94,71 @@ const DB = (() => {
       ['Sanctuary', 'Buff', 6, 0, 'ward'],
     ],
     [
-      ['Backstab', 'Dagger', 5, 22, 'expose'],
+      ['Backstab', 'Piercing', 5, 22, 'expose'],
       ['Black Lotus', 'Dark', 6, 18, 'poison'],
     ],
     [
       ['Thunderclap', 'Light', 5, 22, 'weaken'],
       ['Meteor', 'Fire', 7, 30, 'expose'],
     ],
+    [
+      ['Acid Mist', 'Dark', 5, 19, 'expose'],
+      ['Flare Trap', 'Fire', 6, 22, 'weaken'],
+    ],
   ];
-  classes.forEach((c, id) => c.skills.push(['Defend', 'Guard', 0, 0, 'guard'], ...learned[id]));
+  const strikes = [
+    ['Slash', 'Piercing', 'Blunt'],
+    ['Blunt'],
+    ['Light', 'Blunt'],
+    ['Piercing', 'Slash'],
+    ['Dark', 'Fire', 'Ice'],
+    ['Piercing', 'Fire'],
+  ];
+  const styles = (h) => strikes[h.id].slice();
+  const signatures = [
+    ['Second Wind', 'Heal', 3, 0, 'renew'],
+    ['Shield Wall', 'Guard', 5, 0, 'cover'],
+    ['Pray', 'Heal', 4, 0, 'pray'],
+    ['Steal', 'Piercing', 2, 9, 'steal'],
+    ['Mana Drain', 'Dark', 0, 8, 'mana'],
+    ['Detonate', 'Fire', 4, 14, 'detonate'],
+  ];
+  // Each boss clear grants one choice per hero. Repeated choices strengthen the move.
+  const champions = [
+    [
+      ['Whirlwind', 'Slash', 6, 22, 'all'],
+      ['Heartseeker', 'Piercing', 5, 33, 'drain'],
+      ['Shatter', 'Blunt', 5, 29, 'expose'],
+    ],
+    [
+      ['Mass Provoke', 'Guard', 5, 0, 'provoke'],
+      ['Iron Bastion', 'Guard', 4, 0, 'bastion'],
+      ['Challenge', 'Blunt', 4, 29, 'challenge'],
+    ],
+    [
+      ['Shield Spell', 'Buff', 5, 0, 'barrier'],
+      ['Regen Spell', 'Heal', 6, 0, 'regen'],
+      ['Cleanse', 'Heal', 4, 0, 'cleanse'],
+    ],
+    [
+      ['Blade Rain', 'Piercing', 5, 20, 'all'],
+      ['Nightshade', 'Dark', 5, 24, 'poison'],
+      ['Shadow Cut', 'Slash', 4, 26, 'weaken'],
+    ],
+    [
+      ['Firestorm', 'Fire', 7, 24, 'all'],
+      ['Deep Freeze', 'Ice', 6, 37, 'weaken'],
+      ['Thunder', 'Light', 5, 31, 'expose'],
+    ],
+    [
+      ['Venom Storm', 'Piercing', 5, 13, 'cloud'],
+      ['Chain Blast', 'Fire', 6, 24, 'all'],
+      ['Black Powder', 'Dark', 5, 30, 'detonate'],
+    ],
+  ];
+  classes.forEach((c, id) =>
+    c.skills.push(['Defend', 'Guard', 0, 0, 'guard'], ...learned[id], signatures[id], ...champions[id]),
+  );
   const stats = [
     { name: 'HP', desc: '+5 maximum HP', max: 5 },
     { name: 'MP', desc: '+2 maximum MP', max: 5 },
@@ -104,6 +172,7 @@ const DB = (() => {
     ['Expose for +25%.', 'Shield all for 14.'],
     ['Expose for +25%.', 'Add 9 poison.'],
     ['Weaken by 35%.', 'Expose for +25%.'],
+    ['Expose for +25%.', 'Weaken by 35%.'],
   ];
   const trees = classes.map((c, id) =>
     [1, 2, 4, 5, 4, 5].map((slot, i) => {
@@ -133,6 +202,10 @@ const DB = (() => {
     const slots = [0, 1, 2, 3];
     if (h.nodes?.[2]) slots.push(4);
     if (h.nodes?.[3]) slots.push(5);
+    slots.push(6);
+    h.champions?.forEach((rank, i) => {
+      if (rank > 0) slots.push(7 + i);
+    });
     return slots;
   }
   const weapons = [
@@ -141,12 +214,14 @@ const DB = (() => {
     ['Pilgrim Staff', 'Sun Scepter'],
     ['Twin Knives', 'Nightfang'],
     ['Willow Wand', 'Star Rod'],
+    ['Spark Kit', 'Blast Kit'],
   ];
   const catalog = weapons.flatMap((pair, owner) =>
     pair.map((name, tier) => {
       const power = tier ? 4 : 2;
       return {
         id: 'w' + owner + (tier ? 'b' : 'a'),
+        zone: 0,
         name,
         owner,
         power,
@@ -164,6 +239,7 @@ const DB = (() => {
   ])
     catalog.push({
       id,
+      zone: 0,
       name,
       owner: null,
       price: sell * 2,
@@ -171,6 +247,51 @@ const DB = (() => {
       desc: 'Treasure worth ' + sell + ' gold.',
       power: 0,
     });
+  // Merchant stock, rewards and inventory share these permanent item IDs.
+  const regionalGoods = [
+    [
+      ['Thornblade', 'Root Maul', 'Bloom Staff', 'Briar Fangs', 'Vine Wand', 'Briar Kit'],
+      ['Honey Amber', 'Jade Seed', 'Rose Crown'],
+    ],
+    [
+      ['Icebrand', 'Glacier Maul', 'Snow Staff', 'Frost Fangs', 'Crystal Rod', 'Frost Kit'],
+      ['Frost Pearl', 'Blue Geode', 'Ice Diadem'],
+    ],
+    [
+      ['Riftblade', 'Void Hammer', 'Astral Staff', 'Moon Fangs', 'Nova Wand', 'Rift Kit'],
+      ['Dark Prism', 'Star Glass', 'Eclipse Halo'],
+    ],
+  ];
+  regionalGoods.forEach(([gear, treasure], index) => {
+    const zone = index + 1;
+    const power = 4 + zone;
+    const price = 68 + zone * 24;
+    gear.forEach((name, owner) =>
+      catalog.push({
+        id: 'z' + zone + 'w' + owner,
+        zone,
+        name,
+        owner,
+        power,
+        price,
+        sell: Math.floor(price * 0.4),
+        desc: '+' + power + ' Power for ' + classes[owner].name + '.',
+      }),
+    );
+    treasure.forEach((name, rank) => {
+      const sell = [12, 24, 45][rank] + [5, 8, 15][rank] * zone;
+      catalog.push({
+        id: 'z' + zone + 't' + rank,
+        zone,
+        name,
+        owner: null,
+        power: 0,
+        price: sell * 2,
+        sell,
+        desc: 'Treasure worth ' + sell + ' gold.',
+      });
+    });
+  });
   const itemById = new Map(catalog.map((item) => [item.id, item]));
   const places = {
     battle: ['Battle', 'Defeat the patrol for gold and a new passive ability.'],
@@ -178,16 +299,28 @@ const DB = (() => {
     event: ['Event', 'Take a chance on a mystery. You might find help, trouble or a fight.'],
     fountain: ['Healing Fountain', 'Restore 60% HP and MP, even for fallen heroes. No fight or loot.'],
     hard: ['Hard Battle', 'Face an elite squad for extra gold and a rare passive ability.'],
-    shop: ['Shop', 'Spend gold on supplies. You can leave without buying anything.'],
-    boss: ['Boss', 'Defeat the Cinder Drake to clear the zone. Its weaknesses shift at half HP.'],
+    shop: ['Evil shop', 'Buy supplies or trade power for a curse at the Blood Moon Bazaar.'],
+    boss: ['Boss', 'Clear the floor to level up every hero and earn crystals.'],
   };
   const foes = {
     slime: ['Moss Slime', ['Slash', 'Fire'], 'Blunt', 'Acid Rain', 'Slow'],
-    bat: ['Duskwing', ['Dagger', 'Ice'], 'Dark', 'Sonic Wave', 'Hex'],
+    bat: ['Duskwing', ['Piercing', 'Ice'], 'Dark', 'Sonic Wave', 'Hex'],
     knight: ['Hollow Knight', ['Blunt', 'Light'], 'Slash', 'Soul Rend', 'Frail'],
-    wisp: ['Pyre Wisp', ['Dark', 'Dagger'], 'Fire', 'Flare', 'Hex'],
-    mimic: ['King Mimic', ['Blunt', 'Fire'], 'Dagger', 'Gold Rush', 'Frail'],
-    drake: ['Cinder Drake', ['Ice', 'Dagger'], 'Fire', 'Inferno', 'Frail'],
+    wisp: ['Pyre Wisp', ['Dark', 'Piercing'], 'Fire', 'Flare', 'Hex'],
+    mimic: ['King Mimic', ['Blunt', 'Fire'], 'Piercing', 'Gold Rush', 'Frail'],
+    drake: ['Cinder Drake', ['Ice', 'Piercing'], 'Fire', 'Inferno', 'Frail'],
+    cap: ['Sporecap', ['Fire', 'Slash'], 'Dark', 'Spore Cloud', 'Hex'],
+    hornet: ['Thorn Wasp', ['Piercing', 'Ice'], 'Blunt', 'Needle Rain', 'Frail'],
+    boar: ['Briar Boar', ['Blunt', 'Light'], 'Piercing', 'Stampede', 'Slow'],
+    regent: ['Thorn Regent', ['Fire', 'Piercing'], 'Dark', 'Briar Storm', 'Hex'],
+    wolf: ['Rime Wolf', ['Fire', 'Slash'], 'Ice', 'Frozen Howl', 'Frail'],
+    owl: ['Ice Owl', ['Piercing', 'Dark'], 'Ice', 'Snow Blind', 'Hex'],
+    guard: ['Glacier Guard', ['Blunt', 'Light'], 'Slash', 'Cold Snap', 'Slow'],
+    titan: ['Frost Titan', ['Fire', 'Blunt'], 'Ice', 'Whiteout', 'Slow'],
+    shade: ['Dusk Shade', ['Light', 'Blunt'], 'Dark', 'Dusk Veil', 'Hex'],
+    eye: ['Rift Eye', ['Piercing', 'Fire'], 'Light', 'Rift Pulse', 'Slow'],
+    hound: ['Void Hound', ['Slash', 'Ice'], 'Fire', 'Void Cry', 'Frail'],
+    seraph: ['Void Seraph', ['Light', 'Ice'], 'Dark', 'Starfall Rift', 'Frail'],
   };
   const stock = {
     potion: ['Potion', 'potion', 15, 'Restore 28 HP to one hero.'],
@@ -202,6 +335,93 @@ const DB = (() => {
     ['fountain', 'hard', 'treasure'],
     ['boss'],
   ];
+  // The selected realm is copied to the run. Reopening a save never rerolls its grid.
+  // The weak/resist fields describe each boss's second phase. Opening traits live in foes.
+  const zones = [
+    {
+      name: 'Ember Keep',
+      boss: 'drake',
+      foes: ['slime', 'bat', 'knight', 'wisp', 'mimic'],
+      hp: 1,
+      atk: 1,
+      armor: 0,
+      gold: 18,
+      xp: 12,
+      ap: 2,
+      rooms,
+      phase: 'Deals 20% more damage.',
+      weak: ['Slash', 'Light'],
+      resist: 'Dark',
+    },
+    {
+      name: 'Briar Hollow',
+      boss: 'regent',
+      foes: ['cap', 'hornet', 'boar'],
+      hp: 1.26,
+      atk: 1.17,
+      armor: 1,
+      gold: 24,
+      xp: 16,
+      ap: 3,
+      phase: 'Regrows 8 HP after each attack.',
+      weak: ['Slash', 'Blunt'],
+      resist: 'Ice',
+      rooms: [
+        ['hard', 'battle', 'treasure'],
+        ['fountain', 'event', 'hard'],
+        ['treasure', 'shop', 'battle'],
+        ['hard', 'event', 'fountain'],
+        ['shop', 'treasure', 'hard'],
+        ['boss'],
+      ],
+    },
+    {
+      name: 'Rimevault',
+      boss: 'titan',
+      foes: ['wolf', 'owl', 'guard'],
+      hp: 1.53,
+      atk: 1.33,
+      armor: 2,
+      gold: 30,
+      xp: 20,
+      ap: 4,
+      phase: 'Gains 3 more armor.',
+      weak: ['Dark', 'Light'],
+      resist: 'Slash',
+      rooms: [
+        ['treasure', 'battle', 'hard'],
+        ['shop', 'hard', 'event'],
+        ['battle', 'fountain', 'treasure'],
+        ['event', 'treasure', 'hard'],
+        ['hard', 'shop', 'fountain'],
+        ['boss'],
+      ],
+    },
+    {
+      name: 'Eclipse Spire',
+      boss: 'seraph',
+      foes: ['shade', 'eye', 'hound'],
+      hp: 1.8,
+      atk: 1.55,
+      armor: 3,
+      gold: 36,
+      xp: 24,
+      ap: 5,
+      phase: 'Hits the entire party every turn.',
+      weak: ['Slash', 'Piercing'],
+      resist: 'Light',
+      rooms: [
+        ['hard', 'battle', 'treasure'],
+        ['event', 'treasure', 'shop'],
+        ['hard', 'battle', 'fountain'],
+        ['shop', 'hard', 'event'],
+        ['fountain', 'treasure', 'hard'],
+        ['boss'],
+      ],
+    },
+  ];
+  const zoneId = (value) => (Number.isInteger(value) && zones[value] ? value : 0);
+  const bossTraits = new Map(zones.map((zone) => [zone.boss, zone]));
   const stories = [
     [
       'A coin in the dark',
@@ -211,7 +431,7 @@ const DB = (() => {
     ],
     [
       'The sleeping coffer',
-      'A silver coffer snores in a pool of light. It might hold 35 gold and a potion, or a very hungry mimic.',
+      'A silver coffer snores in a pool of light. It might hold 35 gold and a potion, or wake a very hungry guardian.',
       'Open the coffer',
       'chest',
     ],
@@ -254,6 +474,11 @@ const DB = (() => {
       ['Star Power', 'power', 4],
       ['Mana Flow', 'regen', 2],
     ],
+    [
+      ['Catalyst', 'toxic', 3],
+      ['Volatile Mix', 'fire', 35],
+      ['Quick Fuse', 'power', 4],
+    ],
   ];
   const gear = [
     [
@@ -276,6 +501,10 @@ const DB = (() => {
       ['Ruby Wand', 'fire', 50],
       ['Oracle Orb', 'power', 5],
     ],
+    [
+      ['Viper Flask', 'toxic', 4],
+      ['Ember Pouch', 'fire', 50],
+    ],
   ];
   const conditions = {
     guard: 'Guard',
@@ -289,6 +518,9 @@ const DB = (() => {
     burn: 'Burn',
     expose: 'Exposed',
     weaken: 'Weak',
+    regen: 'Regen',
+    provoke: 'Provoke',
+    challenge: 'Challenge',
   };
   const choose = (a) => a[Math.floor(Math.random() * a.length)];
   // Decide the whole encounter at map creation. Opening a node never rerolls its occupants.
@@ -332,14 +564,41 @@ const DB = (() => {
     if (mp) gain(h, 'mp', mp);
     h.power += ranks[2] - old[2] + weaponBonus(profile.weapon) - weaponBonus(h.weapon);
     h.armor += ranks[3] - old[3];
-    h.level = profile.level;
+    h.level = profile.level + (h.towerLevels || 0);
     h.stats = [...ranks];
     h.nodes = [...profile.nodes];
     h.weapon = profile.weapon;
   }
   const natural = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
   const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+  const saveFor = new WeakMap();
+  const unlocked = (data, id) => id !== 5 || data?.saboteur === true;
+  function refresh(g) {
+    if (!g || typeof Traders === 'undefined' || !Traders.bonuses) return;
+    const keys = [
+      'power',
+      'armor',
+      'healing',
+      'regen',
+      'leech',
+      'fortify',
+      'toxic',
+      'fire',
+      'ice',
+      'dark',
+      'flame',
+    ];
+    for (const h of g.heroes) {
+      const bonus = Traders.bonuses(h) || {};
+      const old = h.traderBonus || {};
+      for (const key of keys) h[key] = (h[key] || 0) + (bonus[key] || 0) - (old[key] || 0);
+      h.traderBonus = { ...bonus };
+    }
+  }
   function lodge(data, g) {
+    data.crystals = natural(data.crystals);
+    data.poisonKills = natural(data.poisonKills);
+    data.highest = Math.min(3, Math.max(natural(data.highest), g?.floor || 1));
     if (!record(data.lodge)) data.lodge = { gold: g ? 0 : data.wins ? 25 : 15 };
     const home = data.lodge;
     home.gold = natural(home.gold);
@@ -364,6 +623,7 @@ const DB = (() => {
       if (itemById.get(p.weapon)?.owner !== id || !home.bag[p.weapon]) p.weapon = null;
     }
     if (g) {
+      saveFor.set(g, data);
       // The legacy altar choice gave the party two power without storing a flag.
       g.altar ??= g.heroes.some(
         (h) =>
@@ -372,6 +632,7 @@ const DB = (() => {
             h.perks.filter((perk) => perk.key === 'power').reduce((sum, perk) => sum + perk.n, 0),
       );
       for (const h of g.heroes) syncHero(h, home.heroes[h.id]);
+      refresh(g);
       if (g.screen === 'reward' && !g.haul) awardHaul(g, home);
     }
     return home;
@@ -429,6 +690,37 @@ const DB = (() => {
     } else return 'Choose a trade.';
     return '';
   }
+  function buildGrid(zoneIndex) {
+    const zone = zoneId(zoneIndex);
+    const realm = zones[zone];
+    return realm.rooms.map((row, i) =>
+      row.map((type, j) => {
+        if (zone) {
+          let pack = [];
+          if (type === 'boss') pack = [realm.boss];
+          if (type === 'battle' && i === 0) pack = realm.foes.slice(0, 2);
+          else if (['hard', 'battle', 'treasure'].includes(type)) {
+            const pool = [...realm.foes];
+            const count = type === 'hard' ? 3 : 2;
+            // The third species guards the loot. The remaining positions vary each run.
+            if (type === 'treasure') pack.push(pool.pop());
+            while (pack.length < count)
+              pack.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+          }
+          return { type, foe: pack[0] || null, foes: pack, i, j };
+        }
+        const foe =
+          type === 'boss'
+            ? 'drake'
+            : type === 'hard'
+              ? choose(['knight', 'mimic', 'wisp'])
+              : ['battle', 'treasure'].includes(type)
+                ? choose(i === 0 ? ['slime', 'bat'] : ['bat', 'slime', 'knight', 'wisp'])
+                : null;
+        return { type, foe, foes: patrol(foe, type, i + 1), i, j };
+      }),
+    );
+  }
   const start = (party, meta = {}) => {
     const heroes = party.map((id) => {
       const c = classes[id];
@@ -448,41 +740,38 @@ const DB = (() => {
         leech: 0,
         fire: 0,
         toxic: 0,
+        champions: [0, 0, 0],
+        towerLevels: 0,
       };
     });
     if (meta.heirloom) {
       const hero = heroes.find((h) => h.id === meta.heirloom.id);
       if (hero) grant(hero, meta.heirloom.perk);
     }
-    const grid = rooms.map((row, i) =>
-      row.map((type, j) => {
-        const foe =
-          type === 'boss'
-            ? 'drake'
-            : type === 'hard'
-              ? choose(['knight', 'mimic', 'wisp'])
-              : ['battle', 'treasure'].includes(type)
-                ? choose(i === 0 ? ['slime', 'bat'] : ['bat', 'slime', 'knight', 'wisp'])
-                : null;
-        return { type, foe, foes: patrol(foe, type, i + 1), i, j };
-      }),
-    );
+    const zone = zoneId(meta.zone);
+    const grid = buildGrid(zone);
     const home = lodge(meta);
-    const carried = home.gold;
-    home.gold = 0;
     for (const h of heroes) syncHero(h, home.heroes[h.id]);
-    return {
+    const g = {
       screen: 'map',
+      zone,
+      floor: 1,
+      poisonKills: 0,
+      bankedPoison: 0,
       altar: false,
       heroes,
       grid,
       path: [],
-      gold: carried,
+      gold: meta.wins ? 25 : 15,
       items: { potion: meta.tonic ? 3 : 2, ether: meta.best >= 3 ? 1 : 0, wings: 1 },
       events: [],
       kills: 0,
       rounds: 0,
     };
+    saveFor.set(g, meta);
+    if (typeof TowerExtras !== 'undefined') TowerExtras.init?.(g, meta);
+    refresh(g);
+    return g;
   };
   const available = (g, node) =>
     node.i === g.path.length && (!node.i || node.i === 5 || Math.abs(g.path.at(-1) - node.j) <= 1);
@@ -496,6 +785,14 @@ const DB = (() => {
   }
   function restore(g) {
     if (!g) return g;
+    g.zone = zoneId(g.zone);
+    g.floor = Math.min(3, natural(g.floor) || 1);
+    g.poisonKills = natural(g.poisonKills);
+    g.bankedPoison = natural(g.bankedPoison);
+    for (const h of g.heroes) {
+      h.champions ??= [0, 0, 0];
+      h.towerLevels ??= 0;
+    }
     // Preserve existing saves' encounters and turn queues, including old solo fights.
     for (const node of g.grid.flat()) node.foes ??= node.foe ? [node.foe] : [];
     if (!g.enemies && g.enemy) g.enemies = [g.enemy];
@@ -523,6 +820,8 @@ const DB = (() => {
     g.path.push(j);
     const { type, foe } = node;
     g.screen = type;
+    g.goldGain = foe ? 0 : 6;
+    g.gold += g.goldGain;
     if (foe) fight(g, node.foes, type);
     if (type === 'fountain') recover(g, 0.6);
     if (type === 'event') g.events.push(choose(availableStories(g)));
@@ -560,14 +859,32 @@ const DB = (() => {
       g.items.potion++;
       return (g.result = 'You find a potion and 35 gold tucked beneath the velvet lining.');
     }
-    fight(g, id === 'chest' ? ['mimic'] : ['knight', 'bat'], id === 'chest' ? 'treasure' : 'hard');
+    const local = zones[g.zone].foes;
+    // For an event battle the map only revealed the mystery until the player committed.
+    const chest = g.zone ? [local[2]] : ['mimic'];
+    const patrol = g.zone ? [local[2], local[1]] : ['knight', 'bat'];
+    // A revealed fight pays combat gold instead of the quiet room allowance.
+    if (g.goldGain === 6) {
+      g.gold -= 6;
+      g.goldGain = 0;
+    }
+    fight(g, id === 'chest' ? chest : patrol, id === 'chest' ? 'treasure' : 'hard');
   }
   function fight(g, ids, type) {
+    g.poisonBefore = natural(g.poisonKills);
     const floor = g.path.length,
       elite = type === 'hard',
       boss = type === 'boss';
-    const hp = boss ? 385 : Math.round((73 + floor * 21) * (elite ? 1.42 : 1)),
-      atk = boss ? 21 : Math.round((11 + floor * 2) * (elite ? 1.35 : 1));
+    const realm = zones[g.zone];
+    const tier = g.floor - 1;
+    const hp =
+        realm.hp *
+        [1, 1.32, 1.7][tier] *
+        (boss ? 385 : Math.round((73 + floor * 21) * (elite ? 1.42 : 1))),
+      atk =
+        realm.atk *
+        [1, 1.18, 1.38][tier] *
+        (boss ? 21 : Math.round((11 + floor * 2) * (elite ? 1.35 : 1)));
     // Divide encounter health across the squad. Smaller foes hit hard enough that
     // choosing between the leader's weaknesses and removing a fast attacker matters.
     const shares = [
@@ -592,6 +909,7 @@ const DB = (() => {
         hp: maxhp,
         maxhp,
         atk: Math.round(atk * power),
+        armor: realm.armor + tier,
         buffs: {},
         enraged: false,
       };
@@ -623,6 +941,8 @@ const DB = (() => {
     return actors;
   }
   function areaAttack(g, slot) {
+    const actor = g.enemies[slot - 4];
+    if (actor.id === 'seraph' && actor.enraged) return true;
     const round = g.round + (g.order.includes(slot) ? 0 : 1);
     const elite = ['boss', 'hard'].includes(g.enemies[slot - 4].type);
     // Only one enemy per round can use a group attack. The leader goes first in elite fights.
@@ -632,15 +952,22 @@ const DB = (() => {
   function intent(g, slot = g.target) {
     const e = g.enemies[slot - 4];
     const round = g.round + (g.order.includes(slot) ? 0 : 1);
-    const aoe = areaAttack(g, slot);
+    const marked =
+      e.buffs.provoke || e.buffs.challenge ? g.heroes.findIndex((h) => h.hp && h.id === 1) : -1;
+    const aoe = marked < 0 && areaAttack(g, slot);
     const taunt = g.heroes.findIndex((h) => h.buffs.taunt && h.hp);
     // Intercept redirects exactly the first upcoming single strike in initiative order.
     const intercepted =
       taunt >= 0 && !aoe && [...g.order, ...g.next].find((id) => id >= 4 && !areaAttack(g, id)) === slot;
     const live = g.heroes.map((h, i) => i).filter((i) => g.heroes[i].hp);
-    const victim = intercepted ? taunt : live[(round + g.path.length - 2 + slot - 4) % live.length];
+    const victim =
+      marked >= 0
+        ? marked
+        : intercepted
+          ? taunt
+          : live[(round + g.path.length - 2 + slot - 4) % live.length];
     const damage = Math.ceil(
-      e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (e.enraged ? 1.2 : 1),
+      e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (e.id === 'drake' && e.enraged ? 1.2 : 1),
     );
     return {
       aoe,
@@ -650,38 +977,110 @@ const DB = (() => {
       status: aoe ? foes[e.id][4] : null,
     };
   }
-  const weak = (e) => (e.enraged ? ['Slash', 'Light'] : foes[e.id][1]);
-  const resist = (e) => (e.enraged ? 'Dark' : foes[e.id][2]);
+  const weak = (e) => (e.enraged ? bossTraits.get(e.id).weak : foes[e.id][1]);
+  const resist = (e) => (e.enraged ? bossTraits.get(e.id).resist : foes[e.id][2]);
   const current = (g) => g.heroes[g.order[0]];
-  function skill(g, n) {
+  // Conditional class bonuses are calculated on demand, including in the preview.
+  // Resolve the item against its real slot so stale save IDs cannot grant a perk.
+  const hasTrinket = (h, slot) => typeof Traders !== 'undefined' && !!Traders.worn?.(h, slot);
+  function trinketArmor(h, e, move) {
+    if (!hasTrinket(h, 1)) return 0;
+    switch (h.id) {
+      case 0:
+        return h.hp * 2 < h.maxhp ? 3 : 0;
+      case 1:
+        return h.buffs.guard || h.buffs.taunt || e.buffs.provoke || e.buffs.challenge ? 4 : 0;
+      case 2:
+        return move.aoe ? 4 : 0;
+      case 3:
+        return e.buffs.poison ? 3 : 0;
+      case 4:
+        return h.mp >= 6 ? 4 : 0;
+      case 5:
+        return e.buffs.weaken ? 3 : 0;
+      default:
+        return 0;
+    }
+  }
+  function skill(g, n, style, foe = g.enemy) {
     const h = current(g),
-      e = g.enemy;
-    const [name, type, cost, base = 0, effect] = classes[h.id].skills[n];
+      e = foe;
+    const [title, original, cost, base = 0, effect] = classes[h.id].skills[n];
+    const type = n === 0 && strikes[h.id].includes(style) ? style : original;
+    const name =
+      type === original
+        ? title
+        : { Piercing: 'Thrust', Blunt: 'Bash', Slash: 'Slash', Fire: 'Fire Bolt', Ice: 'Ice Bolt' }[
+            type
+          ] || title;
     // Learned abilities are upgraded in nodes 4 and 5. Basic attack and Defend have no ranks.
-    const rank = n === 0 || n === 3 ? 0 : h.nodes?.[n < 3 ? n - 1 : n] || 0;
-    const extraDamage = rank * (n >= 4 ? 4 : 3);
-    const rally = 35 + 10 * rank;
-    const heal = 11 + h.healing + 3 * rank;
-    const ward = (n === 4 ? 5 : n === 5 ? 14 : 10) + (base ? 0 : 3 * rank);
-    const poison = n === 5 ? 9 : 7;
+    const rank =
+      n >= 7
+        ? Math.max(0, (h.champions[n - 7] || 1) - 1)
+        : n === 0 || n === 3 || n === 6
+          ? 0
+          : h.nodes?.[n < 3 ? n - 1 : n] || 0;
+    const extraDamage = rank * (n >= 7 ? 8 : n >= 4 ? 4 : 3);
+    const spirit = hasTrinket(h, 2);
+    const relic = hasTrinket(h, 3);
+    const weaponHit =
+      hasTrinket(h, 0) &&
+      (h.id === 5 ? !!e.buffs.poison : type === ['Slash', 'Blunt', 'Light', 'Piercing', 'Fire'][h.id])
+        ? 4
+        : 0;
+    const relicHit =
+      relic && h.id === 0 && e.buffs.expose ? 6 : relic && h.id === 4 && type === 'Ice' ? 5 : 0;
+    const rally = 35 + 10 * rank + (spirit && h.id === 0 ? 15 : 0);
+    const heal = 11 + h.healing + 3 * rank + (spirit && h.id === 2 ? 4 : 0);
+    const ward =
+      (n === 4 ? 5 : n === 5 ? 14 : 10) +
+      (base ? 0 : 3 * rank) +
+      (spirit && h.id === 1 && n === 2 ? 4 : 0);
+    const poison =
+      (spirit && h.id === 3 && n === 1 ? 3 : spirit && h.id === 5 && n === 0 ? 2 : 0) +
+      (effect === 'dart'
+        ? 3
+        : effect === 'cloud'
+          ? 5 + 3 * rank
+          : n >= 7
+            ? 11 + 3 * rank
+            : n === 5
+              ? 9
+              : 7);
+    const multiplier = relic && h.id === 5 ? 4 : 3;
+    const detonation = effect === 'detonate' ? (e.buffs.poison || 0) * multiplier : 0;
     const boosted = h.buffs.rally === 1 ? 35 : h.buffs.rally || 0; // Legacy saves used a boolean flag.
     const good = weak(e).includes(type),
       bad = resist(e) === type;
-    const damage = base
+    const raw = base
       ? Math.round(
           (base + h.power + extraDamage) *
             (good ? 1.5 : bad ? 0.7 : 1) *
             (1 + boosted / 100) *
             (h.buffs.Hex ? 0.75 : 1) *
             (e.buffs.expose ? 1.25 : 1) *
-            (type === 'Fire' ? 1 + h.fire / 100 : 1),
+            (1 + ({ Fire: h.fire, Ice: h.ice, Dark: h.dark }[type] || 0) / 100),
         )
       : 0;
+    // Armor reduces direct damage. Poison and burn bypass it.
+    const flame = Math.round(
+      (h.flame || 0) * (weak(e).includes('Fire') ? 1.5 : resist(e) === 'Fire' ? 0.7 : 1),
+    );
+    const damage = base
+      ? Math.max(1, raw - (e.armor || 0) + flame + detonation + weaponHit + relicHit)
+      : 0;
+    const stolen = 8 + g.floor * 2 + (relic && h.id === 3 ? 8 : 0);
+    const prayMP = relic && h.id === 2 ? 4 : 2;
+    const drainMP = spirit && h.id === 4 ? 9 : 6;
+    const interceptWard = relic && h.id === 1 && n === 1 ? 6 : 0;
+    const shield = 18 + rank * 6;
+    const recovery = 9 + h.healing + 4 * rank;
+    const area = effect === 'all' || effect === 'cloud';
     const tip =
       {
         expose: 'Expose for 25% more damage until this enemy acts.',
         rally: 'Boost the party’s next attacks by ' + rally + '%.',
-        taunt: 'Draw the next single hit. Halve its damage.',
+        taunt: 'Draw and halve the next single hit.' + (interceptWard ? ' Gain 6 shield.' : ''),
         ward: 'Give each hero ' + ward + ' shield for this fight.',
         heal: 'Heal the party for ' + heal + ' HP each.',
         drain: 'Heal the weakest living ally for ' + (9 + h.healing) + ' HP.',
@@ -689,8 +1088,46 @@ const DB = (() => {
         weaken: 'Weaken this enemy’s next attack by 35%.',
         burn: 'Deal 5 burn damage for 2 enemy actions.',
         guard: 'Halve the next hit. Recover 4 MP.',
+        renew: 'Restore 16 HP and halve the next hit.',
+        cover: 'Halve the next hit against each hero.',
+        pray: 'Restore ' + (5 + h.healing) + ' HP and ' + prayMP + ' MP to each living hero.',
+        steal: e.stolen
+          ? 'Already looted. Deal damage only.'
+          : 'Take ' + stolen + ' gold once from this enemy.',
+        mana: 'Recover ' + drainMP + ' MP.',
+        dart: 'Add ' + poison + ' poison for 3 enemy actions. Recover 2 MP.',
+        detonate: 'Consume poison for ' + detonation + ' bonus damage (' + multiplier + '× poison).',
+        all: 'Strike every enemy. Damage shown is for the target.',
+        cloud: 'Hit all foes. Add ' + poison + ' poison for 3 enemy actions.',
+        provoke: 'Draw all foes’ next attacks. Gain ' + shield + ' shield.',
+        bastion: 'Gain ' + shield * 2 + ' shield and guard.',
+        challenge: 'Gain ' + (6 + 6 * rank) + ' shield. Draw and halve the next hit.',
+        barrier: 'Grant each hero ' + shield + ' shield.',
+        regen: 'Restore ' + recovery + ' HP per hero for 3 turns.',
+        cleanse: 'Remove all party debuffs. Heal ' + (recovery + 4) + ' HP each.',
       }[effect] || 'Recover 2 MP.';
-    return { name, type, cost, damage, effect, tip, good, bad, rally, ward, heal, poison };
+    return {
+      name,
+      type,
+      cost,
+      damage,
+      effect,
+      tip,
+      good,
+      bad,
+      rally,
+      ward,
+      heal,
+      poison,
+      shield,
+      recovery,
+      area,
+      stolen,
+      prayMP,
+      drainMP,
+      interceptWard,
+      rank,
+    };
   }
   const advance = (g) => {
     g.order.shift();
@@ -712,19 +1149,20 @@ const DB = (() => {
       if (e === g.enemy) target(g, 4 + next);
     }
     if (g.heroes.every((h) => h.hp === 0)) return 'lost';
-    if (e.id === 'drake' && !e.enraged && e.hp <= e.maxhp / 2) {
+    if (e.type === 'boss' && !e.enraged && e.hp <= e.maxhp / 2) {
       e.enraged = true;
-      g.log = 'Enraged! Now weak to Slash & Light.';
+      if (e.id === 'titan') e.armor += 3;
+      g.log = 'Enraged! Now weak to ' + weak(e).join(' & ') + '.';
     }
     advance(g);
     return 'next';
   }
-  function act(g, n) {
+  function act(g, n, style) {
     const h = current(g),
       e = g.enemy,
       b = e.buffs;
     if (!h || !h.hp || !actions(h).includes(n)) return;
-    const s = skill(g, n);
+    const s = skill(g, n, style);
     if (h.mp < s.cost) return;
     const fx = { source: g.order[0], hits: [], sound: 'hit', name: s.name, type: s.type };
     const heal = (ally, n) => {
@@ -733,22 +1171,32 @@ const DB = (() => {
         if (a) fx.hits.push([g.heroes.indexOf(ally), '+' + a, 'heal']);
       }
     };
-    gain(h, 'mp', s.cost ? -s.cost : n === 3 ? 4 : 2);
+    gain(h, 'mp', s.cost ? -s.cost : n === 3 ? 4 : s.effect === 'mana' ? s.drainMP : 2);
     if (s.damage) {
-      e.hp -= s.damage;
-      fx.hits.push([
-        g.target,
-        (s.good ? 'Weak! ' : s.bad ? 'Resist ' : '') + '−' + s.damage,
-        s.good ? 'crit' : 'hurt',
-      ]);
-      if (h.leech) heal(h, h.leech);
-      if (h.toxic) {
-        b.poison = (b.poison || 0) + h.toxic;
-        e.poisonTurns = 3;
+      const victims = s.area ? [e, ...g.enemies.filter((a) => a !== e && a.hp)] : [e];
+      for (const victim of victims) {
+        const hit = victim === e ? s : skill(g, n, style, victim);
+        victim.hp = Math.max(0, victim.hp - hit.damage);
+        fx.hits.push([
+          4 + g.enemies.indexOf(victim),
+          (hit.good ? 'Weak! ' : hit.bad ? 'Resist ' : '') + '−' + hit.damage,
+          hit.good ? 'crit' : 'hurt',
+        ]);
+        if (s.effect === 'detonate') {
+          delete victim.buffs.poison;
+          delete victim.poisonTurns;
+        }
+        const dose =
+          (['poison', 'dart', 'cloud'].includes(s.effect) ? s.poison : 0) + Math.max(0, h.toxic);
+        if (dose && victim.hp) {
+          victim.buffs.poison = (victim.buffs.poison || 0) + dose;
+          victim.poisonTurns = 3;
+        }
       }
+      if (h.leech > 0) heal(h, h.leech);
       delete h.buffs.rally;
       if (['Dark', 'Light', 'Fire', 'Ice'].includes(s.type)) fx.sound = 'magic';
-    } else fx.sound = s.effect === 'heal' ? 'heal' : 'guard';
+    } else fx.sound = s.type === 'Heal' ? 'heal' : 'guard';
     switch (s.effect) {
       case 'expose':
         b.expose = 1;
@@ -763,6 +1211,10 @@ const DB = (() => {
         break;
       case 'taunt':
         h.buffs.taunt = 1;
+        if (s.interceptWard) {
+          h.buffs.ward = (h.buffs.ward || 0) + s.interceptWard;
+          fx.hits.push([g.order[0], '+' + s.interceptWard, 'buff']);
+        }
         break;
       case 'ward':
         g.heroes.forEach((a, i) => {
@@ -781,10 +1233,6 @@ const DB = (() => {
           9 + h.healing,
         );
         break;
-      case 'poison':
-        b.poison = (b.poison || 0) + s.poison;
-        e.poisonTurns = 3;
-        break;
       case 'burn':
         b.burn = 5;
         e.burnTurns = 2;
@@ -796,8 +1244,77 @@ const DB = (() => {
         h.buffs.guard = 1;
         fx.hits.push([g.order[0], 'Guard', 'buff']);
         break;
+      case 'renew':
+        heal(h, 16);
+        h.buffs.guard = 1;
+        break;
+      case 'steal':
+        if (!e.stolen) {
+          e.stolen = true;
+          g.gold += s.stolen;
+          fx.hits.push([g.order[0], '+' + s.stolen + 'G', 'buff']);
+        }
+        break;
+      case 'mana':
+        fx.hits.push([g.order[0], 'MP', 'buff']);
+        break;
+      case 'challenge':
+        b.challenge = 1;
+        h.buffs.ward = (h.buffs.ward || 0) + 6 + 6 * s.rank;
+        fx.hits.push([g.order[0], '+' + (6 + 6 * s.rank), 'buff']);
+        break;
+      case 'provoke':
+      case 'bastion': {
+        const shield = s.effect === 'bastion' ? s.shield * 2 : s.shield;
+        h.buffs.ward = (h.buffs.ward || 0) + shield;
+        fx.hits.push([g.order[0], '+' + shield, 'buff']);
+        if (s.effect === 'bastion') h.buffs.guard = 1;
+        else
+          g.enemies.forEach((enemy) => {
+            if (enemy.hp) enemy.buffs.provoke = 1;
+          });
+        break;
+      }
+      case 'cleanse':
+      case 'cover':
+      case 'pray':
+      case 'barrier':
+      case 'regen':
+        g.heroes.forEach((ally, i) => {
+          if (!ally.hp) return;
+          let label;
+          switch (s.effect) {
+            case 'cleanse':
+              for (const key of ['Frail', 'Hex', 'Slow']) delete ally.buffs[key];
+              heal(ally, s.recovery + 4);
+              return;
+            case 'cover':
+              ally.buffs.guard = 1;
+              label = 'Guard';
+              break;
+            case 'pray':
+              heal(ally, 5 + h.healing);
+              gain(ally, 'mp', s.prayMP);
+              return;
+            case 'barrier':
+              ally.buffs.ward = (ally.buffs.ward || 0) + s.shield;
+              label = '+' + s.shield;
+              break;
+            case 'regen':
+              ally.buffs.regen = s.recovery;
+              ally.regenTurns = 3;
+              label = 'Regen';
+              break;
+          }
+          fx.hits.push([i, label, 'buff']);
+        });
+        break;
     }
     endHero(g, h);
+    if (h.buffs.regen) {
+      heal(h, h.buffs.regen);
+      if (!--h.regenTurns) delete h.buffs.regen;
+    }
     g.log = classes[h.id].name + ' used ' + s.name + '.';
     fx.result = endStep(g, e);
     return fx;
@@ -816,6 +1333,8 @@ const DB = (() => {
     const fx = { source: slot, hits: [], sound: 'hurt', name: move.name };
     const dot = (b.poison || 0) + (b.burn || 0);
     if (dot) {
+      // Poison ticks first. A direct hit or a kill completed by burn never grants poison credit.
+      if ((b.poison || 0) >= e.hp) g.poisonKills++;
       e.hp -= dot;
       fx.hits.push([slot, '−' + dot, 'dot']);
     }
@@ -825,8 +1344,13 @@ const DB = (() => {
         const a = h.buffs;
         const hit = Math.max(
           0,
-          Math.ceil(move.damage * (a.guard || (!move.aoe && a.taunt) ? 0.5 : 1) * (a.Frail ? 1.25 : 1)) -
-            h.armor,
+          Math.ceil(
+            move.damage *
+              (a.guard || (!move.aoe && (a.taunt || b.challenge)) ? 0.5 : 1) *
+              (a.Frail ? 1.25 : 1),
+          ) -
+            h.armor -
+            trinketArmor(h, e, move),
         );
         const dealt = Math.max(0, hit - (a.ward || 0));
         if (a.ward) a.ward = Math.max(0, a.ward - hit);
@@ -843,9 +1367,15 @@ const DB = (() => {
         fx.hits.push([i, dealt ? '−' + dealt : 'Block', dealt ? 'hurt' : 'buff']);
       });
       g.log = foes[e.id][0] + ' used ' + move.name + '.';
+      if (e.id === 'regent' && e.enraged) {
+        const restored = gain(e, 'hp', 8);
+        if (restored) fx.hits.push([slot, '+' + restored, 'heal']);
+      }
     } else g.log = foes[e.id][0] + ' fell to lingering damage.';
     delete b.expose;
     delete b.weaken;
+    delete b.provoke;
+    delete b.challenge;
     if (b.poison && !--e.poisonTurns) delete b.poison;
     if (b.burn && !--e.burnTurns) delete b.burn;
     fx.result = endStep(g, e);
@@ -895,11 +1425,21 @@ const DB = (() => {
     const type = g.enemy.type;
     const boss = type === 'boss';
     const rare = boss || type === 'hard';
-    const xp = boss ? 24 : rare ? 18 : 12;
-    const ap = xp / 6;
+    const realm = zones[g.zone];
+    const bonus = boss ? 2 : rare ? 1 : 0;
+    const xp = realm.xp + 6 * bonus;
+    const ap = realm.ap + bonus;
     const owner = choose(g.heroes).id;
-    const weapon = 'w' + owner + (rare || (type === 'treasure' && Math.random() < 0.4) ? 'b' : 'a');
-    const treasure = boss ? 'crown' : rare ? 'ruby' : choose(['amber', 'opal']);
+    const weapon = g.zone
+      ? 'z' + g.zone + 'w' + owner
+      : 'w' + owner + (rare || (type === 'treasure' && Math.random() < 0.4) ? 'b' : 'a');
+    const treasure = g.zone
+      ? 'z' + g.zone + 't' + (boss ? 2 : rare || type === 'treasure' ? 1 : 0)
+      : boss
+        ? 'crown'
+        : rare
+          ? 'ruby'
+          : choose(['amber', 'opal']);
     const items = [weapon, treasure];
     if (home) {
       for (const h of g.heroes) {
@@ -911,8 +1451,17 @@ const DB = (() => {
     }
     g.haul = { xp, ap, items };
   }
+  // Record kills after each action so retreating does not erase an achievement.
+  function bankPoison(g, data) {
+    if (!data) return;
+    const gain = Math.max(0, natural(g.poisonKills) - natural(g.bankedPoison));
+    data.poisonKills = natural(data.poisonKills) + gain;
+    g.bankedPoison = natural(g.poisonKills);
+  }
   function reward(g, data) {
     if (g.screen === 'reward' || !g.enemy) return;
+    data ??= saveFor.get(g);
+    bankPoison(g, data);
     const type = g.enemy.type,
       rare = ['hard', 'boss'].includes(type);
     g.heroes.forEach((h) => {
@@ -920,7 +1469,7 @@ const DB = (() => {
       if (!h.hp) h.hp = 1;
     });
     g.kills++;
-    g.goldGain = rare ? 32 : 18;
+    g.goldGain = zones[g.zone].gold + (rare ? 14 + g.zone * 2 : 0);
     g.gold += g.goldGain;
     g.loot = g.heroes.map((h) => {
       const pool = (type === 'treasure' ? gear : passives)[h.id];
@@ -936,6 +1485,7 @@ const DB = (() => {
     g.screen = 'reward';
     if (data) lodge(data, g);
     else awardHaul(g);
+    g.haul.poisonKills = Math.max(0, g.poisonKills - natural(g.poisonBefore));
   }
   function grant(h, perk) {
     const { key, n } = perk;
@@ -955,12 +1505,92 @@ const DB = (() => {
     delete g.loot;
     delete g.haul;
   }
+  function championChoices(h) {
+    return champions[h.id].map(([name, type, mp, base, effect], i) => {
+      const rank = h.champions?.[i] || 0;
+      const recovery = 9 + h.healing + 4 * rank;
+      const shield = 18 + 6 * rank;
+      const description = {
+        all: 'Hit every foe.',
+        drain: 'Heal weakest ally for ' + (9 + h.healing) + '.',
+        expose: 'Expose for +25% damage.',
+        provoke: 'Draw all attacks. Gain ' + shield + ' shield.',
+        bastion: 'Gain ' + shield * 2 + ' shield and guard.',
+        challenge: '+' + (6 + 6 * rank) + ' shield. Draw and halve a hit.',
+        barrier: 'Give each hero ' + shield + ' shield.',
+        regen: 'Heal all for ' + recovery + ' HP over each of 3 turns.',
+        cleanse: 'Cure debuffs. Heal all for ' + (recovery + 4) + '.',
+        poison: 'Add ' + (11 + 3 * rank) + ' poison.',
+        weaken: 'Weaken by 35%.',
+        cloud: 'All foes gain ' + (5 + 3 * rank) + ' poison.',
+        detonate: 'Consume poison for ' + (hasTrinket(h, 3) ? 4 : 3) + '× its damage.',
+      }[effect];
+      const desc = mp + ' MP · ' + (base ? base + rank * 8 + ' ' + type + '. ' : '') + description;
+      return { name, desc, rank, slot: 7 + i };
+    });
+  }
+  // Claim always resolves the normal reward first. The tower UI then starts promotion.
+  function levelUp(g, data = saveFor.get(g)) {
+    if (g.screen !== 'victory' || g.promotedFloor === g.floor) return 'Clear the boss to level up.';
+    if (!data) return 'No active profile.';
+    g.promotedFloor = g.floor;
+    g.crystalGain = 1 + 2 * g.floor;
+    data.crystals = natural(data.crystals) + g.crystalGain;
+    data.highest = Math.max(natural(data.highest), g.floor);
+    saveFor.set(g, data);
+    for (const h of g.heroes) {
+      h.towerLevels = (h.towerLevels || 0) + 1;
+      h.level++;
+      h.maxhp += 8;
+      h.maxmp += 3;
+      h.hp = h.maxhp;
+      h.mp = h.maxmp;
+      h.power += 2;
+      h.armor++;
+      h.buffs = {};
+    }
+    g.promoting = 0;
+    g.screen = 'promotion';
+    return '';
+  }
+  function promote(g, slot) {
+    const h = g.heroes[g.promoting];
+    if (g.screen !== 'promotion' || !h) return 'No hero is choosing a skill.';
+    if (![7, 8, 9].includes(slot)) return 'Choose a champion skill.';
+    h.champions[slot - 7]++;
+    h.lastChampion = slot;
+    g.promoting++;
+    return '';
+  }
+  function nextFloor(g, zone, data = saveFor.get(g)) {
+    if (!['promotion', 'ascent'].includes(g.screen) || g.promoting !== g.heroes.length)
+      return 'Choose a skill for every hero.';
+    if (g.floor >= 3) return 'The tower is clear.';
+    if (!Number.isInteger(zone) || !zones[zone]) return 'Choose a destination.';
+    g.floor++;
+    g.zone = zone;
+    if (data) {
+      data.highest = Math.max(natural(data.highest), g.floor);
+      saveFor.set(g, data);
+    }
+    g.grid = buildGrid(zone);
+    g.path = [];
+    g.events = [];
+    g.goldGain = 0;
+    g.screen = 'map';
+    for (const key of ['promoting', 'result', 'log', 'round', 'order', 'next', 'crystalGain'])
+      delete g[key];
+    refresh(g);
+    return '';
+  }
   return {
     classes,
     places,
     foes,
     stock,
     rooms,
+    zones,
+    buildGrid,
     stories,
     conditions,
     lodge,
@@ -972,6 +1602,13 @@ const DB = (() => {
     trees,
     spend,
     actions,
+    unlocked,
+    styles,
+    refresh,
+    championChoices,
+    levelUp,
+    promote,
+    nextFloor,
     start,
     restore,
     target,
@@ -991,5 +1628,6 @@ const DB = (() => {
     perkText,
     reward,
     claim,
+    bankPoison,
   };
 })();

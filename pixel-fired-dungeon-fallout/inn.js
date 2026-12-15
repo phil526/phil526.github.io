@@ -12,6 +12,7 @@ function createInn({
   updateFocus,
   showGold,
   leaveInn,
+  pickDungeon,
 }) {
   let page = 'hall',
     hero = 0,
@@ -20,6 +21,8 @@ function createInn({
     mode = 'buy',
     picked = '',
     returnTo = '';
+  let preview = 0,
+    shelf = 0;
   const home = () => data.lodge;
   const purse = () => activeRun() || home();
   const profile = () => home().heroes[hero];
@@ -27,7 +30,7 @@ function createInn({
   const owns = (item) => home().bag[item.id] || 0;
   const equipped = (item) => item.owner !== null && home().heroes[item.owner].weapon === item.id;
   const price = (item) => (mode === 'buy' ? item.price : item.sell);
-  const stock = () => DB.catalog.filter((i) => mode === 'buy' || owns(i));
+  const stock = () => DB.catalog.filter((i) => i.zone === shelf && (mode === 'buy' || owns(i)));
   const restCost = 20;
   const needsRest = () => activeRun()?.heroes.some((h) => h.hp < h.maxhp || h.mp < h.maxmp);
   const action = (id, title, cls = '', blocked = false) =>
@@ -48,6 +51,7 @@ function createInn({
   function open(view, id) {
     hero = id ?? activeRun()?.heroes[0]?.id ?? 0;
     page = view;
+    preview = data.zone;
     tab = 'stats';
     node = 0;
     mode = 'buy';
@@ -71,10 +75,11 @@ function createInn({
   }
   function draw(focus) {
     const hall = page === 'hall',
-      trade = page === 'merchant';
+      trade = page === 'merchant',
+      travel = page === 'dungeons';
     const backTitle = hall
       ? activeRun()
-        ? activeRun().screen === 'shop'
+        ? ['shop', 'provisions'].includes(activeRun().screen)
           ? 'Back to shop'
           : 'Back to map'
         : 'Leave inn'
@@ -84,7 +89,19 @@ function createInn({
     const header =
       '<header class="inn-header">' +
       button(hall ? 'exitinn' : 'backinn', uiIcon('arrow') + backTitle, 'inn-back') +
-      (hall ? '' : '<h1>' + (trade ? 'Merchant' : 'Hero training') + '</h1>') +
+      (hall
+        ? button('shrine', TowerExtras.gem() + 'Crystal shrine · ' + data.crystals, 'shrine-link')
+        : '<h1>' +
+          (page === 'guests'
+            ? 'Recruit allies'
+            : page === 'shrine'
+              ? 'Crystal shrine'
+              : travel
+                ? 'Choose a dungeon'
+                : trade
+                  ? 'Merchant'
+                  : 'Hero training') +
+          '</h1>') +
       '<div class="inn-purse" aria-label="' +
       purse().gold +
       ' gold">' +
@@ -96,18 +113,37 @@ function createInn({
       '" role="dialog" aria-modal="true" aria-label="The Lantern Inn">' +
       '<div class="inn-space">' +
       header +
-      (hall ? hallView() : trade ? marketView() : trainingView()) +
+      (hall
+        ? hallView()
+        : page === 'guests'
+          ? TowerExtras.guestsView(data, activeRun(), button)
+          : page === 'shrine'
+            ? TowerExtras.shrineView(data, button)
+            : travel
+              ? DungeonViews.selection(data, activeRun(), preview, button)
+              : trade
+                ? marketView()
+                : trainingView()) +
       '</div></section>';
 
-    const fallback = hall
-      ? 'merchant'
-      : trade
-        ? picked
-          ? 'ware-' + picked
-          : 'buytab'
-        : tab === 'skills'
-          ? 'nodeperk-' + node
-          : 'stats';
+    if (travel)
+      modal.querySelector('.lodging').style.setProperty('--selection', DungeonViews.scene(preview));
+    const fallback =
+      page === 'guests'
+        ? 'guest-0'
+        : page === 'shrine'
+          ? 'gift-0'
+          : travel
+            ? 'zone-' + preview
+            : hall
+              ? 'merchant'
+              : trade
+                ? picked
+                  ? 'ware-' + picked
+                  : 'buytab'
+                : tab === 'skills'
+                  ? 'nodeperk-' + node
+                  : 'stats';
     updateFocus(focus && modal.querySelector('[data-act="' + focus + '"]') ? focus : fallback);
   }
   function hallView() {
@@ -130,9 +166,27 @@ function createInn({
       );
     return (
       '<div class="welcome">' +
-      line('The Ember Keep') +
+      line('Wayfarer’s Rest') +
       '<h1>The Lantern Inn</h1>' +
       '<div class="inn-list">' +
+      path(
+        'dungeons',
+        'map',
+        'Dungeons',
+        (run?.path.length && run.zone !== data.zone
+          ? run.floor < 3
+            ? 'Next floor · '
+            : 'Next climb · '
+          : 'Selected · ') + DB.zones[data.zone].name,
+      ) +
+      path(
+        'guests',
+        'party',
+        'Recruit allies',
+        TowerExtras.count(data) +
+          ' visitors · ' +
+          (data.companion == null ? 'Meet the travellers' : TowerExtras.guests[data.companion].name),
+      ) +
       path('merchant', 'scale', 'Merchant', 'Buy, sell and equip dungeon loot') +
       path('train', 'tree', 'Train heroes', 'Spend XP on stats and AP on skills') +
       path(
@@ -149,9 +203,11 @@ function createInn({
       ) +
       '</div><p class="inn-save">' +
       uiIcon('Gold') +
-      'Gold, loot and training carry over to your next run.</p></div>' +
+      'Allies, crystals, loot and training stay with you.</p></div>' +
       '<aside class="inn-talk"><b>Bram</b><p>“' +
-      (run?.kills ? 'Find anything worth a few coins?' : 'Warm yourself by the fire, friend.') +
+      (run?.kills
+        ? 'Find anything worth a few coins?'
+        : 'The Transcendent Tower takes its toll. Rest a while.') +
       '”</p></aside>'
     );
   }
@@ -195,7 +251,9 @@ function createInn({
     const empty =
       '<div class="market-empty">' +
       uiIcon('bag') +
-      '<h3>Your pack is empty</h3><p>Win a battle to find a weapon and treasure.</p>' +
+      '<h3>No loot from here yet</h3><p>Win a battle in ' +
+      DB.zones[shelf].name +
+      ' or browse another dungeon.</p>' +
       button('buytabempty', 'Browse goods', 'inn-action') +
       '</div>';
     const left =
@@ -207,6 +265,9 @@ function createInn({
         ],
         mode + 'tab',
       ) +
+      '<div class="shelves">' +
+      DB.zones.map((z, i) => option('stockzone-' + i, z.name, shelf === i, 'shelf')).join('') +
+      '</div>' +
       (items.length ? group(false) + group(true) : empty) +
       '</div>';
     let detail =
@@ -243,7 +304,7 @@ function createInn({
         '<h2>' +
         o.name +
         '</h2><p>' +
-        (c ? o.desc : 'A collectible from the Ember Keep.') +
+        (c ? o.desc : 'Treasure from ' + DB.zones[o.zone].name + '.') +
         '</p>' +
         '<small>' +
         compare +
@@ -274,6 +335,7 @@ function createInn({
       '<nav class="hero-picks" aria-label="Choose a hero">' +
       DB.classes
         .map((h, i) => {
+          if (!DB.unlocked(data, i)) return '';
           const inParty = run?.heroes.some((a) => a.id === i);
           return option(
             'trainee-' + i,
@@ -418,6 +480,42 @@ function createInn({
   function act(id) {
     if (id === 'exitinn' || id === 'backinn') return back();
     const run = activeRun();
+    if (id === 'guests' || id === 'shrine') {
+      page = id;
+      music.sfx('pick');
+      return draw(page === 'guests' ? TowerExtras.visit(data) : 'gift-0');
+    }
+    if (page === 'guests' && (id.startsWith('guest-') || id.startsWith('answer-'))) {
+      const reply = TowerExtras.talk(data, run, id);
+      if (reply.error) return warn(reply.error);
+      if (reply.msg) return saved(reply.msg, 'learn', reply.focus);
+      music.sfx('pick');
+      return draw(reply.focus);
+    }
+    if (page === 'shrine' && id.startsWith('gift-')) {
+      const err = TowerExtras.buy(data, Number(id.slice(5)));
+      if (err) return warn(err);
+      return saved(
+        id === 'gift-3' ? 'Saboteur unlocked!' : 'Blessing unlocked for every new climb.',
+        'learn',
+        id,
+      );
+    }
+    if (id === 'dungeons') {
+      preview = data.zone;
+      page = 'dungeons';
+      music.sfx('pick');
+      return draw();
+    }
+    if (page === 'dungeons') {
+      if (id === 'travel') return pickDungeon(preview);
+      if (id.startsWith('zone-')) {
+        preview = Number(id.split('-')[1]);
+        music.sfx('pick');
+        draw('travel');
+      }
+      return;
+    }
     if (id === 'rest') {
       if (!run) return warn('Enter the dungeon before resting.');
       if (!needsRest()) return warn('Everyone is fully rested.');
@@ -434,7 +532,12 @@ function createInn({
       const owned = DB.catalog.find((i) => i.owner === hero && owns(i));
       returnTo = id === 'armory' ? 'train' : '';
       mode = returnTo && owned ? 'sell' : 'buy';
-      picked = returnTo ? profile().weapon || owned?.id || 'w' + hero + 'a' : stock()[0].id;
+      const gear = returnTo ? byId(profile().weapon) || owned : null;
+      shelf = gear?.zone ?? run?.zone ?? data.zone;
+      picked = gear?.id || (returnTo ? stock().find((o) => o.owner === hero) : stock()[0]).id;
+    } else if (id.startsWith('stockzone-')) {
+      shelf = Number(id.split('-')[1]);
+      picked = stock()[0]?.id || '';
     } else if (id === 'train') {
       page = 'train';
       tab = 'stats';

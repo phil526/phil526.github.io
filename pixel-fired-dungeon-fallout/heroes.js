@@ -7,6 +7,7 @@ window.drawHero = (() => {
     ['60517c', '8e82a4', 'aea5c2', 'd0cede', 'f5f2f3', 'fffef8'],
     ['132735', '134342', '187052', '46a752', '87d553', 'e6fb8b'],
     ['251440', '392060', '623395', '9154cb', 'c581fb', 'f6bcff'],
+    ['14223e', '194059', '106775', '0fa2a0', '50e8dc', 'c9ffed'],
   ];
   const colors = {
     '#': '110e22',
@@ -39,6 +40,9 @@ window.drawHero = (() => {
     f: 'e1fcff',
     l: '9b5fbe',
     L: 'e0b5fa',
+    n: '2f8e37',
+    N: '87dc30',
+    v: 'dbff61',
   };
   const cache = new Map();
   const height = 46,
@@ -51,6 +55,7 @@ window.drawHero = (() => {
       priest = id === 2,
       thief = id === 3,
       mage = id === 4,
+      saboteur = id === 5,
       caster = priest || mage;
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -77,7 +82,8 @@ window.drawHero = (() => {
     function dot(c, x, y) {
       x = dx + round(x) + width / 2;
       y = dy + round(y) + air;
-      if (x >= 0 && x < width && y >= 0 && y < height + air) pixels.set(palette[c], 4 * (y * width + x));
+      if (x >= 0 && x < width && y >= 0 && y < height + air)
+        pixels.set(palette[c], 4 * (y * width + x));
     }
     function stamp(x, y, ...rows) {
       rows.forEach((row, j) => {
@@ -132,36 +138,73 @@ window.drawHero = (() => {
         f = x - i;
       return values[i] * (1 - f) + (values[i + 1] ?? values[i]) * f;
     };
-    const thrust = pose === 'attack' ? tween(0, -0.3, -0.45, 0.4, 1, 1, 0.65, 0.23, 0) : 0;
-    const magic = pose === 'cast' ? tween(0, 0.4, 0.6, 1, 1, 1, 0.9, 0.4, 0) : 0;
-    const guard = pose === 'defend' ? tween(0, 0.6, 1, 1, 1, 1, 0.85, 0.5, 0) : 0;
-    const hit = pose === 'hurt' ? tween(0, 0.75, 1, 0.85, 0.6, 0.35, 0.2, 0.1, 0) : 0;
-    const flutter = idle ? round(1.5 * wave(0.18)) : round(2 * thrust + magic - 2 * hit);
-    const rise = idle ? round(wave() * (knight ? 0.65 : 1.1)) : 0;
+    const { attack: thrust, cast: magic, defend: guard, hurt: hit, windup } = pixelPose(pose, t);
+    const follow =
+      pose === 'attack' || pose === 'cast' ? tween(0, 0, 0, 0.15, 0.74, 1, 0.52, 0.14, 0) : 0;
+    const flutter = idle ? round(2 * wave(0.18)) : round(3 * follow + magic - 2 * hit - windup);
+    const rise = idle ? round(wave() * (knight ? 0.9 : 1.35)) : 0;
     const blink = (idle && z === 10 && !knight) || hit > 0.4 || fallen;
-    const lean = thief ? -2 : 0;
-    const hip = round(-3 * thrust + 2 * hit - guard);
+    const lean = (thief ? -2 : 0) + (idle ? round(wave(0.22) * (knight ? 0.55 : 1)) : 0);
+    const hip = round(-3 * thrust + 2 * hit - guard + (idle ? wave(0.34) * 0.62 : 0));
     const waist = fallen
       ? 38
-      : round(29 + (thief ? 1 : 0) + Math.abs(thrust) * 1.5 + 3 * guard + 2 * hit + rise * 0.55);
-    const x = fallen ? -6 : round(lean - 6 * thrust + 5 * hit - 2 * guard - magic);
-    const y = fallen ? 29 : round(waist - (thief || mage ? 12 : 13) + 2 * guard - magic + rise * 0.45);
+      : round(
+          29 +
+            (thief ? 1 : 0) +
+            Math.abs(thrust) * (thief ? 3 : 1.5) +
+            (thief ? 5 : knight ? 4 : 3) * guard +
+            2 * hit +
+            rise * 0.55,
+        );
+    const x = fallen
+      ? -6
+      : round(
+          lean - (thief ? 8 : 6) * thrust + 5 * hit - (caster ? 0 : 2) * guard - magic + 2 * windup,
+        );
+    const y = fallen
+      ? 29
+      : round(
+          waist -
+            (thief || mage ? 12 : 13) +
+            2 * guard -
+            magic +
+            rise * 0.45 +
+            2 * windup -
+            (caster ? 1 : 0) * magic,
+        );
     const headX = x - 1 + (fallen ? -3 : round(1.5 * hit - thrust - guard));
     const headY = y + (fallen ? 5 : round(1.5 * guard - magic));
     const armX = fallen
       ? -12
-      : round(x - (caster ? 10 : 8) - 2 * thrust - (caster ? 2 : 4) * magic - 2 * guard + hit);
+      : round(
+          x -
+            (caster || saboteur ? 10 : 8) -
+            (saboteur ? 6 : 2) * thrust -
+            (caster ? 2 : 4) * magic -
+            (caster ? 5 : 2) * guard +
+            hit,
+        );
     const armY = fallen
       ? 42
-      : round(y + 8 - 2 * thrust - 10 * magic - 5 * guard + 2 * hit + (idle ? wave(0.25) : 0));
+      : round(
+          y +
+            (saboteur ? 5 : 8) -
+            (saboteur ? 5 : 2) * thrust -
+            (mage ? 12 : 10) * magic -
+            (caster ? 8 : 5) * guard +
+            2 * hit -
+            (saboteur ? 10 : 3) * windup +
+            (idle ? 1.8 * wave(0.25) : 0),
+        );
     const fistX = fallen
       ? -11
       : round(
           x +
-            (caster ? 5 : knight ? -4 : thief ? 1 : -4) -
-            (caster ? 11 : knight ? 7 : warrior ? 6 : 10) * thrust -
-            (caster ? 11 : knight ? 2 : thief ? 8 : 5) * magic -
-            (caster ? 9 : 4) * guard +
+            (caster || saboteur ? 5 : knight ? -4 : thief ? 1 : -4) -
+            (caster ? 11 : knight ? 10 : warrior ? 6 : 10) * thrust -
+            (caster ? 11 : knight ? 3 : thief ? 8 : 5) * magic -
+            (caster ? 14 : knight ? 7 : thief ? 10 : saboteur ? 11 : 6) * guard +
+            (idle ? wave(0.21) * 1.4 : 0) +
             4 * hit,
         );
     const fistY = fallen
@@ -171,23 +214,27 @@ window.drawHero = (() => {
       : round(
           y +
             (caster ? 11 : knight ? 9 : thief ? 10 : 9) -
-            (caster ? 4 : 5) * thrust -
-            (caster ? 12 : knight ? 4 : thief ? 9 : 15) * magic -
+            (caster ? 4 : knight ? 3 : 5) * thrust -
+            (caster ? 12 : knight ? 4 : thief || saboteur ? 9 : 15) * magic -
             (knight ? 3 : 5) * guard +
-            3 * hit +
-            (idle ? wave(0.2) : 0),
+            3 * hit -
+            (warrior ? 8 : thief ? 5 : 2) * windup +
+            (idle ? wave(0.2) * 1.5 : 0),
         );
     // Capes and trailing scarves.
     if (!caster) {
       at(x, y, () => {
         const w = (knight ? 13 : thief ? 17 : 16) + (fallen ? -3 : 0) + flutter;
-        const h = fallen ? 13 : knight ? 23 : thief ? 10 : 17;
+        const h = fallen
+          ? 13
+          : (knight ? 23 : thief ? 10 : 17) -
+            round(7 * follow + 4 * guard + (idle ? 1.4 * wave(0.4) : 0));
         p('0', 0, 0, 5, -1, w - 5, h / 2, w, h - 2, w - 4, h - 3, w - 2, h, w - 9, h - 1, 1, h - 2);
         p('1', 2, 1, 5, 0, w - 6, h / 2, w - 1, h - 3, w - 7, h - 5, w - 4, h - 1, w - 10, h - 3);
         p('2', 2, 1, 6, 1, w - 6, h / 2, w - 2, h - 4, w - 8, h - 7, w - 6, h - 3, w - 10, h - 6);
         p('3', 3, 1, 6, 0, w - 5, h / 2, w - 3, h - 6, w - 8, h - 8);
         line('4', 4, 0, 7, 1, w - 6, h / 2);
-        if (thief) {
+        if (thief || saboteur) {
           p('1', 3, 1, 9, 0, w, -2 + flutter, w - 3, 1, w, 2, w - 4, 3, 9, 3);
           line('3', 7, 1, w - 4, 0 + flutter, w - 1, -1 + flutter);
         }
@@ -210,7 +257,21 @@ window.drawHero = (() => {
         hip + 1,
         41,
       );
-      p('2', x + 2, y - 1, x + 5, y - 2, hip + 9, 35, hip + 12 + flutter, 39, hip + 6, 37, hip + 6, 40);
+      p(
+        '2',
+        x + 2,
+        y - 1,
+        x + 5,
+        y - 2,
+        hip + 9,
+        35,
+        hip + 12 + flutter,
+        39,
+        hip + 6,
+        37,
+        hip + 6,
+        40,
+      );
       p('3', x + 2, y - 1, x + 5, y - 2, hip + 8, 35, hip + 9, 37, hip + 6, 35);
       line('Y', hip + 6, 38, hip + 12 + flutter, 40);
     }
@@ -222,10 +283,14 @@ window.drawHero = (() => {
         ? near
           ? 7
           : -7
-        : round(near ? 6 + (thief ? 2 : 0) : -6 - (thief ? 2 : 0) - 4 * thrust);
+        : round(
+            near
+              ? 6 + (thief ? 2 : 0) + guard + 2 * windup
+              : -6 - (thief ? 2 : 0) - (thief ? 7 : 5) * thrust - 2 * guard,
+          );
       const knee = fallen ? (near ? 0 : -10) : round(foot - (near ? 2 : 1) - 2 * guard + hit);
       const ky = fallen ? (near ? 42 : 34) : round(waist + (43 - waist) * 0.42);
-      const fy = fallen && near ? 41 : 42;
+      const fy = fallen && near ? 41 : 42 - round(near ? 2 * Math.max(0, thrust) : 3 * windup);
       tube('#', X, Y, knee, ky, 3);
       tube(near ? 'j' : 'u', X, Y, knee, ky, 2);
       line(near ? 'k' : 'j', X - 1, Y, knee - 1, ky);
@@ -250,7 +315,17 @@ window.drawHero = (() => {
       tube(caster ? '3' : knight ? 's' : 'B', elbowX, elbowY, handX, handY, caster ? 2 : 1);
       line(caster ? '5' : knight ? 'A' : 't', elbowX, elbowY - 1, handX, handY - 1);
       if (caster) {
-        p('1', elbowX - 1, elbowY + 1, handX - 2, handY, handX + 1, handY + 4, elbowX + 2, elbowY + 3);
+        p(
+          '1',
+          elbowX - 1,
+          elbowY + 1,
+          handX - 2,
+          handY,
+          handX + 1,
+          handY + 4,
+          elbowX + 2,
+          elbowY + 3,
+        );
         line('g', handX - 1, handY - 2, handX, handY + 3);
       } else if (near && knight) stamp(elbowX - 1, elbowY - 2, 'sSk', 'SSk', 'sSk', 'yYy');
     }
@@ -382,8 +457,32 @@ window.drawHero = (() => {
       p('3', x - 3, y + 2, x + 1, y + 3, hip, waist - 1, hip - 3, waist);
       line('Y', hip - 6, bottom - 2, hip - 2, bottom - 1, hip + 5, bottom - 2);
       if (knight || warrior) {
-        p('k', x - 4, y + 2, x + 3, y + 2, hip + 4, waist - 5, hip - 2, waist - 3, hip - 4, waist - 5);
-        p('s', x - 4, y + 2, x + 2, y + 2, hip + 3, waist - 6, hip - 2, waist - 4, hip - 4, waist - 6);
+        p(
+          'k',
+          x - 4,
+          y + 2,
+          x + 3,
+          y + 2,
+          hip + 4,
+          waist - 5,
+          hip - 2,
+          waist - 3,
+          hip - 4,
+          waist - 5,
+        );
+        p(
+          's',
+          x - 4,
+          y + 2,
+          x + 2,
+          y + 2,
+          hip + 3,
+          waist - 6,
+          hip - 2,
+          waist - 4,
+          hip - 4,
+          waist - 6,
+        );
         line('A', x - 3, y + 3, hip - 3, waist - 6, hip - 1, waist - 5);
         line('j', x - 2, y + 4, hip - 1, waist - 4);
         line('S', x, y + 4, hip, waist - 5);
@@ -396,6 +495,8 @@ window.drawHero = (() => {
     stamp(hip - 5, waist - 3, '#BBtttBBBB#', '#btgYgtbbb#', '#bygbgybbb#', '.#tyytbbb#.');
     stamp(x - 5, y - 1, '.0112233211', '12344433221', '01233321100', '.01112210..');
     if (caster) stamp(x - 4, y + 1, '..g..', '.YgY.', 'YgcgY', '.YgY.');
+    if (saboteur)
+      stamp(hip, waist - 3, '#Yy#Yy#', '#gG#gG#', '#fN#fR#', '#Nn#Rr#', '#nn#rr#', '.##.##.');
     // Hair, hoods and visors share a left-facing profile and eye line.
     at(headX, headY, () => {
       if (!knight) {
@@ -444,7 +545,25 @@ window.drawHero = (() => {
         line('4', 3, -12, 5, -10);
       } else if (knight) {
         at(0, 0, () => {
-          p('0', -1, -13, 0, -16, 5, -17, 10, -16, 11 + flutter, -11, 10 + flutter, -9, 7, -12, 4, -13);
+          p(
+            '0',
+            -1,
+            -13,
+            0,
+            -16,
+            5,
+            -17,
+            10,
+            -16,
+            11 + flutter,
+            -11,
+            10 + flutter,
+            -9,
+            7,
+            -12,
+            4,
+            -13,
+          );
           p('2', 0, -14, 1, -16, 5, -17, 9, -15, 10 + flutter, -12, 5, -14);
           line('4', 1, -16, 5, -17, 8, -15);
         });
@@ -491,6 +610,35 @@ window.drawHero = (() => {
         line('4', 6, -8, 6, 1, 8 + flutter, 3);
         line('Y', 1, -4, 2, 0, 1, 3);
         dot('g', 2, -1);
+      } else if (saboteur) {
+        stamp(
+          -8,
+          -16,
+          '.......jj.....',
+          '....jjsskjj...',
+          '...jksSSskj.j.',
+          '..jkskSskkjjj.',
+          'jjskkkkkjkskj.',
+          '.jkjkskkjjkksj',
+          '.jskjjjjjjjkj.',
+          '..jj..jj.ijkjj',
+          '.......j..ikj.',
+          '.........hikj.',
+          '.........ooj..',
+          '.........hj...',
+        );
+        stamp(
+          -8,
+          -12,
+          '.ygYy.ygYy...',
+          'yg4Cgyg4Cgytt',
+          'ygC2yygC2yYBt',
+          'yt12yyg12tyyY',
+          '.yyyt.yyytttb',
+        );
+        stamp(-6, -3, '.0334443210', '2333333221.', '012222211..', '.011100....');
+        dot('G', 4, -5);
+        if (idle && z < 4) dot('W', -7 + z, -10);
       } else if (thief) {
         stamp(
           -8,
@@ -641,13 +789,39 @@ window.drawHero = (() => {
       stamp(a - 1, b - 1, 'gGg', 'YcY', 'tyt');
       line('g', ...point(-4), ...point(-5));
     }
-    if (caster) {
+    if (saboteur) {
+      at(armX, armY, () => {
+        // Flask stays upright in the far hand. The bright meniscus rises on the cast.
+        stamp(
+          -5,
+          -11,
+          '....itt...',
+          '...YggY...',
+          '....fA....',
+          '...#fA#...',
+          '..#AfSA#..',
+          '.#f54555#.',
+          '#AvvvvNvA#',
+          '#fWvNNNvA#',
+          '#ANNNNNnS#',
+          '.SNnnnnS#.',
+          '..#SSSS#..',
+        );
+        if (!fallen) {
+          const bubble = idle ? z % 6 : round(5 * magic);
+          if (bubble > 0) dot('v', -1 + round(wave()), -11 - bubble);
+          if (magic > 0.35) stamp(-4, -14, '..v...v.', '...N....', 'v.....N.');
+        }
+      });
+      if (thrust > 0.15) stamp(fistX - 10, fistY - 1, '.....3.4..', 'ASSSgg3432', '.....3.4..');
+    } else if (caster) {
       const angle = fallen
         ? 0.21
         : 1.31 -
           0.77 * Math.max(0, thrust) +
-          0.19 * magic +
-          0.1 * guard -
+          0.19 * magic -
+          0.36 * follow * magic +
+          (priest ? 0.36 : 0.23) * guard -
           0.08 * hit +
           (idle ? 0.05 * wave(0.42) : 0);
       focus(armX, armY, angle);
@@ -703,7 +877,7 @@ window.drawHero = (() => {
     id = Number(id);
     const z =
       pose === 'idle'
-        ? Math.floor(t * [9, 7, 8, 11, 8][id]) % 12
+        ? Math.floor(t * [10, 8, 9, 12, 9, 11][id]) % 12
         : pose === 'fallen'
           ? 0
           : round(Math.max(0, Math.min(1, phase)) * 12);

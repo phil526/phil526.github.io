@@ -1,0 +1,292 @@
+// Run with "node test-rules/trinkets.js" from an unpacked source archive.
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const source = fs.readFileSync(__dirname + '/../model.js', 'utf8');
+const traders = fs.readFileSync(__dirname + '/../traders.js', 'utf8');
+const { DB, Traders } = Function(source + '\n' + traders + '\nreturn { DB, Traders };')();
+const copy = (value) => JSON.parse(JSON.stringify(value));
+const slots = [
+  ['ember', 'claw', 'hellfire', 'fury'],
+  ['bastion', 'rose', 'thorns', 'fang'],
+  ['dewdrop', 'petal', 'phantom', 'blossom'],
+  ['lantern', 'adder', 'dusk', 'venom'],
+];
+const slotNames = ['weapon', 'armor', 'spirit', 'relic'];
+let passed = 0;
+const errors = [];
+function check(label, test) {
+  try {
+    test();
+    passed++;
+    console.log('OK', label);
+  } catch (err) {
+    errors.push(label);
+    console.error('FAIL', label, err.message);
+  }
+}
+function buy(g, index, item, cursed) {
+  const act = (action) => Traders.act(g, 'trader-' + action, cursed);
+  const before = g.gold;
+  act('hero-' + index);
+  act('offer-' + item);
+  act('pay-' + item);
+  assert(g.gold < before, 'Purchase did not deduct gold');
+  assert(g.heroes[index].charms.includes(item), 'Purchase did not equip ' + item);
+}
+function equip(hero, slot, choice) {
+  const data = { saboteur: true };
+  const squad = [hero, ...[0, 1, 2, 3, 4, 5].filter((id) => id !== hero)].slice(0, 4);
+  const g = DB.start(squad, data);
+  g.gold = 100;
+  const item = slots[slot][choice];
+  buy(g, 0, item, choice >= 2);
+  assert.equal(g.heroes[0].charms[slot], item);
+  // All tests start from a saved purchase. Repeated refreshes must not stack modifiers.
+  const resume = DB.restore(copy(g));
+  DB.lodge(data, resume);
+  DB.refresh(resume);
+  DB.refresh(resume);
+  assert.deepEqual(resume.heroes, g.heroes);
+  resume.path = [1, 1, 1, 1, 1];
+  DB.enter(resume, 0);
+  return resume;
+}
+// Retain the item's real stats (including curses) and any starting shields. The
+// comparison actor differs only in whether its class sees a filled charm slot.
+function control(g, hero = 0) {
+  const run = DB.restore(copy(g));
+  run.heroes[hero].charms = [null, null, null, null];
+  run.heroes[hero].traderBonus = {};
+  return run;
+}
+function boon(hero, slot, label, test) {
+  check(DB.classes[hero].name + ' · ' + slotNames[slot] + ' · ' + label, () => {
+    for (let i = 0; i < 4; i++) {
+      try {
+        test(equip(hero, slot, i));
+      } catch (error) {
+        error.message = slots[slot][i] + ' · ' + error.message;
+        throw error;
+      }
+    }
+  });
+}
+function dealt(g, n, style) {
+  const forecast = DB.skill(g, n, style).damage;
+  const before = g.enemy.hp;
+  const fx = DB.act(g, n, style);
+  assert(fx, 'Action must succeed');
+  assert.equal(before - g.enemy.hp, forecast, 'Damage preview must match actual damage');
+  return forecast;
+}
+function bonusDamage(g, n, style, amount) {
+  const normal = control(g);
+  const equipped = DB.restore(copy(g));
+  const difference = dealt(equipped, n, style) - dealt(normal, n, style);
+  assert.equal(difference, amount, 'Expected ' + amount + ' extra damage, saw ' + difference);
+}
+function received(run, area) {
+  // The Drake uses a party attack in round one, then hits hero 0 in round four.
+  run.round = area ? 1 : 4;
+  run.order = [4, 0, 1, 2, 3];
+  run.enemy.atk = 26;
+  const h = run.heroes[0];
+  const before = h.hp;
+  const move = DB.intent(run);
+  assert.equal(move.aoe, area);
+  if (!area) assert.equal(move.victim, 0);
+  assert(DB.enemyAct(run));
+  return before - h.hp;
+}
+function mitigation(g, amount, area = false) {
+  const without = received(control(g), area);
+  const withItem = received(DB.restore(copy(g)), area);
+  assert.equal(
+    without - withItem,
+    amount,
+    'Expected ' + amount + ' less damage, saw ' + (without - withItem),
+  );
+}
+// A rally and weakness deliberately amplify the ordinary hit. All class damage
+// bonuses must remain flat after multipliers, for both attacks and paid skills.
+for (const [id, type, foe, skill, other] of [
+  [0, 'Slash', 'slime', 1, 'Blunt'],
+  [1, 'Blunt', 'mimic', 1, null],
+  [2, 'Light', 'knight', 2, 'Blunt'],
+  [3, 'Piercing', 'bat', 1, 'Slash'],
+  [4, 'Fire', 'slime', 1, 'Ice'],
+  [5, 'Piercing', 'bat', 1, 'Fire'],
+]) {
+  boon(id, 0, id === 5 ? 'poisoned targets' : type + ' damage', (g) => {
+    g.enemy.id = foe;
+    g.heroes[0].buffs.rally = 35;
+    if (id === 5) {
+      bonusDamage(g, 0, type, 0);
+      g.enemy.buffs.poison = 6;
+      g.enemy.poisonTurns = 3;
+    }
+    assert(DB.skill(g, 0, type).good);
+    bonusDamage(g, 0, type, 4);
+    bonusDamage(g, skill, undefined, 4);
+    if (other) bonusDamage(g, 0, other, id === 5 ? 4 : 0);
+  });
+}
+boon(0, 1, 'below half HP', (g) => {
+  const h = g.heroes[0];
+  h.hp = h.maxhp / 2;
+  mitigation(g, 0, true);
+  h.hp--;
+  mitigation(g, 3, true);
+});
+boon(1, 1, 'guard or taunt', (g) => {
+  mitigation(g, 0);
+  const buffs = g.heroes[0].buffs;
+  buffs.guard = 1;
+  mitigation(g, 4);
+  delete buffs.guard;
+  buffs.taunt = 1;
+  mitigation(g, 4);
+  buffs.guard = 1;
+  mitigation(g, 4);
+});
+boon(2, 1, 'party attacks', (g) => {
+  mitigation(g, 0);
+  mitigation(g, 4, true);
+});
+boon(3, 1, 'poisoned attackers', (g) => {
+  mitigation(g, 0);
+  g.enemy.buffs.poison = 3;
+  g.enemy.poisonTurns = 2;
+  mitigation(g, 3);
+});
+boon(4, 1, 'at least six MP', (g) => {
+  g.heroes[0].mp = 5;
+  mitigation(g, 0);
+  g.heroes[0].mp = 6;
+  mitigation(g, 4);
+});
+boon(5, 1, 'weakened attackers', (g) => {
+  mitigation(g, 0);
+  g.enemy.buffs.weaken = 1;
+  mitigation(g, 3);
+});
+boon(0, 2, 'War Cry', (g) => {
+  const plain = control(g);
+  DB.act(g, 2);
+  DB.act(plain, 2);
+  g.heroes.forEach((h, i) => assert.equal(h.buffs.rally - plain.heroes[i].buffs.rally, 15));
+});
+boon(1, 2, 'Bulwark', (g) => {
+  const plain = control(g);
+  DB.act(g, 2);
+  DB.act(plain, 2);
+  g.heroes.forEach((h, i) => assert.equal(h.buffs.ward - plain.heroes[i].buffs.ward, 4));
+});
+boon(2, 2, 'Blessing', (g) => {
+  g.heroes.forEach((h) => (h.hp -= 28));
+  const plain = control(g);
+  DB.act(g, 1);
+  DB.act(plain, 1);
+  g.heroes.forEach((h, i) => assert.equal(h.hp - plain.heroes[i].hp, 4));
+});
+boon(3, 2, 'Venom', (g) => {
+  const plain = control(g);
+  DB.act(g, 1);
+  DB.act(plain, 1);
+  assert.equal(g.enemy.buffs.poison - plain.enemy.buffs.poison, 3);
+  assert.equal(g.enemy.poisonTurns, 3);
+});
+boon(4, 2, 'Mana Drain', (g) => {
+  g.heroes[0].mp = 0;
+  const plain = control(g);
+  DB.act(g, 6);
+  DB.act(plain, 6);
+  assert.equal(g.heroes[0].mp - plain.heroes[0].mp, 3);
+});
+boon(5, 2, 'Toxic Dart', (g) => {
+  const plain = control(g);
+  DB.act(g, 0);
+  DB.act(plain, 0);
+  assert.equal(g.enemy.buffs.poison - plain.enemy.buffs.poison, 2);
+  assert.equal(g.enemy.poisonTurns, 3);
+});
+boon(0, 3, 'exposed targets', (g) => {
+  g.heroes[0].buffs.rally = 35;
+  bonusDamage(g, 0, 'Slash', 0);
+  g.enemy.buffs.expose = 1;
+  bonusDamage(g, 0, 'Slash', 6);
+  bonusDamage(g, 0, 'Piercing', 6);
+});
+boon(1, 3, 'Intercept', (g) => {
+  const before = g.heroes.map((h) => h.buffs.ward || 0);
+  DB.act(g, 1);
+  assert(g.heroes[0].buffs.taunt);
+  g.heroes.forEach((h, i) => assert.equal((h.buffs.ward || 0) - before[i], i === 0 ? 6 : 0));
+});
+boon(2, 3, 'Pray', (g) => {
+  g.heroes.forEach((h) => (h.mp = 6));
+  const plain = control(g);
+  DB.act(g, 6);
+  DB.act(plain, 6);
+  g.heroes.forEach((h, i) => assert.equal(h.mp - plain.heroes[i].mp, 2));
+});
+boon(3, 3, 'Steal', (g) => {
+  const plain = control(g);
+  DB.act(g, 6);
+  DB.act(plain, 6);
+  assert.equal(g.gold - plain.gold, 8);
+  const first = g.gold;
+  g.order = [0, 4];
+  DB.act(g, 6);
+  assert.equal(g.gold, first, 'A foe cannot be robbed twice');
+});
+boon(4, 3, 'Ice damage', (g) => {
+  g.heroes[0].buffs.rally = 35;
+  bonusDamage(g, 0, 'Fire', 0);
+  bonusDamage(g, 0, 'Ice', 5);
+  bonusDamage(g, 2, undefined, 5);
+});
+boon(5, 3, 'Detonate', (g) => {
+  bonusDamage(g, 6, undefined, 0);
+  for (const poison of [1, 7, 14]) {
+    const probe = DB.restore(copy(g));
+    probe.enemy.buffs.poison = poison;
+    probe.enemy.poisonTurns = 3;
+    bonusDamage(probe, 6, undefined, poison);
+    assert.equal(dealt(probe, 6) - dealt(DB.restore(copy(g)), 6), 4 * poison);
+  }
+});
+check('A spare charm transfers its class boon and base stats only to the new wearer', () => {
+  const data = {};
+  const g = DB.start([0, 1, 2, 3], data);
+  g.gold = 75;
+  buy(g, 0, 'claw', false);
+  const purse = g.gold;
+  const act = (id) => Traders.act(g, 'trader-' + id);
+  act('slot-0');
+  act('pay-claw');
+  assert.equal(g.charmBag.claw, 1);
+  assert.equal(g.heroes[0].power, 0);
+  act('hero-1');
+  act('pouch');
+  act('offer-claw');
+  act('pay-claw');
+  assert.equal(g.gold, purse);
+  assert(!g.charmBag.claw);
+  assert.equal(g.heroes[0].charms[0], null);
+  assert.equal(g.heroes[1].charms[0], 'claw');
+  const resumed = DB.restore(copy(g));
+  DB.lodge(data, resumed);
+  assert.equal(resumed.heroes[0].power, 0);
+  assert.equal(resumed.heroes[1].power, 2);
+  resumed.path = [1, 1, 1, 1, 1];
+  DB.enter(resumed, 0);
+  const plain = control(resumed, 1);
+  assert.equal(dealt(resumed, 0, 'Slash') - dealt(plain, 0, 'Slash'), 0);
+  assert.equal(dealt(resumed, 0, 'Blunt') - dealt(plain, 0, 'Blunt'), 4);
+});
+assert.equal(errors.length, 0, errors.join('\n'));
+console.log(
+  passed + ' checks passed, including all 24 class bonuses on ordinary and cursed charms.',
+);

@@ -21,7 +21,25 @@
   const leaf = ['#049787', '#22db81', '#8bffb0', '#f3fff0'];
   const ruby = ['#9b173f', '#ff314b', '#ff914a', '#fff5ad'];
   const mint = ['#078786', '#00d5bc', '#92ffe8', '#fdfff5'];
+  const briar = ['#125437', '#45c461', '#edda47', '#fff9ab'];
+  const rime = ['#26379c', '#33beff', '#a1ffff', '#ffffff'];
+  const rift = ['#210b43', '#9d2ede', '#ff376b', '#ffe8ec'];
+  const zoneSpells = {
+    'Briar Storm': briar,
+    'Spore Cloud': venom,
+    'Needle Rain': briar,
+    Stampede: sun,
+    Whiteout: rime,
+    'Frozen Howl': ice,
+    'Snow Blind': rime,
+    'Cold Snap': ice,
+    'Starfall Rift': rift,
+    'Dusk Veil': shadow,
+    'Rift Pulse': rift,
+    'Void Cry': ether,
+  };
   const hues = {
+    ...zoneSpells,
     'Blood Edge': ruby,
     Earthsplitter: ['#522737', '#ae533e', '#e69c56', '#fff1af'],
     'Aegis Blow': ice,
@@ -38,6 +56,7 @@
     Light: sun,
     Slash: sun,
     Dagger: mint,
+    Piercing: mint,
     Blunt: ice,
     Guard: ice,
     Buff: ice,
@@ -156,8 +175,7 @@
   function slash(p, r, angle, col, time, bend, size = 1) {
     const u = at(time, 0.38, 0.74);
     if (u <= 0 || u >= 1) return;
-    const edge = (t, w) =>
-      ray(ray(p, angle, (2 * t - 1) * r), angle + PI / 2, bend * (2 * t - 1) ** 2 + w);
+    const edge = (t, w) => ray(ray(p, angle, (2 * t - 1) * r), angle + PI / 2, bend * (2 * t - 1) ** 2 + w);
     const tail = at(u, 0.31, 1),
       head = ease(u * 1.68);
     const bright = 1 - tail;
@@ -216,11 +234,7 @@
     for (let i = 0; i < 9; i++) {
       const q = clamp((u - rand(i) * 0.17) * 1.24);
       const width = r * (0.2 + rand(i + 1) * 0.25) * sin(q * PI) ** 0.7;
-      const pt = add(
-        p,
-        (i % 2 ? -1 : 1) * i * r * 0.1 * ease(q),
-        r * (0.31 - q * (0.95 + 0.55 * rand(i))),
-      );
+      const pt = add(p, (i % 2 ? -1 : 1) * i * r * 0.1 * ease(q), r * (0.31 - q * (0.95 + 0.55 * rand(i))));
       const a = -PI / 2 + sin(i * 7 + q * 5) * 0.32;
       for (let j = 0; j < 3; j++) {
         const w = width * (1 - 0.29 * j);
@@ -350,13 +364,7 @@
     for (let i = 0; i < 46; i++) {
       const s = back + (tip - back) * ((i * 0.417 + t * 3.4) % 1);
       const drift = (rand(i) * 2 - 1) * 1.28;
-      streak(
-        point(max(back, s - 0.14), drift),
-        point(s, drift),
-        2 + (i % 5),
-        fire[(i % 2) + 2],
-        alpha * 0.9,
-      );
+      streak(point(max(back, s - 0.14), drift), point(s, drift), 2 + (i % 5), fire[(i % 2) + 2], alpha * 0.9);
     }
     halo(point((tip + back) * 0.5, 0), 150, fire[2], alpha * 0.53);
   }
@@ -448,13 +456,7 @@
       disk(p, sunR * 0.59, col[2], sin(PI * q), sunR * 0.59, 4);
       for (let i = 0; i < 12; i++) {
         const a = (i * tau) / 12 + t;
-        streak(
-          ray(p, a, sunR * 0.54),
-          ray(p, a, sunR * (i % 2 ? 1.4 : 1)),
-          6,
-          col[2 + (i % 2)],
-          sin(PI * q),
-        );
+        streak(ray(p, a, sunR * 0.54), ray(p, a, sunR * (i % 2 ? 1.4 : 1)), 6, col[2 + (i % 2)], sin(PI * q));
       }
     }
   }
@@ -641,13 +643,195 @@
     }
     return true;
   }
+  // Briars burst out of the ground in a double spiral around each target.
+  function thornStorm(a, p, r, col, t) {
+    const grow = ease(at(t, 0.25, 0.61));
+    const fade = 1 - at(t, 0.68, 0.93);
+    const alpha = grow * fade;
+    const base = add(p, 0, r * 0.79);
+    for (let j = 0; j < 10; j++) {
+      const f = at(t - j * 0.019, 0.12, 0.42);
+      const breeze = add(between(a, base, f), 0, sin(PI * f) * r * (rand(j) * 2 - 0.45));
+      const leafTip = ray(breeze, sin(PI * f * 3 + j), 24);
+      shard(breeze, leafTip, 6, col, sin(PI * f));
+      streak(add(breeze, -67, 9), breeze, 3.5, col[2], sin(PI * f) * 0.65);
+    }
+    disk(base, r * 0.97, col[1], alpha, r * 0.26, 3.5);
+    for (const side of [-1, 1]) {
+      const vine = [];
+      for (let j = 0; j <= 22; j++) {
+        const v = (j / 22) * grow;
+        const a = v * 5.8 + t * 4;
+        const pt = add(base, side * r * (0.29 + 0.47 * cos(a)), -v * r * 1.84);
+        vine.push(pt);
+        if (j % 4 === 2) {
+          const tip = ray(pt, -PI / 2 + side * 1.15, r * 0.36 * grow);
+          shard(pt, tip, r * 0.086, col, alpha);
+        }
+      }
+      path(vine, col[0], alpha, 11);
+      path(vine, col[1], alpha, 6);
+      path(vine, col[3], alpha * 0.7, 1.8);
+      star(vine.at(-1), 14, col[2], alpha, t * side * 4);
+    }
+    for (let j = 0; j < 12; j++) {
+      const v = (t * 1.53 + rand(j)) % 1;
+      const angle = j * 2.41 + t * 10;
+      const pos = add(p, r * cos(angle) * (1.25 - v * 0.37), r * (1 - v * 2.31));
+      shard(pos, ray(pos, angle - 1.5, 17), 5.5, col, sin(PI * v) * alpha);
+    }
+  }
+
+  function snowflake(p, r, alpha, angle, col) {
+    if (alpha <= 0 || r < 2) return;
+    for (let j = 0; j < 6; j++) {
+      const a = angle + (j * PI) / 3;
+      const tip = ray(p, a, r),
+        stem = ray(p, a, r * 0.54);
+      path([p, tip], col[1], alpha, 6);
+      path([p, tip], col[3], alpha, 2);
+      for (const side of [-1, 1]) {
+        path([stem, ray(stem, a + side * 0.76, r * 0.36)], col[2], alpha, 3);
+      }
+      star(tip, 8, col[3], alpha);
+    }
+  }
+
+  function iceStorm(a, p, r, col, t, boss) {
+    const fade = sin(PI * at(t, 0.11, 0.86));
+    for (let j = 0; j < (boss ? 30 : 14); j++) {
+      const v = clamp((t - 0.1 - rand(j) * 0.24) / 0.43);
+      const pt = add(
+        between(a, p, v),
+        r * (v * v * 0.46 - 0.08),
+        r * (rand(j + 21) - 0.5) * 2.36 + sin(v * 6 + j) * 29,
+      );
+      const alpha = sin(v * PI);
+      const tail = add(pt, -22 - rand(j) * 66, cos(j + v * 5) * 14);
+      streak(tail, pt, 2 + rand(j) * 3, col[1 + (j % 3)], alpha * 0.81);
+      if (boss && j % 9 === 0) snowflake(pt, 14, alpha * 0.8, v * 2, col);
+      else if (j % 4 === 0) star(pt, 9, col[3], alpha);
+    }
+    halo(p, r * 1.27, col[1], fade * 0.47);
+    if (!boss) return;
+    const freeze = at(t, 0.37, 0.92);
+    snowflake(p, r * (0.2 + 0.9 * ease(freeze * 2)), sin(PI * freeze) * 0.88, freeze * 1.23, col);
+    const foot = add(p, 0, r * 0.83);
+    for (let j = -2; j <= 2; j++) {
+      const root = add(foot, r * j * 0.34, 0);
+      const rise = ease(at(t, 0.47 + 0.025 * abs(j), 0.69));
+      const tip = add(root, j * r * 0.18 * rise, -r * rise * (0.55 + 0.27 * abs(j)));
+      shard(root, tip, r * 0.18 * rise, col, 0.95 * (1 - at(t, 0.69, 0.95)));
+    }
+  }
+
+  function starRift(a, p, r, col, t) {
+    const tear = add(p, 0, -r * 1.28);
+    const flight = at(t, 0.09, 0.36);
+    const lead = add(between(a, tear, flight), 0, -sin(PI * flight) * r * 1.09);
+    const tail = add(between(a, tear, flight * 0.67), 0, -sin(PI * flight * 0.67) * r * 1.09);
+    streak(tail, lead, 8, col[1], sin(PI * flight));
+    streak(tail, lead, 3, col[2], sin(PI * flight));
+    star(lead, 17, col[3], sin(PI * flight), flight * PI);
+    const open = ease(at(t, 0.17, 0.39)) * (1 - at(t, 0.55, 0.83));
+    const fall = at(t, 0.32, 0.54) ** 1.75;
+    const after = at(t, 0.52, 0.96);
+    const radius = r * 1.09 * open;
+    halo(tear, radius * 1.22, col[1], open * 0.72);
+    disk(tear, radius, col[0], open, radius * 0.27);
+    disk(tear, radius, col[2], open, radius * 0.27, 4);
+    disk(tear, radius * 0.84, col[1], open, radius * 0.17, 3);
+    for (let j = 0; j < 7; j++) {
+      const a = (j * tau) / 7 + t * 7;
+      star(add(tear, cos(a) * radius, sin(a) * radius * 0.27), 8, col[3], open);
+    }
+    const end = between(tear, p, fall);
+    const bottom = add(end, 0, after * r * 0.77);
+    const alpha = open * (1 - after);
+    if (fall > 0) {
+      streak(tear, bottom, r * 0.33, col[1], alpha * 0.91);
+      streak(tear, bottom, r * 0.19, col[2], alpha);
+      streak(tear, bottom, r * 0.06, col[3], alpha);
+    }
+    star(end, r * 0.7, col[2], open, t * 3);
+    star(end, r * 0.43, col[3], open, t * 3 + 0.72);
+    for (let j = 0; j < 8; j++) {
+      const a = (j * PI) / 4 + after * 0.61;
+      const end = ray(p, a, r * (0.37 + ease(after) * 0.84));
+      shard(ray(p, a, r * 0.64), end, r * 0.09, col, sin(PI * after));
+    }
+  }
+
+  function areaSpell(name, a, p, r, col, t, i) {
+    const u = at(t, 0.38, 0.87),
+      alpha = sin(u * PI);
+    const v = at(t, 0.18, 0.54),
+      center = between(a, p, v);
+    switch (name) {
+      case 'Briar Storm':
+        thornStorm(a, p, r, col, t);
+        break;
+      case 'Whiteout':
+      case 'Snow Blind':
+        iceStorm(a, p, r, col, t, name === 'Whiteout');
+        break;
+      case 'Starfall Rift':
+        starRift(a, p, r, col, t);
+        break;
+      case 'Spore Cloud':
+        for (let j = 0; j < 15; j++) {
+          const seed = add(center, r * (rand(j) - 0.5) * 1.67, r * (rand(j + 8) - 0.46 - u));
+          disk(seed, 3 + rand(j) * 10, col[1], sin(PI * at(t, 0.17, 0.89)) * 0.56);
+          disk(seed, 3, col[3], sin(PI * at(t, 0.17, 0.89)));
+        }
+        break;
+      case 'Needle Rain':
+        for (let j = -2; j <= 2; j++) {
+          const q = at(t + 0.04 * j, 0.27, 0.56);
+          const tip = add(p, r * (j * 0.33 + q - 0.98), r * (q * q - 1) * 1.72);
+          shard(add(tip, -13, -39), tip, 4, col, sin(PI * q));
+        }
+        break;
+      case 'Stampede':
+        for (let j = 0; j < 3; j++) {
+          const q = at(t - 0.06 * j, 0.15, 0.58);
+          const pos = add(between(a, p, q), 0, r * (0.66 - 0.38 * abs(sin(q * 9))));
+          disk(pos, r * 0.46, col[1], sin(PI * q) * 0.57, r * 0.32);
+          streak(add(pos, -67, 0), pos, 5, col[3], sin(PI * q));
+        }
+        disk(add(p, 0, r * 0.69), r * ease(u), col[2], alpha, r * 0.24, 4);
+        break;
+      case 'Cold Snap':
+        snowflake(p, r * ease(u * 2), alpha, t * 5, col);
+        break;
+      case 'Frozen Howl':
+      case 'Void Cry':
+        volley(a, p, col, t, 'Sonic Wave', i);
+        if (name === 'Void Cry') slash(p, r * 1.22, 1.99, col, t, 31, 0.75);
+        else snowflake(p, r * 0.62, alpha, -t * 2, col);
+        break;
+      case 'Dusk Veil':
+        disk(p, r * ease(u * 2), col[0], alpha * 0.62);
+        for (let j = 0; j < 5; j++) {
+          const angle = t * 4 + (j * tau) / 5;
+          star(ray(p, angle, r * 0.82), 13, col[2], alpha);
+        }
+        break;
+      case 'Rift Pulse':
+        for (let j = 0; j < 3; j++) {
+          const q = at(t - j * 0.04, 0.25, 0.71);
+          disk(center, r * ease(q), col[j + 1], sin(PI * q), r * ease(q), 4);
+        }
+        break;
+    }
+  }
+
   function render(fx, points, t) {
     const { name, type, source, hits } = fx;
     const col = hues[name] || hues[type] || ruby;
     const actor = points[source];
     const enemy = source >= 4;
-    const cast =
-      actor && add(actor, actor.h * (enemy ? 0.29 : -0.36), actor.h * (enemy ? -0.014 : -0.07));
+    const cast = actor && add(actor, actor.h * (enemy ? 0.29 : -0.36), actor.h * (enemy ? -0.014 : -0.07));
     const targets = hits
       .filter(
         ([i, , kind]) => points[i] && (kind === 'hurt' || kind === 'crit' || (enemy && kind === 'buff')),
@@ -655,7 +839,16 @@
       .map(([i]) => points[i]);
     if (cast && (targets.length || !enemy)) {
       if (name === 'Inferno') inferno(cast, targets, t);
-      else channel(cast, col, t, fx.sound === 'magic' || fx.sound === 'heal' || type === 'Buff');
+      else
+        channel(
+          cast,
+          col,
+          t,
+          fx.sound === 'magic' ||
+            fx.sound === 'heal' ||
+            type === 'Buff' ||
+            ['Briar Storm', 'Whiteout', 'Starfall Rift'].includes(name),
+        );
     }
     for (const [i, text, kind] of hits) {
       const p = points[i];
@@ -679,7 +872,9 @@
         impact(p, field * (kind === 'crit' ? 0.9 : 0.71), col, t);
         continue;
       }
-      if (name === 'Inferno') {
+      if (zoneSpells[name] && cast) {
+        areaSpell(name, cast, p, field, col, t - i * 0.008, i);
+      } else if (name === 'Inferno') {
         erupt(p, field, fire, t - i * 0.012);
       } else if (['Gold Rush', 'Acid Rain', 'Sonic Wave', 'Flare'].includes(name) && cast) {
         volley(cast, p, col, t, name, i);
@@ -707,16 +902,7 @@
           disk(p, field * ease(q * 3), col[0], sin(PI * q) * 0.78);
           for (let j = 0; j < 3; j++) {
             const a = (j * tau) / 3 + q * 3.6;
-            disk(
-              p,
-              field * ease(q * 3),
-              col[j + 1],
-              sin(PI * q),
-              field * ease(q * 3),
-              7 - j * 2,
-              a,
-              0.9,
-            );
+            disk(p, field * ease(q * 3), col[j + 1], sin(PI * q), field * ease(q * 3), 7 - j * 2, a, 0.9);
           }
         } else if (type === 'Dark') {
           seal(p, field * 1.25 * ease(at(t, 0.46, 0.82)), col, sin(PI * at(t, 0.46, 0.86)), t * 5);
@@ -761,9 +947,7 @@
     c.resetTransform();
     c.clearRect(0, 0, w, h);
     c.scale(unit / pixel, unit / pixel);
-    const relative = points.map(
-      (p) => p && { x: (p.x - left) / unit, y: (p.y - top) / unit, h: p.h / unit },
-    );
+    const relative = points.map((p) => p && { x: (p.x - left) / unit, y: (p.y - top) / unit, h: p.h / unit });
     render(fx, relative, phase);
     ctx.save();
     ctx.imageSmoothingEnabled = false;

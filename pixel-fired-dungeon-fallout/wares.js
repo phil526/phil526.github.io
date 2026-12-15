@@ -20,12 +20,21 @@
     iris: 'fff5e4 f6b6ff b968ff 6821bd af58f5',
     rose: 'fff7a2 ff78ab ee2c69 982239 630829',
     wood: 'ffce73 aa5f2b 6b3821 612526 341a29',
+    fern: 'f9ff99 b5e944 58b640 087861 004435',
+    briar: 'f5dc87 955322 502518 b56e33 5b2823',
+    honey: 'ffffda fcf257 f9ae13 ed6113 973719',
+    frost: 'ffffff c5fffb 60fff8 369ee8 394dbd 252763',
+    glacier: 'c3f5ff 688efe 40448c 307ac9 08265c',
+    pearl: 'fff9e4 c5f4ff adb9ff e8d1ff 5d90eb',
+    abyss: 'a283d6 391f5b 110d28 270e44 6f3885',
+    nebula: 'fff3d9 ff6081 ba124a 6d1365 2d1377',
+    violet: 'ffffff f9b6ff bc60fa 6f3aba 310b60',
   };
   let serial = 0;
   const outline = '#1a1127';
   const pale = '#fff5c1';
   const white = '#fffeef';
-  const byHero = ['red', 'blue', 'dawn', 'mint', 'iris'];
+  const byHero = ['red', 'blue', 'dawn', 'mint', 'iris', 'jade'];
 
   function illustration(css, recipe) {
     const prefix = 'guild-art-' + ++serial + '-';
@@ -400,7 +409,64 @@
         64,
         64,
       );
-    const arms = [blade, maul, staff, daggers, wand];
+    // The Saboteur carries a case of magical tinctures.
+    function kit(style) {
+      const c = ['jade', 'fire', 'fern', 'frost', 'nebula'][style];
+      const skin = ['wood', 'copper', 'briar', 'glacier', 'abyss'][style];
+      const bottle = (x, y, tint, a) =>
+        at(
+          path('M-9 -30H9V-15C25 3 20 18 0 18C-20 18 -25 3 -9 -15Z', 'slate', 'silver', 2.3) +
+            path('M-14 -2Q0 0 11 -9C28 14 -20 28 -14 -2Z', tint) +
+            path('M-12 -32H12V-23H-12Z', 'gold') +
+            line('M-11 -10L-8 -15M-10 -1L-9 6', white, 2.2),
+          x,
+          y,
+          0.83,
+          a,
+        );
+      const ornament = [
+        () => star(0, 14, 0.82, 'mint'),
+        () => heat(0, 16, 0.83),
+        () =>
+          paired(path('M0 32Q-37 9 -30 -11Q-1 -6 0 32Z', 'fern', 'gold', 1.8) + line('M-24 0L0 32')) +
+          gem(0, 10, 1.22, 'honey'),
+        () => at(ability(17, 'ice'), 0, 13, 0.55),
+        () => disk(0, 14, 20, 'abyss', 'violet', 2) + crescentSeal(),
+      ];
+      function crescentSeal() {
+        return (
+          path('M10 -4Q-11 18 17 22Q0 44 -17 18Q-20 -1 10 -4Z', 'nebula', 'gold', 1.3) +
+          spark(9, 7, 1.12)
+        );
+      }
+      return at(
+        path('M-39 -7L-44 -22H44L39 -7Z', 'wood') +
+          bottle(-30, -14, c, -23) +
+          bottle(28, -14, c, 23) +
+          bottle(
+            0,
+            -21,
+            style === 2 ? 'honey' : style === 3 ? 'blue' : style === 4 ? 'violet' : 'mint',
+            0,
+          ) +
+          path('M-43 -14L43 -14 52 27 37 46H-37L-52 27Z', skin, 'gold', 2.4) +
+          paired(
+            path('M-43 -7L-51 -3 -56 28 -38 36 -34 -3Z', skin) +
+              path('M-47 -6H-30V45H-40Z', 'gold') +
+              disk(-38, 25, 4, 'ivory', outline),
+          ) +
+          path('M-46 -16H46V4L0 31 -46 4Z', c, 'gold', 2.2) +
+          line('M-39 0L0 22 39 0', pale, 2) +
+          disk(0, 14, 25, skin, 'gold', 3) +
+          ornament[style]() +
+          spark(-28, -24, 0.92),
+        64,
+        65,
+        0.97,
+        -10,
+      );
+    }
+    const arms = [blade, maul, staff, daggers, wand, (rare) => kit(rare ? 1 : 0)];
     const skill = (hero, n) => {
       const c = byHero[hero] || 'gold';
       const move = n > 3 ? n - 2 : n;
@@ -556,11 +622,608 @@
             line('M-34 -5L-8 -31M21 17L45 -7', pale, 3) +
             spark(-21, 9, 0.93)
           );
+        case 20:
+          return at(ability(12, 'mint'), 0, 0, 0.94, -34) + spark(23, -26, 1) + disk(37, -12, 5, 'mint');
+        case 21:
+          return paired(heat(-31, -7, 0.65, -41)) + heat(0, 4, 1.37) + spark(0, 0, 0.8);
+        case 22:
+          return (
+            disk(-24, 6, 20, 'jade') +
+            disk(26, 3, 23, 'mint') +
+            disk(-4, -15, 28, 'mint') +
+            line('M-48 8Q-18 21 38 -5 M-34 31Q16 40 46 18', pale, 4) +
+            disk(-32, -30, 9, 'jade') +
+            disk(28, -34, 7, 'mint') +
+            spark(0, -17, 1.26)
+          );
+        case 23:
+          return (
+            path('M-53 20L-22 3 0 31 22 3 53 20 0 49Z', 'copper', 'gold', 2.3) +
+            heat(0, -8, 1.07) +
+            line('M-44 -15L-29 -9M32 -13L49 -23', pale, 3) +
+            gem(0, 32, 0.95, 'fire')
+          );
         default:
           return star(0, 0, 1.56, c);
       }
     }
+    // Briar Hollow. Twisted roots, thorn leaves, and warm resin.
+    function briar(key) {
+      const leaf = (x, y, s = 1, a = 0, c = 'fern') =>
+        at(
+          path('M0 0Q-18 -16 0 -34Q18 -16 0 0Z', c, outline, 1.4) +
+            patch('M0 -31L0 -4Q-12 -15 0 -31Z', '#f7ffb16e') +
+            line('M0 -1V-24 M-6 -16L0 -10 6 -16', '#ffff9f', 1.4),
+          x,
+          y,
+          s,
+          a,
+        );
+      const flower = (x, y, s, c = 'rose') =>
+        at(
+          radial(
+            5,
+            path('M0 -3Q-16 -14 -4 -23L0 -21 4 -23 Q16 -14 0 -3Z', c, outline, 1.4) +
+              patch('M0 -5L-4 -19 0 -15 4 -19Z', '#fff9dc77'),
+          ) +
+            jewel(0, 0, 8, 'honey') +
+            spark(-3, -4, 0.48),
+          x,
+          y,
+          s,
+          -10,
+        );
+      const staff =
+        path('M-7 -20Q3 6 -6 30T-3 76 Q6 55 7 25T5 -20Z', 'briar') +
+        line('M-4 -14Q14 16 -4 51L-2 69', '#ffcf6d', 2.5) +
+        line('M-9 -9C-26 14 25 6 7 30S-4 45 1 59', 'fern', 4) +
+        leaf(4, 34, 0.62, 85) +
+        gem(-2, 65, 0.74, 'mint');
+      const talon =
+        path('M-11 11Q-29 -21 6 -64 Q4 -36 25 -22L17 -20L25 -9L15 -10L19 7Z', 'fern') +
+        patch('M5 -59Q-18 -21 -2 9L-11 7Q-25 -19 5 -59Z', '#fffccb') +
+        path('M3 -41Q1 -12 13 -16L4 -11L11 1L-6 7Z', 'jade', outline, 1.3) +
+        line('M-4 -26Q-11 -9 1 5', '#d0ff47', 2) +
+        grip(10, 47, 'briar') +
+        path('M-28 -9L-3 5 23 -3 12 14 3 20 -18 15Z') +
+        leaf(-4, 12, 0.86, -61) +
+        gem(0, 9, 0.81, 'honey') +
+        gem(0, 50, 0.74, 'mint') +
+        spark(-8, -32, 0.8);
+      switch (key) {
+        case 'w0': // Thornblade
+          return at(
+            grip(20, 63, 'briar') +
+              path(
+                'M0 -81Q25 -55 13 -20L21 -27 15 -7 23 -13 12 12 0 22 -12 12 -23 -13 -15 -7 -21 -27 -13 -20Q-25 -55 0 -81Z',
+                'fern',
+              ) +
+              patch('M0 -76Q-20 -51 -8 -14L0 13Z', '#ffffd4') +
+              patch('M0 -76Q18 -49 9 -20L0 11Z', '#0d544e') +
+              line('M0 -60Q-3 -28 6 -32L0 -21 -6 -27 0 -2', 'gold', 2.7) +
+              paired(
+                leaf(-6, 19, 1.05, -48) +
+                  leaf(-5, 16, 1.02, -88, 'jade') +
+                  path('M0 22L-21 24 -44 2 -16 14 -22 2 0 10Z', 'gold'),
+              ) +
+              gem(0, 15, 1.21, 'honey') +
+              gem(0, 65, 0.72, 'fern') +
+              spark(-14, -47, 0.95),
+            63,
+            67,
+            0.95,
+            43,
+          );
+        case 'w1': // Root Maul
+          return at(
+            grip(-8, 63, 'wood', 7) +
+              gem(0, 67, 0.8, 'fern') +
+              leaf(4, 39, 0.65, 74) +
+              paired(leaf(-19, -45, 0.85, -34) + leaf(-24, -33, 0.92, -85)) +
+              path('M-44 -54Q-5 -70 37 -51L47 -46 44 -15 21 -8 -7 -12 -38 -8 -48 -20Z', 'briar') +
+              line('M-34 -38Q-19 -54 9 -48T36 -41M-33 -26Q-19 -14 -8 -22M8 -27L32 -20', '#e0a052', 3) +
+              paired(
+                path(
+                  'M-46 -51L-35 -61 -24 -56 -17 -44 -27 -49 -31 -16 -22 -6 -43 -12 -47 -28Z',
+                  'fern',
+                ) + line('M-36 -54L-38 -34 -33 -13M-30 -52L-28 -35', 'gold', 2.7),
+              ) +
+              path(
+                'M-45 -24Q-13 -65 18 -42L34 -55 29 -35 17 -30 33 -6 4 -18 -17 -10 -10 -26Z',
+                'briar',
+              ) +
+              gem(0, -34, 1.78, 'honey') +
+              leaf(-3, -19, 0.7, -110) +
+              spark(-7, -43, 1.06),
+            58,
+            69,
+            0.82,
+            37,
+          );
+        case 'w2': // Bloom Staff
+          return at(
+            staff +
+              paired(leaf(-3, -7, 1.31, -42) + leaf(-8, -14, 0.88, -96)) +
+              paired(path('M0 -6Q-34 -9 -33 -42Q-25 -23 -4 -25Z', 'gold')) +
+              flower(0, -38, 1.43) +
+              gem(0, -5, 0.83, 'mint') +
+              spark(-21, -49, 0.95) +
+              spark(26, -28, 0.7),
+            61,
+            67,
+            0.9,
+            40,
+          );
+        case 'w3': // Briar Fangs
+          return at(talon, 67, 63, 0.91, -46) + at(talon, 58, 71, 0.98, 41) + flower(60, 75, 0.48);
+        case 'w4': // Vine Wand
+          return at(
+            staff +
+              path(
+                'M-8 0C-9 -24 -47 -27 -24 -58Q-33 -35 -3 -22Q22 -24 22 -55L15 -71Q44 -61 29 -31T9 1Z',
+                'briar',
+              ) +
+              leaf(15, -18, 1.05, 74) +
+              leaf(-12, -23, 0.97, -81) +
+              leaf(-8, -38, 1.08, -21) +
+              jewel(0, -44, 17, 'honey') +
+              line('M-9 1C-23 -23 34 -12 26 -47S-19 -77 -19 -42Q-18 -27 -5 -28', 'fern', 5) +
+              line('M-2 -10Q23 -14 27 -37', '#eaff9c', 2) +
+              flower(20, -23, 0.49) +
+              spark(-14, -46, 0.95),
+            60,
+            69,
+            0.89,
+            41,
+          );
+        case 't0': // Honey Amber
+          return at(
+            path('M0 -53L40 -29 43 22 0 53 -43 22 -40 -29Z', 'honey', 'gold', 3) +
+              patch('M-38 -26L0 -49 0 -33 -24 -18 -28 13 -40 20Z', '#fffeb7') +
+              patch('M38 -26L40 20 0 50 1 32 27 14 25 -15Z', '#a2311688') +
+              line(
+                'M0 -34L26 -17 28 14 0 33 -28 14 -25 -17Z M0 33V50M26 -17L38 -25M-26 -17L-38 -25',
+                pale,
+                2.3,
+              ) +
+              paired(path('M-4 3C-45 -2 -21 -40 -4 -4C-36 -8 -17 23 -4 3Z', 'ivory', '#814015', 1.6)) +
+              path('M0 -9C-13 -11 -13 16 0 23C13 16 13 -11 0 -9Z', 'dawn', '#48221c', 2) +
+              line('M-8 1H8M-8 9H8', '#55221b', 4.6) +
+              disk(0, -9, 6, '#4e1f1a') +
+              leaf(-22, 26, 0.72, -65) +
+              leaf(-20, 24, 0.74, -125) +
+              spark(-34, -19, 1.25) +
+              spark(29, 26, 0.82),
+            65,
+            65,
+            0.99,
+            10,
+          );
+        case 't1': // Jade Seed
+          return at(
+            path('M-3 47Q-56 33 -35 -13Q-28 -29 6 -36Q49 10 27 35Q18 46 -3 47Z', 'mint', 'gold', 2.6) +
+              patch('M-24 18Q-36 -10 -3 -27Q-27 -10 -24 18Z', '#f2ffcc') +
+              line('M2 -18Q-4 2 -1 30M-12 5Q3 18 12 2', '#ceff6a', 3) +
+              paired(
+                path('M0 49Q-47 48 -52 5Q-42 18 -27 16L-35 5Q-10 8 0 49Z', 'fern') +
+                  line('M-41 16L-15 33M-22 18L-15 33 -2 46', pale),
+              ) +
+              leaf(3, -27, 1.26, 58) +
+              leaf(4, -28, 0.91, -55) +
+              gem(0, 37, 0.95, 'honey') +
+              spark(-26, -7, 1.26) +
+              disk(34, -10, 3, pale),
+            64,
+            66,
+            0.97,
+            -11,
+          );
+        case 't2': // Rose Crown
+          return at(
+            paired(
+              leaf(-28, -4, 0.95, -51) +
+                leaf(-20, -6, 1.13, -18) +
+                path('M0 32L-43 37 -55 -26 -29 -4 -25 -37 0 10Z', 'fern', 'gold', 2.4) +
+                path('M0 2Q-38 14 -51 -15L-42 27 -12 24Z', 'gold') +
+                gem(-27, 10, 0.85, 'mint', -14) +
+                flower(-46, -20, 0.48),
+            ) +
+              path('M-45 22Q0 11 45 22L43 37Q0 29 -43 37Z', 'gold') +
+              line('M-40 29Q0 18 40 29', '#fff6be', 2.4) +
+              leaf(-1, -7, 1.3, 0) +
+              flower(0, -9, 1.16) +
+              path('M-14 -10Q-6 -26 11 -16L6 -2 -6 1Z', 'rose', '#7b1434', 2) +
+              line('M-11 -10Q2 -22 6 -9L-3 -4 -5 -11 0 -11', '#ffb787', 2) +
+              gem(0, 25, 0.95, 'red') +
+              spark(24, -14, 1.2),
+            64,
+            65,
+            1,
+            -9,
+          );
+      }
+    }
+    // Rimevault. Prismatic facets, ice spires and sixfold snow crystals.
+    function rime(key) {
+      const ice = (x, y, s = 1, a = 0, c = 'frost') =>
+        at(
+          path('M0 -43L12 -25 8 -5 0 2 -9 -4 -12 -24Z', c) +
+            patch('M0 -40L-9 -24 -6 -6 -2 -18Z', '#f9ffffcf') +
+            patch('M0 -40L9 -24 2 -21 -6 -3 5 -5Z', '#3150c36e') +
+            line('M-9 -24L0 -20 10 -25 M0 -20L-1 -3', '#dbf9ff', 1.3),
+          x,
+          y,
+          s,
+          a,
+        );
+      const snow = (x, y, s = 1, a = 0) =>
+        at(
+          radial(
+            6,
+            path(
+              'M-3 -4V-16L-11 -23 -11 -29 -3 -24 0 -39 3 -24 11 -29 11 -23 3 -16V-4Z',
+              'frost',
+              '#20214b',
+              1.55,
+            ),
+          ) +
+            disk(0, 0, 11, 'pearl', 'glacier', 2) +
+            gem(0, 0, 0.82, 'blue') +
+            spark(-3, -4, 0.55),
+          x,
+          y,
+          s,
+          a,
+        );
+      const pole =
+        path('M-8 -20H8L3 67 0 80 -5 66Z', 'silver', '#14204c', 2) +
+        patch('M-5 -16H3L0 45Z', 'glacier') +
+        grip(14, 51, 'glacier') +
+        gem(0, 61, 0.87, 'frost') +
+        gem(0, 9, 0.68, 'blue');
+      const fang =
+        path('M-3 -65L16 -44 8 -43 20 -30 10 -32 19 -12 14 7 -12 10Q-23 -22 -3 -65Z', 'frost') +
+        patch('M-4 -59Q-17 -19 -10 3L-4 0Z', '#f5faff') +
+        patch('M-2 -54L9 -45 0 -46 12 -31 4 -34 11 -13 1 4Z', '#404dada9') +
+        line('M4 -35L-4 -16 6 -21 1 -3', '#9fffff', 2.4) +
+        grip(11, 49, 'glacier') +
+        paired(ice(-1, 15, 0.66, -53)) +
+        path('M-28 5L0 12 28 5 18 18 0 24 -18 18Z', 'silver') +
+        gem(0, 12, 1.05, 'blue') +
+        gem(0, 49, 0.75, 'ice') +
+        spark(-8, -37, 0.93);
+      switch (key) {
+        case 'w0': // Icebrand
+          return at(
+            grip(14, 64, 'glacier') +
+              path('M0 -81L18 -45 13 -17 20 -24 15 7 0 20 -15 7 -20 -24 -13 -17 -18 -45Z', 'frost') +
+              patch('M0 -78L-15 -45 -9 -19 -1 9Z', '#ffffffca') +
+              patch('M0 -75L15 -45 9 -18 13 -20 8 6 0 9Z', '#2935af91') +
+              line('M-15 -46L0 -36 15 -46 M3 -57L-3 -28 5 -35 -1 -12', '#dffbff', 2) +
+              paired(ice(-2, 24, 0.91, -38) + ice(-8, 22, 0.84, -79, 'pearl')) +
+              path('M-41 15L-13 11 0 4 13 11 41 15 25 24 10 24 0 33 -10 24 -25 24Z', 'silver') +
+              snow(0, 16, 0.63, 18) +
+              gem(0, 64, 0.75, 'blue') +
+              spark(-15, -43, 1.27),
+            62,
+            67,
+            0.96,
+            42,
+          );
+        case 'w1': // Glacier Maul
+          return at(
+            pole +
+              paired(ice(-11, -36, 0.73, -19) + ice(-34, -26, 0.79, 199, 'ice')) +
+              path(
+                'M-48 -48L-34 -58 -4 -54 36 -59 48 -47 48 -18 35 -7 -2 -11 -35 -6 -48 -17Z',
+                'glacier',
+              ) +
+              path('M-40 -50L-26 -42 0 -50 26 -42 40 -50 34 -12 3 -8 -35 -11Z', 'frost') +
+              paired(
+                path('M-46 -47L-34 -55 -32 -9 -46 -18Z', 'pearl') +
+                  path('M-30 -53L-23 -54 -15 -27 -20 -10 -28 -8 -24 -27Z', 'silver') +
+                  line('M-43 -31L-38 -45M-14 -42L-5 -27 -13 -22', '#d7ffff', 2.8),
+              ) +
+              snow(0, -29, 0.65, 0) +
+              spark(-36, -43, 1.05),
+            56,
+            69,
+            0.86,
+            39,
+          );
+        case 'w2': // Snow Staff
+          return at(
+            pole +
+              paired(
+                wing(-4, -10, 0.7, 18, 'ice') + path('M0 -8Q-22 -13 -33 -33 Q-31 -3 -6 4Z', 'silver'),
+              ) +
+              disk(0, -39, 23, 'glacier', 'ivory', 2) +
+              snow(0, -39, 1, 14) +
+              gem(0, -5, 0.85, 'ice') +
+              spark(-23, -42, 1.02) +
+              spark(24, -24, 0.72),
+            60,
+            66,
+            0.88,
+            40,
+          );
+        case 'w3': // Frost Fangs
+          return at(fang, 72, 65, 0.89, -43) + at(fang, 57, 70, 0.97, 43) + snow(63, 64, 0.43);
+        case 'w4': // Crystal Rod
+          return at(
+            pole +
+              paired(
+                ice(-8, -14, 0.91, -35, 'glacier') +
+                  ice(-12, -12, 0.75, -65) +
+                  path('M0 0Q-44 -17 -30 -46Q-29 -17 -4 -19Z', 'silver'),
+              ) +
+              ice(0, -15, 1.44, 0) +
+              line('M-15 -35L0 -22 15 -35', '#edffff', 2.4) +
+              path('M-25 -19L0 -9 25 -19 11 1 0 7 -11 1Z', 'gold') +
+              gem(0, -9, 1.12, 'blue') +
+              spark(12, -53, 1.12) +
+              spark(-21, -21, 0.88),
+            59,
+            66,
+            0.89,
+            43,
+          );
+        case 't0': // Frost Pearl
+          return at(
+            paired(ice(-8, 15, 1.25, -50, 'ice') + ice(-7, 5, 1.32, -20, 'glacier')) +
+              path('M-49 13Q-38 45 0 45T49 13L0 -4Z', 'glacier') +
+              jewel(0, -7, 33, 'pearl') +
+              line('M-24 7Q-10 24 14 15 M-16 15L-4 20', '#bfffff', 3) +
+              paired(
+                path('M0 41Q-48 46 -56 4Q-32 18 -18 16L-11 26 0 23Z', 'frost') +
+                  line('M-39 22L-13 35M-27 20L-9 30', white, 2.3),
+              ) +
+              snow(0, 30, 0.56, 21) +
+              spark(-15, -30, 1.2) +
+              spark(19, 6, 0.88),
+            64,
+            65,
+            0.99,
+            -8,
+          );
+        case 't1': // Blue Geode
+          return at(
+            path('M-54 5L-37 -34 -6 -40 28 -30 54 7 36 40 -8 52 -46 34Z', 'slate', 'silver', 3) +
+              path('M-47 5L-17 -20 19 -22 48 10 27 31 -9 37 -34 29Z', 'glacier') +
+              patch('M-51 11L-12 42 -24 42 -43 32Z M9 42L35 26 31 39Z', '#9fb1f6') +
+              ice(-17, 18, 1.26, -27, 'blue') +
+              ice(12, 6, 1.34, 11, 'ice') +
+              ice(21, 25, 1.3, 33, 'frost') +
+              ice(-1, 34, 1.53, -14, 'blue') +
+              ice(-24, 29, 0.73, -46, 'frost') +
+              ice(12, 35, 0.72, 22, 'pearl') +
+              spark(17, -36, 1.12) +
+              spark(-6, -3, 1.15) +
+              spark(31, 27, 0.86),
+            64,
+            63,
+            0.98,
+          );
+        case 't2': // Ice Diadem
+          return at(
+            paired(
+              ice(-22, -3, 0.97, -38, 'pearl') +
+                ice(-14, -1, 1.08, -19, 'frost') +
+                path('M0 15L-25 -7 -22 7 -55 -21 -44 23 -15 36 0 48Z', 'silver') +
+                path('M0 19L-25 10 -44 -7 -37 13 -17 26 0 32Z', 'glacier') +
+                path('M0 39L-24 27 -44 21 -53 4 -31 15 -19 15Z', 'ice') +
+                gem(-31, 12, 0.72, 'blue', -37),
+            ) +
+              ice(0, -1, 1.31, 0) +
+              snow(0, 4, 0.85, 20) +
+              gem(0, 26, 1.52, 'frost') +
+              spark(-20, -22, 1.24) +
+              spark(32, -23, 0.9),
+            64,
+            65,
+            1,
+            -8,
+          );
+      }
+    }
+    // Eclipse Spire. Crimson glass, black suns and the orbits of stars.
+    function eclipse(key) {
+      const orbit = (x, y, s = 1, a = 0) =>
+        at(
+          path(
+            'M-43 0A43 14 0 1 1 43 0A43 14 0 1 1 -43 0Z M-39 0A39 11 0 1 0 39 0A39 11 0 1 0 -39 0Z',
+            'gold',
+            'none',
+          ) +
+            disk(40, 0, 3, pale) +
+            disk(-27, -9, 2, white),
+          x,
+          y,
+          s,
+          a,
+        );
+      const crescent = (x, y, s = 1, a = 0, c = 'violet') =>
+        at(
+          path('M14 -37Q-17 -9 2 12Q15 28 35 14Q27 38 -2 36C-53 34 -55 -39 14 -37Z', c) +
+            patch('M6 -35C-32 -23 -40 5 -15 29Q-62 -2 6 -35Z', '#fff9d3') +
+            line('M-4 -22Q-15 -8 -9 4 M-4 11Q5 27 24 21', '#ffb7c8', 1.8),
+          x,
+          y,
+          s,
+          a,
+        );
+      const hole = (x, y, s) =>
+        at(
+          disk(0, 0, 27, 'nebula', outline, 2) +
+            disk(0, 0, 22, 'none', '#ffb486', 2) +
+            disk(0, 0, 20, '#0f0924', outline) +
+            patch('M-18 -4Q-10 -27 15 -12Q-2 -20 -18 -4Z', '#ffbfd5') +
+            orbit(0, 0, 0.87, -20) +
+            spark(12, 5, 0.52),
+          x,
+          y,
+          s,
+        );
+      const shaft =
+        path('M-8 -21L8 -21 4 61 0 79 -4 61Z', 'abyss', 'gold', 2) +
+        line('M-5 -9L4 5 -4 19 4 33 -4 47 2 58', '#ff4780', 3.2) +
+        line('M-4 25L5 16 -4 3', 'ivory', 1.5) +
+        gem(0, 63, 0.88, 'nebula');
+      const fang =
+        path('M19 -64C-2 -28 7 -8 19 2L-8 14Q-43 -33 19 -64Z', 'nebula', 'gold', 2) +
+        patch('M8 -53Q-24 -16 -6 10L6 7Q-14 -13 8 -53Z', '#301041') +
+        line('M7 -47Q-6 -25 0 -10', '#ffe6c9', 2.3) +
+        grip(10, 46, 'dusk') +
+        crescent(0, 4, 0.63, -39, 'gold') +
+        gem(0, 6, 0.95, 'violet') +
+        gem(0, 48, 0.7, 'nebula') +
+        spark(-10, -34, 0.9);
+      switch (key) {
+        case 'w0': // Riftblade
+          return at(
+            grip(13, 63, 'abyss') +
+              path(
+                'M0 -82L21 -46 10 -51 24 -18 11 -22 17 10 0 24 -17 10 -11 -22 -24 -18 -10 -51 -21 -46Z',
+                'nebula',
+                'gold',
+                1.4,
+              ) +
+              patch(
+                'M0 -75L12 -43 5 -51 15 -22 6 -30 10 8 0 17 -10 8 -6 -30 -15 -22 -5 -51 -12 -43Z',
+                'abyss',
+              ) +
+              line('M0 -68L-3 -43 3 -49 -5 -21 5 -30 -2 1', '#ff5f8a', 4) +
+              line('M0 -68L-3 -43 3 -49 -5 -21 5 -30 -2 1', '#ffe4da', 1.5) +
+              paired(
+                path('M0 25Q-26 29 -44 -6L-26 5 -30 -12 -12 5Z', 'violet') +
+                  path('M-29 10L-18 6 -7 13 -2 25Z', 'gold'),
+              ) +
+              gem(0, 13, 1.43, 'red') +
+              gem(0, 65, 0.74, 'nebula') +
+              spark(11, -47, 0.9),
+            63,
+            67,
+            0.95,
+            43,
+          );
+        case 'w1': // Void Hammer
+          return at(
+            shaft +
+              path(
+                'M-47 -51L-30 -56 -20 -48 0 -51 20 -48 30 -56 47 -51 47 -6 30 -2 0 -9 -30 -2 -47 -6Z',
+                'abyss',
+                'gold',
+                2.7,
+              ) +
+              paired(
+                path('M-51 -48L-41 -55 -40 -1 -51 -7Z', 'nebula') +
+                  path('M-35 -56L-18 -44 -30 -23 -22 -13 -34 -4Z', 'violet') +
+                  line('M-45 -39V-11 M-31 -20L-26 -32', '#ffd8c7', 2),
+              ) +
+              hole(0, -31, 1.04) +
+              spark(24, -47, 0.91),
+            55,
+            68,
+            0.86,
+            37,
+          );
+        case 'w2': // Astral Staff
+          return at(
+            shaft +
+              disk(0, -38, 27, 'abyss', 'gold', 2.8) +
+              crescent(-1, -37, 0.88, 50, 'nebula') +
+              orbit(0, -38, 0.99, -60) +
+              orbit(0, -38, 0.97, 12) +
+              star(0, -38, 0.77, 'ivory') +
+              gem(0, -38, 0.89, 'nebula') +
+              gem(0, -5, 0.88, 'iris') +
+              spark(-25, -31, 1.2) +
+              spark(26, -50, 0.84),
+            61,
+            66,
+            0.88,
+            39,
+          );
+        case 'w3': // Moon Fangs
+          return (
+            at(fang, 72, 66, 0.94, -39) +
+            at('<g transform="scale(-1 1)">' + fang + '</g>', 55, 66, 0.94, 39) +
+            star(64, 59, 0.48, 'iris')
+          );
+        case 'w4': // Nova Wand
+          return at(
+            shaft +
+              at(radial(8, path('M-7 -15L0 -43 7 -15Z', 'nebula', 'ivory', 1.1)), 0, -36, 1, 22) +
+              star(0, -36, 1.16, 'iris') +
+              jewel(0, -36, 14, 'nebula') +
+              spark(0, -36, 0.95) +
+              spark(-24, -42, 0.93) +
+              paired(gem(-28, -11, 0.68, 'nebula', 14)),
+            60,
+            68,
+            0.87,
+            43,
+          );
+        case 't0': // Dark Prism
+          return at(
+            path('M0 -55L42 -12 34 22 0 54 -34 22 -42 -12Z', 'abyss', 'violet', 2.5) +
+              patch('M-37 -11L-1 -53 -8 -18 -30 16Z', 'violet') +
+              patch('M0 -51L38 -11 10 -18Z M19 18L32 18 2 49Z M-16 21L-20 16 -31 21 -1 50Z', 'nebula') +
+              path('M0 -37L18 -9 0 32 -18 -9Z', 'abyss', 'iris', 1.7) +
+              line('M-39 -11L0 32 39 -11 M0 -50V-29', '#f4beff', 1.7) +
+              gem(0, -5, 1.13, 'nebula') +
+              orbit(0, 0, 1.35, -17) +
+              spark(-31, -19, 1.06) +
+              spark(38, 22, 0.87),
+            64,
+            64,
+            0.98,
+            -6,
+          );
+        case 't1': // Star Glass
+          return at(
+            paired(path('M-40 -44H-31V44H-40L-37 21 -43 0 -37 -21Z', 'gold')) +
+              path(
+                'M-27 -42H27C27 -11 4 -12 4 0S27 11 27 42H-27C-27 11 -4 12 -4 0S-27 -11 -27 -42Z',
+                'abyss',
+                'pearl',
+                2.2,
+              ) +
+              patch('M-21 -28Q0 -32 21 -28L0 -5Z M-22 39Q-20 30 0 19Q20 30 22 39Z', 'nebula') +
+              line('M-21 -28Q0 -32 21 -28M0 -6V24', '#ffda9c', 2) +
+              path('M-44 -49H44V-39H-44Z M-44 39H44V49H-44Z') +
+              paired(gem(-39, 0, 0.87, 'violet')) +
+              star(0, -22, 0.58) +
+              spark(-11, 25, 0.65) +
+              spark(8, 31, 0.41) +
+              spark(-27, -43, 0.93),
+            64,
+            64,
+            0.95,
+            15,
+          );
+        case 't2': // Eclipse Halo
+          return at(
+            radial(12, path('M-6 -35L0 -57 6 -35Z', 'nebula', 'gold', 1.6)) +
+              disk(0, 0, 42, 'abyss', 'gold', 2.3) +
+              disk(0, 0, 35, 'nebula', 'violet', 2.5) +
+              disk(0, 0, 29, '#100926', '#ffce98', 2) +
+              crescent(0, 0, 0.78, -68, 'nebula') +
+              orbit(0, 4, 1.35, -18) +
+              star(0, 0, 0.64, 'ivory') +
+              gem(0, 0, 0.8, 'red') +
+              paired(gem(-31, -25, 0.67, 'iris', -53)) +
+              gem(0, 41, 1.13, 'nebula') +
+              spark(28, -32, 1.24),
+            64,
+            64,
+            0.98,
+          );
+      }
+    }
     const image = recipe({
+      kit,
+      regions: [null, briar, rime, eclipse],
       arms,
       trinket,
       skill,
@@ -595,9 +1258,12 @@
   }
 
   window.wareArt = (item) =>
-    illustration('ware-art', ({ arms, trinket }) => {
+    illustration('ware-art', ({ arms, trinket, regions, kit }) => {
       const key = typeof item === 'string' ? item : item?.id;
-      const match = /^w([0-4])([ab])$/.exec(key);
+      const regional = /^z([1-3])(w[0-5]|t[0-2])$/.exec(key);
+      if (regional?.[2] === 'w5') return kit(Number(regional[1]) + 1);
+      if (regional) return regions[regional[1]](regional[2]);
+      const match = /^w([0-5])([ab])$/.exec(key);
       return match ? arms[match[1]](match[2] === 'b') : trinket(key);
     });
   window.talentArt = (kind, heroID) =>

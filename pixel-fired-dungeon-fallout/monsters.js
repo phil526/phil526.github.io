@@ -1,4 +1,4 @@
-// Pixel illustrations for the six denizens. Rasterise each pose just once.
+// Pixel illustrations for the dungeon denizens. Rasterise each pose just once.
 window.drawMonster = (() => {
   const ink = {
     '#': '#100e24',
@@ -29,21 +29,23 @@ window.drawMonster = (() => {
   };
   const frames = new Map();
   const colors = new Map();
-  function sprite(n, paint, phase) {
+  function sprite(n, paint, phase, motion, margin=0) {
+    n+=2*margin;
     const sheet = document.createElement('canvas');
     sheet.width = sheet.height = n;
     const ctx = sheet.getContext('2d');
     const pixels = ctx.createImageData(n, n);
     const data = pixels.data;
-    let dx = 0,
-      dy = 0,
+    let dx = margin,
+      dy = margin*2,
       dir = 1;
     function dot(c, x, y) {
       if (!colors.has(c)) {
         const rgb = parseInt((ink[c] || c).slice(1), 16);
         colors.set(c, [rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255]);
       }
-      data.set(colors.get(c), 4 * (dx + dir * x + (dy + y) * n));
+      const xx=dx+dir*x,yy=dy+y;
+      if(xx>=0&&xx<n&&yy>=0&&yy<n) data.set(colors.get(c), 4 * (xx + yy * n));
     }
     // Bresenham edges and scan-line fills keep all coordinates on the pixel grid.
     function line(c, ...v) {
@@ -92,8 +94,8 @@ window.drawMonster = (() => {
     }
     function offset(x, y, flip, fn) {
       const old = [dx, dy, dir];
-      dx += x * dir;
-      dy += y;
+      dx += Math.round(x) * dir;
+      dy += Math.round(y);
       if (flip) dir *= -1;
       fn();
       [dx, dy, dir] = old;
@@ -107,8 +109,11 @@ window.drawMonster = (() => {
       glints.push([x, y, col, bright]);
     }
     const lift = [0, 1, 1, 2, 2, 1, 1, 0][phase];
-    paint({ p: poly, l: line, d: dot, s: stamp, m: mirror, at: offset, spark, q: phase, u: lift });
+    const move=(x,y,fn)=>offset(x,y,false,fn);
+    paint({ p: poly, l: line, d: dot, s: stamp, m: mirror, at: offset, move, spark, q: phase, u: lift, ...motion });
     // One dark contour around the assembled silhouette.
+    dx=0;
+    dy=0;
     const mask = data.slice();
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
@@ -116,6 +121,8 @@ window.drawMonster = (() => {
         if (!mask[i] && (mask[i + 4] || mask[i - 4] || mask[i + 4 * n] || mask[i - 4 * n]))
           dot('#', x, y);
       }
+    dx=margin;
+    dy=margin*2;
     glints.forEach(([x, y, c, b]) => {
       if (b) {
         line(c, x - 1, y, x + 1, y);
@@ -126,7 +133,7 @@ window.drawMonster = (() => {
     ctx.putImageData(pixels, 0, 0);
     return sheet;
   }
-  function slime({ p, l, s, d, at, spark, q, u }) {
+  function slime({ p, l, s, d, at, move, spark, q, u, attack:A, cast:C, defend:B, hurt:H, fallen:F,windup:W }) {
     const deep = '#153558',
       low = '#0c636a',
       mid = '#05907b',
@@ -170,7 +177,15 @@ window.drawMonster = (() => {
     l(hi, 10, 33, 13, 34, 18, 34);
     l(hi, 25, 34, 28, 33);
     d(mint, 35, 31);
-    at(0, -u, false, () => {
+    const lean=Math.round(-7*A-2*C+4*H),squish=Math.round(-u-5*C-2*A+4*B+4*W+5*H+6*F);
+    p(low,5,30,8+lean,24+squish,28+lean,23+squish,34,31);
+    if(A>.1) {
+      const reach=Math.round(11*A);
+      p(deep,14,21,2-reach,14,6-reach,24,16,30);
+      p(jade,14,22,3-reach,15,7-reach,22,15,28);
+      l(mint,3-reach,15,12,23);
+    }
+    move(lean, squish, () => {
       p(
         low,
         4,
@@ -304,7 +319,7 @@ window.drawMonster = (() => {
       d(hi, 8, 27);
       d(hi, 6, 29);
       d(hi, 12, 31);
-      if (q === 7) {
+      if (q === 7||B>.5||H>.5||F) {
         l('_', 10, 25, 14, 26);
         l('_', 20, 26, 24, 25);
       } else {
@@ -319,25 +334,27 @@ window.drawMonster = (() => {
           '...##.......##.',
         );
       }
-      s(14, 27, '#.....#', '#######', '.rRRr#.', '..###..');
+      if(A>.3||C>.4)s(12,26,'.#########.','#w######w##','.#O#rrr#O#.','..#ReeeR#..','...#####...');
+      else s(14, 27, '#.....#', '#######', '.rRRr#.', '..###..');
       l(mint, 20, 31, 22, 31);
     });
     const h = (q + 3) % 8;
+    spark(5+Math.round(u*.6),21-q,hi,q===1);
     spark(27 + Math.floor(h / 4), 13 - h, hi, h < 3);
     spark(13, 11 - q, mint, q === 2 || q === 3);
     if (q <= 4) spark(32, 13 - q, hi, false);
   }
 
-  function bat({ p, l, s, d, m, at, q, u }) {
+  function bat({ p, l, s, d, m, at, move, q, u, attack:A, cast:C, defend:B, hurt:H, fallen:F,windup:W }) {
     const dp = '#322359',
       v = '#593393',
       V = '#8c53c6',
       P = '#c780ef',
-      F = '#fac0ff';
-    const flap = [0, 1, 4, 8, 10, 8, 4, 1][q];
+      shine = '#fac0ff';
+    const flap = Math.round([0, 1, 4, 8, 10, 8, 4, 1][q]*(1-B)+B*9-4*A+4*H);
     const wing = 5 + flap;
     const tip = 9 + flap * 2;
-    at(0, 4 - u, false, () => {
+    move(-6*A+3*H+2*W + Math.sin(q*Math.PI/4), 4-u*1.5-6*C-5*W+3*A+8*F, () => {
       m(51, () => {
         p(
           dp,
@@ -435,7 +452,7 @@ window.drawMonster = (() => {
           tip,
         );
         l(P, 2, tip - 1, 6, wing + 1, 9, wing, 12, wing + 2);
-        d(F, 7, wing + 1);
+        d(shine, 7, wing + 1);
         l(dp, 8, wing + 2, 10, tip + 2, 12, tip + 10);
         l(V, 9, wing + 2, 12, tip + 5);
         l(dp, 12, wing + 4, 16, tip + 5, 18, tip + 10);
@@ -445,7 +462,8 @@ window.drawMonster = (() => {
       });
       p(dp, 19, 26, 32, 27, 33, 33, 30, 37, 25, 39, 20, 37, 18, 32);
       p(v, 21, 29, 29, 30, 30, 35, 26, 37, 21, 35);
-      s(20, 36, '.a#....#a.', 'aOha..ahOa', 'Oh.O..O.hO');
+      s(20-u, 36, '.a#....#a.', 'aOha..ahOa', 'Oh.O..O.hO');
+      move(-4*A+2*H,-3*C+2*B,()=>{
       m(51, () => {
         p('_', 17, 24, 14, 16, 14, 10, 19, 12, 24, 17, 24, 22);
         p(V, 17, 22, 14, 15, 14, 10, 18, 12, 23, 17, 21, 21);
@@ -522,7 +540,7 @@ window.drawMonster = (() => {
       p(V, 17, 24, 18, 20, 23, 17, 27, 17, 26, 14, 31, 17, 32, 20, 30, 20, 28, 22, 23, 21, 21, 24);
       l(P, 18, 21, 21, 18, 24, 17);
       l(P, 26, 15, 29, 17);
-      d(F, 20, 19);
+      d(shine, 20, 19);
       p(
         '_',
         17,
@@ -566,9 +584,18 @@ window.drawMonster = (() => {
         '....OeReReO....',
         '.....#rrr#.....',
       );
+      if(A>.25||C>.45)s(19,28,'###########','#w######w##','#O##zz##O##','#O#rRRr#O##','.#rReeRr##.','..######...');
+      if(H>.55||F)s(18,23,'##....###..###','..###....###..','..###....###..');
+      });
+      if(B>.15||F)m(51,()=>{
+        const x=8+Math.round((B+F)*17);
+        p('_',6,18,x,29,x-2,39,8,34,4,28);
+        p(v,7,20,x-1,30,x-2,38,9,33,5,28);
+        l(P,7,20,x-2,30);l(V,8,25,x-3,33);
+      });
     });
   }
-  function drake({ p, l, s, d, at, spark, q, u }) {
+  function drake({ p, l, s, d, at, move, spark, q, u, attack:A, cast:C, defend:B, hurt:H, fallen:F,windup:W }) {
     const coal = '#411837',
       ash = '#6f2040',
       red = '#b7213c',
@@ -577,7 +604,7 @@ window.drawMonster = (() => {
     const wing = 4 - u * 2,
       h = u > 0 ? 1 : 0;
     // Scalloped wings, with thick red spars and gold hooks at the joints.
-    at(0, wing, false, () => {
+    move(4*H-5*B, wing - 6*C + 9*B - 4*W + 5*A + 13*F, () => {
       p(coal, 35, 38, 24, 13, 16, 8, 3, 4, 8, 12, 3, 27, 2, 44, 10, 36, 15, 36, 22, 42);
       p(ash, 27, 32, 16, 12, 10, 11, 5, 26, 3, 40, 10, 32, 12, 32, 17, 34);
       p(red, 20, 31, 15, 13, 11, 13, 7, 24, 6, 33, 12, 29, 16, 30);
@@ -709,7 +736,7 @@ window.drawMonster = (() => {
       d('Y', 68, 14);
     });
     // Tail curves forward to a burning tip.
-    at(0, -h, false, () => {
+    move(-3*B,-h-5*Math.max(0,A)-9*C+3*H, () => {
       p('h', 63, 65, 68, 59, 65, 69, 70, 63, 72, 57, 74, 64, 81, 59, 80, 67);
       l('O', 63, 65, 68, 59);
       l('o', 69, 64, 72, 57);
@@ -832,6 +859,7 @@ window.drawMonster = (() => {
       l('h', 26, 58, 35, 59, 44, 56);
       l('h', 29, 64, 36, 65, 46, 62);
       l('h', 35, 69, 41, 70, 46, 68);
+      move(-9*A-3*C+4*H,-7*A-6*C-6*B,()=>{
       p('_', 24, 47, 16, 53, 9, 51, 8, 56, 13, 61, 18, 62, 27, 59);
       p(ash, 25, 47, 17, 54, 9, 52, 9, 56, 14, 60, 18, 61, 26, 58);
       p('R', 24, 47, 18, 55, 11, 53, 12, 56, 18, 59, 25, 54);
@@ -850,6 +878,7 @@ window.drawMonster = (() => {
         '.#Oitt#.',
         'Ooh#....',
       );
+      });
     });
     // Near haunch and three toes.
     p(
@@ -944,7 +973,7 @@ window.drawMonster = (() => {
     for (let i = 0; i < 3; i++)
       s(41 + i * 6, 77, '...#ioi', '..#OOfi', '.#OOoit', '#fOoih#', 'Ooiih##', 'ihh##..');
     // Near arm and claws.
-    at(0, -u, false, () => {
+    move(-13*A-6*C+3*W-15*B+4*H,-u-8*A-7*C-8*B+5*H, () => {
       p('#', 46, 43, 51, 44, 55, 51, 55, 55, 61, 55, 56, 61, 51, 65, 42, 66, 35, 62, 35, 57, 41, 54);
       p(ash, 46, 44, 51, 45, 54, 51, 54, 56, 59, 56, 55, 60, 50, 64, 42, 65, 36, 61, 36, 57, 42, 54);
       p(red, 46, 43, 50, 45, 54, 51, 52, 58, 48, 63, 43, 63, 36, 60, 37, 56, 44, 55);
@@ -976,7 +1005,9 @@ window.drawMonster = (() => {
       );
     });
     // Swept horns, mane and a glowing eye over the open jaws.
-    at(0, -u, false, () => {
+    const headX=Math.round(-13*A-5*C+6*W+8*H+5*B+1-u), headY=Math.round(-u+6*A-5*C-5*W+8*B+4*H+17*F);
+    if(headX<0)p(red,44,29,headX+30,headY+30,headX+26,headY+39,37,45);
+    move(headX,headY, () => {
       p('h', 18, 25, 15, 20, 14, 13, 17, 7, 19, 14, 26, 19);
       p('o', 19, 22, 16, 18, 15, 13, 17, 7, 18, 15, 24, 20);
       l('f', 16, 16, 15, 13, 17, 7);
@@ -1271,12 +1302,35 @@ window.drawMonster = (() => {
       p('t', 28, 20, 31, 18, 35, 23, 32, 25);
       l('Y', 29, 20, 33, 24);
       d('f', 30, 21);
+      if(H>.6||F||q===7)l(coal,22,26,25,28,29,26);
+      if(A>.45||C>.45){
+        p('#',11,39,29,35,24,46,9,48);
+        p('R',10,46,20,42,24,40,22,45,12,47);
+        l('o',10,47,17,47,23,45);l('f',13,38,13,41);
+        if(C>.45){
+          const tip=Math.round(9-21*C);
+          p('r',19,42,12,39,tip+3,38,tip,33,tip+1,42,tip-3,44,11,45);
+          p('e',19,42,10,41,tip+4,40,tip+2,38,tip+4,42,tip,44,10,44);
+          p('g',17,42,7,42,tip+4,41,tip+7,43,8,44);
+        }
+      }
     });
-    spark(4, 46 - q, 'e', q === 1);
-    spark(7, 45 - u, 'Y', q === 6);
+    if(B>.25||F) {
+      const edge=Math.round(46-35*(B+F));
+      p(coal,56,32,edge,44,edge-4,47,edge+8,65,48,55);
+      p(red,54,33,edge,45,edge+8,62,47,53);
+      l('e',54,33,edge,45);l('R',edge,45,47,52);
+      l(coal,51,36,edge+7,51,edge+9,61);
+      l('e',50,37,edge+8,51,edge+10,60);
+      l(coal,51,37,edge+17,49,edge+20,58);
+      l('e',51,39,edge+18,49,edge+21,57);
+      p('h',edge-1,44,edge-3,36,edge+3,44);l('O',edge-3,36,edge+3,44);
+    }
+    spark(headX+4,headY+46-q, 'e', q === 1);
+    spark(headX+7,headY+45-u, 'Y', q === 6);
     spark(75, 48 - q, 'Y', q === 3);
   }
-  function knight({ p, l, d, s, m, at, spark, q, u }) {
+  function knight({ p, l, d, s, m, at, move, spark, q, u, attack:A, cast:C, defend:B, hurt:H, fallen:F,windup:W }) {
     const cyan = '#4cf7fb',
       blue = '#258ae3',
       navy = '#35469a';
@@ -1345,7 +1399,7 @@ window.drawMonster = (() => {
     l('Y', 18, 44, 21, 45, 23, 44);
     p('r', 23, 40, 30, 40, 29, 46, 27, 50, 22, 47);
     l('R', 25, 42, 25, 47, 27, 48);
-    at(0, -h, false, () => {
+    move(-4*A+3*H+2*W, -h-2*C+4*B+2*W+7*F, () => {
       p('#', 14, 30, 39, 28, 36, 40, 31, 42, 24, 43, 19, 42);
       p('k', 15, 28, 39, 29, 35, 38, 29, 41, 22, 40, 18, 38);
       p('s', 18, 31, 34, 31, 26, 39, 20, 38);
@@ -1357,6 +1411,10 @@ window.drawMonster = (() => {
       l('y', 23, 41, 32, 39);
       s(20, 39, '..#gYYyt..', '.#gyrRyt#.', '##YyRRyt##', '.tyyyyyt..', '..#####...');
       // Left fist and a plume of ghost flame.
+      const armX=Math.round(-11*A-4*C+4*H+2*B-u),armY=Math.round(-6*A-11*C-4*B-u);
+      p('#',14,28,armX+8,armY+31,armX+9,armY+37,18,39);
+      p('s',14,29,armX+9,armY+31,armX+10,armY+35,16,36);
+      move(armX,armY,()=>{
       p('#', 16, 26, 21, 32, 15, 40, 10, 41, 6, 37, 5, 32, 10, 30);
       p('k', 16, 28, 19, 32, 13, 39, 8, 37, 6, 33, 11, 32);
       l('Y', 14, 31, 16, 35, 17, 35);
@@ -1404,12 +1462,14 @@ window.drawMonster = (() => {
         p(cyan, 6, 28, 4, 24, 7, 25, 8, 21, 9, 26, 11, 25, 9, 28);
         l('w', 7, 27, 8, 25, 9, 27);
       });
+      });
       // Cloak collar, right arm and gilded pauldron.
       p('_', 14, 28, 33, 23, 42, 29, 37, 36, 28, 36, 23, 34, 17, 35);
       p('r', 15, 28, 33, 24, 40, 29, 36, 34, 30, 33, 24, 34, 19, 33);
       p('R', 17, 28, 34, 29, 27, 33, 20, 32);
       l('e', 19, 31, 23, 32, 29, 31);
       l('z', 24, 33, 32, 30);
+      move(-7*A-9*B-6*C+3*W,-7*A-7*B-4*C,()=>{
       p('#', 32, 31, 44, 31, 47, 42, 43, 47, 36, 47, 32, 42, 34, 37);
       p('k', 34, 32, 42, 32, 45, 42, 42, 45, 38, 45, 33, 41, 36, 38);
       s(
@@ -1427,6 +1487,7 @@ window.drawMonster = (() => {
         '..#jjkkkkjk#.',
         '...########..',
       );
+      });
       p('#', 30, 31, 32, 26, 39, 24, 45, 26, 48, 33, 45, 35, 38, 36, 32, 35);
       p('k', 31, 31, 33, 27, 39, 25, 44, 27, 47, 33, 41, 35, 33, 34);
       p('s', 31, 31, 34, 27, 39, 25, 44, 27, 45, 30, 40, 32, 33, 32);
@@ -1438,7 +1499,7 @@ window.drawMonster = (() => {
       d('f', 34, 33);
       s(39, 28, '.gg.', 'gyYt', '.ty.');
       // Bone face beneath a horned iron helmet.
-      at(0, -(u - h), false, () => {
+      move(-A+4*H+2*B,-(u-h)+2*B+2*H+4*F,()=>{
         p('#', 13, 14, 20, 8, 36, 12, 35, 26, 28, 31, 18, 31, 14, 28, 12, 23);
         p('i', 13, 17, 30, 15, 34, 21, 29, 27, 26, 30, 17, 30, 15, 26, 13, 24);
         p('O', 14, 17, 28, 17, 29, 24, 25, 26, 24, 30, 17, 29, 16, 25, 13, 23);
@@ -1550,12 +1611,12 @@ window.drawMonster = (() => {
     spark(2 + (q % 3), 19 - q, cyan, q === 3);
     spark(12, 26 - q, blue, false);
   }
-  function mimic({ p, l, s, d, m, at, spark, q, u }) {
+  function mimic({ p, l, s, d, m, at, move, spark, q, u, attack:A, cast:C, defend:B, hurt:H, fallen:F,windup:W }) {
     const brown = '#612537',
       red = '#b64027',
       light = '#ed6531',
       pink = '#ff6187';
-    const h = 2 * u;
+    const h = Math.round(2*u+7*A+6*C-12*B-9*F-3*W-6*H);
     // Jaw and tongue
     p('#', 7, 21 - h, 46, 21 - h, 45, 36, 9, 36);
     p('z', 7, 23 - h, 14, 28, 15, 32, 21, 35, 11, 35);
@@ -1613,6 +1674,13 @@ window.drawMonster = (() => {
       '..####..',
     );
     const a = [0, 1, 1, 0, -1, -2, -2, -1][q];
+    if(A>.15||C>.3){
+      const x=Math.round(9-24*A-15*C), y=Math.round(33-13*C-7*A);
+      p('#',28,28,20,32,9,y+1,x,y-2,x-2,y+3,5,y+8,14,y+9,22,36);
+      p('R',26,29,19,33,9,y+2,x,y,x-1,y+2,5,y+7,14,y+8,22,35);
+      p(pink,23,31,16,34,8,y+3,x,y+1,x,y+2,7,y+5,14,y+6);
+      l('O',x,y+1,6,y+3);
+    }else if(B<.55&&!F){
     p(
       '#',
       25,
@@ -1729,6 +1797,7 @@ window.drawMonster = (() => {
     );
     l('O', 7, 40 + a, 8, 41 + a);
     l('O', 16, 38, 17, 35);
+    }
     // Lid opens while the eyes follow the player.
     at(0, -h, false, () => {
       p(brown, 5, 19, 6, 12, 9, 8, 13, 7, 39, 7, 43, 8, 47, 12, 48, 19);
@@ -1799,14 +1868,20 @@ window.drawMonster = (() => {
         '..########..',
       );
     });
+    if(q===7)spark(26,17-h,'E',true);
     if (q < 4) spark(13, 8 - h, 'g', q === 1 || q === 2);
     if (q > 4) spark(42, 34, 'Y', q === 6);
   }
-  function wisp({ p, l, s, d, m, at, spark, q, u }) {
+  function wisp({ p, l, s, d, m, at, move, spark, q, u, attack:A, cast:C, defend:B, hurt:H, fallen:F,windup:W }) {
     const twist = [-1, 0, 2, 3, 2, 0, -1, -2][q];
-    const a = twist,
-      b = 2 - u;
-    at(0, -1 - u, false, () => {
+    const a = twist + Math.round(6*A-2*C+3*W), b = 2-u-Math.round(6*C-5*B-4*H);
+    move(-5*A+3*H+3*W-twist*.5, -1-u-4*C-3*W+3*B+5*F, () => {
+      if(A>.15||C>.3){
+        const tail=Math.round(9*A+6*C);
+        p('r',17,23,15,7,24,-tail,26,7,38+tail,4,36,12,42+tail,14,36,26);
+        p('e',21,24,16,7,24,-tail+2,25,10,36+tail,6,32,16,39+tail,16,35,24);
+        p('Y',24,22,21,11,23,4-tail,24,13,35+tail,9,31,19);
+      }
       // Wind pulls the flames off to the right.
       p(
         'z',
@@ -2029,6 +2104,11 @@ window.drawMonster = (() => {
         '.......##......',
       );
       d('f', 18, 19 + a);
+      if(B>.2||H>.5||F){
+        const r=Math.round(10*(B+H+F));
+        p('e',7,19,7+r,28,12+r,26,31,20,30,31,18,34);
+        l('g',8,21,16,30,27,26,30,22);
+      }
       d('g', 26, 16);
       l('e', 9, 19, 10, 17 + a);
     });
@@ -2040,6 +2120,409 @@ window.drawMonster = (() => {
     }
   }
 
+  function regent({p,l,d,m,at,move,spark,q,u,attack:A,cast:C,defend:B,hurt:H,fallen:F,windup:W}) {
+    const umber='#482236', wood='#764033', bark='#af6234', grain='#ec9b46';
+    const forest='#103440', pine='#105246', leaf='#128458', jade='#19bd69', lime='#9de546';
+    const pollen=['#a5ff3b','#d5ff70','#fbff85'][u];
+    const h=u===2?1:0;
+    function flower(x,y,big=false) {
+      at(x,y,false,()=>{
+        const r=big?4:2;
+        p('z',-r,-1,-2,-2,-1,-r,1,-r,2,-2,r,-1,r-1,1,2,r,0,r-1,-2,r,-2,2,-r,1);
+        p('#db3171',-r,-1,-1,-1,-1,-r,1,-r,1,-1,r,-1,1,1,2,r-1,0,1,-2,r-1,-1,1);
+        l('#ff8fa3',-r,-1,-1,0);l('#ff8fa3',0,-r,0,-1);d('g',0,0);
+        if(big){l('Y',-1,0,1,0);l('g',0,-1,0,1);d('f',0,0);d('#ff8fa3',3,-1);}
+      });
+    }
+    function crown(x,y,flip=false) {
+      at(x,y,flip,()=>{
+        p(forest,-12,3,-8,-3,-8,-6,-5,-5,-1,-9,2,-6,9,-8,8,-3,14,-1,12,1,14,5,10,4,8,9,4,5,-1,7,-5,5,-9,7,-7,3);
+        p(pine,-11,2,-8,-3,-6,-2,-1,-8,3,-4,8,-7,7,-2,12,-1,10,1,12,3,9,3,8,6,3,3,0,5,-4,2,-8,4,-6,1);
+        p(leaf,-9,1,-7,-3,-5,-3,0,-7,2,-3,8,-7,5,-1,11,-1,8,2,7,4,3,1,0,4,0,1,-4,2,-5,0);
+        p(jade,-8,-1,-5,-4,-3,-3,0,-7,1,-4,-2,-1,-1,1,-4,0,-5,-2);
+        p(jade,2,-2,7,-6,5,-2,3,0);
+        l(lime,-6,-3,-3,-4,-1,-6);l(lime,4,-4,7,-6);d(lime,7,0);d(jade,6,1);
+      });
+    }
+    // The two split trunks spread into hooked roots.
+    m(86,(near)=>{
+      p(forest,45,54,38,71,29,78,24,76,16,81,18,77,10,78,21,73,22,68,19,70,24,59,21,53);
+      p(umber,42,55,36,68,31,75,34,80,32,81,30,79,23,79,16,82,9,80,14,76,22,73,26,66,25,57);
+      p(wood,39,56,32,69,29,73,31,77,24,77,17,81,12,80,17,77,23,74,27,65,25,58);
+      p(bark,32,59,27,71,24,74,28,74,19,78,14,79,23,74,27,67,26,63);
+      l(grain,30,62,28,70,24,74);l(umber,34,64,28,72,29,76);
+      p(wood,31,66,23,71,18,71,14,75,18,74,23,75,28,72);
+      l(bark,16,73,19,72,22,73,28,69);
+      p(wood,28,74,24,79,26,83,21,81,20,78,24,74);
+      l(grain,24,75,21,79,24,82);
+      l(pine,34,69,36,75,34,77);l(leaf,17,76,17,73,14,72);
+      if(near)flower(22,72);
+    });
+    // Far branch with a glowing cluster of pollen between its fingers.
+    const branchX=Math.round(-14*A-6*C-3*B+4*H), branchY=Math.round(-u-9*A-11*C-7*B+3*W);
+    p(wood,29,38,branchX+20,branchY+38,branchX+21,branchY+48,32,48);
+    move(branchX,branchY,()=>{
+      p(umber,25,34,31,46,21,61,12,65,5,59,1,51,5,53,10,56,11,50,14,51,15,55,19,48);
+      p(wood,25,37,23,51,20,59,12,62,6,57,3,53,11,58,12,50,15,57,20,49);
+      p(bark,25,38,20,55,15,60,11,59,16,58,19,50);
+      l(grain,4,54,10,58,13,58);l(grain,12,51,13,55);
+      p(wood,7,57,5,48+h,8,51,10,57);
+      l(grain,5,48+h,7,51,8,55);
+      p(forest,17,56,25,53,22,59,24,62,18,65,18,61,14,62);
+      l(jade,17,56,22,56,24,54);
+      crown(19,37,true);
+    });
+    spark(branchX+10,branchY+46-u,pollen,true);spark(branchX+6,branchY+45-q,'g',q===3);spark(branchX+14,branchY+44-q,pollen,q===6);
+    if(C>.4)move(branchX,branchY,()=>{flower(8,41,true);flower(13,33);flower(3,38);});
+    // Living heartwood under a mantle of leaves.
+    p('#',22,39,29,28,51,27,61,40,56,57,60,64,48,62,42,72,36,65,25,62,24,49);
+    p(umber,23,40,28,30,50,28,60,40,54,57,57,62,48,60,42,70,35,63,27,60);
+    p(wood,25,42,39,48,54,39,52,54,47,59,42,67,39,57,31,58);
+    l(bark,25,45,29,53,35,56,39,61);l(bark,48,56,45,60,43,65);
+    p(forest,32,50,43,44,52,44,46,55,42,61,39,59);
+    p(leaf,33,49,37,46,40,48,45,45,49,47,45,54,40,59);
+    p(pollen,35,50,37,48,40,50,45,47,47,48,43,54,40,56);
+    l('f',38,51,40,53,45,49);
+    const maskX=-7*A+5*H+3*W+1-u,maskY=3*A-5*C+6*B+9*F;
+    move(maskX,-u+maskY,()=>{
+      // Carved mask, curling green beard, ears.
+      p(forest,20,28,25,22,42,17,55,24,64,21,59,32,54,37,56,43,49,42,45,49,43,45,38,52,30,49,30,53,24,45,20,43,23,36);
+      p(pine,23,27,42,19,54,25,61,23,55,31,47,36,52,40,46,40,44,45,40,43,38,49,32,46,30,49,26,42,22,41,26,36);
+      p(leaf,26,33,43,28,47,30,44,36,49,39,43,39,39,44,37,41,37,47,32,43,29,45,25,39);
+      l(jade,26,38,30,42,31,40,34,44);l(lime,38,42,41,38,44,38);
+      p(umber,19,26,26,20,48,20,53,26,44,35,36,39,31,42,24,37);
+      p(wood,20,25,29,20,47,22,49,26,43,32,37,36,31,39,25,36);
+      p(bark,22,26,29,22,40,23,37,29,32,35,31,39,27,35);
+      p('#',21,26,28,29,31,33,34,29,46,25,43,31,37,34,33,34,31,37,26,34,23,32);
+      p(jade,22,27,28,30,29,33,24,31);p(jade,34,32,43,27,40,31,35,33);
+      l(pollen,24,29,27,31,28,31);l(pollen,35,32,41,29);
+      d('w',26,30);d('w',37,31);
+      p(grain,29,26,33,25,31,35);
+      l('o',30,28,31,33);l('y',21,24,27,26,29,29); l(grain,33,28,40,25,45,24);
+    });
+    // Antlers stay strong at map-icon scale.
+    move(maskX,-h+maskY,()=>{
+      m(74,(near)=>{
+        p(umber,30,22,20,17,14,16,10,11,7,4,11,8,16,10,14,3,18,6,21,12,25,13,23,6,28,10,29,15,35,17);
+        p(bark,30,20,20,15,14,14,9,7,18,12,15,4,18,8,20,13,26,15,24,8,27,11,28,16,34,18);
+        l(grain,9,6,13,10,18,12);l('o',15,4,18,7,20,12,24,14);l(grain,24,8,27,11,29,16);
+        l(pine,19,15,21,12,18,10);d(jade,21,13);
+        if(near)flower(16,11);
+      });
+      crown(28,20);crown(44,19,true);crown(55,28);
+      flower(45,14,true);flower(22,15,true);flower(53,21);flower(32,12);
+      p('y',24,16,31,19,35,10,38,18,46,14,40,22,32,27,26,22);
+      p('g',24,16,31,20,35,10,37,19,45,15,38,22,32,25,27,22);
+      p(pine,29,20,34,14,36,20,32,24);p(jade,30,20,34,15,34,20,32,22);d('f',32,19);
+    });
+    // The hanging arm carries its own vines and flowers.
+    const liftX=Math.round(-17*A-4*C-26*B+5*W), liftY=Math.round(-u-10*A-17*C-11*B+5*H);
+    if(B>.15||A>.15||C>.15) {
+      p(umber,54,32,69,36,liftX+69,liftY+43,liftX+56,liftY+41);
+      p(bark,56,33,64,36,liftX+67,liftY+39,liftX+58,liftY+38);
+    }
+    move(liftX,liftY,()=>{
+      p('#',53,35,68,33,77,47,74,52,81,60,78,60,81,67,77,73,77,65,73,63,73,71,68,76,66,72,63,72,60,68,60,56,56,50);
+      p(umber,54,35,67,34,76,47,72,51,79,59,75,57,80,67,78,71,77,64,71,60,72,70,68,74,67,70,63,71,61,68,61,56,57,50);
+      p(wood,55,36,65,35,73,47,70,53,75,62,70,59,71,68,68,72,67,66,65,70,62,68,63,54,59,50);
+      p(bark,58,40,65,44,65,54,69,58,69,63,65,60,63,64,64,54,61,51);
+      l(grain,61,46,63,49,63,54,67,58);l(grain,68,46,67,51,71,56);
+      l(umber,65,69,65,63,66,61);l(bark,70,63,70,68,68,72);
+      p(pine,58,49,64,50,76,45,72,52,76,54,69,55,62,54,59,57);
+      l(jade,60,51,65,52,71,50);l(lime,61,51,63,52);
+      crown(65,36);crown(57,33,true);flower(68,32,true);flower(54,31);
+      l(pine,74,33,80,42,78,44,80,47);l(leaf,78,39,79,43);
+      flower(80,48);
+    });
+    if(B>.2||F){
+      const vine=Math.round(26-19*(B+F));
+      p(umber,49,52,24,56,vine,43,vine-1,33,25,51,49,47);
+      l(jade,48,49,27,53,vine,41);crown(vine+5,46);flower(vine,43,true);
+    }
+    spark(17,40-q,'g',q===4);spark(55,19-q,pollen,q===6);spark(liftX+73,liftY+63-q,pollen,q===2);
+  }
+
+  function titan({p,l,d,m,at,move,spark,q,u,attack:A,cast:C,defend:B,hurt:H,fallen:F,windup:W}) {
+    const deep='#162454',night='#23387b',indigo='#3658a7',blue='#278cda',sky='#33bce9',
+      ice='#69e7f9',snow='#c0faff',glow=['#0ad6fc','#42f9ff','#afffff'][u];
+    const h=u===2?1:0;
+    // Long faceted spires. Draw light along the ridge shared by the two upper planes.
+    function shard(x,y,X,Y,r){
+      const a=Math.round((2*x+X)/3),b=Math.round((2*y+Y)/3);
+      p(deep,x-r,y,a-r,b,X,Y,a+r,b,x+r,y);
+      p(blue,x-r+1,y,a-r+1,b,X,Y,a+r-1,b,x+r-1,y);
+      p(sky,x-r+1,y,a-r+1,b,X,Y,a,b,x,y);
+      p(ice,a-r+1,b,X,Y,a,b);
+      p(snow,a-r+1,b,X,Y,a-1,b-2);
+      p(indigo,a+r-1,b,x+r-1,y,x,y);
+      l(sky,a+r-1,b,X,Y);
+      l(ice,a-1,b,x,y);
+      d('w',X,Y);
+    }
+    // Two block-like feet and knee facets. Patches of snow catch on the upper faces.
+    m(86,(near)=>{
+      p('#',18,80,24,73,23,65,27,56,44,55,42,67,37,73,39,81,35,83,19,83);
+      p(night,20,79,26,73,24,65,29,57,42,57,40,67,36,73,37,80,34,82,20,82);
+      p(indigo,21,79,27,72,25,65,31,59,39,60,37,68,34,72,36,80,29,81);
+      p(blue,22,79,27,75,33,74,29,79,32,81,23,81);
+      p(ice,21,79,27,75,33,74,27,77);
+      p(blue,24,66,28,60,36,62,34,68,29,72,25,70);
+      p(sky,24,66,28,60,34,62,29,66,27,70);
+      p(snow,25,65,28,60,33,62,28,63);
+      l(night,26,68,30,66,33,69);l(ice,30,66,32,63);
+      l(deep,20,80,27,78,30,81);l(night,28,78,28,82);
+      l(snow,24,77,27,75,31,75);
+      if(near)l(glow,22,74,25,71,23,69);
+    });
+    // Back crystals and hanging far arm.
+    move(-3*A+4*H,-h-2*W-4*C+5*B+8*F,()=>{
+      shard(30,35,17,8,7);shard(43,33,46,4,9);shard(53,32,63,5,8);
+      shard(19,33,6,16,6);shard(24,30,21,14,7);
+      p(deep,12,26,25,23,34,34,26,52,10,55,7,41);
+      p(indigo,12,27,25,24,29,34,21,47,10,50,9,37);
+      p(blue,12,27,20,26,24,36,14,42,9,36);
+      p(sky,12,27,22,25,15,34,9,36);
+      l(ice,9,36,12,27,21,25);l('w',10,31,12,27);
+      l(night,11,36,16,34,19,36,27,32);
+    });
+    const lead=Math.round(-16*A-7*C+4*W+3*H), up=Math.round(-u-13*A-17*C-8*B+5*W);
+    p(deep,17,30,lead+5,up+44,lead+18,up+56,25,42);
+    p(indigo,15,32,lead+7,up+45,lead+14,up+52,22,41);
+    move(lead,up,()=>{
+      p('#',4,40,17,38,25,49,22,58,16,65,5,63,1,55);
+      p(night,5,41,16,39,24,49,21,57,15,64,6,62,2,55);
+      p(indigo,5,41,16,39,18,48,19,55,13,62,6,61,2,53);
+      p(blue,5,41,15,40,9,51,4,55,2,51);
+      p(sky,4,44,7,40,15,40,9,43,5,51);
+      l(ice,4,44,6,41,16,39);
+      l(deep,6,61,6,56,10,53,15,54,17,57);
+      l(blue,7,56,10,54,12,55); l(deep,11,55,10,62);
+      p(deep,17,42,24,46,21,52,16,50,13,46);
+      p(blue,17,43,21,46,19,49,16,47);
+      p(ice,17,43,20,45,17,45,16,47);
+      l(glow,7,49,10,44,12,46,9,51,8,50);
+    });
+    // The chest is made up of two floating, rune-bound slabs.
+    p('#',19,31,42,22,66,33,58,53,60,58,49,65,30,63,23,58,25,49);
+    p(deep,21,32,43,24,64,34,57,52,59,57,49,64,31,62,24,57,26,48);
+    p(indigo,25,51,37,54,54,49,56,55,47,61,32,59);
+    p(night,32,53,37,56,49,53,45,59,39,61);
+    l(sky,26,55,32,59,39,60,45,57);
+    l(ice,27,55,31,58);
+    move(-4*A+4*H,-u+4*B+4*H+7*F-2*C,()=>{
+      p('#',20,31,32,25,54,25,65,34,59,47,40,55,26,50);
+      p(night,21,32,32,26,54,26,64,35,57,46,40,54,27,49);
+      p(indigo,21,32,32,26,54,26,62,34,55,43,38,50,27,47);
+      p(blue,21,32,29,29,34,38,28,44,24,41);
+      p(blue,37,39,51,28,61,33,51,38,40,49);
+      p(sky,42,37,51,28,60,33,53,34);
+      p(ice,46,34,51,28,57,30,51,31);
+      l(sky,22,34,26,40,29,43);l(snow,22,33,24,36);
+      l(deep,41,49,46,40,54,36);l(sky,48,43,51,39,56,38);
+      p(deep,26,38,34,33,44,39,39,51,34,56,29,50);
+      p('#',28,40,35,36,41,39,37,49,34,52);
+      l(glow,25,42,30,47,34,42,39,45,44,40);l(glow,29,40,34,37,40,40);
+      l(glow,34,38,34,51);l(glow,31,48,34,52,38,48);
+      l('w',33,44,34,42,36,43);l('w',34,46,34,48);
+      // Angular brow and hot eye slit.
+      move(-2*A+3*H,3*B+5*F+2*W,()=>{
+      p('#',19,20,23,13,39,12,47,18,48,26,40,35,33,39,25,36,21,29);
+      p(night,20,20,24,14,39,13,46,18,47,25,39,34,33,38,26,35,22,29);
+      p(indigo,20,21,24,15,39,14,45,19,40,29,34,35,26,33,22,28);
+      shard(23,21,17,10,4);shard(31,20,31,4,7);shard(40,21,44,10,6);
+      p(blue,19,21,26,17,38,16,45,20,36,22,30,26);
+      p(sky,20,21,27,17,37,16,32,22,29,24);
+      p(snow,19,21,25,17,30,18,26,20);
+      p('#',21,22,29,25,40,21,43,22,36,29,28,31,23,28);
+      p('r',22,23,29,26,40,22,33,28,25,28);
+      l('E',23,24,29,27,39,23);l('g',24,24,29,27,38,23);
+      l('w',28,26,30,26);d('w',33,25);
+      p(blue,23,28,30,31,37,28,33,35,29,37,25,34);
+      p(ice,23,28,30,31,27,32);p(sky,30,31,36,29,32,34);
+      l(deep,27,32,29,36);l(deep,31,31,31,35);
+      l(ice,41,24,43,27,39,32);p(ice,37,30,40,29,37,35);
+      });
+    });
+    // Elbow, towering near shoulder, and over-sized clenched fist.
+    move(-8*A+3*H-6*B,-h-6*C+2*W+6*F,()=>{
+      p('#',51,35,61,29,76,37,75,54,57,56);
+      p(night,53,35,61,31,75,38,74,53,59,54);
+      p(blue,55,37,65,35,71,40,66,49,57,51);
+      p(sky,54,37,61,36,66,45,57,48);
+      shard(57,32,53,10,7);shard(65,31,71,5,8);shard(72,34,81,17,7);
+      p('#',47,29,55,21,68,21,77,28,74,40,62,46,52,41);
+      p(night,48,29,56,22,68,22,76,28,73,39,62,45,53,40);
+      p(indigo,48,29,56,22,68,22,72,29,66,39,62,43,53,40);
+      p(blue,48,29,56,22,68,22,63,29,53,40);
+      p(sky,48,29,56,22,68,22,62,27,52,29,53,37);
+      p(ice,48,29,56,22,67,22,56,25,53,30);
+      p(snow,48,29,56,22,63,22,57,24,54,27);
+      p(blue,61,38,65,30,73,28,67,33);
+      l(deep,55,29,63,28,66,24,70,29,75,28);
+      l(ice,58,31,63,29,60,34);l(sky,63,41,70,36,73,30);
+      l(snow,50,31,53,37);
+      l(glow,57,36,62,39,67,35);l(glow,62,39,62,42);
+    });
+    const punch=Math.round(-21*Math.max(0,A)-27*B+7*W-5*C+1-u),raise=Math.round(-u*1.5-11*Math.max(0,A)-14*B+4*W-21*C+3*H);
+    if(A>.1||B>.1||C>.1){
+      p(deep,57,34,72,34,punch+73,raise+58,punch+59,raise+51);
+      p(blue,58,36,68,36,punch+71,raise+54,punch+61,raise+50);
+      l(sky,68,35,punch+70,raise+52);
+    }
+    move(punch,raise,()=>{
+      shard(73,52,84,36,6);
+      p('#',53,50,61,45,75,43,82,49,80,63,74,72,58,72,51,65,49,57);
+      p(night,54,50,61,46,75,44,81,49,79,62,73,71,59,71,52,65,50,58);
+      p(indigo,54,50,61,46,75,44,77,50,72,61,63,69,56,68,51,60);
+      p(blue,54,50,61,46,75,44,66,53,58,65,51,59);
+      p(ice,54,50,61,46,75,44,66,48,58,52,52,56);
+      p(snow,54,50,61,46,68,45,61,48);
+      p(deep,57,54,70,48,78,48,75,60,63,65,56,62);
+      p(night,58,55,70,49,77,49,74,58,63,63,57,61);
+      l(glow,57,58,62,59,68,51,72,55,75,50);
+      l(glow,61,54,64,60,70,58,72,54);
+      l('w',64,56,67,52);d('w',70,53);
+      p(deep,49,58,53,55,60,59,60,65,56,68,50,65);
+      p(blue,50,58,54,56,59,59,56,65,50,64);
+      p(ice,50,58,54,56,59,59,55,60);
+      l('w',51,57,54,56);
+      for(let k=0;k<3;k++)at(58+k*6,65-k,false,()=>{
+        p(deep,0,1,4,-1,7,1,6,7,3,9,-1,7);
+        p(indigo,0,1,4,0,6,1,5,6,3,8,0,6);
+        p(blue,0,1,4,0,3,4,0,6);
+        l(ice,0,2,4,0,6,1);d('w',2,1);
+      });
+    });
+    spark(72,9+q,ice,q===1);spark(10,24+q,ice,q===5);
+    spark(48,23+q,glow,q===3);spark(46,67+q,ice,q===6);
+  }
+
+  function seraph({p,l,d,m,at,move,spark,q,u,attack:A,cast:C,defend:B,hurt:H,fallen:F,windup:W}) {
+    const abyss='#190f31',shade='#2d1852',dusk='#49237d',iris='#7643c3',
+      lilac='#b87aff',blush='#f4aeff',wine='#7b164a',ruby='#bc124d',scarlet='#ff325d',
+      rose='#ff7ca5',sun=['#ff7390','#ffab66','#ffce73'][u];
+    const a=[1,0,-1,-2,-2,-1,0,1][q];
+    const b=[-1,-1,0,1,1,1,0,-1][q];
+    // An annular eclipse surrounded by a burning corona.
+    const soulX=Math.round(-6*A+4*H+2*W),soulY=Math.round(-u-6*C+4*B+3*F);
+    move(36+soulX,15+soulY-3*C+2*F,()=>{
+      for(let y=-12;y<=12;y++)for(let x=-12;x<=12;x++){
+        const r=x*x+y*y;
+        if(r<=145) d(r<82?'#':r<96?ruby:r<115?sun:r<130?scarlet:wine,x,y);
+      }
+      m(0,()=>{
+        p(ruby,5,-10,11,-12,8,-8);l('E',5,-10,9,-11);
+        p(wine,11,-3,17,0,11,2);l(scarlet,11,0,15,0);d('g',12,0);
+        l(sun,10,-2,10,2);l('g',3,-10,7,-8,9,-5);
+      });
+      l(rose,-5,-8,-1,-9,3,-9);l('f',-3,-10,3,-10);
+      p(wine,-4,1,0,-4,4,1,0,5);p(scarlet,-2,1,0,-3,2,1,0,4);l('f',0,-1,0,2);
+    });
+    // Each pinion bends at the wrist. The feather tips follow a beat later.
+    m(84,(near)=>{
+      const swing=2*(near?a:b)+Math.round(8*A-5*C-4*W+8*B+5*H);
+      move((near?0:3)-4*C+6*B-3*A, (near?0:3)+3*F-4*C,()=>{
+        p(abyss,40,35,26,25,17,20,8,8+swing,5,21+swing,8,34,15,38,7,42,5,51,18,46,22,50,34,44);
+        p(shade,35,33,22,24,13,17,9,11+swing,8,24+swing,14,34,21,37,11,43,9,47,20,43,23,47,31,42);
+        // Broad, swept primary feathers, tipped in crimson.
+        for(let i=4;i>=0;i--){
+          const x=2+Math.abs(2-i)*2,y=4+i*9+swing;
+          const X=21+i*2,Y=25+i*3;
+          p('#',X+9,Y+4,X-2,Y+4,x+3,y+10,x,y,x+9,y+8,X+4,Y-3);
+          p(shade,X+7,Y+3,X-1,Y+3,x+4,y+9,x,y,x+8,y+8,X+3,Y-2);
+          p(dusk,X+5,Y+1,X-1,Y,x+5,y+7,x+1,y+2,x+9,y+8,X+2,Y-2);
+          p(wine,x,y,x+9,y+8,x+14,y+10,x+6,y+8);
+          l(scarlet,x,y,x+8,y+7,x+11,y+8);
+          l(iris,x+4,y+7,x+11,y+11,X,Y+1);
+          l(lilac,x+5,y+8,x+8,y+10);
+        }
+        // Two lower fans spiral down and away from the body.
+        for(let i=0;i<3;i++){
+          const x=6+6*i,y=56+7*i-swing;
+          p('#',32,37+i,24,42+i*3,x+3,y-8,x,y,x+12,y-5,36,44+i*4);
+          p(dusk,32,38+i,25,42+i*3,x+4,y-8,x,y,x+11,y-6,35,44+i*4);
+          p(shade,31,39+i,26,43+i*3,x+6,y-7,x+2,y-2,x+11,y-6,34,44+i*4);
+          l(iris,25,42+i*3,x+4,y-8,x+1,y-2);
+          l(scarlet,x,y,x+7,y-5,x+11,y-6);
+          l(ruby,x+7,y-5,27,50+i);
+        }
+        p(shade,34,37,22,28,13,17+swing,14,9+swing,18,18+swing,23,22,24,16+swing,30,27,39,35);
+        p(iris,31,32,21,24,14,13+swing,20,21,24,23,24,19+swing,30,28,36,34);
+        l(lilac,14,11+swing,19,19+swing,25,24); l(lilac,24,18+swing,28,25);
+        p(wine,27,33,17,28,21,34,16,32,23,39,21,42,30,39,35,38);
+        p(ruby,26,33,19,30,27,37,19,34,24,39,30,37);
+        l(scarlet,19,30,23,33,26,33);l(rose,22,37,25,38);
+      });
+    });
+    move(soulX,soulY,()=>{
+      // Tattered split mantle and floating greaves.
+      p(abyss,28,39,50,33,56,46,59,55,69,64,76,65,68,68,59,67,64,73,51,70,55,78,43,70,31,66,22,69,27,61,18,64,26,54);
+      p(dusk,33,38,51,36,54,49,60,59,68,65,72,65,64,67,54,63,59,70,50,67,44,59,28,60);
+      p(wine,35,44,48,39,52,52,58,61,65,65,56,63,49,58,53,66,47,62,40,58,30,65,25,66,32,54);
+      l(iris,51,44,58,58,68,65,74,65);
+      l(ruby,28,57,31,54,27,62,24,65);
+      p('#',33,53,45,51,48,63,45,71,46,78,43,81,39,70,39,63,35,68,29,74,24,73,29,67);
+      p(dusk,34,54,44,52,46,62,43,72,45,78,43,79,40,69,41,62,37,62,34,68,28,73,26,73,31,67);
+      p(iris,35,58,38,58,33,68,29,71);l(lilac,34,62,31,68,28,71);
+      p(iris,41,60,44,60,43,68,42,74,41,68);
+      l('Y',40,66,43,68,45,66);l(lilac,41,70,44,78);
+      l('Y',31,65,33,66,36,66);
+      p('#',29,33,36,30,48,30,50,38,44,46,48,56,42,65,37,69,31,56,35,45);
+      p(shade,30,34,37,31,47,32,49,37,43,45,46,55,42,63,37,67,32,55,36,45);
+      p(dusk,31,35,39,34,45,35,42,46,43,56,37,65,33,55,37,45);
+      p(iris,32,34,36,36,37,43,40,45,36,51,35,55,33,55,36,45);
+      p(wine,34,48,38,46,43,48,38,64);
+      p(scarlet,35,48,39,49,37,57);
+      l('Y',34,47,38,45,43,47);l('g',34,49,37,60,42,50);
+      l(blush,35,49,37,53);
+      p(wine,30,36,36,37,46,34,40,41,37,45);
+      p(scarlet,32,37,37,38,42,36,37,43);l(blush,36,38,37,41);
+      // Silver-violet hair and tall pointed cowl framing a black, luminous mask.
+      p(shade,28,28,33,23,42,22,48,23,49,30,58,30,62,26,59,32,52,36,59,38,50,39,41,34,28,35,23,34);
+      p(lilac,32,27,38,23,45,24,48,30,54,32,60,29,55,34,49,35,53,38,44,35,37,31,26,34);
+      l(blush,44,28,50,32,54,33,60,29);l(iris,46,32,51,33);
+      p('#',23,21,32,25,36,19,41,25,50,19,45,28,43,33,37,38,31,36,27,29);
+      p(dusk,24,22,32,26,36,20,41,26,48,21,43,29,41,34,37,37,31,35,28,29);
+      p(iris,28,25,32,26,36,20,42,26,47,22,41,30,35,27,28,31);
+      p('#',29,31,35,26,41,30,39,34,35,36,31,35);
+      l('Y',29,30,35,25,41,29,47,23);l('g',30,29,35,25);
+      l(scarlet,31,31,34,32);l(scarlet,36,32,39,30);
+      d('w',33,32);d('w',37,31);d('w',35,24);
+      l(blush,36,21,39,24);l(lilac,40,34,43,29);
+      // Open hands. The front palm cradles a second, much smaller eclipse.
+      m(80,(near)=>{
+        const ex=Math.round(-3*C+(near?5*A+17*B:-8*A-2*B)+3*W), ey=Math.round((near?4+b:0)-12*C-6*B-4*A);
+        p(abyss,30,34,ex+22,ey+35,ex+23,ey+42,30,39);
+        move(ex,ey,()=>{
+          p('#',31,33,25,35,20,40,14,39,11,35,9,37,10,40,6,39,4,35,4,41,8,45,19,47,25,45,30,40);
+          p(dusk,30,34,26,36,21,41,14,40,10,36,11,41,6,40,4,37,5,41,9,44,20,46,24,44,29,39);
+          p(iris,29,35,26,36,21,42,13,41,11,39,12,43,21,44,25,42);
+          l(lilac,27,36,21,41,15,41);
+          l('Y',12,40,12,44);l('g',14,40,14,44);
+          p(wine,25,36,20,34,26,33,22,30,29,32,33,35,31,40);
+          l(scarlet,21,34,28,35,22,30);l(rose,25,32,29,33);
+          l(blush,5,39,8,42,11,42);
+        });
+      });
+      move(-3*C-8*A-2*B+3*W,-12*C-6*B-4*A,()=>{
+      p(ruby,3,32+a,8,26+a,13,31+a,9,37+a,5,36+a);
+      p(rose,4,32+a,8,27+a,12,31+a,9,36+a,6,35+a);
+      p('#',5,32+a,8,28+a,11,31+a,9,35+a,6,34+a);
+      l(scarlet,7,32+a,9,31+a);
+      });
+      if(B>.12||F)m(80,()=>{
+        const x=22+Math.round((B+F)*16);
+        p(shade,13,25,21,32,x,42,x-2,58,24,48,19,50,15,36);
+        p(iris,15,27,22,33,x,43,x-2,51,24,42,20,45);
+        l(lilac,14,26,21,32,x,42);l(scarlet,15,30,23,40,x-3,49);
+        l(wine,21,44,x,55);
+      });
+    });
+    spark(16,58-q,rose,q===4);spark(66,29-q,blush,q===6);
+    spark(14,25-q,rose,q===3);spark(60,72-q,rose,q===2);
+    spark(23,19-q,'Y',q===2);spark(49,19-q,'Y',q===6);
+  }
+
   const paints = {
     slime: [40, slime, 7],
     bat: [52, bat, 12],
@@ -2047,20 +2530,25 @@ window.drawMonster = (() => {
     mimic: [54, mimic, 8],
     knight: [58, knight, 7],
     drake: [86, drake, 7],
+    regent: [86,regent,6],
+    titan: [86,titan,6],
+    seraph: [86,seraph,6],
   };
-  return function drawMonster(ctx, id, x, y, size, t = 0) {
+  return function drawMonster(ctx, id, x, y, size, t = 0, pose='idle', progress=0) {
     const [n, paint, speed] = paints[id] || paints.slime;
-    const phase = Math.floor(t * speed) & 7;
-    const key = id + phase;
-    if (!frames.has(key)) frames.set(key, sprite(n, paint, phase));
+    const motion=pixelPose(pose,progress);
+    const phase = pose==='idle'?Math.floor(t * speed)&7:motion.frame;
+    const key = id+pose+(pose==='idle'?phase:motion.step);
+    const margin=pose==='idle'?0:Math.floor(n*.32);
+    if (!frames.has(key)) frames.set(key, sprite(n, paint, phase,motion,margin));
+    const width=Math.round(size*(n+2*margin)/n);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(
       frames.get(key),
-      Math.round(x - size / 2),
-      Math.round(y - size),
-      Math.round(size),
-      Math.round(size),
+      Math.round(x - width / 2),
+      Math.round(y - width),
+      width, width,
     );
     ctx.restore();
   };

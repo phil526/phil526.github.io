@@ -1,0 +1,285 @@
+/* Shared dark lacquer and brass trim for both command pages. */
+.commands.tactics {
+  --row-size: 43rem;
+  --pin-size: 36rem;
+  left: 572rem;
+  width: 267rem;
+  padding: 3rem 7rem 7rem;
+  background: linear-gradient(115deg, #211b1afb, #131315f5 76%);
+  border-color: #dfc895bf;
+  box-shadow:
+    0 4rem 13rem #08050660,
+    inset 0 0 0 2rem #151214,
+    inset 0 0 0 3rem #c19c5433;
+}
+.tactics h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rem;
+  height: 38rem;
+  line-height: 1;
+  letter-spacing: 1.5rem;
+}
+.tactics.main-list h2:before,
+.tactics.main-list h2:after {
+  content: '';
+  width: 43rem;
+  height: 1rem;
+  background: linear-gradient(90deg, transparent, #e0ba75c9);
+}
+.tactics.main-list h2:after {
+  transform: scaleX(-1);
+}
+.tactics .command {
+  height: var(--row-size);
+  padding-inline: 11rem;
+  font-size: 17rem;
+  gap: 10rem;
+  border-top-color: #eed7a932;
+}
+.tactics .command .sigil {
+  flex-shrink: 0;
+}
+.tactics .command.pointed,
+.tactics .command:focus-visible {
+  background: linear-gradient(90deg, #9b6c31ad, #d7a5584d 65%, #d7a5580a);
+}
+.tactics .t-Piercing {
+  color: #90e3ba;
+}
+.tactics .t-book {
+  color: #cfb8ff;
+}
+.tactics .command-extra,
+.tactics .command-mana {
+  margin-left: auto;
+  color: #e4c994;
+  font-size: 15rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 13rem;
+}
+.tactics .command-mana {
+  color: #abdafa;
+}
+.tactics .command-extra svg,
+.tactics .stance svg,
+.tactics header svg {
+  width: 11rem;
+  height: 18rem;
+  color: #f1cb86;
+}
+.tactics .strike-row,
+.tactics .skill-row {
+  position: relative;
+}
+.tactics .strike-type {
+  margin-left: auto;
+  font-size: 15rem;
+  text-align: center;
+}
+
+.tactics .stance,
+.tactics .favourite {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: 1rem;
+  height: calc(100% - 1rem);
+  width: 31rem;
+  right: 0;
+}
+
+.tactics .stance.prev svg,
+.tactics .skillback svg {
+  transform: scaleX(-1);
+}
+.tactics :is(.stance, .skillpage, .skillback, .favourite):is(.hover, .focus, :focus-visible) {
+  background: #f4cc7221;
+  color: #ffe49c;
+  box-shadow: inset 0 0 0 1rem #edc372a1;
+}
+.tactics .stance:active {
+  background: #f4cc7247;
+}
+.tactics header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.tactics .skillback,
+.tactics .skillpage {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6rem;
+  color: #f3dbad;
+  font-size: 15rem;
+}
+.tactics .skillback {
+  justify-self: start;
+  padding-right: 7rem;
+}
+.tactics .skillpage {
+  justify-self: end;
+  padding-left: 7rem;
+}
+.tactics .skill-row .command {
+  gap: 7rem;
+  padding-left: 7rem;
+  padding-right: var(--pin-size);
+  font-size: 16rem;
+}
+.tactics .skill-row .cost {
+  font-size: 13rem;
+  font-variant-numeric: tabular-nums;
+}
+.tactics .skill-row .favourite {
+  width: var(--pin-size);
+  color: #b6ab97;
+}
+.tactics .favourite svg {
+  width: 19rem;
+  height: 19rem;
+  fill: none;
+}
+.tactics .favourite[aria-pressed='true'] svg {
+  fill: #f7ca69;
+  color: #ffe499;
+  filter: drop-shadow(0 0 4rem #ffa31f70);
+}
+.tactics .skill-row .favourite:is(.focus, :focus-visible) {
+  color: #ffe499;
+}
+.tactics .skill-title {
+  min-width: 0;
+  white-space: normal;
+  font-size: inherit;
+  line-height: 1.3;
+}
+.tactics .command.low .cost,
+.reading .insight strong.bad {
+  color: #ffac94;
+}
+.tactics .command.low .sigil {
+  opacity: 0.68;
+}
+.reading .insight strong {
+  font-weight: 600;
+  color: #ffda91;
+}
+
+@media (max-aspect-ratio: 9/10) {
+  .commands.tactics {
+    --row-size: 56rem;
+    --pin-size: 43rem;
+    top: 796rem;
+    left: 9rem;
+    width: 278rem;
+    height: 281rem;
+    padding: 2rem 5rem 5rem;
+  }
+  .tactics h2 {
+    height: 46rem;
+    font-size: 20rem;
+  }
+  .tactics .command {
+    font-size: 21rem;
+    padding-inline: 8rem;
+    gap: 9rem;
+  }
+  .tactics .command-extra,
+  .tactics .strike-type,
+  .tactics .command-mana,
+  .tactics .skillback,
+  .tactics .skillpage {
+    font-size: 18rem;
+  }
+  .tactics .command-extra svg,
+  .tactics .stance svg,
+  .tactics header svg {
+    width: 14rem;
+    height: 21rem;
+  }
+
+  .tactics .stance {
+    width: 37rem;
+  }
+
+  .tactics .skill-row .command {
+    font-size: 18rem;
+    padding-left: 5rem;
+    gap: 5rem;
+  }
+  .tactics .skill-row .cost {
+    font-size: 15rem;
+  }
+  .tactics .favourite svg {
+    width: 24rem;
+    height: 24rem;
+  }
+  .tactics ~ .reading {
+    left: 294rem;
+    padding: 5rem 6rem;
+    gap: 6rem;
+  }
+  .tactics ~ .reading h3 {
+    font-size: 18rem;
+    gap: 2rem 6rem;
+  }
+  .tactics ~ .reading h3 small {
+    font-size: 16rem;
+  }
+  .tactics ~ .reading p {
+    font-size: 17rem;
+  }
+  .tactics ~ .reading .intel {
+    padding-block: 1rem 6rem;
+  }
+  .tactics ~ .reading .intel p:last-child {
+    font-size: 15rem;
+  }
+  .tactics ~ .reading .cycle {
+    min-height: 30rem;
+    height: 38rem;
+    font-size: 18rem;
+  }
+}
+
+/* Stance controls are siblings of Attack with disjoint hit targets. */
+.tactics .strike-row.adjustable {
+  display: grid;
+  grid-template-columns: 1fr 31rem 71rem 31rem;
+  align-items: stretch;
+}
+.tactics .adjustable .strike {
+  padding-right: 0;
+}
+.tactics .adjustable .stance,
+.tactics .stance-type {
+  position: static;
+  width: auto;
+  height: auto;
+  border-top: 1rem solid #eed7a932;
+}
+.tactics .stance-type {
+  font-size: 15rem;
+}
+.tactics .adjustable:has(.command.pointed) {
+  background: linear-gradient(90deg, #9b6c31ad, #d7a5584d 65%, #d7a5580a);
+}
+.tactics .adjustable .command.pointed {
+  background: none;
+}
+.tactics .stance-type:is(.hover, .focus, :focus-visible) {
+  text-decoration: underline;
+}
+@media (max-aspect-ratio: 9/10) {
+  .tactics .strike-row.adjustable {
+    grid-template-columns: 1fr 34rem 75rem 34rem;
+  }
+  .tactics .stance-type {
+    font-size: 17rem;
+  }
+}

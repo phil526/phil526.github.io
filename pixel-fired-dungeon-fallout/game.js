@@ -30,6 +30,7 @@
     padStates = {},
     enemyTimer;
   let lastSaved = saved.run || null;
+  let previewZone = data.zone || 0;
   const screen = () => g?.screen || 'roster';
   function store() {
     if (!busy)
@@ -38,18 +39,44 @@
       localStorage.setItem(storageKey, JSON.stringify({ run: lastSaved, data, muted }));
     } catch {}
   }
-  // Only the active party owns the purse during a run. It returns to the inn once.
+  // Inn savings are separate from a climb’s temporary coin purse.
   const activeRun = () => (g && !['victory', 'defeat'].includes(g.screen) ? g : null);
   DB.lodge(data, activeRun());
+  TowerExtras.ready(data);
+  // Legacy victories were all at Ember Keep. An active run has its own immutable destination.
+  if (!Number.isInteger(data.zone) || !DB.zones[data.zone]) data.zone = g?.zone || 0;
+  data.clears = DB.zones.map((_, i) =>
+    Math.max(0, Math.floor(Number(data.clears?.[i] ?? (i === 0 ? data.wins : 0)) || 0)),
+  );
+  const realm = () => DB.zones[g?.zone ?? data.zone];
+  function pickDungeon(i) {
+    if (!DB.zones[i]) return;
+    data.zone = i;
+    const run = activeRun();
+    if (run && !run.path.length && run.zone !== i) {
+      run.zone = i;
+      run.grid = DB.buildGrid(i);
+      run.screen = 'provisions';
+      defaultLane();
+    }
+    if (!run && g) {
+      g = null;
+      squad = [];
+    }
+    leaveInn();
+    if (run?.path.length && run.zone !== i)
+      tip((run.floor < 3 ? 'Next floor · ' : 'Next climb · ') + DB.zones[i].name);
+    if (!run) updateFocus(squad.length === 4 ? 'start' : 'hero-0');
+  }
   function settleRun() {
     if (!g || g.banked) return;
-    if (g.screen === 'victory') g.gold += 10;
-    data.lodge.gold = g.gold;
+    if (g.screen === 'victory') data.summits++;
     g.banked = true;
   }
   function visitInn(view = 'hall', hero) {
-    if (busy || !['map', 'roster', 'victory', 'defeat', 'shop'].includes(screen())) return;
+    if (busy || !['map', 'roster', 'victory', 'defeat', 'shop', 'provisions'].includes(screen())) return;
     if (!dialog) previous = focusID;
+    $('#toast').classList.remove('show');
     dialog = 'inn';
     hud.inert = stage.inert = true;
     music.scene('inn');
@@ -60,7 +87,7 @@
     modal.replaceChildren();
     hud.inert = stage.inert = false;
     music.sfx('back');
-    if (g && g.banked) g.gold = data.lodge.gold;
+
     clearTimeout(toastID);
     $('#toast').classList.remove('show');
     const keep = previous;
@@ -90,7 +117,12 @@
   const row = (html, cls = '') => '<div class="row ' + cls + '">' + html + '</div>';
   const panel = (html, cls = '') => '<section class="panel ' + cls + '">' + html + '</section>';
   const strong = (s) => '<b>' + s + '</b>';
-  const spr = (id) => '<i class="sprite face" aria-hidden="true" style="--image:' + id * 25 + '%"></i>';
+  const spr = (id) =>
+    '<i class="sprite face ' +
+    (id === 5 ? 'alchemist' : '') +
+    '" aria-hidden="true" style="--image:' +
+    id * 25 +
+    '%"></i>';
   const heroName = (h) => classes[h.id].name;
   const showGold = (n) => span(icon('gold') + ' ' + n, 'money');
   const lit = (content, color) => '<span style="color:' + color + '">' + content + '</span>';
@@ -105,6 +137,7 @@
     updateFocus,
     showGold,
     leaveInn,
+    pickDungeon,
   });
   const innButton = () =>
     button('inn', uiIcon('inn') + 'Inn', 'tool btn innlink', 'title="Visit the inn (H)"');
@@ -138,7 +171,7 @@
       left = row(
         button('bag', uiIcon('bag') + 'Bag', 'tool btn') +
           button('party', uiIcon('party') + 'Party', 'tool btn') +
-          (['map', 'shop'].includes(screen()) ? innButton() : '') +
+          (['map', 'shop', 'provisions'].includes(screen()) ? innButton() : '') +
           showGold(g.gold),
       );
     }
@@ -154,13 +187,19 @@
   function drawRoster() {
     const cards = classes
       .map((c, i) => {
+        if (!DB.unlocked(data, i)) return '';
         const profile = data.lodge.heroes[i],
           [hp, mp] = DB.values(profile);
         const heir = data.heirloom?.id === i;
-        const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff'][i];
+        const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff', 'Leaf'][i];
         const label = '<h2>' + c.name + '</h2>' + span(c.role, 'role');
         const art = face(i) + span(uiIcon(role), 'classseal');
-        const stats = row(span(icon('heart') + hp) + span(icon('mana') + mp), 'statline');
+        const guide = TowerExtras.guests[data.companion];
+        const stats = row(
+          span(icon('heart') + (hp + (data.gifts[0] ? Math.ceil(hp * 0.1) : 0) + (guide?.hp || 0))) +
+            span(icon('mana') + (mp + (data.gifts[2] ? 3 : 0) + (guide?.mp || 0))),
+          'statline',
+        );
         return button(
           'hero-' + i,
           art +
@@ -194,8 +233,20 @@
     stage.innerHTML = stack(
       logo +
         headline +
-        row(cards, 'cards') +
-        row(button('start', uiIcon('Duel') + 'Enter Dungeon' + corners(), 'embark'), 'launch') +
+        row(cards, 'cards' + (data.saboteur ? ' expanded-party' : '')) +
+        row(
+          button(
+            'destination',
+            uiIcon('map') +
+              '<span><small>Floor 1 of 3</small><b>' +
+              realm().name +
+              '</b></span>' +
+              uiIcon('arrow'),
+            'destination',
+            'title="Choose a dungeon at the Lantern Inn"',
+          ) + button('start', uiIcon('gate') + 'Enter Tower' + corners(), 'embark'),
+          'launch',
+        ) +
         '<div class="keys"></div>',
       'roster arrive',
     );
@@ -223,7 +274,7 @@
       el.classList.toggle('chosen', squad.includes(i));
       el.setAttribute('aria-pressed', squad.includes(i));
     });
-    $('.launch button').classList.toggle('ready', squad.length === 4);
+    $('.launch .embark').classList.toggle('ready', squad.length === 4);
     $('.count').textContent = squad.length + ' / 4';
   }
   function toggleHero(i) {
@@ -246,6 +297,7 @@
           ' to enter.',
       );
     g = DB.start(squad, data);
+    g.screen = 'provisions';
     if (data.heirloom && squad.includes(data.heirloom.id)) delete data.heirloom;
     delete data.tonic;
     data.runs++;
@@ -269,16 +321,46 @@
     const now = screen();
     document.body.dataset.scene = now;
     const place = g?.path?.length || 0;
+    const zone = g?.zone ?? data.zone;
+    document.body.dataset.zone = zone;
+    document.body.dataset.boss =
+      now === 'combat' && place === 6 ? (g.enemy.enraged ? 'enraged' : 'boss') : '';
+    document.body.style.setProperty('--vista', DungeonViews.scene(zone));
     document.body.style.setProperty(
       '--land',
-      place === 6 ? 'var(--summit)' : place <= 2 ? 'var(--court)' : 'var(--keep)',
+      zone
+        ? DungeonViews.scene(zone)
+        : place === 6
+          ? 'var(--summit)'
+          : place <= 2
+            ? 'var(--court)'
+            : 'var(--keep)',
     );
     $('#world').style.transform = '';
     $('#world').style.transformOrigin = 'center center';
-    music.scene(now === 'combat' ? (g.enemy.type === 'boss' ? 'boss' : 'battle') : 'menu');
+    music.scene(
+      now === 'combat' ? (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '') : 'menu',
+    );
     drawHUD();
     if (now === 'roster') drawRoster();
-    else if (now === 'combat') drawBattle();
+    else if (now === 'provisions' || now === 'shop')
+      stage.innerHTML = Traders.view(g, button, now === 'shop');
+    else if (now === 'promotion') stage.innerHTML = TowerExtras.promotion(g, button);
+    else if (now === 'ascent') {
+      const next = g.floor + 1;
+      stage.innerHTML =
+        '<section class="lodging inn-dungeons" style="--selection:' +
+        DungeonViews.scene(previewZone) +
+        '"><div class="inn-space"><header class="inn-header">' +
+        button('menu', uiIcon('menu') + 'Menu', 'inn-back') +
+        '<h1>Choose floor ' +
+        next +
+        '</h1><div class="inn-purse">' +
+        showGold(g.gold) +
+        ' gold</div></header>' +
+        DungeonViews.selection(data, null, previewZone, button, next) +
+        '</div></section>';
+    } else if (now === 'combat') drawBattle();
     else if (now === 'map') {
       if (!g.grid[g.path.length]?.[selected] || !DB.available(g, g.grid[g.path.length][selected]))
         defaultLane();
@@ -298,6 +380,11 @@
     switch (screen()) {
       case 'roster':
         return 'hero-0';
+      case 'ascent':
+        return 'zone-' + previewZone;
+      case 'shop':
+      case 'provisions':
+        return 'trader-stock';
       case 'combat':
         return 'skill-0';
       case 'map':
@@ -311,7 +398,7 @@
     focusID = id || '';
     const el = focusID && (dialog ? modal : document).querySelector('[data-act="' + focusID + '"]');
     if (keyboard && !dialog && screen() === 'combat' && !busy && el?.classList.contains('command'))
-      previewSkill(id === 'supplies' ? -1 : number(id));
+      Commands.preview(id);
     if (el && keyboard) {
       el.classList.add('focus');
       if (dialog) el.scrollIntoView({ block: 'nearest' });
@@ -319,21 +406,8 @@
   }
   function navigate(dir) {
     keyboard = true;
-    if (
-      !dialog &&
-      screen() === 'combat' &&
-      (focusID.startsWith('skill-') || focusID === 'supplies') &&
-      DB.current(g)
-    ) {
-      if (busy) return;
-      if (dir === 'left' || dir === 'right') return cycleTarget(dir === 'left' ? -1 : 1);
-      const commands = $$('.commands .command').map((b) => b.dataset.act);
-      const j =
-        (commands.indexOf(focusID) + (dir === 'up' ? -1 : 1) + commands.length) % commands.length;
-      updateFocus(commands[j]);
-      music.sfx('move');
+    if (!dialog && !busy && screen() === 'combat' && DB.current(g) && Commands.navigate(dir, focusID))
       return;
-    }
     const scope = dialog ? modal : document;
     let buttons = Array.from(scope.querySelectorAll('[data-act]')).filter((b) => b.offsetWidth);
     const el = buttons.find((b) => b.dataset.act === focusID);
@@ -376,7 +450,7 @@
     el.classList.add('hover');
     if (el.classList.contains('command') && !busy && !dialog && e.pointerType !== 'touch') {
       focusID = el.dataset.act;
-      previewSkill(focusID === 'supplies' ? -1 : number(focusID));
+      Commands.preview(focusID);
     }
     if (el.dataset.act.startsWith('hero-')) music.sfx('move');
   });
@@ -433,7 +507,7 @@
     if (e.target.matches('button,a') && !keyboard && (key === 'enter' || key === ' ')) return;
     if (
       !dir &&
-      ![' ', 'enter', 'escape', 'm', 'i', '?', 'h', '1', '2', '3', '4', '5', '6'].includes(key)
+      ![' ', 'enter', 'escape', 'm', 'i', '?', 'h', '1', '2', '3', '4', '5', '6', '7', '8'].includes(key)
     )
       return;
     e.preventDefault();
@@ -449,7 +523,7 @@
       const i = Number(key) - 1,
         name = { roster: 'hero', reward: 'claim', combat: 'skill', map: 'node' }[screen()];
       if (!name) return;
-      const id = name + '-' + i;
+      const id = screen() === 'combat' ? Commands.shortcut(i) : name + '-' + i;
       if (stage.querySelector('[data-act="' + id + '"]')) {
         updateFocus(id);
         activate(id);
@@ -492,6 +566,7 @@
       bag: b(2),
       guide: b(3),
       inn: b(4),
+      target: b(5),
     };
     for (const [k, on] of Object.entries(keys)) {
       if (!on) {
@@ -504,6 +579,14 @@
       setMode(true);
       music.unlock();
       if (direction) navigate(k);
+      else if (
+        (k === 'target' || k === 'inn') &&
+        !dialog &&
+        !busy &&
+        screen() === 'combat' &&
+        DB.current(g)
+      )
+        cycleTarget(k === 'inn' ? -1 : 1);
       else if (k === 'back') back();
       else if (k === 'ok') activate(focusID || defaultFocus());
       else if (k === 'start') dialog ? back() : activate(!g ? 'start' : 'menu');
@@ -514,6 +597,7 @@
   }
   function back() {
     if (dialog) closeDialog();
+    else if (screen() === 'combat' && !busy && Commands.back()) return;
     else if (!g && squad.length) toggleHero(squad.at(-1));
     else activate('menu');
   }
@@ -543,6 +627,7 @@
     if (busy && !dialog) return;
     if (dialog === 'inn') return inn.act(id);
     if (id === 'inn') return visitInn();
+    if (id === 'destination' && !g) return visitInn('dungeons');
     if (!dialog && ['guide', 'menu', 'bag', 'party'].includes(id)) {
       if (['bag', 'party'].includes(id) && (!g || ['victory', 'defeat'].includes(screen()))) return;
       openDialog(id);
@@ -569,19 +654,20 @@
         }
         break;
       case 'combat':
+        if (DB.current(g) && Commands.act(id)) return;
         if (actName(id) === 'aim' && DB.current(g)) return pickTarget(n);
         if (id === 'supplies' && DB.current(g)) return openDialog('bag');
         if (id === 'cycle' && DB.current(g)) return cycleTarget(1);
         if (actName(id) === 'skill' && DB.current(g)) {
           if (!DB.actions(DB.current(g)).includes(n)) return;
-          const fx = DB.act(g, n);
+          const fx = DB.act(g, n, Commands.style());
           if (!fx) return warn('Not enough MP. Your basic attack restores 2 MP.');
           runFX(fx);
         }
         break;
       case 'reward':
         if (actName(id) === 'claim' || id === 'skip') {
-          if (g.enemy.type === 'boss') {
+          if (g.enemy.type === 'boss' && g.floor === 3) {
             if (id === 'skip') data.tonic = true;
             else data.heirloom = { id: g.heroes[n].id, perk: g.loot[n] };
           }
@@ -595,21 +681,51 @@
           finishRoom();
         }
         break;
-      case 'shop':
-        if (actName(id) === 'buy') {
-          const key = Object.keys(stock)[n],
-            cost = stock[key][2];
-          if (cost > g.gold) return warn('Not enough gold.');
-          g.gold -= cost;
-          g.items[key]++;
-          music.sfx('reward');
-          drawHUD();
-          drawRoom();
-          store();
-          updateFocus(id);
-          return;
+      case 'promotion': {
+        if (actName(id) !== 'promote') return;
+        const error = DB.promote(g, n);
+        if (error) return warn(error);
+        if (g.promoting === g.heroes.length) {
+          if (g.floor < 3) {
+            previewZone = data.zone;
+            g.screen = 'ascent';
+          } else {
+            data.legacy ??= {};
+            for (const hero of g.heroes) data.legacy[hero.id] = hero.lastChampion;
+            g.screen = 'victory';
+            settleRun();
+          }
         }
-        if (id === 'leave') finishRoom();
+        music.sfx('learn');
+        return render();
+      }
+      case 'ascent': {
+        if (actName(id) === 'zone' && DB.zones[n]) {
+          previewZone = n;
+          render();
+          return updateFocus('travel');
+        }
+        if (id !== 'travel') return;
+        const error = DB.nextFloor(g, previewZone, data);
+        if (error) return warn(error);
+        data.zone = g.zone;
+        g.screen = 'provisions';
+        music.sfx('start');
+        defaultLane();
+        render();
+        tip((g.floor === 2 ? 'Sela Vey' : 'Fen Ashwolf') + ' is at the Lantern Inn.');
+        return;
+      }
+      case 'provisions':
+      case 'shop':
+        if (id === 'leave') return finishRoom();
+        if (id.startsWith('trader-')) {
+          const reply = Traders.act(g, id, screen() === 'shop');
+          music.sfx(reply.msg ? 'trade' : 'pick');
+          render();
+          if (reply.msg) tip(reply.msg);
+          updateFocus(reply.focus);
+        }
         break;
       case 'event':
         DB.resolveEvent(g, id === 'accept');
@@ -641,7 +757,7 @@
     const choices = g.grid[g.path.length].filter((n) => DB.available(g, n));
     selected = choices[Math.floor((choices.length - 1) / 2)].j;
   }
-  const roomTitle = () => (g.path.length === 6 ? 'Zone boss' : 'Room ' + g.path.length + ' / 5');
+  const roomTitle = () => (g.path.length === 6 ? 'Floor boss' : 'Room ' + g.path.length + ' / 5');
 
   function nodePosition(i, j) {
     // Five traversable rows, followed by the crest at the head of the path.
@@ -958,12 +1074,9 @@
           visited = g.path[i] === j;
         const state = live ? 'live' : visited ? 'past' : i <= depth ? 'gone' : 'future';
         const cls = 'node map-seal ' + state + (type === 'boss' ? ' boss' : '');
-        const label = i === 5 ? 'Cinder Drake' : 'Room ' + (i + 1) + ' · ' + places[type][0];
+        const label = i === 5 ? foes[realm().boss][0] : 'Room ' + (i + 1) + ' · ' + places[type][0];
         const info = `style="left:${(100 * x) / 646}%;top:${(100 * y) / 630}%" aria-label="${label}" title="${label}"`;
-        const art =
-          type === 'boss'
-            ? '<svg class="keep-crest" viewBox="-88 -54 176 104" aria-hidden="true"><use href="#engraved-crest"/></svg>'
-            : atlasSeal(type);
+        const art = type === 'boss' ? DungeonViews.crest(g.zone) : atlasSeal(type);
         const content = art + (visited ? span(uiIcon('tick'), 'seal-tick') : '');
         nodes += live
           ? button('node-' + j, content, cls, info)
@@ -981,7 +1094,7 @@
       </aside>`;
     stage.innerHTML = `<section class="atlas arrive">
         ${mapDefs()}
-        <h1><i></i>The Ember Keep<i></i></h1>
+        <h1><i></i>${realm().name}<i></i></h1>
         <div class="atlas-folio">
           <div class="atlas-border" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           ${board}${info}
@@ -1013,9 +1126,9 @@
       ? `<div class="atlas-scout"><div><span>Enemy</span><span>Weak to</span></div>${preview}</div>`
       : '';
     $('.atlas .roominfo').innerHTML = `
-        <div class="atlas-count"><i></i>${i === 5 ? 'Zone boss' : 'Room ' + (i + 1) + ' of 5'}<i></i></div>
-        <h2>${type === 'boss' ? 'Cinder Drake' : places[type][0]}</h2>
-        <p>${places[type][1]}</p>
+        <div class="atlas-count"><i></i>Floor ${g.floor} · ${i === 5 ? 'Floor boss' : 'Room ' + (i + 1) + ' of 5'}<i></i></div>
+        <h2>${type === 'boss' ? foes[realm().boss][0] : places[type][0]}</h2>
+        <p>${type === 'boss' ? 'At half HP, weaknesses change. ' + realm().phase : places[type][1]}</p>
         ${scout}
         ${button('enter', '<i></i>' + (i === 5 ? 'Face the boss' : 'Enter room') + '<i></i>', 'atlas-enter')}`;
     if (!initial) {
@@ -1028,7 +1141,9 @@
     data.best = Math.max(data.best, g.path.length);
     if (g.screen === 'victory') {
       data.wins++;
-      settleRun();
+      data.clears[g.zone]++;
+      const error = DB.levelUp(g, data);
+      if (error) return warn(error);
       music.sfx('win');
     } else {
       g.screen = 'map';
@@ -1040,20 +1155,7 @@
     const now = screen();
     const go = primary('leave', 'Back to map');
     let body = '';
-    if (now === 'shop') {
-      const products = Object.entries(stock)
-        .map(([key, [name, pic, cost, txt]], i) =>
-          button(
-            'buy-' + i,
-            icon(pic) +
-              stack('<h3>' + name + ' ' + span('× ' + g.items[key], 'dim') + '</h3>' + span(txt)) +
-              showGold(cost),
-            'btn product',
-          ),
-        )
-        .join('');
-      body = icon('shop', 'sign') + '<h1>Wayfarer’s Shop</h1>' + stack(products, 'stock') + go;
-    } else if (now === 'fountain') {
+    if (now === 'fountain') {
       body =
         icon('fountain', 'sign') +
         '<h1>Healing Fountain</h1><p>The spring restores 60% of the party’s HP and MP.</p>' +
@@ -1077,22 +1179,22 @@
     } else {
       const won = now === 'victory';
       const unlock =
-        (won ? 'Clear bonus +10 gold. ' : '') + 'Gold, loot and hero training stay with you at the inn.';
+        'Crystals, recruits, training and dungeon loot stay with you. Run gold and trinkets expire.';
       body =
         icon(won ? 'treasure' : 'hard', 'sign') +
         '<h1>' +
-        (won ? 'The keep is yours!' : 'Your party has fallen') +
+        (won ? 'The tower is yours!' : 'Your party has fallen') +
         '</h1><p>' +
         (won
-          ? 'The Cinder Drake is defeated. You cleared the Ember Keep.'
-          : 'The dungeon claims another party.') +
+          ? 'Atop the Transcendent Tower, the gods grant you their power. Each hero carries a chosen skill into their next climb.'
+          : realm().name + ' claims another party.') +
         '</p>' +
         statusRow() +
         row(
-          span('Rooms ' + (won ? 5 : Math.max(0, g.path.length - 1)) + '/5') +
+          span('Floor ' + g.floor + ' / 3') +
             span(g.kills + ' battles won') +
             span(g.rounds + ' rounds') +
-            showGold(g.gold),
+            span(TowerExtras.gem() + data.crystals + ' crystals', 'tally'),
           'summary',
         ) +
         '<p>' +
@@ -1696,7 +1798,7 @@
   }
 
   function drawReward() {
-    const final = g.enemy.type === 'boss';
+    const final = g.enemy.type === 'boss' && g.floor === 3;
     const flourish =
       '<svg viewBox="0 0 124 35" aria-hidden="true" class="relic-leaf" fill="currentColor"><path d="M124 13Q107 34 71 24Q51 19 8 20Q43 16 73 21Q106 28 124 13M110 18Q93 24 80 10Q99 9 110 18M76 18Q52 19 43 6Q63 6 76 18M96 28Q75 24 60 30Q80 37 96 28M31 23Q53 21 66 25Q43 30 31 23M2 19L14 15L22 19L14 22Z"/></svg>';
     const rim =
@@ -1894,7 +1996,25 @@
     });
     g.enemies.forEach((e, i) => {
       const [x, foot] = locs[i],
-        base = { slime: 114, bat: 131, wisp: 119, mimic: 136, knight: 149, drake: 291 }[e.id];
+        base =
+          e.type === 'boss'
+            ? 291
+            : {
+                slime: 114,
+                bat: 131,
+                wisp: 119,
+                mimic: 136,
+                knight: 149,
+                cap: 122,
+                hornet: 132,
+                boar: 156,
+                wolf: 152,
+                owl: 137,
+                guard: 151,
+                shade: 136,
+                eye: 122,
+                hound: 151,
+              }[e.id] || 134;
       const h = Math.round(base * (small ? 0.81 : 1) * (g.enemies.length === 3 ? 0.92 : 1));
       points.push({ x, y: foot - h * 0.5, h, foot });
     });
@@ -1913,6 +2033,7 @@
     if (!monster)
       return (
         '<div class="fighter herofigure ' +
+        (who.buffs.guard || who.buffs.taunt || who.buffs.ward ? 'braced ' : '') +
         (g.order[0] === id ? 'actinghero' : '') +
         '" data-combatant="' +
         id +
@@ -1952,36 +2073,6 @@
         '"',
     );
   }
-  function commandList(who) {
-    if (!who) return '';
-    const actions = DB.actions(who);
-    const skills = actions
-      .map((i) => {
-        const s = DB.skill(g, i),
-          low = s.cost > who.mp;
-        return button(
-          'skill-' + i,
-          sigil(s.type) + span(s.name) + span(s.cost ? s.cost + ' MP' : '', 'cost'),
-          'command skill' + (low ? ' low' : ''),
-          'aria-disabled="' + low + '" aria-label="' + s.name + ' · ' + s.tip + '"',
-        );
-      })
-      .join('');
-    const active = currentBattle.points[g.order[0]];
-    return (
-      '<section class="commands moves-' +
-      actions.length +
-      '" style="--menu-top:' +
-      clamp(active.foot - 136, 179, 384 - 30 * (actions.length - 4)) +
-      'rem">' +
-      '<h2>' +
-      heroName(who) +
-      '</h2>' +
-      skills +
-      button('supplies', sigil('bag') + span('Items') + span('', 'cost'), 'command') +
-      '</section>'
-    );
-  }
   function enemyInfo(id) {
     const e = g.enemies[id - 4];
     return (
@@ -1991,7 +2082,9 @@
       e.hp +
       ' / ' +
       e.maxhp +
-      ' HP</small></h3>' +
+      ' HP' +
+      (e.armor ? ' · ' + e.armor + ' armor' : '') +
+      '</small></h3>' +
       '<p><b>Next</b> ' +
       foresight(id) +
       '</p>' +
@@ -2002,33 +2095,6 @@
       '</p>'
     );
   }
-  function previewSkill(i) {
-    if (!DB.current(g) || !currentBattle || busy || !$('.insight')) return;
-    const avail = $$('.command');
-    currentBattle.skill = i;
-    avail.forEach((el) =>
-      el.classList.toggle('pointed', el.dataset.act === (i === -1 ? 'supplies' : 'skill-' + i)),
-    );
-    if (i === -1) {
-      $('.insight').innerHTML = '<h3>Items</h3><p>Use supplies without spending your turn.</p>';
-      return;
-    }
-    const a = DB.skill(g, i);
-    const text = a.damage
-      ? a.type + ' · ' + a.damage + ' damage' + (a.good ? ' · Weakness' : a.bad ? ' · Resisted' : '')
-      : a.type;
-    $('.insight').innerHTML =
-      '<h3>' +
-      a.name +
-      ' <small class="' +
-      (a.good ? 'good' : a.bad ? 'bad' : '') +
-      '">' +
-      text +
-      '</small></h3><p>' +
-      a.tip +
-      '</p>' +
-      (a.cost > DB.current(g).mp ? '<p class="bad">Not enough MP</p>' : '');
-  }
   function pickTarget(slot) {
     if (!DB.current(g) || busy || !DB.target(g, slot)) return;
     for (const el of $$('.opponent')) {
@@ -2037,9 +2103,7 @@
       el.setAttribute('aria-pressed', on);
     }
     $('.intel').innerHTML = enemyInfo(slot);
-    const i = currentBattle.skill || 0;
-    updateFocus(i === -1 ? 'supplies' : 'skill-' + i);
-    previewSkill(i);
+    Commands.refresh();
     store();
     music.sfx('move');
   }
@@ -2070,7 +2134,10 @@
       row(turns(g.next, false), 'initiative') +
       '</div></div>';
     const party = '<aside class="statuslist">' + g.heroes.map(status).join('') + '</aside>';
-    const orderTitle = row(roomTitle() + '<i></i>Round ' + g.round, 'roomcount');
+    const orderTitle = row(
+      'Floor ' + g.floor + ' · ' + roomTitle() + '<i></i>Round ' + g.round,
+      'roomcount',
+    );
     const field =
       '<div class="lens">' +
       points.map(actorView).join('') +
@@ -2105,7 +2172,7 @@
       timeline +
       party +
       orderTitle +
-      commandList(who) +
+      Commands.list(g, currentBattle, { sigil, updateFocus, cycleTarget }) +
       reading +
       '<div class="callout"></div></section>';
     currentBattle.lens = $('.lens');
@@ -2122,7 +2189,7 @@
         ink: el.querySelector('canvas').getContext('2d'),
       };
     });
-    if (who) previewSkill(0);
+    if (who) Commands.preview('skill-0');
     else if (!dialog) scheduleEnemy();
     playBattle(performance.now());
   }
@@ -2138,9 +2205,19 @@
   function finishAction(fx) {
     busy = false;
     action = null;
+    if (
+      fx.result === 'next' &&
+      g.enemy?.type === 'boss' &&
+      g.enemy.enraged &&
+      document.body.dataset.boss === 'boss'
+    )
+      tip('Half HP · ' + realm().phase + ' Weak to ' + DB.weak(g.enemy).join(' and ') + '.');
     if (fx.result === 'won') {
       DB.reward(g, data);
       music.sfx('reward');
+    }
+    if (fx.result === 'lost' || fx.result === 'next') {
+      DB.bankPoison(g, data);
     }
     if (fx.result === 'lost') {
       g.screen = 'defeat';
@@ -2160,10 +2237,14 @@
     const target = points[strike?.[0]] || source || points[fx.hits[0]?.[0]] || points[0];
     const melee =
       !!strike &&
-      (fx.type === 'Slash' || fx.type === 'Dagger' || fx.type === 'Blunt' || fx.name === 'Strike');
+      (fx.type === 'Slash' ||
+        fx.type === 'Dagger' ||
+        fx.type === 'Piercing' ||
+        fx.type === 'Blunt' ||
+        fx.name === 'Strike');
     const duration = reduced.matches
       ? 250
-      : fx.name === 'Inferno'
+      : ['Inferno', 'Briar Storm', 'Whiteout', 'Starfall Rift'].includes(fx.name)
         ? 1380
         : fx.source < 0
           ? 710
@@ -2226,7 +2307,9 @@
     for (const f of scene.figures) {
       const { id, hero, point, body, ink, el } = f;
       const source = fx?.source === id;
-      const hit = fx?.hits.find(([i, , kind]) => i === id && ['hurt', 'crit', 'dot'].includes(kind));
+      const hit = fx?.hits.find(
+        ([i, label, kind]) => i === id && (label === 'Block' || ['hurt', 'crit', 'dot'].includes(kind)),
+      );
       let pose = 'idle',
         phase = 0,
         dx = 0,
@@ -2245,7 +2328,13 @@
           dy = -5 * Math.sin(Math.PI * p);
         }
       }
-      if (hit && p > 0.5) {
+      // Anticipate an incoming strike, then recoil unless braced behind a guard.
+      const blocking = hero && (hit?.[1] === 'Block' || el.classList.contains('braced'));
+      if (!source && hit && p > 0.13 && p < (blocking ? 0.88 : 0.51) && hit[2] !== 'dot') {
+        pose = 'defend';
+        phase = clamp((p - 0.13) / 0.75);
+      }
+      if (hit && p > 0.5 && !blocking) {
         pose = 'hurt';
         phase = clamp((p - 0.5) / 0.42);
         dx += (hero ? 16 : -16) * recoil;
@@ -2269,7 +2358,7 @@
         ink.save();
         ink.translate(360, 0);
         ink.scale(-1, 1);
-        drawMonster(ink, body.id, 180, 284, 200, time + id * 0.33);
+        drawMonster(ink, body.id, 180, 284, 200, time + id * 0.33, pose, phase);
         ink.restore();
       }
     }
@@ -2300,6 +2389,7 @@
   function openDialog(key) {
     clearTimeout(enemyTimer);
     if (!dialog) previous = focusID;
+    if (key === 'equipment' || key === 'party') $('#toast').classList.remove('show');
     dialog = key;
     bagKey = '';
     music.sfx('pick');
@@ -2308,6 +2398,7 @@
   }
   function closeDialog() {
     if (dialog === 'inn') return inn.back();
+    if (dialog === 'equipment') return openDialog('party');
     if (dialog === 'lootbag') return openDialog('bag');
     if (dialog === 'bag' && bagKey) {
       bagKey = '';
@@ -2324,12 +2415,12 @@
   }
   const guideText = [
     [
-      'Lead four heroes',
-      'Choose four heroes in turn order. Follow the glowing routes up the map. Inspect a room, then enter it. Clear five rooms and defeat the Cinder Drake.',
+      'The Transcendent Tower',
+      'Legends promise the power of the gods to those who reach the summit. Few return. Lead four heroes up three floors. Choose a dungeon, shop and clear five rooms before each boss.',
     ],
     [
       'Read the turn order',
-      'The large diamond marks the current move. Click a foe or use left and right to change targets. Use up and down to choose a skill. A basic attack restores 2 MP.',
+      'The large diamond marks the current move. Click a foe or press Tab to target. On Attack, use left and right for damage types. Open Skills to star a favourite. A basic attack restores 2 MP.',
     ],
     [
       'Use weaknesses',
@@ -2337,7 +2428,7 @@
     ],
     [
       'Claim a reward',
-      'Pick one of four bonuses after a fight. Bonuses last for this run. A boss reward carries over once. Skip to heal 30% HP and MP. Surviving a fight revives fallen allies at 1 HP.',
+      'Take a passive or skip for healing. Bosses grant crystals, a level and a skill choice for each hero. Summit picks carry over once. Visit the inn to recruit a support ally.',
     ],
   ];
   const effectText = [
@@ -2355,7 +2446,7 @@
     ],
     [
       'Supplies',
-      'Use supplies from the Bag for free. The shop sells replacements. At the inn, trade weapons and treasure or spend XP on stats and AP on skills.',
+      'Items cost no turns. Buy trinkets at shops and switch them under Party between rooms. Each filled slot activates a class bonus. Spend XP and AP at the inn.',
     ],
   ];
   const controlText = [
@@ -2369,11 +2460,11 @@
     ],
     [
       'Controller',
-      'D-pad or left stick to move, A to select, B to go back. Left and right switch targets. Start enters the dungeon or opens the menu. X opens the bag. Y opens this guide. LB visits the inn between rooms.',
+      'D-pad or left stick to move, A to select, B to go back. Bumpers target foes. Left and right change attack type. Start enters the dungeon or opens the menu. X opens the bag. Y opens this guide. LB visits the inn between rooms.',
     ],
     [
       'Lasting bonuses',
-      'Gold, weapons, treasure and hero upgrades carry over. Clear three rooms to start with an Ether. Defeat the Cinder Drake for 10 extra gold.',
+      'Run gold and trinkets expire. Loot, training and allies persist. At the inn, spend crystals on blessings or unlock the Saboteur after ten poison kills.',
     ],
   ];
   function drawDialog() {
@@ -2401,7 +2492,7 @@
       case 'menu': {
         title = 'Game menu';
         const extras =
-          (['map', 'shop', 'roster', 'defeat', 'victory'].includes(screen())
+          (['map', 'shop', 'roster', 'defeat', 'victory', 'provisions'].includes(screen())
             ? button('inn', uiIcon('inn') + 'Visit inn')
             : '') + (activeRun() ? button('abandon', 'End run', 'btn danger') : '');
         const url =
@@ -2409,8 +2500,8 @@
         text =
           row(
             span('Runs ' + data.runs) +
-              span('Best ' + (data.best === 6 ? 'Clear' : data.best + '/5')) +
-              span('Wins ' + data.wins),
+              span('Highest floor ' + data.highest) +
+              span('Summits ' + data.summits),
             'summary',
           ) +
           stack(
@@ -2438,54 +2529,89 @@
       case 'abandon':
         title = 'End this run?';
         text =
-          '<p>You’ll lose this run’s bonuses and supplies. Gold, loot and hero upgrades stay at the inn.</p>' +
+          '<p>You’ll lose run gold, trinkets, supplies and temporary bonuses. Keep crystals, allies, dungeon loot and training.</p>' +
           row(button('resume', 'Keep playing') + button('reset', 'End run', 'btn danger'));
+        break;
+      case 'equipment':
+        title = 'Trinkets';
+        text = Equipment.view(g, button);
         break;
       case 'party':
         title = 'Your party';
-        text = g.heroes
-          .map((h, i) => {
-            const perks = h.perks.map((p) => strong(p.name) + ' · ' + DB.perkText(p.key, p.n));
-            if (h.weapon)
-              perks.unshift(strong(DB.catalog.find((o) => o.id === h.weapon).name) + ' · Equipped.');
-            if (g.altar) perks.push(strong('Ashen pact') + ' · +2 base damage.');
-            return row(
-              spr(h.id) +
-                stack(
-                  row(
-                    '<h3>' +
-                      lit(heroName(h) + ' · Lv. ' + h.level, classes[h.id].color) +
-                      '</h3>' +
-                      span(
-                        icon('heart') + h.hp + '/' + h.maxhp + ' ' + icon('mana') + h.mp + '/' + h.maxmp,
-                      ),
-                  ) +
-                    span(badges(h)) +
-                    '<p>' +
-                    (perks.join(' ') || 'No bonuses yet.') +
-                    '</p>' +
-                    (['map', 'shop'].includes(screen())
-                      ? button(
-                          'trainhero-' + h.id,
-                          uiIcon('tree') +
-                            'Train · ' +
-                            data.lodge.heroes[h.id].xp +
-                            ' XP · ' +
-                            data.lodge.heroes[h.id].ap +
-                            ' AP',
-                          'trainlink',
-                        )
-                      : ''),
-                ),
-              'partyline',
-            );
-          })
-          .join('');
+        const ally = TowerExtras.guests[g.ally];
+        text =
+          (ally
+            ? '<div class="escort">' +
+              TowerExtras.portrait(g.ally) +
+              '<div><b>' +
+              ally.name +
+              ' · ' +
+              ally.job +
+              '</b><p>' +
+              ally.desc +
+              '</p></div></div>'
+            : '') +
+          g.heroes
+            .map((h, i) => {
+              const perks = h.perks.map((p) => strong(p.name) + ' · ' + DB.perkText(p.key, p.n));
+              if (h.weapon)
+                perks.unshift(strong(DB.catalog.find((o) => o.id === h.weapon).name) + ' · Equipped.');
+
+              for (const skill of DB.championChoices(h))
+                if (skill.rank) perks.push(strong(skill.name) + ' · Rank ' + skill.rank + '.');
+              if (g.altar) perks.push(strong('Ashen pact') + ' · +2 base damage.');
+              return row(
+                spr(h.id) +
+                  stack(
+                    row(
+                      '<h3>' +
+                        lit(heroName(h) + ' · Lv. ' + h.level, classes[h.id].color) +
+                        '</h3>' +
+                        span(
+                          icon('heart') +
+                            h.hp +
+                            '/' +
+                            h.maxhp +
+                            ' ' +
+                            icon('mana') +
+                            h.mp +
+                            '/' +
+                            h.maxmp,
+                        ),
+                    ) +
+                      span(badges(h)) +
+                      '<p>' +
+                      (perks.join(' ') || 'No bonuses yet.') +
+                      '</p>' +
+                      '<div class="row kit-links">' +
+                      button(
+                        'equipment-' + i,
+                        uiIcon('Gold') + 'Trinkets · ' + Traders.inventory(h).length + ' / 4',
+                        'trainlink',
+                      ) +
+                      (['map', 'shop', 'provisions'].includes(screen())
+                        ? button(
+                            'trainhero-' + h.id,
+                            uiIcon('tree') +
+                              'Train · ' +
+                              data.lodge.heroes[h.id].xp +
+                              ' XP · ' +
+                              data.lodge.heroes[h.id].ap +
+                              ' AP',
+                            'trainlink',
+                          )
+                        : '') +
+                      '</div>',
+                  ),
+                'partyline',
+              );
+            })
+            .join('');
         break;
       case 'lootbag': {
         title = 'Dungeon loot';
         const owned = DB.catalog.filter((o) => data.lodge.bag[o.id]);
-        const safe = ['map', 'shop'].includes(screen());
+        const safe = ['map', 'shop', 'provisions'].includes(screen());
         text =
           '<p>' +
           (owned.length
@@ -2584,6 +2710,23 @@
     const n = number(id);
     if (id === 'close' || id === 'resume') return closeDialog();
     if (['guide', 'controls', 'effects', 'abandon'].includes(id)) return openDialog(id);
+    if (actName(id) === 'equipment') {
+      Equipment.open(n);
+      openDialog('equipment');
+      return updateFocus('wearer-' + n);
+    }
+    if (dialog === 'equipment') {
+      const reply = Equipment.act(g, id);
+      if (reply.changed) {
+        store();
+        if (['provisions', 'shop'].includes(screen()))
+          stage.innerHTML = Traders.view(g, button, screen() === 'shop');
+      }
+      if (reply.msg) tip(reply.msg);
+      music.sfx(reply.changed ? 'equip' : 'pick');
+      drawDialog();
+      return updateFocus(reply.focus);
+    }
     if (id === 'reset') return reset();
     if (id === 'lootbag') return openDialog('lootbag');
     if (id === 'suppliesback') return openDialog('bag');
@@ -2633,13 +2776,16 @@
       h = dust.height;
     ctx.clearRect(0, 0, w, h);
     if (!reduced.matches) {
-      for (let i = 0; i < 51; i++) {
-        let x = ((i * 7831.254) % w) + Math.sin(t / 980 + i) * 6;
-        const y = h - ((i * 7291.5 + t * (0.004 + (i % 7) * 0.0015)) % (h * 0.76));
-        ctx.fillStyle = i % 5 ? '#ffaf4a' : '#fffbc5';
-        ctx.globalAlpha = 0.35 + 0.32 * Math.sin(t / 700 + i);
-        ctx.fillRect(Math.round(x), Math.round(y), 1 + (i % 2), 1 + (i % 2));
-      }
+      const zone = g?.zone ?? data.zone;
+      if (zone) DungeonViews.weather(ctx, w, h, t, zone);
+      else
+        for (let i = 0; i < 51; i++) {
+          let x = ((i * 7831.254) % w) + Math.sin(t / 980 + i) * 6;
+          const y = h - ((i * 7291.5 + t * (0.004 + (i % 7) * 0.0015)) % (h * 0.76));
+          ctx.fillStyle = i % 5 ? '#ffaf4a' : '#fffbc5';
+          ctx.globalAlpha = 0.35 + 0.32 * Math.sin(t / 700 + i);
+          ctx.fillRect(Math.round(x), Math.round(y), 1 + (i % 2), 1 + (i % 2));
+        }
     }
     for (const c of $$('[data-monster]')) {
       const cc = c.getContext('2d');

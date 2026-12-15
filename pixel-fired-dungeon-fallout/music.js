@@ -18,6 +18,9 @@
     D: [38, 53, 57, 62, 65], // D minor
     G: [43, 50, 55, 58, 62], // G minor
     A: [45, 52, 57, 60, 64], // A minor
+    R: [43, 50, 55, 59, 62], // G major
+    E: [40, 52, 55, 59, 62], // Em7
+    P: [39, 51, 55, 58, 62], // Eb major 7
   };
   const score = [
     'd . A4 D5 - - C5 A4 E4',
@@ -96,6 +99,126 @@
     'F F4 - - . C4 F4',
   ].map(measure);
 
+  // Each dungeon has a field theme, two linking passages and a boss theme.
+  // The boss reprises the other passages in reverse order in a new key.
+  const briar = [
+    // Dancing lights · Dorian
+    'D D4 A4 - D5 C5 - A4 F4',
+    'R G4 - B4 D5 E5 D5 B4 -',
+    'A A4 E4 - C4 E4 - A4 C5',
+    'R B4 - G4 A4 B4 - D5 -',
+    'D D5 C5 A4 - F4 E4 D4 -',
+    'F C5 - A4 C5 F5 - E5 C5',
+    'E B4 G4 - E4 G4 B4 D5 -',
+    'a C#5 - E5 - A4 - G4 E4',
+
+    'F F4 - A4 C5 A4 F4 G4 A4',
+    'c G4 - E4 - D4 C4 D4 E4',
+    'R G4 B4 D5 - B4 D5 E5 -',
+    'D F5 - D5 - C5 A4 F4 -',
+    'A E4 A4 C5 - A4 E4 C4 E4',
+    'E G4 - E4 B4 - G4 E4 G4',
+    'F A4 C5 D5 F5 E5 C5 A4 -',
+    'R B4 - D5 B4 G4 - A4 -',
+
+    'D F4 - - E4 D4 A4 - C5',
+    'R B4 - A4 G4 - D4 E4 G4',
+    'E B4 - - D5 E5 G5 E5 D5',
+    'A C5 - B4 A4 - C5 B4 A4',
+    'F F4 A4 C5 - F5 E5 C5 -',
+    'c G4 E4 C4 - E4 G4 C5 -',
+    'R B4 - G4 D5 - G4 B4 D5',
+    'a C#5 - A4 E4 G4 - E4 -',
+
+    // The Thorn Regent
+    'D A3 D4 F4 A4 - D5 - C5',
+    'R B4 G4 D4 B3 D4 - G4 -',
+    'F A4 - F4 A4 C5 - A4 C5',
+    'a C#5 - E5 C#5 A4 G4 E4 -',
+    'D D4 F4 A4 D5 F5 - D5 -',
+    'R E5 D5 B4 D5 G5 - E5 D5',
+    'E B4 E4 G4 B4 D5 B4 G4 E4',
+    'a A4 - G4 E4 C#4 - E4 -',
+  ].map(measure);
+  const rime = [
+    // Mirrors in the ice
+    'd E5 - . D5 A4 - C5 D5',
+    'b F5 - - . D5 C5 A4 -',
+    'g Bb4 - D5 - G5 F5 D5 Bb4',
+    'c E5 - C5 G4 - . C5 D5',
+    'f E5 - . C5 A4 - G4 E4',
+    'b F4 - A4 D5 - F5 D5 -',
+    'e Bb4 - G4 - E4 G4 D5 -',
+    's A4 - - . E5 D5 A4 -',
+
+    'g G4 D5 - F5 - D5 Bb4 A4',
+    'h F4 A4 - D5 - C5 A4 -',
+    'e G4 Bb4 D5 E5 - D5 Bb4 -',
+    'a A4 - - E4 C#5 - E5 -',
+    'b F5 - D5 A4 D5 - C5 A4',
+    'P Bb4 - G4 Eb4 G4 - Bb4 D5',
+    'D F4 D5 - A4 D5 - F5 E5',
+    'c G4 C5 E5 - D5 - C5 -',
+
+    'b D5 - - C5 A4 F4 A4 -',
+    'g Bb4 - - A4 G4 D4 G4 -',
+    'd E4 F4 A4 - C5 - D5 E5',
+    'A C5 - B4 - A4 - . E4',
+    'P Eb4 - G4 Bb4 D5 - G4 -',
+    'b F4 - A4 Bb4 D5 - A4 F4',
+    'e E4 G4 Bb4 - D5 - E5 G5',
+    'a E5 - - C#5 A4 G4 E4 -',
+
+    // The Frost Titan
+    'D D5 - A4 D5 - F5 E5 D5',
+    'P Eb5 - Bb4 Eb5 - G5 Eb5 D5',
+    'b Bb4 D5 - A4 Bb4 - F4 D4',
+    'a E4 - A4 - C#5 - E5 -',
+    'g D5 - Bb4 D5 - G5 F5 D5',
+    'b A4 - F4 A4 - D5 C5 Bb4',
+    'e G4 E4 Bb4 G4 D5 Bb4 E5 D5',
+    'a C#5 - A4 - E4 G4 A4 -',
+  ].map(measure);
+  const spire = [
+    // The broken bell · harmonic minor
+    'D D4 - A4 C#5 D5 - E5 F5',
+    'a E5 - C#5 A4 - G4 E4 C#4',
+    'b D4 - F4 A4 Bb4 - C5 D5',
+    'g G4 - D4 Bb3 D4 F4 G4 -',
+    'P G4 Bb4 D5 - Eb5 D5 Bb4 G4',
+    'D F4 A4 C#5 - D5 A4 F4 D4',
+    'e E4 G4 Bb4 - D5 E5 G5 -',
+    'a E5 - - C#5 A4 G4 E4 -',
+
+    'g D4 Bb4 - D5 G5 - F5 D5',
+    'D A4 F4 - A4 D5 - C5 A4',
+    'b Bb4 - D5 F5 D5 - A4 Bb4',
+    'a C#5 - E5 - A4 - C#5 -',
+    'D D5 C#5 D5 A4 F4 D4 E4 F4',
+    'c G4 E4 G4 C5 E5 C5 G4 -',
+    'b F4 D4 F4 A4 D5 A4 F4 D4',
+    'a E4 - C#4 E4 A4 - E5 -',
+
+    'P Eb5 - - D5 Bb4 - G4 Eb4',
+    'b F4 - - A4 D5 C5 Bb4 A4',
+    'g G4 - F4 D4 Bb3 - D4 F4',
+    'D A4 - - F4 D4 F4 A4 D5',
+    'e E5 D5 Bb4 G4 E4 - G4 -',
+    'g Bb4 G4 D4 G4 Bb4 - D5 -',
+    's E5 A4 D5 A4 G4 E4 D4 -',
+    'a C#4 E4 A4 C#5 - E5 C#5 A4',
+
+    // The Void Seraph
+    'D A4 D5 A4 F4 D4 - D5 -',
+    'a C#5 E5 C#5 A4 E4 - E5 -',
+    'P Eb5 D5 Eb5 G5 Eb5 - Bb4 G4',
+    'D F4 D4 F4 A4 C#5 - D5 -',
+    'g Bb4 D5 G5 F5 D5 Bb4 G4 D4',
+    'b F4 Bb4 D5 F5 D5 Bb4 F4 D4',
+    'e G4 Bb4 E5 D5 Bb4 E4 G4 Bb4',
+    'a A4 C#5 E5 - C#5 A4 E4 C#4',
+  ].map(measure);
+
   function measure(line) {
     const [key, ...notes] = line.split(' ');
     const melody = notes.map((note, i) => {
@@ -103,7 +226,7 @@
       const name = note.slice(0, -1);
       const pitch =
         12 * (1 + Number(note.slice(-1))) +
-        { C: 0, 'C#': 1, D: 2, E: 4, F: 5, G: 7, A: 9, Bb: 10 }[name];
+        { C: 0, 'C#': 1, D: 2, Eb: 3, E: 4, F: 5, G: 7, A: 9, Bb: 10, B: 11 }[name];
       let beats = 1;
       while (notes[i + beats] === '-') beats++;
       return { pitch, beats };
@@ -119,7 +242,22 @@
     timer;
   const tempo = { menu: 86, battle: 112, boss: 122, inn: 88 };
   const nextBar = { menu: 0, battle: 8, boss: 0, inn: 0 };
-  const track = () => (mode === 'inn' ? tavern : score);
+  const areas = {};
+  function area(id, tune, bpm, key, voice) {
+    const boss = id.startsWith('boss');
+    const phrases = boss ? [24, 16, 8, 24] : [0, 8, 16, 0];
+    const bars = phrases.flatMap((offset) => tune.slice(offset, offset + 8));
+    areas[id] = { bars, boss, key, voice };
+    tempo[id] = bpm;
+    nextBar[id] = 0;
+  }
+  area('battle1', briar, 110, 2, 'flute');
+  area('boss1', briar, 124, -2, 'reed');
+  area('battle2', rime, 98, -2, 'glass');
+  area('boss2', rime, 115, 1, 'glass');
+  area('battle3', spire, 115, -1, 'organ');
+  area('boss3', spire, 126, 1, 'organ');
+  const track = () => areas[mode]?.bars || (mode === 'inn' ? tavern : score);
   const meter = () => track()[0].melody.length;
   const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
@@ -145,6 +283,8 @@
       lute: instrument(1, 0.43, 0.2, 0.14, 0.05, 0.03),
       bass: instrument(1, 0.52, 0.21, 0.15, 0.055),
       pad: instrument(1, 0.16, 0.09, 0.05, 0.025, 0.012),
+      glass: instrument(1, 0.035, 0.06, 0.11, 0, 0.035),
+      organ: instrument(1, 0.49, 0.26, 0.18, 0.05, 0.05, 0.025, 0.02),
     };
     noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.35), ctx.sampleRate);
     const samples = noise.getChannelData(0);
@@ -237,10 +377,83 @@
     }
   }
 
+  function playArea(area, bar, i, t, beat) {
+    const { boss, voice, key, bars } = area;
+    const { melody, chord } = bars[bar];
+    const note = melody[i];
+    const glass = voice === 'glass',
+      organ = voice === 'organ';
+    const song = (instrument, pitch, volume, length, hold = 0, offset = 0, attack = 0.006) =>
+      tone(
+        musicBus,
+        wave[instrument],
+        pitch + key,
+        t + beat * offset,
+        beat * length,
+        volume,
+        beat * hold,
+        attack,
+      );
+
+    if (note) {
+      const sustain = beat * (note.beats - (glass ? 0.45 : 0.17));
+      tone(
+        lead,
+        wave[voice],
+        note.pitch + key,
+        t,
+        sustain + (glass ? 0.75 : 0.21),
+        glass ? 0.063 : 0.074,
+        sustain,
+        glass ? 0.004 : 0.018,
+      );
+      if (boss || bar >= 24) {
+        song(organ ? 'organ' : 'pad', note.pitch - 12, 0.034, note.beats + 0.38, note.beats * 0.76);
+      }
+    }
+
+    if (glass) {
+      // Bell overtones and a slow pad above a syncopated bass.
+      if (!i) for (const pitch of chord.slice(1)) song('pad', pitch, 0.019, 8.1, 5.5, 0, 0.19);
+      if ([0, 3, 4, 7].includes(i))
+        song('bass', chord[0] + (i % 2 ? 12 : 0), 0.076, i % 2 ? 1 : 2.6, i % 2 ? 0.21 : 0.96);
+      const chime = chord[[1, 4, 3, 2, 1, 2, 3, 4][i]];
+      song('glass', chime + (i % 2 ? 12 : 0), 0.036, 2.8, 0, 0.5);
+      if (note) song('harp', note.pitch + 12, 0.019, 1.48);
+    } else if (organ) {
+      // Cathedral bells and pedal notes, grouped 3 + 3 + 2.
+      if ([0, 3, 6].includes(i)) {
+        for (const pitch of chord.slice(1, 4)) song('organ', pitch, 0.028, 2.7, 1.17, 0, 0.026);
+        if (i === 0 && bar % 2 === 0) song('glass', chord[0] + 24, 0.039, 5.2);
+      }
+      song('bass', chord[0] + (i % 2 ? 12 : 0), 0.085, 1.3, 0.54);
+      song('reed', chord[[2, 4, 3, 1, 3, 4, 2, 1][i]], 0.036, 1.1, 0.18, 0.5);
+    } else {
+      // Plucked strings, wooden clicks and an answering flute.
+      if (i === 0 || i === 4 || i === 7) song('bass', chord[0] + (i === 7 ? 12 : 0), 0.082, 3.2, 0.96);
+      const string = chord[[1, 2, 4, 3, 1, 3, 2, 4][i]];
+      song('lute', string, 0.061, 1.9, 0.22);
+      if (i % 2) song('harp', string + 12, 0.039, 1.2, 0, 0.5);
+      if (i === 3 || i === 6) {
+        tone(musicBus, 'triangle', 73, t, 0.077, 0.048, 0, 0.002, 65);
+        song('flute', chord[3], 0.029, 1.32, 0.63, 0, 0.033);
+      }
+    }
+    const kick = i === 0 || i === 4 || (boss && (i === 3 || i === 5));
+    if (kick) tone(musicBus, 'sine', 48, t, glass ? 0.32 : 0.22, 0.132, 0.015, 0.002, 28);
+    if (i === 2 || i === 6) {
+      rustle(musicBus, t, 0.19, boss ? 0.074 : 0.054, glass ? 2850 : 1250);
+      tone(musicBus, 'triangle', 54, t, 0.14, 0.06, 0.012, 0.003, 43);
+    }
+    if (i % 2) rustle(musicBus, t, 0.08, 0.032, 4700);
+    if ((boss && i % 2) || (bar % 4 === 3 && i >= 6)) rustle(musicBus, t + beat / 2, 0.12, 0.063, 1700);
+  }
+
   function playStep(n, t, beat) {
     const bar = Math.floor(n / meter()),
       i = n % meter();
     if (mode === 'inn') return playTavern(bar, i, t, beat);
+    if (areas[mode]) return playArea(areas[mode], bar, i, t, beat);
     const { melody, chord } = score[bar];
     const combat = mode !== 'menu',
       boss = mode === 'boss';
@@ -290,14 +503,7 @@
       if (i === 0 || i === 3 || i === 6) {
         for (let j = 1; j < 5; j++) play(wave.reed, chord[j], 0, beat * 1.7, 0.021, beat * 0.55, 0.03);
       }
-      play(
-        wave.bass,
-        chord[0] + [0, 12, 0, 12, 0, 0, 12, 0][i],
-        0,
-        beat,
-        i % 2 ? 0.067 : 0.089,
-        beat * 0.43,
-      );
+      play(wave.bass, chord[0] + [0, 12, 0, 12, 0, 0, 12, 0][i], 0, beat, i % 2 ? 0.067 : 0.089, beat * 0.43);
       play(wave.harp, chord[[1, 2, 4, 3, 2, 4, 3, 2][i]] + (i % 2 ? 12 : 0), 0.5, beat * 1.32, 0.038);
       if (i === 0 || i === 4 || i === 5 || (boss && i === 3))
         tone(musicBus, 'sine', 50, t, 0.2, 0.14, 0.012, 0.002, 28);

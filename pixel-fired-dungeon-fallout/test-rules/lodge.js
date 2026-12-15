@@ -41,21 +41,21 @@ function unchanged(data, g, action) {
   assert.equal(!!action(), true);
   assert.deepEqual(copy({ data, g }), state);
 }
-check('Initial gold is granted once, then transferred, never duplicated', () => {
+check('Run allowances and permanent inn balances remain separate', () => {
   for (const wins of [0, 1]) {
     const data = { wins };
     const startGold = wins ? 25 : 15;
     assert.equal(DB.lodge(data).gold, startGold);
+    data.lodge.gold = 75;
     for (let i = 0; i < 10; i++) {
       const g = DB.start(party, data);
       assert.equal(g.gold, startGold);
-      assert.equal(DB.lodge(data, g).gold, 0);
-      // The game banks the purse when a run ends.
-      data.lodge.gold += g.gold;
+      g.gold += 100;
+      assert.equal(DB.lodge(data, g).gold, 75);
     }
     const g = DB.start(party, data);
     assert.equal(g.gold, startGold);
-    assert.equal(DB.start(party, data).gold, 0);
+    assert.equal(DB.start(party, data).gold, startGold);
     const legacy = { wins: 1 };
     assert.equal(DB.lodge(legacy, g).gold, 0);
   }
@@ -64,8 +64,8 @@ check('All classes have unique tradable equipment, treasures and real prices', (
   const ids = new Set(DB.catalog.map((item) => item.id));
   assert.equal(ids.size, DB.catalog.length);
   assert(DB.catalog.filter((item) => item.owner === null).length >= 3);
-  for (let i = 0; i < 5; i++) {
-    const weapons = DB.catalog.filter((item) => item.owner === i);
+  for (let i = 0; i < DB.classes.length; i++) {
+    const weapons = DB.catalog.filter((item) => item.owner === i && item.zone === 0);
     assert.equal(weapons.length, 2);
     assert(weapons[0].price <= 15);
     assert(weapons[0].power < weapons[1].power);
@@ -195,15 +195,15 @@ check('The first battle funds a stat and technique, the second an extra action',
   DB.enter(g, 1);
   win(g, data);
   fees(data, g, 0, 'nodes', 2);
-  assert.deepEqual(DB.actions(h), [0, 1, 2, 3, 4]);
+  assert.deepEqual(DB.actions(h), [0, 1, 2, 3, 4, 6]);
   DB.claim(g, 0);
   const next = DB.start(party, data);
-  assert.deepEqual(DB.actions(next.heroes[0]), [0, 1, 2, 3, 4]);
+  assert.deepEqual(DB.actions(next.heroes[0]), [0, 1, 2, 3, 4, 6]);
   assert.equal(next.heroes[0].power, 1);
   assert.equal(next.heroes[0].perks.length, 0);
 });
 check('Ranks stack once, persist across reload, and never revive a fallen character', () => {
-  for (let id = 0; id < 5; id++) {
+  for (let id = 0; id < DB.classes.length; id++) {
     const { data, g, h, p } = fresh(id);
     p.xp = 10000;
     h.hp -= 7;
@@ -249,15 +249,15 @@ check('Legacy character migration preserves altar, passive equipment, and curren
   assert.equal(h.power, old.power + 5);
   assert.deepEqual(h.perks, old.perks);
 });
-check('All 30 techniques and 10 unlocks work, including choosing the right branch first', () => {
-  for (let id = 0; id < 5; id++) {
+check('All 36 techniques and 12 unlocks work, including choosing the right branch first', () => {
+  for (let id = 0; id < DB.classes.length; id++) {
     const { data, g, h, p } = fresh(id);
     boss(g);
     p.ap = 1000;
     const initial = copy(g);
     assert.equal(DB.act(g, 5), undefined);
     assert.deepEqual(copy(g), initial);
-    assert.deepEqual(DB.actions(h), [0, 1, 2, 3]);
+    assert.deepEqual(DB.actions(h), [0, 1, 2, 3, 6]);
     for (const branch of [1, 0]) {
       const unlock = branch + 2,
         mastery = branch + 4;
@@ -269,7 +269,7 @@ check('All 30 techniques and 10 unlocks work, including choosing the right branc
       if (root.damage) assert(improved.damage > root.damage);
       else assert(improved[root.effect] > root[root.effect]);
       fees(data, g, id, 'nodes', unlock);
-      assert.deepEqual(DB.actions(h), branch ? [0, 1, 2, 3, 5] : [0, 1, 2, 3, 4, 5]);
+      assert.deepEqual(DB.actions(h), branch ? [0, 1, 2, 3, 5, 6] : [0, 1, 2, 3, 4, 5, 6]);
       const move = DB.skill(g, mastery);
       assert(DB.trees[id][unlock].desc.includes(move.cost + ' MP'));
       const probe = DB.restore(copy(g));
@@ -339,7 +339,7 @@ check('A trained party completes consecutive runs, reloads and retains learned a
           }
           const legal = DB.actions(actor).filter((n) => DB.skill(g, n).cost <= actor.mp);
           const best = legal.sort((a, b) => DB.skill(g, b).damage - DB.skill(g, a).damage)[0];
-          if (best > 3) learnedHits++;
+          if (best === 4 || best === 5) learnedHits++;
           fx = DB.act(g, best);
         } else fx = DB.enemyAct(g);
         assert.notEqual(fx.result, 'lost');
@@ -362,10 +362,14 @@ check('A trained party completes consecutive runs, reloads and retains learned a
     }
     assert.equal(g.screen, 'victory');
     assert.equal(g.kills, 3);
-    data.lodge.gold = g.gold;
+    assert(g.gold > 0);
   }
   assert(learnedHits > 0);
-  assert(data.lodge.gold > 15);
-  assert(data.lodge.heroes.filter((p) => p.id !== 2).every((p) => DB.actions(p).length === 6));
+  assert.equal(data.lodge.gold, 15);
+  assert(
+    data.lodge.heroes
+      .filter((p) => [0, 1, 3, 4].includes(p.id))
+      .every((p) => DB.actions(p).length === 7),
+  );
 });
 console.log(count + ' Lodge regression checks passed');
