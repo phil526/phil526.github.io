@@ -280,7 +280,7 @@
       row(
         tool('audio', muted ? 'Turn sound on' : 'Mute sound', muted ? 'muted' : 'sound') +
           (document.fullscreenEnabled ? tool('full', 'Toggle fullscreen', 'expand') : '') +
-          (front === 'prologue' ? '' : tool('menu', 'Game menu', 'menu')),
+          tool('menu', 'Game menu', 'menu'),
       );
   }
 
@@ -358,6 +358,7 @@
   }
 
   function hintKeys() {
+    if (dialog === 'mixer') $('.mix-hint').textContent = Mixer.hint(muted, gamepad);
     const keys = $('.keys');
     if (!keys) return;
     const arrow = uiIcon('arrow');
@@ -445,7 +446,9 @@
         ? (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
         : front === 'prologue'
           ? 'prologue'
-          : 'menu',
+          : activeRun() && !front
+            ? 'field' + (zone || '')
+            : 'menu',
     );
     drawHUD();
     if (front) drawFront();
@@ -513,6 +516,7 @@
       Commands.preview(id);
     if (el && keyboard) {
       el.classList.add('focus');
+      if (dialog === 'mixer') el.focus({ preventScroll: true });
       if (dialog || el.closest('.tr-spares')) el.scrollIntoView({ block: 'nearest' });
     }
   }
@@ -524,6 +528,10 @@
     let buttons = Array.from(scope.querySelectorAll('[data-act]')).filter((b) => b.offsetWidth);
     const el = buttons.find((b) => b.dataset.act === focusID);
     if (!el) return updateFocus(defaultFocus());
+    if (dialog === 'mixer' && el.type === 'range' && (dir === 'left' || dir === 'right')) {
+      Mixer.adjust(el, dir === 'left' ? -5 : 5);
+      return updateFocus(focusID);
+    }
     const box = (b) => {
       const r = b.getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2];
@@ -584,8 +592,15 @@
     music.unlock();
     keyboard = false;
   });
+  modal.addEventListener('input', (e) => {
+    if (dialog === 'mixer' && e.target.type === 'range') Mixer.adjust(e.target);
+  });
+  modal.addEventListener('focusin', (e) => {
+    if (dialog === 'mixer' && e.target.dataset.act !== focusID) updateFocus(e.target.dataset.act);
+  });
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
+    if (el?.type === 'range') return;
     if (el && el.tagName !== 'A') {
       el.blur();
       activate(el.dataset.act);
@@ -747,7 +762,7 @@
       return;
     }
     if (busy && !dialog) return;
-    if (front === 'prologue') return storyControl(id);
+    if (front === 'prologue' && !dialog && id !== 'menu') return storyControl(id);
     if (dialog === 'inn') return inn.act(id);
     if (id === 'inn') return visitInn();
     if (id === 'destination' && !g) return visitInn('dungeons');
@@ -772,8 +787,8 @@
         if (actName(id) === 'node') {
           selectLane(n);
         } else if (id === 'enter') {
-          music.sfx('start');
           DB.enter(g, selected);
+          music.sfx(g.screen === 'fountain' ? 'fountain' : g.screen === 'combat' ? 'enter' : 'start');
           render();
         }
         break;
@@ -804,7 +819,7 @@
             data.innTip = true;
             tip('Visit the inn to train your heroes and equip your loot.');
           }
-          music.sfx('pick');
+          music.sfx(id === 'skip' ? 'heal' : 'chest');
           finishRoom();
         }
         break;
@@ -856,7 +871,7 @@
         break;
       case 'event':
         DB.resolveEvent(g, id === 'accept');
-        music.sfx('pick');
+        music.sfx(g.screen === 'combat' ? 'enter' : 'pick');
         render();
         break;
       case 'story':
@@ -2341,8 +2356,10 @@
       g.enemy?.type === 'boss' &&
       g.enemy.enraged &&
       document.body.dataset.boss === 'boss'
-    )
+    ) {
+      music.sfx('phase');
       tip('Half HP · ' + realm().phase + ' Weak to ' + DB.weak(g.enemy).join(' and ') + '.');
+    }
     if (fx.result === 'won') {
       DB.reward(g, data);
       music.sfx('reward');
@@ -2416,9 +2433,7 @@
     } else {
       $('.callout').textContent = fx.name + ' ' + fx.hits.map((h) => h[1]).join('  ');
     }
-    if (fx.sound === 'hit' || fx.sound === 'hurt')
-      setTimeout(() => music.sfx(fx.sound), duration * 0.45);
-    else music.sfx(fx.sound);
+    music.action(fx, duration, g.heroes[fx.source]?.id);
     setTimeout(() => finishAction(fx), duration);
   }
   function playBattle(t) {
@@ -2529,6 +2544,10 @@
   }
   function closeDialog() {
     if (dialog === 'inn') return inn.back();
+    if (dialog === 'mixer') {
+      openDialog('menu');
+      return updateFocus('mixer');
+    }
     if (dialog === 'equipment') return openDialog('party');
     if (dialog === 'lootbag') return openDialog('bag');
     if (dialog === 'bag' && bagKey) {
@@ -2587,7 +2606,7 @@
     ],
     [
       'Keyboard',
-      'Use arrows or WASD to move. Space selects and Enter confirms. Number keys select heroes, actions, rooms and rewards. Esc goes back. H visits the inn between rooms. I opens the bag and M toggles sound.',
+      'Use arrows or WASD to move. Space selects and Enter confirms. Number keys select heroes, actions, rooms and rewards. Esc goes back. H visits the inn between rooms. I opens the bag and M toggles sound. Adjust voices, music and effects in the game menu under Sound settings.',
     ],
     [
       'Controller',
@@ -2605,6 +2624,10 @@
     switch (dialog) {
       case 'inn':
         return inn.draw();
+      case 'mixer':
+        title = 'Sound settings';
+        text = Mixer.draw(button, muted, gamepad);
+        break;
       case 'guide':
       case 'effects':
       case 'controls': {
@@ -2646,7 +2669,7 @@
           stack(
             primary('resume', 'Resume') +
               button('guide', uiIcon('book') + 'How to play') +
-              button('audio', uiIcon(muted ? 'muted' : 'sound') + (muted ? 'Sound off' : 'Sound on')) +
+              button('mixer', uiIcon(muted ? 'muted' : 'sound') + 'Sound settings') +
               (front
                 ? ''
                 : button(
@@ -2861,8 +2884,9 @@
   }
   function dialogAction(id) {
     const n = number(id);
-    if (id === 'close' || id === 'resume') return closeDialog();
-    if (['guide', 'controls', 'effects', 'abandon'].includes(id)) return openDialog(id);
+    if (id === 'close' || id === 'resume' || id === 'mixdone') return closeDialog();
+    if (dialog === 'mixer') return Mixer.preview(id, muted, tip);
+    if (['guide', 'controls', 'effects', 'abandon', 'mixer'].includes(id)) return openDialog(id);
     if (actName(id) === 'equipment') {
       Equipment.open(n);
       openDialog('equipment');
@@ -2908,7 +2932,7 @@
       clearTimeout(enemyTimer);
       if (screen() === 'combat') runFX(fx);
       else {
-        music.sfx('heal');
+        music.sfx('potion');
         render();
         tip('Item used.');
       }
@@ -2939,6 +2963,10 @@
     const motion = !reduced.matches;
     Ambience.draw(motion && screen() === 'combat' ? landscape : null, t);
     if (front) {
+      if (front === 'prologue' && dialog) {
+        intro.last = t;
+        return;
+      }
       if (Opening.frame(front, intro, t, motion)) storyControl('nextintro');
       return;
     }

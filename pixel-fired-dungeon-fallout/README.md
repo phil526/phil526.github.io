@@ -17,6 +17,12 @@ Click a foe to target it. Cycle the attack type with the chevrons beside Attack.
 - On a keyboard, use arrows or WASD to move, Space to select, Enter to confirm and Esc to go back. Number keys activate rows. Left and Right on Attack change its damage type. Tab cycles targets. Press H for the inn, I for the bag and M for sound.
 - On a standard controller, use the D-pad or left stick to move and A to select. B goes back, X opens the bag, Y opens help and Start enters the tower or opens the menu. The bumpers cycle targets in battle. The left bumper opens the inn between rooms. Browsers may require an initial click or button press.
 
+## Sound
+
+Click, tap or press a key to start the music. Open **Game menu → Sound settings** to adjust Japanese voices, music and sound effects. Select **Test** beside Japanese voices repeatedly to hear a different hero each time. M and the speaker button toggle all sound. Your mix is saved on this device across all three slots.
+
+The six playable heroes have 67 Japanese battle calls recorded with ElevenLabs. Nayuta voices the Warrior, Ryu the Knight, Kanade the Priest, ClownAK the Thief, amuro the Mage and Minto the Saboteur. The music dips during a call. Fifteen original pieces cover the title and menus, prologue, inn and the exploration, battle and boss scenes for each of the four dungeons. Audio plays locally, including in the offline build.
+
 ## Climbing the tower
 
 Choose the first dungeon in the Lantern Inn or from the party screen. Each floor begins at the Gilded Cart, followed by five rooms and a boss. Pick a path using the map icons and enemy previews. A fountain restores 60% HP and MP. Treasure fights offer gear, elite fights grant rare passives, and an event can lead to a fight. At the Blood Moon Bazaar, more powerful trinkets come with penalties.
@@ -69,7 +75,9 @@ Progress saves locally in each browser. The game resumes after the last complete
 - `opening.js` draws the title and animated prologue. `ambience.js` animates the six battle landscapes.
 - `tower.js` holds companions, blessings and promotions. `inn.js` manages training and the permanent merchant. `traders.js` and `equipment.js` manage trinkets and the two travelling shops.
 - `heroes.js`, `monsters.js`, `wilds.js`, `poses.js` and `effects.js` draw the combat animations. Backgrounds and portraits were generated for this prototype. `wares.js` draws the item illustrations.
-- `music.js` generates the soundtrack and effects with Web Audio. Font licenses for Cinzel, Literata, Jersey 10 and Jersey 15 are in `art/OFL*.txt`.
+- `music.js` mixes and plays the score, effects and voice clips. `mixer.js` provides the volume controls. `score.js` and `foley.js` generate music and effects with Web Audio.
+- Each `audio/` script lists a hero’s lines, cue offsets and lengths in seconds, and a base64-encoded mono MP3. The cues follow the skill list in `model.js`, then the extra attack styles in order. The recordings play without any account or API key.
+- Font licenses for Cinzel, Literata, Jersey 10 and Jersey 15 are in `art/OFL*.txt`.
 
 ## Checking the game
 
@@ -77,6 +85,7 @@ Use Node.js 20 or newer. These tests exercise combat, training, saves, dungeons,
 
 ```sh
 node test-rules/check.js
+node test-rules/audio.js
 node test-rules/saves.js
 node test-rules/rewards.js
 node test-rules/effects.js

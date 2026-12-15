@@ -1407,7 +1407,7 @@ const DB = (() => {
     if (!h || !h.hp || !actions(h).includes(n)) return;
     const s = skill(g, n, style);
     if (h.mp < s.cost) return;
-    const fx = { source: g.order[0], hits: [], sound: 'hit', name: s.name, type: s.type };
+    const fx = { source: g.order[0], skill: n, hits: [], sound: 'hit', name: s.name, type: s.type };
     const heal = (ally, n) => {
       if (ally.hp) {
         let a = gain(ally, 'hp', n);
