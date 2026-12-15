@@ -1,0 +1,557 @@
+/* The keep, party builder and shared overlays */
+:root {
+  --relic: #efcc85;
+  --ivory: #fff6dd;
+  --ink: #100f11;
+  --rule: #c5a46b;
+  --paper: #e6dbc3;
+  --mist: #242628;
+}
+body {
+  --keep: url(art/keep.webp);
+  --court: url(art/garden.webp);
+  --summit: url(art/summit.webp);
+}
+body #world {
+  background: var(--keep) center center/cover;
+  background-color: #0f141b;
+}
+body[data-scene='roster'] #world {
+  filter: brightness(0.68) saturate(0.88);
+}
+body[data-scene='roster'] #world:after {
+  background:
+    linear-gradient(#070e17a3, transparent 35%, #10142130 56%, #05080ed9),
+    radial-gradient(ellipse at center, transparent 40%, #070a10b8);
+}
+body[data-scene='map'] #world {
+  background: var(--court) center / cover;
+  filter: saturate(0.65) brightness(0.43) blur(4px);
+  scale: 1.02;
+}
+body:is([data-scene='reward'], [data-scene='combat']) #world {
+  background: var(--land, var(--keep)) center / 100% 100%;
+}
+body[data-scene='reward'] #world {
+  filter: brightness(0.29) blur(3px);
+  scale: 1.02;
+}
+body[data-scene='defeat'] #world {
+  background: var(--summit) center / cover;
+}
+#hud {
+  inset: 21rem 28rem auto;
+  font:
+    500 16rem Book,
+    Georgia,
+    serif;
+}
+#hud .money {
+  font:
+    500 18rem Book,
+    serif;
+  background: none;
+  padding-inline: 6rem;
+  text-shadow: 1rem 2rem 3rem #000;
+}
+#hud .money .icon {
+  width: 23rem;
+  height: 23rem;
+}
+#hud .tool,
+.dialog .x {
+  --trim: 0rem;
+  --ed: 0rem;
+  color: #f6e4c5;
+  border: 1rem solid #ba996874;
+  min-height: 0;
+  height: 40rem;
+  min-width: 40rem;
+  padding: 5rem 14rem;
+  clip-path: none;
+  background: #0c1016a1;
+  box-shadow:
+    inset 0 0 0 2rem #10131e,
+    0 2rem 8rem #1113196e;
+  border-radius: 2rem;
+  font:
+    500 15rem/1.2 Book,
+    Georgia,
+    serif;
+  gap: 9rem;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+#hud .tool:before,
+#hud .tool:after,
+.dialog .x:before,
+.dialog .x:after {
+  display: none;
+}
+#hud .tool.icononly,
+.dialog .x {
+  width: 40rem;
+  padding: 4rem;
+}
+#hud .tool:is(.focus, .hover, :focus-visible),
+.dialog .x:is(.focus, .hover, :focus-visible) {
+  background: #442f1bdb;
+  border-color: #efc77f;
+  color: #ffefca;
+  transform: none;
+}
+#hud .tool .ui,
+.dialog .x .ui {
+  width: 20rem;
+  height: 20rem;
+  color: #efd094;
+}
+.roster {
+  position: relative;
+  justify-content: center;
+  margin: 0;
+  width: 100%;
+  padding: 0;
+  text-shadow: 0 2rem 5rem #000;
+}
+.crest {
+  text-align: center;
+  font-family: Display, Georgia, serif;
+  filter: drop-shadow(0 3rem 2rem #080507b8);
+}
+.crest h1 {
+  font:
+    700 72rem/0.99 Display,
+    Georgia,
+    serif;
+  text-transform: uppercase;
+  letter-spacing: 2rem;
+  line-height: 1.12;
+  color: transparent;
+  background: linear-gradient(#fff8de 18%, #ffedbf 47%, #e2b673 67%, #f8d794 78%, #ffe9b8 87%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 2rem #694328) drop-shadow(0 4rem 9rem #170f0a);
+}
+.subtitle {
+  font-size: 22rem;
+  text-transform: uppercase;
+  color: #ffdc96;
+  letter-spacing: 7rem;
+  line-height: 1.6;
+  gap: 14rem;
+}
+.flourish {
+  width: 148rem;
+  height: 18rem;
+  color: #dfb676;
+}
+.flourish:last-child {
+  transform: scaleX(-1);
+}
+.assemble {
+  font:
+    500 23rem/1.3 Book,
+    Georgia,
+    serif;
+  color: #fff8e9;
+  gap: 13rem;
+  position: relative;
+  margin: clamp(22rem, 3.7vh, 48rem) 0 26rem;
+  filter: drop-shadow(0 1rem 3rem #111);
+}
+.assemble i {
+  position: relative;
+  display: block;
+  width: 74rem;
+  height: 1rem;
+  background: linear-gradient(90deg, transparent, #eac382);
+}
+.assemble i:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -3rem;
+  width: 7rem;
+  height: 7rem;
+  rotate: 45deg;
+  background: #edcc8a;
+}
+.assemble i:last-child {
+  transform: scaleX(-1);
+}
+.assemble .count {
+  font:
+    500 20rem Book,
+    serif;
+  color: #ffdb8c;
+  letter-spacing: 1rem;
+}
+.roster .cards {
+  gap: 18rem;
+  position: relative;
+}
+.roster .charter {
+  --chamfer: 8rem;
+  --shape: polygon(
+    0 var(--chamfer),
+    var(--chamfer) 0,
+    calc(100% - var(--chamfer)) 0,
+    100% var(--chamfer),
+    100% calc(100% - var(--chamfer)),
+    calc(100% - var(--chamfer)) 100%,
+    var(--chamfer) 100%,
+    0 calc(100% - var(--chamfer))
+  );
+  isolation: isolate;
+  clip-path: none;
+  border: 1rem solid #baa273aa;
+  position: relative;
+  width: 200rem;
+  height: 344rem;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  box-shadow:
+    0 8rem 20rem #05050785,
+    0 1rem 1rem #050409;
+  background: #101215;
+  transition:
+    transform 0.18s,
+    filter 0.2s,
+    box-shadow 0.18s;
+  animation: dealIn 0.42s cubic-bezier(0.25, 0.7, 0.3, 1) backwards var(--stagger);
+  font:
+    500 16rem Book,
+    Georgia,
+    serif;
+}
+@keyframes dealIn {
+  from {
+    translate: 0 16rem;
+    opacity: 0;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+.face {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background-image: url(art/roster.webp);
+  background-size: 500% auto;
+  background-position: var(--image) 0;
+  background-repeat: no-repeat;
+}
+.charter .face {
+  inset: 4rem 4rem auto;
+  aspect-ratio: 3/5;
+  z-index: -3;
+  mask-image: linear-gradient(#000 0 50%, transparent 88%);
+  -webkit-mask-image: linear-gradient(#000 0 50%, transparent 88%);
+}
+.charter:after {
+  display: block;
+  inset: 4rem !important;
+  clip-path: none !important;
+  background:
+    linear-gradient(0deg, transparent 45%, #05061705),
+    linear-gradient(0deg, color-mix(in srgb, var(--c) 12%, transparent) 0%, transparent 41%) !important;
+  box-shadow: inset 0 0 18rem 3rem #07080563 !important;
+  border: 1rem solid #fbd38748;
+  z-index: -2;
+}
+.charter:before {
+  display: none;
+}
+.corners {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #f4d597;
+}
+.corners svg {
+  position: absolute;
+  width: 29rem;
+  height: 29rem;
+  filter: drop-shadow(0 1rem 1rem #190e08);
+}
+.tl {
+  top: 0;
+  left: 0;
+}
+.tr {
+  top: 0;
+  right: 0;
+  transform: scaleX(-1);
+}
+.bl {
+  bottom: 0;
+  left: 0;
+  transform: scaleY(-1);
+}
+.br {
+  bottom: 0;
+  right: 0;
+  transform: rotate(180deg);
+}
+.classseal {
+  position: absolute;
+  left: 50%;
+  top: 184rem;
+  translate: -50% 0;
+  transform: rotate(45deg);
+  width: 35rem;
+  height: 35rem;
+  display: grid;
+  place-items: center;
+  background: #131314ef;
+  border: 1rem solid #f0c483;
+  color: var(--c);
+  box-shadow:
+    0 2rem 6rem #100c0a,
+    inset 0 0 0 2rem #221d16;
+}
+.classseal .ui {
+  width: 22rem;
+  height: 22rem;
+  transform: rotate(-45deg);
+}
+.heroname {
+  width: 100%;
+  padding-bottom: 18rem;
+}
+.heroname h2 {
+  font:
+    700 24rem/1.21 Display,
+    Georgia,
+    serif;
+  color: var(--ivory);
+  margin: 0;
+  letter-spacing: 0.45rem;
+}
+.heroname .role {
+  font:
+    500 15.5rem/1.45 Book,
+    Georgia,
+    serif;
+  color: color-mix(in srgb, var(--c) 74%, #fff7dd);
+}
+.heroname .statline {
+  width: 76%;
+  margin-top: 11rem;
+  border: 0;
+  position: relative;
+  gap: 28rem;
+  font:
+    500 17rem/1.3 Book,
+    Georgia,
+    serif;
+  padding-top: 11rem;
+}
+.heroname .statline:before {
+  content: '';
+  position: absolute;
+  width: 110%;
+  height: 1rem;
+  background: linear-gradient(90deg, transparent, #e5c07d91, transparent);
+  top: 0;
+}
+.heroname .statline:after {
+  content: '';
+  width: 5rem;
+  height: 5rem;
+  background: #ae9463;
+  transform: rotate(45deg);
+  position: absolute;
+  top: -2rem;
+}
+.heroname .statline .icon {
+  width: 19rem;
+  height: 19rem;
+}
+.charter .mark {
+  inset: 13rem 13rem auto auto;
+  width: 29rem;
+  height: 29rem;
+  clip-path: none;
+  transform: rotate(45deg);
+  border: 1rem solid #ffe7ae;
+  background: linear-gradient(120deg, #ffebac, #dca65c);
+  box-shadow: 0 2rem 6rem #0c0d18ab;
+}
+.charter .mark .ui {
+  transform: rotate(-45deg);
+  width: 20rem;
+  height: 20rem;
+  stroke-width: 3;
+  position: relative;
+  top: -1rem;
+  left: -0.5rem;
+}
+.charter .mark .ui path {
+  stroke-width: 3;
+}
+.roster .charter.chosen {
+  border-color: #ffdb93;
+  box-shadow:
+    0 0 0 2rem #f4c46d,
+    0 5rem 18rem #ffe0a14d;
+  filter: brightness(1.08);
+  transform: translateY(-6rem);
+}
+.roster .charter:is(.hover, .focus, :focus-visible) {
+  border-color: #ffeac4;
+  filter: brightness(1.14);
+  transform: translateY(-9rem);
+  box-shadow:
+    0 0 0 2rem #ffecb4,
+    0 8rem 20rem #04050688;
+}
+.roster .charter:is(.hover, .focus, :focus-visible) .classseal {
+  background: #2d2520;
+  border-color: #fff1bb;
+  box-shadow: 0 0 16rem 3rem #fece6a55;
+}
+.roster .launch {
+  margin-top: clamp(27rem, 4.3vh, 52rem);
+}
+.embark {
+  position: relative;
+  font:
+    700 21rem Display,
+    serif;
+  letter-spacing: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13rem;
+  width: 305rem;
+  height: 59rem;
+  color: #291c11;
+  background: linear-gradient(165deg, #f8dd99 5%, #edc176 50%, #d5a35f 90%);
+  box-shadow:
+    inset 0 0 0 1rem #fff1bd,
+    inset 0 0 0 4rem #cb9950,
+    inset 0 0 0 5rem #916529,
+    0 0 0 3rem #2c1e13,
+    0 8rem 16rem #07060988;
+  text-shadow: 0 1rem #fff1b584;
+  transition:
+    filter 0.14s,
+    transform 0.14s;
+}
+.embark .corners {
+  inset: 4rem;
+  color: #6c4714;
+}
+.embark .corners svg {
+  width: 18rem;
+  height: 18rem;
+  filter: none;
+}
+.embark .ui {
+  width: 26rem;
+  height: 26rem;
+}
+.embark:is(.hover, .focus, :focus-visible) {
+  filter: brightness(1.16);
+  transform: translateY(-2rem);
+}
+.roster .keys {
+  font:
+    500 14rem Book,
+    serif;
+  color: #e9e2d5;
+  gap: 29rem;
+  margin-top: clamp(20rem, 3.5vh, 42rem);
+}
+.keys kbd {
+  font:
+    500 12rem Book,
+    serif;
+  min-width: 23rem;
+  padding: 1rem 6rem 2rem;
+  border: 1rem solid #c4b394b3;
+  color: #f4e6cb;
+  box-shadow: 0 1rem 1rem #050404;
+  background: #161518b0;
+}
+.keys kbd .ui {
+  height: 14rem;
+  width: 14rem;
+}
+@media (max-aspect-ratio: 9/10) {
+  #hud {
+    inset: 14rem 17rem auto;
+  }
+  #hud .tool {
+    height: 55rem;
+    font-size: 21rem;
+    min-width: 55rem;
+  }
+  #hud .tool .ui {
+    width: 26rem;
+    height: 26rem;
+  }
+  #hud .money {
+    font-size: 24rem;
+  }
+  .roster {
+    padding-bottom: 18rem;
+  }
+  .crest h1 {
+    font-size: 47rem;
+    letter-spacing: 0;
+  }
+  .subtitle {
+    font-size: 18rem;
+  }
+  .flourish {
+    width: 105rem;
+  }
+  .assemble {
+    margin: 28rem 0 23rem;
+    font-size: 26rem;
+  }
+  .assemble .count {
+    font-size: 23rem;
+  }
+  .roster .cards {
+    gap: 19rem 13rem;
+  }
+  .roster .charter {
+    height: 318rem;
+    width: 189rem;
+  }
+  .heroname {
+    padding-bottom: 17rem;
+  }
+  .heroname h2 {
+    font-size: 24rem;
+  }
+  .heroname .role {
+    font-size: 17rem;
+  }
+  .heroname .statline {
+    margin-top: 8rem;
+    padding-top: 8rem;
+    font-size: 19rem;
+  }
+  .classseal {
+    top: 157rem;
+  }
+  .roster .launch {
+    margin-top: 37rem;
+  }
+  .embark {
+    height: 74rem;
+    width: 350rem;
+    font-size: 24rem;
+  }
+}

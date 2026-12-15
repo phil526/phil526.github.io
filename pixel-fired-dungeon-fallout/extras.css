@@ -1,0 +1,592 @@
+/* Inlaid panels for the travel stops, field guide and inventory. */
+#modal:not(:empty) {
+  background: #040609ba;
+  backdrop-filter: blur(5rem) saturate(0.73);
+}
+#modal .dialog,
+.panel.special {
+  --metal: #f5d28d;
+  --rule: #c6a26980;
+  --wash: #dba76119;
+  --trim-size: 6rem;
+  --copy-size: 17rem;
+  --label-size: 18rem;
+  position: relative;
+  width: 686rem;
+  max-width: 94vw;
+  padding: 37rem 44rem 39rem;
+  text-shadow: 0 1rem 3rem #000;
+  clip-path: none;
+  background:
+    radial-gradient(ellipse 75% 53% at 50% -9%, var(--wash), transparent),
+    linear-gradient(150deg, #17191ced, #0e1117fa 59%, #131318f5);
+  border: 1rem solid #d4ac6c;
+  box-shadow:
+    inset 0 0 0 5rem #15151a,
+    inset 0 0 0 6rem #bc955d91,
+    0 0 0 3rem #100f11ab,
+    0 22rem 60rem #010208ad;
+  color: #f5ecda;
+  font:
+    500 var(--copy-size) / 1.4 Book,
+    Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: #876a47 #171419;
+}
+#modal .dialog:before,
+.panel.special:before {
+  --corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23f2cb80' d='M0 0h33L12 4 4 12 0 33ZM8 8H15L8 15ZM0 34l3 4-3 9ZM34 0l4 3 9-3Z'/%3E%3Cpath stroke='%23e8c286' fill='none' d='M1 35L9 27V21L21 9H27L35 1M10 29l4-2-2-3Z'/%3E%3C/svg%3E");
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: none;
+  box-shadow: none;
+  background: var(--corner) no-repeat left top / 43rem 43rem;
+}
+#modal .dialog:after,
+.panel.special:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: none;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+      -45deg,
+      #edc178 0 6rem,
+      transparent 6.5rem 13rem,
+      #caa063 13.5rem 14.5rem,
+      transparent 15rem
+    )
+    bottom right / 30rem 30rem no-repeat;
+  box-shadow: none;
+}
+#modal .dialog {
+  animation: arrive 0.18s ease-out;
+}
+#modal .dialog.menu {
+  width: 505rem;
+}
+#modal .dialog.abandon {
+  width: 550rem;
+}
+#modal .dialog:is(.guide, .effects, .controls) {
+  width: 770rem;
+  --copy-size: 16rem;
+}
+#modal .dialog.party {
+  width: 746rem;
+}
+#modal .dialog h1,
+.special h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16rem;
+  font:
+    700 33rem/1.18 Display,
+    Georgia,
+    serif;
+  color: #ffebbc;
+  letter-spacing: 0.4rem;
+  text-align: center;
+}
+#modal .dialog h1 {
+  margin: 0 25rem 23rem;
+}
+#modal .dialog h1:before,
+#modal .dialog h1:after,
+.special h1:before,
+.special h1:after {
+  content: '';
+  flex: 0 1 53rem;
+  width: 53rem;
+  height: 12rem;
+  background: linear-gradient(90deg, transparent, var(--metal));
+  clip-path: polygon(0 45%, 80% 45%, 89% 0, 100% 50%, 89% 100%, 80% 55%, 0 55%);
+}
+#modal .dialog h1:after,
+.special h1:after {
+  transform: scaleX(-1);
+}
+#modal .dialog p,
+.special p {
+  font:
+    400 var(--copy-size) / 1.48 Book,
+    Georgia,
+    serif;
+  color: #e7e1d5;
+  text-wrap: pretty;
+}
+#modal .dialog h3,
+.special h3 {
+  font:
+    700 var(--label-size) / 1.24 Display,
+    Georgia,
+    serif;
+  color: var(--metal);
+}
+#modal .dialog b,
+.special b {
+  color: #f4d593;
+  font-weight: 600;
+}
+#modal .dialog .x {
+  top: 18rem;
+  right: 18rem;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+#modal .dialog .x:is(.focus, .hover, :focus-visible) {
+  color: #fff3cf;
+  box-shadow: inset 0 0 0 1rem #efc77f;
+}
+#modal .dialog .btn:not(.x),
+.special .btn {
+  clip-path: none;
+  min-height: 51rem;
+  padding: 11rem 23rem;
+  border-radius: 2rem;
+  color: #f6e6c5;
+  font:
+    500 var(--copy-size) / 1.35 Book,
+    Georgia,
+    serif;
+  letter-spacing: 0.2rem;
+  background: linear-gradient(#27282b, #15161b);
+  box-shadow:
+    inset 0 0 0 3rem #16171b,
+    0 3rem 8rem #05060a57;
+  border: 1rem solid #ab9063aa;
+  transition:
+    transform 0.15s,
+    filter 0.15s,
+    box-shadow 0.15s;
+}
+#modal .dialog .btn:not(.x):before,
+#modal .dialog .btn:not(.x):after,
+.special .btn:before,
+.special .btn:after {
+  display: none;
+}
+#modal .dialog .btn .ui {
+  color: #f1c881;
+}
+#modal .dialog .btn.danger {
+  color: #f59f90;
+  background: linear-gradient(#381e1d, #191215);
+  border-color: #b56c57a8;
+}
+#modal .dialog .btn.primary,
+.special .btn.primary {
+  color: #291c11;
+  min-height: 54rem;
+  border: 1rem solid #ffeeae;
+  background: linear-gradient(160deg, #f9de9d 5%, #edc176 50%, #d5a35f 90%);
+  box-shadow:
+    inset 0 0 0 3rem #d4a358,
+    inset 0 0 0 4rem #90662c,
+    0 0 0 2rem #2c1e13,
+    0 6rem 12rem #07060970;
+  padding: 11rem 27rem;
+  font:
+    700 var(--label-size) / 1.28 Display,
+    Georgia,
+    serif;
+  letter-spacing: 0.65rem;
+  text-shadow: 0 1rem #fff1b594;
+}
+#modal .dialog .btn:not(.x):is(.focus, .hover, :focus-visible),
+.special .btn:is(.focus, .hover, :focus-visible) {
+  border-color: #ffe4ab;
+  box-shadow:
+    0 0 0 1rem #cca164,
+    0 0 14rem #ffce6624,
+    inset 0 0 0 3rem #0b0a0c42;
+  filter: brightness(1.15);
+  transform: translateY(-2rem);
+}
+#modal .dialog .menuitems {
+  gap: 12rem;
+  margin-top: 22rem;
+}
+#modal .dialog .menuitems .btn {
+  width: 310rem;
+}
+#modal .dialog .downloads {
+  font-size: 15rem;
+  color: #e2cba6;
+}
+#modal .dialog .downloads a {
+  text-decoration-color: #cbaf7699;
+}
+#modal .dialog .tabs {
+  gap: 10rem;
+  margin-bottom: 18rem;
+}
+#modal .dialog .tabs .btn {
+  flex: 1;
+  padding-inline: 6rem;
+  min-height: 43rem;
+}
+#modal .dialog .tabs .selected {
+  background: linear-gradient(#594020, #32251c);
+  border-color: #dfbd74;
+  color: #ffe09e;
+}
+#modal .dialog > h3 {
+  margin: 14rem 0 4rem;
+}
+#modal .dialog > h3:before {
+  content: '✦';
+  font:
+    14rem Georgia,
+    serif;
+  margin-right: 9rem;
+}
+#modal .dialog.party .partyline {
+  padding: 15rem 0;
+  border-top: 1rem solid var(--rule);
+  gap: 18rem;
+}
+#modal .dialog.party .partyline:last-child {
+  padding-bottom: 3rem;
+}
+#modal .dialog .partyline .column {
+  flex: 1;
+  min-width: 0;
+  gap: 5rem;
+}
+#modal .dialog .partyline .row {
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6rem;
+}
+#modal .dialog .partyline .column > span:empty {
+  display: none;
+}
+#modal .dialog .partyline .row span {
+  white-space: nowrap;
+}
+#modal .dialog .partyline p {
+  font-size: 16rem;
+  color: #d1cbc2;
+}
+#modal .dialog .partyline .icon,
+#modal .dialog .target .icon,
+.special .statusrow .icon {
+  width: 17rem;
+  height: 17rem;
+  vertical-align: -2rem;
+}
+#modal .dialog .partyline .icon:not(:first-child),
+#modal .dialog .target .icon:not(:first-child) {
+  margin-left: 12rem;
+}
+#modal .dialog .sprite,
+.special .sprite {
+  display: block;
+  position: relative;
+  flex: none;
+  inset: auto;
+  aspect-ratio: 1;
+  background-size: 500% auto;
+  background-position: var(--image) 0;
+  height: 79rem;
+  border: 1rem solid #caa76fa6;
+  border-radius: 2rem;
+  box-shadow: inset 0 0 0 2rem #0008;
+}
+#modal .dialog .target .sprite {
+  height: 51rem;
+}
+#modal .dialog .target {
+  gap: 15rem;
+}
+#modal .dialog .target span {
+  white-space: nowrap;
+}
+#modal .dialog .product,
+.special .product {
+  text-align: left;
+  padding: 14rem 19rem;
+  gap: 18rem;
+}
+#modal .dialog .product .column,
+.special .product .column {
+  gap: 5rem;
+  font:
+    400 calc(var(--copy-size) - 1rem) / 1.3 Book,
+    Georgia,
+    serif;
+  color: #ede4d9;
+  letter-spacing: 0;
+}
+#modal .dialog .stock,
+.special .stock {
+  gap: 12rem;
+}
+#modal .dialog .product .icon,
+.special .product > .icon {
+  width: 39rem;
+  height: 39rem;
+}
+.special .product h3 {
+  margin: 0;
+}
+.special .product h3 .dim {
+  font:
+    500 calc(var(--copy-size) - 2rem) Book,
+    Georgia,
+    serif;
+  color: #b4afa6;
+  margin-left: 6rem;
+}
+.special .money {
+  font:
+    600 var(--copy-size) Book,
+    Georgia,
+    serif;
+  color: var(--metal);
+}
+.special .money .icon {
+  width: 22rem;
+  height: 22rem;
+}
+.special .summary,
+#modal .dialog .summary {
+  gap: 25rem;
+  color: #e1d3b7;
+  padding: 12rem 0;
+  border-block: 1rem solid var(--rule);
+  font:
+    500 calc(var(--copy-size) - 1rem) / 1.4 Book,
+    Georgia,
+    serif;
+  flex-wrap: wrap;
+}
+.panel.special {
+  align-items: center;
+  text-align: center;
+  gap: 23rem;
+  width: 710rem;
+  padding: 32rem 48rem 39rem;
+}
+.special .statusrow {
+  width: 100%;
+  justify-content: space-around;
+  gap: 10rem;
+}
+.special .statusrow .column {
+  font:
+    600 var(--label-size) / 1.25 Display,
+    Georgia,
+    serif;
+}
+.special .statusrow .sprite {
+  height: 93rem;
+  margin-bottom: 8rem;
+}
+.special .statusrow span {
+  font:
+    500 var(--copy-size) / 1.4 Book,
+    serif;
+  margin-top: 6rem;
+}
+.special > p {
+  text-wrap: balance;
+  max-width: 540rem;
+}
+.special .summary {
+  width: 100%;
+}
+.special > .row:has(.btn) {
+  gap: 18rem;
+  margin-top: 6rem;
+}
+.special .sign {
+  display: block;
+  width: 86rem;
+  height: 86rem;
+  flex: none;
+  background:
+    var(--seal) center / 75% 75% no-repeat,
+    radial-gradient(ellipse, #191820, #151313);
+  border-radius: 50%;
+  border: 1rem solid #a48757;
+  box-shadow:
+    inset 0 0 0 3rem #1a1715,
+    inset 0 0 0 4rem #bda06673,
+    0 0 32rem var(--wash);
+  filter: none;
+}
+.special .sign path {
+  display: none;
+}
+body[data-scene='shop'] .special {
+  --seal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='%23452616' stroke='%23f0cc8b' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M11 27v24h42V27M8 52h48v4H8zM18 8h28l12 16H6Z'/%3E%3Cpath fill='%23d19b4e' d='M6 24h13v3a6.5 6.5 0 0 1-13 0ZM32 24h13v3a6.5 6.5 0 0 1-13 0ZM18 8l-12 16h13l6-16ZM32 8v16h13L39 8Z'/%3E%3Cpath d='M19 24h13v3a6.5 6.5 0 0 1-13 0ZM45 24h13v3a6.5 6.5 0 0 1-13 0ZM20 52V39h10v13M38 40h8v5h-8Z'/%3E%3C/svg%3E");
+}
+body[data-scene='fountain'] .special {
+  --wash: #52ddeb20;
+  --seal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23a8ecff' stroke-width='2.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M13 25Q32 46 51 25ZM6 41Q32 59 58 41ZM32 6V25M32 24Q28 6 14 13M32 24Q36 6 50 13M18 30Q6 26 7 36M46 30Q58 26 57 36M28 36v5m8-5v5M27 51v4h-8v3h26v-3h-8v-4'/%3E%3Cpath stroke='%23efca7c' d='M32 3l3 4-3 4-3-4Z'/%3E%3C/svg%3E");
+}
+body:is([data-scene='event'], [data-scene='story']) .special {
+  --wash: #b198e829;
+  --seal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23f3d796' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 7h32a6 6 0 0 1 0 12h-5M47 49V13a6 6 0 0 1 6-6M20 7a6 6 0 0 0-6 6v32H8a6 6 0 0 0 6 12h28a6 6 0 0 0 5-8H14M11 52a3 3 0 0 0 3 5M24 23a7 7 0 1 1 9 7Q30 31 30 35M30 39v1'/%3E%3C/svg%3E");
+}
+body[data-scene='victory'] .special {
+  --wash: #ffcf5542;
+  --seal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='%23c38729' stroke='%23ffe299' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 44L5 17l16 10L32 9l11 18 16-10-7 27ZM12 48h40v6H12Z'/%3E%3Cpath fill='%23783321' d='M32 21l6 10-6 8-6-8Z'/%3E%3C/svg%3E");
+}
+body[data-scene='defeat'] .special {
+  --wash: #ff564328;
+  --seal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='%232f181b' stroke='%23f9ac8f' stroke-width='2.3' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M18 51V41Q4 36 10 21Q16 6 32 7Q48 6 54 21Q60 36 46 41V51L41 57H23ZM26 50v7m12-7v7M32 37l3 5h-6Z'/%3E%3Cpath fill='%23f9ac8f' d='M18 25l9 5q1 5-5 5t-4-10Zm28 0-9 5q-1 5 5 5t4-10Z'/%3E%3C/svg%3E");
+}
+body[data-scene='defeat'] .special .sprite {
+  filter: grayscale(0.94);
+  opacity: 0.78;
+}
+#toast {
+  top: 10%;
+  z-index: 12;
+  width: max-content;
+  max-width: 86vw;
+  font:
+    500 17rem/1.4 Book,
+    Georgia,
+    serif;
+  color: #ffefc5;
+  background: linear-gradient(#27211df8, #0d0e14f7);
+  border: 1rem solid #b8a16d;
+  border-radius: 2rem;
+  box-shadow:
+    0 5rem 18rem #08070880,
+    inset 0 0 0 3rem #141414;
+  padding: 12rem 25rem;
+  text-shadow: 0 1rem 2rem #000;
+}
+#toast.show {
+  color: #fff0c7;
+}
+@media (max-aspect-ratio: 9/10) {
+  #modal .dialog,
+  #modal .dialog:is(.menu, .bag, .party, .abandon, .guide, .effects, .controls),
+  .panel.special {
+    width: 608rem;
+    padding: 44rem 30rem;
+    --copy-size: 22rem;
+    --label-size: 24rem;
+  }
+  #modal .dialog h1,
+  .special h1 {
+    font-size: 36rem;
+    gap: 8rem;
+  }
+  #modal .dialog h1 {
+    margin: 0 48rem 28rem;
+  }
+  #modal .dialog h1:before,
+  #modal .dialog h1:after {
+    flex-basis: 25rem;
+  }
+  #modal .dialog .x {
+    width: 56rem;
+    height: 56rem;
+    top: 14rem;
+    right: 14rem;
+  }
+  #modal .dialog .x .ui {
+    width: 29rem;
+    height: 29rem;
+  }
+  #modal .dialog .btn:not(.x),
+  .special .btn {
+    min-height: 67rem;
+    padding: 15rem 16rem;
+  }
+  #modal .dialog .tabs .btn {
+    padding-inline: 6rem;
+  }
+  #modal .dialog .menuitems {
+    gap: 15rem;
+  }
+  #modal .dialog .menuitems .btn {
+    width: 396rem;
+  }
+  #modal .dialog .downloads {
+    font-size: 20rem;
+  }
+  #modal .dialog .partyline p {
+    font-size: 21rem;
+  }
+  #modal .dialog .target .sprite {
+    height: 63rem;
+  }
+  #modal .dialog .partyline .icon,
+  #modal .dialog .target .icon,
+  .special .statusrow .icon {
+    width: 21rem;
+    height: 21rem;
+  }
+  #modal .dialog .partyline .icon:not(:first-child),
+  #modal .dialog .target .icon:not(:first-child) {
+    margin-left: 6rem;
+  }
+  #modal .dialog .partyline .column {
+    gap: 8rem;
+  }
+  #modal .dialog .partyline {
+    gap: 10rem;
+  }
+  .special .statusrow .sprite {
+    height: 102rem;
+  }
+  .special .statusrow span {
+    font-size: 20rem;
+  }
+  .special .summary {
+    gap: 10rem 20rem;
+    font-size: 19rem;
+  }
+  .special .sign {
+    width: 106rem;
+    height: 106rem;
+  }
+  .special > .row:has(.btn) {
+    width: 100%;
+  }
+  .special > .row:has(.btn) .btn {
+    flex: 1;
+    min-width: 0;
+    font-size: 21rem;
+  }
+  #toast {
+    font-size: 22rem;
+  }
+}
+/* Two coloured phials and a sun feather, in the order shown in the supply bag. */
+.special .product > .icon,
+#modal .dialog .product > .icon,
+.special [data-act='again'] > .icon {
+  background: var(--inventory-art) center/contain no-repeat;
+}
+.special .product > .icon path,
+#modal .dialog .product > .icon path,
+.special [data-act='again'] > .icon path {
+  display: none;
+}
+:is(.special, #modal .dialog) .product:first-child {
+  --inventory-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M18 4h8v9C41 17 41 40 22 40S3 17 18 13Z' fill='%23331329' stroke='%23eccf9f' stroke-width='1.8'/%3E%3Cpath d='M11 23C22 25 31 13 33 26C35 41 7 43 11 23Z' fill='%23d44055'/%3E%3Cpath d='M12 26Q22 25 31 20Q29 24 23 26Q15 28 14 34Z' fill='%23f88476'/%3E%3Cpath d='M16 6h12v5H16Z' fill='%23ebbf78'/%3E%3Cpath d='M13 21Q15 18 18 17M14 24l-.5 3' stroke='%23ffe4c5' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+:is(.special, #modal .dialog) .product:nth-child(2) {
+  --inventory-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M18 4h8v10l10 9-4 15H12L8 23l10-9Z' fill='%23132541' stroke='%23b1dbef' stroke-width='1.8'/%3E%3Cpath d='M11 24Q22 28 29 20L33 24L30 35H14Z' fill='%232787d9'/%3E%3Cpath d='M11 24Q22 26 29 20L32 24Q22 30 12 27Z' fill='%2365ddff'/%3E%3Cpath d='M16 6h12v5H16Z' fill='%23ebbf78'/%3E%3Cpath d='M18 18l-4 4M14 25l1 4' stroke='%23f1faff' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+:is(.special, #modal .dialog) .product:nth-child(3) {
+  --inventory-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M11 34Q7 22 20 12L19 19Q24 6 38 4L35 19L27 24L32 23Q24 35 11 34Z' fill='%23d9a047' stroke='%23fcdc9e' stroke-width='1.4'/%3E%3Cpath d='M11 34Q26 27 38 4Q19 13 11 34Z' fill='%23fce699'/%3E%3Cpath d='M3 41L32 12' stroke='%23fff3c1' stroke-width='2.4'/%3E%3Cpath d='M8 7l1 5 4 1-4 1-1 5-1-5-4-1 4-1ZM33 31l1 5 4 1-4 1-1 5-1-5-4-1 4-1Z' fill='%23f6df99'/%3E%3C/svg%3E");
+}
+.special [data-act='again'] {
+  --inventory-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 14 18 2l4 0 0 4-12 12M3 12l9 9m-4-5-5 5m0-9 9 9M10 14 2 6V2h4l8 8m0 4 7 7m0-9-9 9' fill='none' stroke='%23483521' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
