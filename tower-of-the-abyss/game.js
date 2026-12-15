@@ -328,7 +328,7 @@
     const logo =
       '<div class="crest">' +
       row(royalLine() + '<i></i>' + royalLine(), 'subtitle') +
-      '<h1>Tower <span>of the</span> Abyss</h1></div>';
+      '<h1>Tales <span>of the</span> Abyss</h1></div>';
     const headline = row('<i></i>Choose your party' + span('0 / 4', 'count') + '<i></i>', 'assemble');
     stage.innerHTML = stack(
       logo +
@@ -2689,7 +2689,7 @@
               )
             : url
               ? row(
-                  '<a href="Tower-of-the-Abyss.html" download data-act="download">Download game</a><a href="Tower-of-the-Abyss-source.zip" download data-act="source">Source code</a>',
+                  '<a href="Tales-of-the-Abyss.html" download data-act="download">Download game</a><a href="Tales-of-the-Abyss-source.zip" download data-act="source">Source code</a>',
                   'downloads',
                 )
               : '');

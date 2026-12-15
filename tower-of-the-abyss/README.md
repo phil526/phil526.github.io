@@ -1,4 +1,4 @@
-# Tower of the Abyss
+# Tales of the Abyss
 
 Legend promises the power of the gods to anyone who reaches the summit of the Transcendent Tower. Few return. Choose four heroes and take a support ally through three floors of this single-player, turn-based browser RPG.
 

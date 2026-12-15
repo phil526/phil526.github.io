@@ -55,7 +55,7 @@ const Opening = (() => {
       );
     return (
       '<section class="start-menu"><div class="masthead">' +
-      '<h1 aria-label="Tower of the Abyss"><span>Tower</span> ' +
+      '<h1 aria-label="Tales of the Abyss"><span>Tales</span> ' +
       '<span class="royal-caption">' +
       royalLine() +
       'of the' +
