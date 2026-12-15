@@ -39,9 +39,45 @@ const Traders = (() => {
       'Detonate deals 4× poison damage',
     ],
   ];
-  const symbols = [['0', 4], ['armor'], ['mp'], ['3', 2], ['power'], ['hp'], ['0', 2], ['0', 3]];
-  const tints = ['#ff7930', '#72befe', '#9de2ff', '#ffcf75', '#ffae79', '#ff6586', '#82e4a0', '#97ee76'];
-  const definitions = [
+  // Each row of four follows the slot order in the shop. The two markets
+  // share motifs but have distinct prices, effects and silhouettes.
+  const symbols = [
+    ['0', 4],
+    ['armor'],
+    ['mp'],
+    ['3', 2],
+    ['power'],
+    ['hp'],
+    ['0', 2],
+    ['0', 3],
+    ['2', 3],
+    ['2', 1],
+    ['3', 4],
+    ['1', 2],
+    ['2', 0],
+    ['1', 4],
+    ['5', 2],
+    ['5', 3],
+  ];
+  const tints = [
+    '#ff7930',
+    '#72befe',
+    '#9de2ff',
+    '#ffcf75',
+    '#ffae79',
+    '#ff6586',
+    '#82e4a0',
+    '#97ee76',
+    '#97edaa',
+    '#ffe4a8',
+    '#d98aff',
+    '#ff9db6',
+    '#ff8261',
+    '#89e5ff',
+    '#ffd27a',
+    '#7eea9f',
+  ];
+  const regular = [
     ['ember', 'Ember Fang', 12, { flame: 3 }, '+3 Fire damage on every hit.'],
     ['bastion', 'Oak Guard', 14, { armor: 2 }, '+2 armor against every hit.'],
     ['dewdrop', 'Dewdrop', 16, { regen: 1 }, 'Recover 1 MP after each action.'],
@@ -50,6 +86,16 @@ const Traders = (() => {
     ['rose', 'Red Rose', 18, { leech: 2 }, 'Recover 2 HP on each damaging attack.'],
     ['petal', 'Sun Petal', 12, { healing: 4 }, 'Healing spells restore 4 extra HP.'],
     ['adder', 'Adder Eye', 20, { toxic: 2 }, 'Each hit adds 2 poison for 3 enemy actions.'],
+    ['asp', 'Asp Tooth', 18, { power: 1, toxic: 1 }, '+1 base damage and 1 poison per hit.'],
+    ['dawn', 'Dawn Mail', 16, { armor: 1, fortify: 2 }, '+1 armor. Party starts with 2 shield.'],
+    ['coal', 'Rune Coal', 16, { fire: 15, dark: 15 }, '+15% Fire and Dark damage.'],
+    ['seed', 'Life Seed', 16, { healing: 2, leech: 1 }, '+2 healing. Recover 1 HP per attack.'],
+    ['ash', 'Ash Thorn', 16, { flame: 2, leech: 1 }, '+2 Fire per hit. Recover 1 HP per attack.'],
+    ['hide', 'Frost Hide', 16, { armor: 1, ice: 15 }, '+1 armor and +15% Ice damage.'],
+    ['bell', 'Bellflower', 14, { healing: 2, fortify: 2 }, '+2 healing. Party starts with 2 shield.'],
+    ['coil', 'Coil Ring', 18, { flame: 1, toxic: 1 }, '+1 Fire damage and 1 poison per hit.'],
+  ];
+  const cursed = [
     ['hellfire', 'Hellfire', 20, { flame: 8, armor: -2 }, '+8 Fire damage on every hit.'],
     ['thorns', 'Thorn Plate', 22, { armor: 5, power: -2 }, '+5 armor against every hit.'],
     ['phantom', 'Ghost Well', 22, { regen: 3, armor: -2 }, 'Recover 3 MP after each action.'],
@@ -58,18 +104,58 @@ const Traders = (() => {
     ['fang', 'Blood Oath', 24, { leech: 6, armor: -2 }, 'Recover 6 HP on each damaging attack.'],
     ['blossom', 'Pale Rose', 18, { healing: 9, power: -2 }, 'Healing spells restore 9 extra HP.'],
     ['venom', 'King Cobra', 26, { toxic: 5, power: -2 }, 'Each hit adds 5 poison for 3 enemy actions.'],
+    [
+      'vile',
+      'Vile Tooth',
+      26,
+      { power: 3, toxic: 2, armor: -3 },
+      '+3 base damage and 2 poison per hit.',
+    ],
+    [
+      'grave',
+      'Grave Mail',
+      24,
+      { armor: 3, fortify: 4, power: -2 },
+      '+3 armor. Party starts with 4 shield.',
+    ],
+    ['void', 'Void Coal', 22, { fire: 35, dark: 35, armor: -2 }, '+35% Fire and Dark damage.'],
+    [
+      'soul',
+      'Soul Seed',
+      20,
+      { healing: 5, leech: 3, armor: -2 },
+      '+5 healing. Recover 3 HP per attack.',
+    ],
+    [
+      'talon',
+      'Ash Talon',
+      26,
+      { flame: 5, leech: 3, armor: -3 },
+      '+5 Fire per hit. Recover 3 HP per attack.',
+    ],
+    ['wyrm', 'Wyrm Hide', 24, { armor: 3, ice: 35, power: -2 }, '+3 armor and +35% Ice damage.'],
+    ['hex', 'Hex Bell', 24, { regen: 2, healing: 5, armor: -2 }, '+5 healing. Recover 2 MP per action.'],
+    [
+      'coilcrown',
+      'Coil Crown',
+      26,
+      { flame: 4, toxic: 2, power: -2 },
+      '+4 Fire damage and 2 poison per hit.',
+    ],
   ];
-  const charms = definitions.map(([id, name, price, stats, desc], i) => ({
-    id,
-    name,
-    price,
-    stats,
-    desc,
-    slot: i % 4,
-    cursed: i >= 8,
-    symbol: symbols[i % 8],
-    tint: tints[i % 8],
-  }));
+  const charms = [regular, cursed].flatMap((rows, tier) =>
+    rows.map(([id, name, price, stats, desc], i) => ({
+      id,
+      name,
+      price,
+      stats,
+      desc,
+      slot: i % slots.length,
+      cursed: tier === 1,
+      symbol: symbols[i],
+      tint: tints[i],
+    })),
+  );
   const find = (id) => charms.find((c) => c.id === id);
   const worn = (h, i) => {
     const c = find(h?.charms?.[i]);
@@ -84,7 +170,36 @@ const Traders = (() => {
       icon,
       consumable: true,
     }));
-  const market = (evil) => charms.filter((c) => c.cursed === !!evil);
+  const visitKey = (g) => [g.floor, g.zone, g.path?.join('.')].join('/');
+  const pick = (items) => items[Math.floor(Math.random() * items.length)];
+  // Remember just the latest shelf per merchant, separately from their UI.
+  // A reload must restore the same offers. On the next visit each column
+  // leads with a trinket that wasn't in either row on the previous visit.
+  function stock(g, evil = false) {
+    const market = evil ? 'bazaar' : 'cart';
+    const key = visitKey(g);
+    if (!g.traderStock || typeof g.traderStock !== 'object' || Array.isArray(g.traderStock))
+      g.traderStock = {};
+    const last = g.traderStock[market];
+    const ids = Array.isArray(last?.ids) ? last.ids : [];
+    const valid =
+      ids.length === slots.length * 2 &&
+      new Set(ids).size === ids.length &&
+      ids.every((id, i) => {
+        const item = find(id);
+        return item?.cursed === !!evil && item.slot === i % slots.length;
+      });
+    if (valid && last.key === key) return ids.map(find);
+    const shelf = [];
+    for (let i = 0; i < slots.length; i++) {
+      const pool = charms.filter((item) => item.cursed === !!evil && item.slot === i);
+      const first = pick(valid ? pool.filter((item) => !ids.includes(item.id)) : pool);
+      shelf[i] = first;
+      shelf[i + slots.length] = pick(pool.filter((item) => item !== first));
+    }
+    g.traderStock[market] = { key, ids: shelf.map((item) => item.id) };
+    return shelf;
+  }
   const stored = (g) => charms.filter((c) => g.charmBag?.[c.id] > 0);
   function bonuses(h) {
     const value = {
@@ -112,13 +227,17 @@ const Traders = (() => {
           armor: 'armor',
           power: 'power',
           flame: 'Fire',
+          fire: 'Fire',
+          ice: 'Ice',
+          dark: 'Dark',
           healing: 'healing',
           regen: 'MP per action',
           leech: 'HP per attack',
           toxic: 'poison',
           fortify: 'party shield',
         }[k];
-        return (v > 0 ? '+' : '−') + Math.abs(v) + ' ' + name;
+        const unit = ['fire', 'ice', 'dark'].includes(k) ? '% ' : ' ';
+        return (v > 0 ? '+' : '−') + Math.abs(v) + unit + name;
       })
       .join(', ');
   function slotInfo(h) {
@@ -139,19 +258,20 @@ const Traders = (() => {
     );
   }
 
-  // Selection is local to a visit. Save files only contain purchases and gear.
+  // The cursor is temporary. Equipping from the party menu between rooms
+  // must never generate an extra stock roll.
   const visits = new WeakMap();
   function visit(g, evil) {
-    const key = [g.zone, g.floor, g.path?.length, !!evil].join('/');
+    const key = visitKey(g) + '/' + !!evil;
     let v = visits.get(g);
     if (!v || v.key !== key) {
-      v = { key, hero: 0, id: market(evil)[0].id, tab: 'stock', inspect: false };
+      v = { key, hero: 0, tab: 'stock', inspect: false };
       visits.set(g, v);
     }
     if (!g.heroes[v.hero]) v.hero = 0;
     return v;
   }
-  const offers = (g, v, evil) => (v.tab === 'stock' ? [...market(evil), ...supplies()] : stored(g));
+  const offers = (g, v, evil) => (v.tab === 'stock' ? [...stock(g, evil), ...supplies()] : stored(g));
   function selected(g, v, evil) {
     if (v.inspect) {
       const c = find(v.id);
@@ -209,7 +329,7 @@ const Traders = (() => {
       else {
         const choice = offers(g, v, evil).find((o) => o.slot === i);
         if (!choice) v.tab = 'stock';
-        v.id = (choice || market(evil)[i]).id;
+        v.id = (choice || stock(g, evil)[i]).id;
       }
       return reply();
     }
@@ -253,7 +373,7 @@ const Traders = (() => {
       v.id = stored(g)[0]?.id;
       if (!v.id) {
         v.tab = 'stock';
-        v.id = market(evil)[0].id;
+        return reply(outcome, 'trader-stock');
       }
       return reply(outcome, 'trader-offer-' + v.id);
     }
@@ -313,7 +433,7 @@ const Traders = (() => {
         attrs + (on ? ' aria-pressed="true"' : ''),
       );
     const title = evil ? 'Blood Moon Bazaar' : 'The Gilded Cart';
-    const catalog = isBag ? stored(g) : market(evil);
+    const catalog = isBag ? stored(g) : stock(g, evil);
     const tile = (o) =>
       btn(
         'offer-' + o.id,
@@ -347,6 +467,7 @@ const Traders = (() => {
           '<h2>No spare trinkets</h2><p>Unequip a trinket to move it here. Another hero can wear it for free.</p></div>'
         : '<div class="tr-caption">' +
           tabTitle(v, evil) +
+          (isBag ? '' : '<span class="tr-rotation">New stock each visit</span>') +
           '</div><div class="tr-grid' +
           (isBag ? ' tr-spares' : '') +
           '">' +
@@ -504,5 +625,16 @@ const Traders = (() => {
       '</div></div></div>'
     );
   }
-  return { view, act, bonuses, inventory, slotInfo, illustration, worn, stored };
+  return {
+    view,
+    act,
+    stock,
+    catalog: charms,
+    bonuses,
+    inventory,
+    slotInfo,
+    illustration,
+    worn,
+    stored,
+  };
 })();

@@ -134,7 +134,7 @@ function perk(g, ai) {
             leech: 4,
             toxic: 9,
             fire: 5,
-          })[p.key],
+          })[p.key] ?? 5,
       ),
     );
   }

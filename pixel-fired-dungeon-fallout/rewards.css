@@ -105,6 +105,17 @@ body[data-scene='reward'] #world:after {
   --silk: #7528a0;
   --shade: #431553;
 }
+.relic-5 {
+  --ink: #50e8dc;
+  --silk: #057781;
+  --shade: #0b394c;
+}
+.relic-empty {
+  display: grid;
+  align-content: center;
+  padding: 24rem;
+  color: #d8c6ae;
+}
 .relic.gear {
   --trim: #d0dafa;
   --light: #bcf3ff;

@@ -292,6 +292,33 @@ const DB = (() => {
       });
     });
   });
+  // Every advanced weapon has an inn-only alternative that trades one point
+  // of power for one armor. They use the same equip, sell and save paths.
+  const wardedNames = [
+    ['Hearthsteel', 'Bell Hammer', 'Oath Staff', 'Fox Knives', 'Wisp Wand', 'Brass Kit'],
+    ['Oakheart', 'Moss Maul', 'Ash Staff', 'Hedge Fangs', 'Fern Wand', 'Bark Kit'],
+    ['Icebound', 'Hail Maul', 'Rime Staff', 'Sleet Fangs', 'Polar Rod', 'Snow Kit'],
+    ['Veilblade', 'Star Maul', 'Dusk Staff', 'Void Fangs', 'Dawn Rod', 'Shade Kit'],
+  ];
+  wardedNames.forEach((row, zone) =>
+    row.forEach((name, owner) => {
+      const base = zone ? 'z' + zone + 'w' + owner : 'w' + owner + 'b';
+      const power = 3 + zone;
+      const price = 48 + 20 * zone;
+      catalog.push({
+        id: 'guard' + base,
+        base,
+        owner,
+        zone,
+        name,
+        power,
+        armor: 1,
+        price,
+        sell: Math.floor(price * 0.4),
+        desc: '+' + power + ' Power and +1 armor for ' + classes[owner].name + '.',
+      });
+    }),
+  );
   const itemById = new Map(catalog.map((item) => [item.id, item]));
   const places = {
     battle: ['Battle', 'Defeat the patrol for gold and a new passive ability.'],
@@ -506,6 +533,156 @@ const DB = (() => {
       ['Ember Pouch', 'fire', 50],
     ],
   ];
+  // Columns follow the same class order as the skill list. A key identifies
+  // the underlying effect, even if a treasure and a passive have different names.
+  function addCards(deck, key, amount, names) {
+    names.forEach((name, id) => deck[id].push([name, key, amount]));
+  }
+  addCards(passives, 'exploit', 6, [
+    'Fault Line',
+    'Breach',
+    'Revelation',
+    'Soft Spot',
+    'True Sight',
+    'Assay',
+  ]);
+  addCards(passives, 'opener', 6, [
+    'First Strike',
+    'Vanguard Rush',
+    'Daybreak',
+    'Ambush',
+    'First Spark',
+    'Short Fuse',
+  ]);
+  addCards(passives, 'finisher', 7, [
+    'Last Cut',
+    'Final Blow',
+    'Last Rites',
+    'Cull',
+    'Eventide',
+    'Flashpoint',
+  ]);
+  addCards(passives, 'focus', 6, [
+    'Inner Flame',
+    'Deep Oath',
+    'Still Waters',
+    'Clear Mind',
+    'Star Well',
+    'Blue Serum',
+  ]);
+  addCards(passives, 'recover', 10, [
+    'Catch Breath',
+    'Entrench',
+    'Haven',
+    'Lay Low',
+    'Meditation',
+    'First Aid',
+  ]);
+  addCards(passives, 'resolve', 4, [
+    'Defiance',
+    'Hold Fast',
+    'Sanctum',
+    'Evasion',
+    'Mistform',
+    'Iron Skin',
+  ]);
+  addCards(passives, 'counterguard', 7, [
+    'Brace',
+    'Rampart',
+    'Halo',
+    'Smoke Screen',
+    'Spellguard',
+    'Stone Balm',
+  ]);
+  addCards(passives, 'hunter', 8, [
+    'Giant Slayer',
+    'Oathbound',
+    'Exorcist',
+    'Kingsbane',
+    'Eclipse',
+    'Siegecraft',
+  ]);
+  const specialties = [
+    [
+      ['Honed Steel', 'slash', 30],
+      ['Battle Hymn', 'rally', 15],
+      ['Split Armor', 'exposed', 8],
+    ],
+    [
+      ['Heavy Hand', 'blunt', 30],
+      ['Iron Ring', 'bulwark', 4],
+      ['Field Medic', 'elixir', 14],
+    ],
+    [
+      ['Radiance', 'light', 30],
+      ['Devotion', 'prayer', 2],
+      ['Holy Water', 'elixir', 14],
+    ],
+    [
+      ['Needle Point', 'piercing', 30],
+      ['Light Fingers', 'theft', 8],
+      ['Shadow Dance', 'dark', 30],
+    ],
+    [
+      ['Wintertide', 'ice', 35],
+      ['Night Sky', 'dark', 30],
+      ['Wildfire', 'burn', 4],
+    ],
+    [
+      ['Steel Tip', 'piercing', 30],
+      ['Toxic Shock', 'venom', 6],
+      ['Slow Burn', 'burn', 4],
+    ],
+  ];
+  specialties.forEach((cards, id) => passives[id].push(...cards));
+  addCards(gear, 'startWard', 12, [
+    'Lion Crest',
+    'Gate Key',
+    'Ivory Seal',
+    'Black Cloak',
+    'Star Mirror',
+    'Glass Plate',
+  ]);
+  addCards(gear, 'mending', 9, [
+    'Red Banner',
+    'Oak Sigil',
+    'Dawn Bell',
+    'Jade Pin',
+    'Moonstone',
+    'Life Flask',
+  ]);
+  addCards(gear, 'edge', 5, [
+    'Rune Edge',
+    'King’s Maul',
+    'Sun Rod',
+    'Dusk Blade',
+    'Spell Prism',
+    'Spark Coil',
+  ]);
+  addCards(gear, 'mantle', 5, [
+    'Bear Pelt',
+    'Iron Cape',
+    'Silk Robe',
+    'Crow Mantle',
+    'Astral Veil',
+    'Lead Apron',
+  ]);
+  addCards(gear, 'sight', 9, [
+    'Hawk Eye',
+    'Falcon Visor',
+    'Sun Lens',
+    'Glass Eye',
+    'Seer Stone',
+    'Brass Scope',
+  ]);
+  addCards(gear, 'recharge', 3, [
+    'Sage Ring',
+    'Azure Crest',
+    'Tide Pearl',
+    'Blue Thread',
+    'Rune Loop',
+    'Mana Cell',
+  ]);
   const conditions = {
     guard: 'Guard',
     ward: 'Ward',
@@ -547,7 +724,7 @@ const DB = (() => {
       base.hp + hp * 5,
       base.mp + mp * 2,
       power + (itemById.get(profile.weapon)?.power || 0),
-      armor,
+      armor + (itemById.get(profile.weapon)?.armor || 0),
     ];
   }
   // Profiles are permanent. Run heroes carry a copy of the last applied upgrades,
@@ -563,7 +740,11 @@ const DB = (() => {
     if (hp && h.hp) gain(h, 'hp', hp);
     if (mp) gain(h, 'mp', mp);
     h.power += ranks[2] - old[2] + weaponBonus(profile.weapon) - weaponBonus(h.weapon);
-    h.armor += ranks[3] - old[3];
+    h.armor +=
+      ranks[3] -
+      old[3] +
+      (itemById.get(profile.weapon)?.armor || 0) -
+      (itemById.get(h.weapon)?.armor || 0);
     h.level = profile.level + (h.towerLevels || 0);
     h.stats = [...ranks];
     h.nodes = [...profile.nodes];
@@ -601,6 +782,7 @@ const DB = (() => {
     data.highest = Math.min(3, Math.max(natural(data.highest), g?.floor || 1));
     if (!record(data.lodge)) data.lodge = { gold: g ? 0 : data.wins ? 25 : 15 };
     const home = data.lodge;
+    if (!Number.isSafeInteger(home.marketSeed)) home.marketSeed = Math.floor(Math.random() * 4294967296);
     home.gold = natural(home.gold);
     if (!record(home.bag)) home.bag = {};
     for (const key of Object.keys(home.bag)) {
@@ -660,6 +842,32 @@ const DB = (() => {
     const hero = g?.heroes.find((h) => h.id === heroID);
     if (hero) syncHero(hero, p);
     return '';
+  }
+  // Roll a stable order for each shelf and take a moving window from it.
+  // Advancing a room changes the featured classes without menu rerolls.
+  function innStock(data, g, zone) {
+    const home = data.lodge || lodge(data, g);
+    const day = natural(data.runs) * 19 + (g ? (g.floor - 1) * 6 + g.path.length : -1);
+    let seed = (home.marketSeed + (zone + 1) * 2654435761) >>> 0;
+    function rotation(options) {
+      for (let i = options.length - 1; i > 0; i--) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const j = Math.floor((seed / 4294967296) * (i + 1));
+        [options[i], options[j]] = [options[j], options[i]];
+      }
+      const start = (day + options.length) % options.length;
+      return options.slice(start).concat(options.slice(0, start));
+    }
+    const goods = catalog.filter((o) => o.zone === zone);
+    const deals = rotation(goods.filter((o) => o.base && unlocked(data, o.owner))).slice(0, 2);
+    const staples = goods.filter(
+      (o) =>
+        o.owner !== null &&
+        !o.base &&
+        (zone || o.id.endsWith('a') || !deals.some((d) => d.base === o.id)),
+    );
+    const treasure = rotation(goods.filter((o) => o.owner === null)).slice(0, -1);
+    return [...staples, ...deals, ...treasure];
   }
   function trade(data, g, id, mode) {
     const item = itemById.get(id);
@@ -806,6 +1014,9 @@ const DB = (() => {
         g.enemy = g.enemies[g.target - 4];
       }
     }
+    // Prior versions could save a reward page containing already-owned cards.
+    // Preserve all existing stat gains and repair just the invalid offers.
+    if (g.screen === 'reward' && g.enemy) g.loot = deal(g, g.loot);
     return g;
   }
   const recover = (g, frac) =>
@@ -921,7 +1132,9 @@ const DB = (() => {
     g.rounds++;
     const shield = g.heroes.reduce((n, a) => n + a.fortify, 0);
     g.heroes.forEach((h) => {
-      h.buffs = shield ? { ward: shield } : {};
+      const ward = shield + (h.startWard || 0);
+      h.buffs = ward ? { ward } : {};
+      if (h.hp && h.mending) gain(h, 'hp', h.mending);
     });
     g.order = order(g, 1);
     g.next = order(g, 2);
@@ -1002,6 +1215,20 @@ const DB = (() => {
         return 0;
     }
   }
+  // A single calculation powers the target preview and every hit, including
+  // secondary targets of an area attack. Flat bonuses apply after resistance.
+  function bonusHit(g, h, e, cost, weakness) {
+    return (
+      (weakness ? h.exploit || 0 : 0) +
+      (g.round === 1 ? h.opener || 0 : 0) +
+      (e.hp * 2 <= e.maxhp ? h.finisher || 0 : 0) +
+      (e.type === 'boss' ? h.hunter || 0 : 0) +
+      (e.buffs.expose ? h.exposed || 0 : 0) +
+      (e.buffs.poison ? h.venom || 0 : 0) +
+      (cost ? h.edge || 0 : 0) +
+      (e.hp === e.maxhp ? h.sight || 0 : 0)
+    );
+  }
   function skill(g, n, style, foe = g.enemy) {
     const h = current(g),
       e = foe;
@@ -1030,12 +1257,12 @@ const DB = (() => {
         : 0;
     const relicHit =
       relic && h.id === 0 && e.buffs.expose ? 6 : relic && h.id === 4 && type === 'Ice' ? 5 : 0;
-    const rally = 35 + 10 * rank + (spirit && h.id === 0 ? 15 : 0);
+    const rally = 35 + (h.rally || 0) + 10 * rank + (spirit && h.id === 0 ? 15 : 0);
     const heal = 11 + h.healing + 3 * rank + (spirit && h.id === 2 ? 4 : 0);
     const ward =
       (n === 4 ? 5 : n === 5 ? 14 : 10) +
       (base ? 0 : 3 * rank) +
-      (spirit && h.id === 1 && n === 2 ? 4 : 0);
+      (h.id === 1 && n === 2 ? (spirit ? 4 : 0) + (h.bulwark || 0) : 0);
     const poison =
       (spirit && h.id === 3 && n === 1 ? 3 : spirit && h.id === 5 && n === 0 ? 2 : 0) +
       (effect === 'dart'
@@ -1059,7 +1286,7 @@ const DB = (() => {
             (1 + boosted / 100) *
             (h.buffs.Hex ? 0.75 : 1) *
             (e.buffs.expose ? 1.25 : 1) *
-            (1 + ({ Fire: h.fire, Ice: h.ice, Dark: h.dark }[type] || 0) / 100),
+            (1 + (h[type.toLowerCase()] || 0) / 100),
         )
       : 0;
     // Armor reduces direct damage. Poison and burn bypass it.
@@ -1067,10 +1294,21 @@ const DB = (() => {
       (h.flame || 0) * (weak(e).includes('Fire') ? 1.5 : resist(e) === 'Fire' ? 0.7 : 1),
     );
     const damage = base
-      ? Math.max(1, raw - (e.armor || 0) + flame + detonation + weaponHit + relicHit)
+      ? Math.max(
+          1,
+          raw -
+            (e.armor || 0) +
+            flame +
+            detonation +
+            weaponHit +
+            relicHit +
+            bonusHit(g, h, e, cost, good),
+        )
       : 0;
-    const stolen = 8 + g.floor * 2 + (relic && h.id === 3 ? 8 : 0);
-    const prayMP = relic && h.id === 2 ? 4 : 2;
+    const stolen = 8 + (h.theft || 0) + g.floor * 2 + (relic && h.id === 3 ? 8 : 0);
+    const prayMP = (relic && h.id === 2 ? 4 : 2) + (h.prayer || 0);
+    const burn = 5 + (h.burn || 0);
+    const basicMP = 2 + (h.recharge || 0);
     const drainMP = spirit && h.id === 4 ? 9 : 6;
     const interceptWard = relic && h.id === 1 && n === 1 ? 6 : 0;
     const shield = 18 + rank * 6;
@@ -1086,8 +1324,11 @@ const DB = (() => {
         drain: 'Heal the weakest living ally for ' + (9 + h.healing) + ' HP.',
         poison: 'Add ' + poison + ' poison for 3 enemy actions.',
         weaken: 'Weaken this enemy’s next attack by 35%.',
-        burn: 'Deal 5 burn damage for 2 enemy actions.',
-        guard: 'Halve the next hit. Recover 4 MP.',
+        burn: 'Deal ' + burn + ' burn damage for 2 enemy actions.',
+        guard:
+          'Halve the next hit. Recover 4 MP.' +
+          (h.recover ? ' Heal ' + h.recover + ' HP.' : '') +
+          (h.counterguard ? ' Gain ' + h.counterguard + ' shield.' : ''),
         renew: 'Restore 16 HP and halve the next hit.',
         cover: 'Halve the next hit against each hero.',
         pray: 'Restore ' + (5 + h.healing) + ' HP and ' + prayMP + ' MP to each living hero.',
@@ -1095,7 +1336,7 @@ const DB = (() => {
           ? 'Already looted. Deal damage only.'
           : 'Take ' + stolen + ' gold once from this enemy.',
         mana: 'Recover ' + drainMP + ' MP.',
-        dart: 'Add ' + poison + ' poison for 3 enemy actions. Recover 2 MP.',
+        dart: 'Add ' + poison + ' poison for 3 enemy actions. Recover ' + basicMP + ' MP.',
         detonate: 'Consume poison for ' + detonation + ' bonus damage (' + multiplier + '× poison).',
         all: 'Strike every enemy. Damage shown is for the target.',
         cloud: 'Hit all foes. Add ' + poison + ' poison for 3 enemy actions.',
@@ -1105,7 +1346,7 @@ const DB = (() => {
         barrier: 'Grant each hero ' + shield + ' shield.',
         regen: 'Restore ' + recovery + ' HP per hero for 3 turns.',
         cleanse: 'Remove all party debuffs. Heal ' + (recovery + 4) + ' HP each.',
-      }[effect] || 'Recover 2 MP.';
+      }[effect] || 'Recover ' + basicMP + ' MP.';
     return {
       name,
       type,
@@ -1126,6 +1367,8 @@ const DB = (() => {
       prayMP,
       drainMP,
       interceptWard,
+      burn,
+      basicMP,
       rank,
     };
   }
@@ -1171,7 +1414,7 @@ const DB = (() => {
         if (a) fx.hits.push([g.heroes.indexOf(ally), '+' + a, 'heal']);
       }
     };
-    gain(h, 'mp', s.cost ? -s.cost : n === 3 ? 4 : s.effect === 'mana' ? s.drainMP : 2);
+    gain(h, 'mp', s.cost ? -s.cost : n === 3 ? 4 : s.effect === 'mana' ? s.drainMP : s.basicMP);
     if (s.damage) {
       const victims = s.area ? [e, ...g.enemies.filter((a) => a !== e && a.hp)] : [e];
       for (const victim of victims) {
@@ -1234,7 +1477,7 @@ const DB = (() => {
         );
         break;
       case 'burn':
-        b.burn = 5;
+        b.burn = s.burn;
         e.burnTurns = 2;
         break;
       case 'weaken':
@@ -1242,6 +1485,8 @@ const DB = (() => {
         break;
       case 'guard':
         h.buffs.guard = 1;
+        if (h.recover) heal(h, h.recover);
+        if (h.counterguard) h.buffs.ward = (h.buffs.ward || 0) + h.counterguard;
         fx.hits.push([g.order[0], 'Guard', 'buff']);
         break;
       case 'renew':
@@ -1350,7 +1595,9 @@ const DB = (() => {
               (a.Frail ? 1.25 : 1),
           ) -
             h.armor -
-            trinketArmor(h, e, move),
+            trinketArmor(h, e, move) -
+            (move.aoe ? h.mantle || 0 : 0) -
+            (h.hp * 2 <= h.maxhp ? h.resolve || 0 : 0),
         );
         const dealt = Math.max(0, hit - (a.ward || 0));
         if (a.ward) a.ward = Math.max(0, a.ward - hit);
@@ -1394,7 +1641,7 @@ const DB = (() => {
     const amount = gain(
       h,
       key === 'ether' ? 'mp' : 'hp',
-      key === 'potion' ? 28 : key === 'ether' ? 10 : Math.ceil(h.maxhp / 2),
+      key === 'potion' ? 28 + (h.elixir || 0) : key === 'ether' ? 10 : Math.ceil(h.maxhp / 2),
     );
     if (g.screen !== 'combat') return true;
     if (key === 'wings' && !g.next.includes(i)) g.next.push(i);
@@ -1419,6 +1666,34 @@ const DB = (() => {
       regen: 'Recover ' + n + ' MP after each action.',
       toxic: 'Each attack adds ' + n + ' poison for 3 enemy actions.',
       fire: 'Increase Fire damage by ' + n + '%.',
+      exploit: 'Deal +' + n + ' damage on weakness hits.',
+      opener: 'Deal +' + n + ' damage in the first round of battle.',
+      finisher: 'Deal +' + n + ' damage to foes at half HP or less.',
+      focus: 'Gain ' + n + ' maximum MP and restore ' + n + ' MP.',
+      recover: 'Defend also restores ' + n + ' HP.',
+      resolve: 'Take ' + n + ' less damage at half HP or less.',
+      counterguard: 'Defend also grants ' + n + ' shield.',
+      hunter: 'Deal +' + n + ' damage to bosses.',
+      slash: 'Increase Slash damage by ' + n + '%.',
+      blunt: 'Increase Blunt damage by ' + n + '%.',
+      piercing: 'Increase Piercing damage by ' + n + '%.',
+      light: 'Increase Light damage by ' + n + '%.',
+      ice: 'Increase Ice damage by ' + n + '%.',
+      dark: 'Increase Dark damage by ' + n + '%.',
+      rally: 'War Cry boosts damage by an extra ' + n + ' percentage points.',
+      exposed: 'Deal +' + n + ' damage to exposed foes.',
+      bulwark: 'Bulwark grants ' + n + ' more shield per hero.',
+      elixir: 'Potions heal this hero for ' + n + ' extra HP.',
+      prayer: 'Pray restores ' + n + ' extra MP to each hero.',
+      theft: 'Steal takes ' + n + ' extra gold.',
+      burn: 'Burn deals ' + n + ' more damage per tick.',
+      venom: 'Deal +' + n + ' damage to poisoned foes.',
+      startWard: 'Start each battle with ' + n + ' shield.',
+      mending: 'Recover ' + n + ' HP at the start of battle.',
+      edge: 'Deal +' + n + ' damage with attacks that cost MP.',
+      mantle: 'Take ' + n + ' less damage from area attacks.',
+      sight: 'Deal +' + n + ' damage to foes at full HP.',
+      recharge: 'Basic attacks restore ' + n + ' extra MP.',
     }[type];
   }
   function awardHaul(g, home) {
@@ -1458,6 +1733,54 @@ const DB = (() => {
     data.poisonKills = natural(data.poisonKills) + gain;
     g.bankedPoison = natural(g.poisonKills);
   }
+  const unowned = (h, name, key) => !h.perks.some((p) => p.name === name || p.key === key);
+  function eligible(h, p) {
+    if (!p || !unowned(h, p.name, p.key)) return false;
+    const matches = ([name, key, n]) =>
+      name === p.name && key === p.key && p.n === (p.kind === 'Rare passive' ? Math.ceil(n * 1.5) : n);
+    return passives[h.id].some(matches) || gear[h.id].some(matches);
+  }
+  // A normal climb can grant at most 18 rewards, plus one heirloom.
+  // Each class has at least 20 distinct effects even after merging shared keys.
+  function drawOffer(h, type, shown) {
+    let treasure = type === 'treasure';
+    const pool = () => (treasure ? gear : passives)[h.id].filter(([name, key]) => unowned(h, name, key));
+    let cards = pool();
+    if (!cards.length) {
+      treasure = !treasure;
+      cards = pool();
+    }
+    if (!cards.length) return null;
+    // Skipped cards stay available. Prefer to show fresh effects, and avoid
+    // offering four versions of the same bonus on a single screen.
+    const recent = h.recentOffers || [];
+    const fresh = cards.filter(([, key]) => !recent.includes(key));
+    if (fresh.length) cards = fresh;
+    else {
+      const oldest = recent.find((key) => cards.some((row) => row[1] === key));
+      cards = cards.filter(([, key]) => key === oldest);
+    }
+    const distinct = cards.filter(([, key]) => !shown.has(key));
+    const [name, key, value] = choose(distinct.length ? distinct : cards);
+    const rare = type === 'hard' || type === 'boss';
+    return {
+      name,
+      key,
+      n: rare ? Math.ceil(value * 1.5) : value,
+      kind: rare ? 'Rare passive' : treasure ? 'Equipment' : 'Passive',
+    };
+  }
+  function deal(g, saved = []) {
+    const cards = g.heroes.map((h, i) => (eligible(h, saved[i]) ? saved[i] : null));
+    const shown = new Set(cards.map((c) => c?.key));
+    for (let offset = 0; offset < cards.length; offset++) {
+      const i = (offset + natural(g.kills)) % cards.length;
+      if (cards[i]) continue;
+      cards[i] = drawOffer(g.heroes[i], g.enemy.type, shown);
+      if (cards[i]) shown.add(cards[i].key);
+    }
+    return cards;
+  }
   function reward(g, data) {
     if (g.screen === 'reward' || !g.enemy) return;
     data ??= saveFor.get(g);
@@ -1471,39 +1794,38 @@ const DB = (() => {
     g.kills++;
     g.goldGain = zones[g.zone].gold + (rare ? 14 + g.zone * 2 : 0);
     g.gold += g.goldGain;
-    g.loot = g.heroes.map((h) => {
-      const pool = (type === 'treasure' ? gear : passives)[h.id];
-      const fresh = pool.filter(([name]) => !h.perks.some((p) => p.name === name));
-      const [name, key, v] = choose(fresh.length ? fresh : pool);
-      return {
-        name,
-        key,
-        n: rare ? Math.ceil(v * 1.5) : v,
-        kind: type === 'treasure' ? 'Equipment' : rare ? 'Rare passive' : 'Passive',
-      };
-    });
+    g.loot = deal(g);
     g.screen = 'reward';
     if (data) lodge(data, g);
     else awardHaul(g);
     g.haul.poisonKills = Math.max(0, g.poisonKills - natural(g.poisonBefore));
   }
   function grant(h, perk) {
+    if (!eligible(h, perk)) return false;
     const { key, n } = perk;
     h.perks.push(perk);
-    if (key === 'vitality') {
-      h.maxhp += n;
-      h.hp += n;
-    } else h[key] += n;
+    if (key === 'vitality' || key === 'focus') {
+      const stat = key === 'vitality' ? 'hp' : 'mp';
+      h['max' + stat] += n;
+      h[stat] += n;
+    } else h[key] = (h[key] || 0) + n;
+    return true;
   }
   function claim(g, i) {
+    if (g.screen !== 'reward' || !Number.isInteger(i)) return false;
     if (i === -1) recover(g, 0.3);
-    else grant(g.heroes[i], g.loot[i]);
+    else if (!g.heroes[i] || !grant(g.heroes[i], g.loot[i])) return false;
+    g.heroes.forEach((hero, j) => {
+      const card = g.loot[j];
+      if (card) hero.recentOffers = [...(hero.recentOffers || []), card.key].slice(-4);
+    });
     g.screen = g.enemy.type === 'boss' ? 'victory' : 'map';
     delete g.enemy;
     delete g.enemies;
     delete g.target;
     delete g.loot;
     delete g.haul;
+    return true;
   }
   function championChoices(h) {
     return champions[h.id].map(([name, type, mp, base, effect], i) => {
@@ -1596,6 +1918,7 @@ const DB = (() => {
     lodge,
     values,
     trade,
+    innStock,
     catalog,
     stats,
     statCost,

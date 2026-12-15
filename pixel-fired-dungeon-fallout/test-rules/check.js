@@ -150,6 +150,9 @@ check('All class skill actions and costs, including blocked mana', () => {
     }
 });
 check('Reward types, all perk options, skip, boss finale', () => {
+  const previous = Math.random;
+  let seed = 141003;
+  Math.random=()=>((seed=seed*16807%2147483647)-1)/2147483646;
   const choices = new Set();
   for (let encounter of ['treasure', 'hard', 'battle', 'boss'])
     for (let i = -1; i < 4; i++)
@@ -183,7 +186,9 @@ check('Reward types, all perk options, skip, boss finale', () => {
         if (i === -1) assert(g.heroes.every((h) => h.hp > 1 && h.mp > 0));
         else assert(g.heroes[i].perks.length === 1);
       }
-  assert.equal(choices.size, 25);
+  Math.random=previous;
+  // Each of the five starting classes can draw 14 passives and 8 relics.
+  assert.equal(choices.size, 5 * (14 + 8));
 });
 check('Subsequent intent updates as soon as enemy acts', () => {
   const g = combat(true);

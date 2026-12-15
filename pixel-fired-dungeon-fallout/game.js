@@ -513,7 +513,7 @@
       Commands.preview(id);
     if (el && keyboard) {
       el.classList.add('focus');
-      if (dialog) el.scrollIntoView({ block: 'nearest' });
+      if (dialog || el.closest('.tr-spares')) el.scrollIntoView({ block: 'nearest' });
     }
   }
   function navigate(dir) {
@@ -785,18 +785,21 @@
         if (actName(id) === 'skill' && DB.current(g)) {
           if (!DB.actions(DB.current(g)).includes(n)) return;
           const fx = DB.act(g, n, Commands.style());
-          if (!fx) return warn('Not enough MP. Your basic attack restores 2 MP.');
+          if (!fx)
+            return warn('Not enough MP. Your basic attack restores ' + DB.skill(g, 0).basicMP + ' MP.');
           runFX(fx);
         }
         break;
       case 'reward':
         if (actName(id) === 'claim' || id === 'skip') {
-          if (g.enemy.type === 'boss' && g.floor === 3) {
-            if (id === 'skip') data.tonic = true;
-            else data.heirloom = { id: g.heroes[n].id, perk: g.loot[n] };
-          }
+          const final = g.enemy.type === 'boss' && g.floor === 3;
+          const perk = g.loot[n];
           const firstLesson = g.kills === 1 && !data.innTip;
-          DB.claim(g, id === 'skip' ? -1 : n);
+          if (!DB.claim(g, id === 'skip' ? -1 : n)) return warn('Choose another reward.');
+          if (final) {
+            if (id === 'skip') data.tonic = true;
+            else data.heirloom = { id: g.heroes[n].id, perk };
+          }
           if (firstLesson && g.screen === 'map') {
             data.innTip = true;
             tip('Visit the inn to train your heroes and equip your loot.');
@@ -1929,6 +1932,10 @@
       '<svg class="relic-corner" aria-hidden="true" viewBox="0 0 54 54" fill="currentColor"><path d="M1 3H51Q8 5 6 48V53H1ZM11 7L8 20L21 6Z" fill-rule="evenodd"/><path d="M10 50Q12 15 36 18Q24 20 25 28Q26 39 35 30Q30 43 21 32Q13 39 10 50M17 23Q22 10 48 8Q36 14 33 14Q21 14 17 23M16 10L10 16L8 8Z"/></svg>';
     const cards = g.loot
       .map((p, i) => {
+        if (!p)
+          return (
+            '<div class="relic-empty">' + classes[g.heroes[i].id].name + ' · All rewards claimed</div>'
+          );
         const hero = classes[g.heroes[i].id];
         const style = 'style="--delay:' + i * 90 + 'ms"';
         const rarity = p.kind === 'Equipment' ? 'gear' : p.kind === 'Rare passive' ? 'rare' : 'passive';
@@ -1943,7 +1950,7 @@
             '<span class="relic-kind">' +
             (p.kind === 'Equipment' ? 'Run relic' : p.kind) +
             '</span>' +
-            rewardArt(p.name, i) +
+            (Relics.art(p, i, g.heroes[i].id) || rewardArt(p.name, i)) +
             '<span class="relic-sash">' +
             hero.name +
             '</span>' +
@@ -2552,7 +2559,7 @@
     ],
     [
       'Claim a reward',
-      'Take a passive or skip for healing. Bosses grant crystals, a level and a skill choice for each hero. Summit picks carry over once. Visit the inn to recruit a support ally.',
+      'Each hero can take a reward effect once per climb. Skip for healing. Bosses grant crystals, levels and skills. Summit picks carry over once. Shops rotate trinkets on each visit.',
     ],
   ];
   const effectText = [
@@ -2826,6 +2833,7 @@
                     'use-' + i,
                     spr(h.id) +
                       heroName(h) +
+                      (bagKey === 'potion' && h.elixir ? ' (+' + h.elixir + ' HP)' : '') +
                       span(
                         icon('heart') + h.hp + '/' + h.maxhp + ' ' + icon('mana') + h.mp + '/' + h.maxmp,
                       ),

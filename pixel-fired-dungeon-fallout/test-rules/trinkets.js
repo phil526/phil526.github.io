@@ -4,15 +4,14 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const source = fs.readFileSync(__dirname + '/../model.js', 'utf8');
 const traders = fs.readFileSync(__dirname + '/../traders.js', 'utf8');
-const { DB, Traders } = Function(source + '\n' + traders + '\nreturn { DB, Traders };')();
+const math = Object.create(Math);
+const { DB, Traders } = Function(
+  'Math',
+  source + '\n' + traders + '\nreturn { DB, Traders };',
+)(math);
 const copy = (value) => JSON.parse(JSON.stringify(value));
-const slots = [
-  ['ember', 'claw', 'hellfire', 'fury'],
-  ['bastion', 'rose', 'thorns', 'fang'],
-  ['dewdrop', 'petal', 'phantom', 'blossom'],
-  ['lantern', 'adder', 'dusk', 'venom'],
-];
 const slotNames = ['weapon', 'armor', 'spirit', 'relic'];
+const slots = slotNames.map((_, i) => Traders.catalog.filter((item) => item.slot === i));
 let passed = 0;
 const errors = [];
 function check(label, test) {
@@ -25,7 +24,16 @@ function check(label, test) {
     console.error('FAIL', label, err.message);
   }
 }
-function buy(g, index, item, cursed) {
+function buy(g, index, item) {
+  // Choose a reproducible first draw for this item's column. No forced
+  // purchase or manual gear assignment bypasses the actual merchant.
+  const { slot, cursed } = Traders.catalog.find((o) => o.id === item);
+  const pool = slots[slot].filter((o) => o.cursed === cursed);
+  const draw = (pool.findIndex((o) => o.id === item) + 0.5) / pool.length;
+  math.random = () => draw;
+  const shelf = Traders.stock(g, cursed);
+  delete math.random;
+  assert.equal(shelf[slot].id, item);
   const act = (action) => Traders.act(g, 'trader-' + action, cursed);
   const before = g.gold;
   act('hero-' + index);
@@ -34,13 +42,12 @@ function buy(g, index, item, cursed) {
   assert(g.gold < before, 'Purchase did not deduct gold');
   assert(g.heroes[index].charms.includes(item), 'Purchase did not equip ' + item);
 }
-function equip(hero, slot, choice) {
+function equip(hero, { slot, id: item }) {
   const data = { saboteur: true };
   const squad = [hero, ...[0, 1, 2, 3, 4, 5].filter((id) => id !== hero)].slice(0, 4);
   const g = DB.start(squad, data);
   g.gold = 100;
-  const item = slots[slot][choice];
-  buy(g, 0, item, choice >= 2);
+  buy(g, 0, item);
   assert.equal(g.heroes[0].charms[slot], item);
   // All tests start from a saved purchase. Repeated refreshes must not stack modifiers.
   const resume = DB.restore(copy(g));
@@ -62,11 +69,11 @@ function control(g, hero = 0) {
 }
 function boon(hero, slot, label, test) {
   check(DB.classes[hero].name + ' · ' + slotNames[slot] + ' · ' + label, () => {
-    for (let i = 0; i < 4; i++) {
+    for (const item of slots[slot]) {
       try {
-        test(equip(hero, slot, i));
+        test(equip(hero, item));
       } catch (error) {
-        error.message = slots[slot][i] + ' · ' + error.message;
+        error.message = item.name + ' · ' + error.message;
         throw error;
       }
     }
@@ -257,11 +264,75 @@ boon(5, 3, 'Detonate', (g) => {
     assert.equal(dealt(probe, 6) - dealt(DB.restore(copy(g)), 6), 4 * poison);
   }
 });
+const startWith = (hero, id) =>
+  equip(
+    hero,
+    Traders.catalog.find((o) => o.id === id),
+  );
+check('Hybrid attacks apply poison, Fire, life recovery and curses together', () => {
+  for (const [id, power, armor, flame, poison, leech] of [
+    ['asp', 1, 0, 0, 1, 0],
+    ['vile', 3, -3, 0, 2, 0],
+    ['ash', 0, 0, 2, 0, 1],
+    ['talon', 0, -3, 5, 0, 3],
+    ['coil', 0, 0, 1, 1, 0],
+    ['coilcrown', -2, 0, 4, 2, 0],
+    ['seed', 0, 0, 0, 0, 1],
+    ['soul', 0, -2, 0, 0, 3],
+  ]) {
+    const g = startWith(0, id);
+    const h = g.heroes[0];
+    assert.deepEqual([h.power, h.armor, h.flame], [power, armor, flame]);
+    h.hp -= 8;
+    dealt(g, 0);
+    assert.equal(h.hp, h.maxhp - 8 + leech);
+    assert.equal(g.enemy.buffs.poison || 0, poison);
+    if (poison) assert.equal(g.enemy.poisonTurns, 3);
+  }
+});
+check('Elemental percentages modify only matching damage types', () => {
+  for (const [id, types, bonus] of [
+    ['coal', ['Fire', 'Dark'], 15],
+    ['void', ['Fire', 'Dark'], 35],
+    ['hide', ['Ice'], 15],
+    ['wyrm', ['Ice'], 35],
+  ]) {
+    const g = startWith(4, id);
+    g.enemy.id = 'knight'; // Neutral to all three elements.
+    assert(Traders.inventory(g.heroes[0])[0].includes('+' + bonus + '%'));
+    for (const type of ['Fire', 'Dark', 'Ice']) {
+      const base = DB.classes[4].skills[0][3] + g.heroes[0].power;
+      const amount = Math.round(base * (types.includes(type) ? 1 + bonus / 100 : 1));
+      assert.equal(dealt(DB.restore(copy(g)), 0, type), amount);
+    }
+  }
+});
+check('Support trinkets grant party shields, bonus healing and mana recovery', () => {
+  for (const [id, shield, healing, mana] of [
+    ['dawn', 2, 0, 0],
+    ['grave', 4, 0, 0],
+    ['bell', 2, 2, 0],
+    ['hex', 0, 5, 2],
+    ['seed', 0, 2, 0],
+    ['soul', 0, 5, 0],
+  ]) {
+    const g = startWith(2, id);
+    const mp = g.heroes[0].mp;
+    for (const h of g.heroes) {
+      assert.equal(h.buffs.ward || 0, shield);
+      h.hp -= 24;
+    }
+    assert(DB.act(g, 1));
+    const classBonus = ['bell', 'hex'].includes(id) ? 4 : 0;
+    for (const h of g.heroes) assert.equal(h.hp, h.maxhp - 24 + 11 + healing + classBonus);
+    assert.equal(g.heroes[0].mp, mp - 5 + mana);
+  }
+});
 check('A spare charm transfers its class boon and base stats only to the new wearer', () => {
   const data = {};
   const g = DB.start([0, 1, 2, 3], data);
   g.gold = 75;
-  buy(g, 0, 'claw', false);
+  buy(g, 0, 'claw');
   const purse = g.gold;
   const act = (id) => Traders.act(g, 'trader-' + id);
   act('slot-0');

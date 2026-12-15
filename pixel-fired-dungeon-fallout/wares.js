@@ -1226,6 +1226,16 @@
       regions: [null, briar, rime, eclipse],
       arms,
       trinket,
+      ward: (art) =>
+        at(art, 0, 2, 0.91) +
+        at(
+          path('M0 -50L44 -31 40 12Q37 31 0 54Q-37 31 -40 12L-44 -31Z', 'gold', outline, 8) +
+            shield('blue') +
+            spark(21, 18, 1.24),
+          99,
+          96,
+          0.51,
+        ),
       skill,
       heart,
       drop,
@@ -1258,13 +1268,16 @@
   }
 
   window.wareArt = (item) =>
-    illustration('ware-art', ({ arms, trinket, regions, kit }) => {
-      const key = typeof item === 'string' ? item : item?.id;
+    illustration('ware-art', ({ arms, trinket, regions, kit, ward }) => {
+      const id = typeof item === 'string' ? item : item?.id;
+      const key = item?.base || id?.replace(/^guard/, '');
       const regional = /^z([1-3])(w[0-5]|t[0-2])$/.exec(key);
-      if (regional?.[2] === 'w5') return kit(Number(regional[1]) + 1);
-      if (regional) return regions[regional[1]](regional[2]);
       const match = /^w([0-5])([ab])$/.exec(key);
-      return match ? arms[match[1]](match[2] === 'b') : trinket(key);
+      let art;
+      if (regional?.[2] === 'w5') art = kit(Number(regional[1]) + 1);
+      else if (regional) art = regions[regional[1]](regional[2]);
+      else art = match ? arms[match[1]](match[2] === 'b') : trinket(key);
+      return id === key ? art : ward(art);
     });
   window.talentArt = (kind, heroID) =>
     illustration('talent-art', ({ skill, heart, drop, power, armor }) => {

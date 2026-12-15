@@ -371,16 +371,22 @@ check('Good and cursed trader gear persists between floors and leaves no stat re
   const data = {};
   const g = db.start(party, data),
     h = g.heroes[0];
-  const before = g.gold;
-  traders.act(g, 'trader-offer-ember');
-  traders.act(g, 'trader-pay-ember');
-  assert.equal(h.flame, 3);
-  assert.equal(g.gold, before - 12);
-  traders.act(g, 'trader-offer-hellfire', true);
-  traders.act(g, 'trader-pay-hellfire', true);
-  assert.equal(h.flame, 8);
-  assert.equal(h.armor, -2);
-  assert.equal(g.charmBag.ember, 1);
+  const regular = traders.stock(g)[0];
+  const cursed = traders.stock(g,true)[0];
+  g.gold=80;
+  const buy = (item,evil) => {
+    const before=g.gold;
+    traders.act(g,'trader-offer-'+item.id,evil);
+    traders.act(g,'trader-pay-'+item.id,evil);
+    assert.equal(g.gold,before-item.price);
+    assert.equal(h.charms[0],item.id);
+    for(const [key,amount] of Object.entries(item.stats)) assert.equal(h[key],amount);
+  };
+  buy(regular,false);
+  buy(cursed,true);
+  assert.equal(g.charmBag[regular.id],1);
+  const stats = {...traders.bonuses(h)};
+  assert.equal(stats.armor,cursed.stats.armor);
   g.path = [1, 1, 1, 1, 1];
   db.enter(g, 0);
   g.enemy.hp = 0;
@@ -390,8 +396,10 @@ check('Good and cursed trader gear persists between floors and leaves no stat re
   for (let i = 0; i < 4; i++) db.promote(g, 7);
   db.nextFloor(g, 1, data);
   db.refresh(g);
-  assert.equal(h.flame, 8);
-  assert.equal(h.armor, -1);
+  for(const [key,value] of Object.entries(stats)) {
+    const levelBonus = key==='armor'?1:key==='power'?2:0;
+    assert.equal(h[key],value+levelBonus);
+  }
   const next = db.start(party, data);
   assert.equal(next.heroes[0].flame, 0);
   assert.equal(next.heroes[0].armor, 0);

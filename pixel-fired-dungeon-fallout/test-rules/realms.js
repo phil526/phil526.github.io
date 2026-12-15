@@ -191,12 +191,13 @@ check('Boss phases shift vulnerabilities and enable distinct mechanics at half h
     assert.deepEqual(DB.weak(resumed.enemy), DB.weak(e));
   }
 });
-check('Forty-three tradeable items with distinct regional weapon tiers and boss treasures', () => {
-  assert.equal(DB.catalog.length, 43);
-  assert.equal(DB.catalog.filter((item) => item.zone === 0).length, 16);
-  assert.equal(new Set(DB.catalog.map((i) => i.id)).size, 43);
+check('Sixty-seven tradeable items with distinct regional weapon tiers and boss treasures', () => {
+  assert.equal(DB.catalog.length, 67);
+  assert.equal(DB.catalog.filter((item) => item.zone === 0).length, 22);
+  assert.equal(new Set(DB.catalog.map((i) => i.id)).size, 67);
   for (const zone of all.slice(1)) {
-    const items = DB.catalog.filter((item) => item.zone === zone);
+    assert.equal(DB.catalog.filter((item) => item.zone===zone && item.base).length,6);
+    const items = DB.catalog.filter((item) => item.zone === zone && !item.base);
     assert.equal(items.length, 9);
     for (const [key, item] of items.entries()) {
       const data = { zone },

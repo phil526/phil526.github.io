@@ -30,9 +30,13 @@ All four dungeons are available on every floor. A route change before the first 
 | Rimevault | Frost Titan | Gains 3 armor | Ice Diadem |
 | Eclipse Spire | Void Seraph | Attacks the entire party | Eclipse Halo |
 
-Choose a passive after a victory or skip for a 30% party heal. Every boss gives all four heroes a level, a full recovery, 8 HP, 3 MP, 2 power and 1 armor. Choose one of three abilities per hero. Repeating a choice strengthens it. The final boss reward carries to a future climb and each hero inherits the chosen summit skill at rank one the next time they join a party.
+After each victory, pick one of four cards or skip for a 30% party heal. Each class has 14 passives and eight treasure relics. A hero can claim each effect once per climb. Taking the Mage’s Ruby Wand gives +50% Fire damage and removes both Ruby Wand and Kindling from that Mage’s future choices, including rare versions. Unpicked cards can return after other options have appeared. Existing saves keep bonuses earned before this change.
+
+Every boss gives all four heroes a level, a full recovery, 8 HP, 3 MP, 2 power and 1 armor. Choose one of three abilities per hero. Repeating a choice strengthens it. The final boss reward carries to a future climb and each hero inherits the chosen summit skill at rank one the next time they join a party.
 
 ## Class trinkets
+
+The Gilded Cart and Blood Moon Bazaar each have 16 trinkets. On each visit the shop draws two options per equipment slot. At least one option per slot changes on the next visit to that shop. Reopening the menu or reloading the save keeps your current offers. Potions, Ethers and Sun Feathers are always available.
 
 Each hero has **Weapon, Armor, Spirit and Relic** slots. Tap a hero at the shop to compare class bonuses before buying. A filled slot grants its bonus in addition to the trinket’s own effects, including any curse. Replacing an item returns it to the spare pouch. Open **Party → Trinkets** between rooms to unequip an item, switch heroes and equip it in a matching slot. You can inspect the bonuses during combat.
 
@@ -47,6 +51,8 @@ Each hero has **Weapon, Armor, Spirit and Relic** slots. Tap a hero at the shop 
 
 ## The Lantern Inn
 
+The merchant rotates featured weapons and treasures after each room. Each dungeon has six Warded weapons. A Warded weapon trades one point of power for one point of armor compared with its standard version. You can equip or sell your gear even after the merchant stops offering it.
+
 Visiting the inn between rooms is free. The merchant buys and sells weapons and treasure from every dungeon. Equipped class weapons grant permanent power. Unequip the last copy before selling it. Spend XP on permanent stats and AP on a branching skill tree in **Train heroes**. Resting costs 20 run gold and restores the entire party.
 
 Visit **Recruit allies** to meet other travellers. A single support ally adds a party bonus without using a party slot. Pip needs convincing. Orin asks for gold. Sela arrives after reaching floor two, and Fen appears on floor three and asks for victories in two different dungeons. Recruits are permanent. If you already have a travelling companion, a new selection applies to your next climb.
@@ -58,6 +64,7 @@ Progress saves locally in each browser. The game resumes after the last complete
 ## Where to make changes
 
 - `model.js` holds classes, rooms, combat rules, progression, gear and loot. Initiative IDs 0–3 identify heroes in party order. IDs 4–6 identify enemies.
+- `relics.js` draws the reward card illustrations for class passives and treasure relics.
 - `game.js` manages rendering and input. `saves.js` reads and writes the three slots. `commands.js` handles the combat menu. `dungeons.js` draws dungeon previews, crests and weather.
 - `opening.js` draws the title and animated prologue. `ambience.js` animates the six battle landscapes.
 - `tower.js` holds companions, blessings and promotions. `inn.js` manages training and the permanent merchant. `traders.js` and `equipment.js` manage trinkets and the two travelling shops.
@@ -71,6 +78,8 @@ Use Node.js 20 or newer. These tests exercise combat, training, saves, dungeons,
 ```sh
 node test-rules/check.js
 node test-rules/saves.js
+node test-rules/rewards.js
+node test-rules/effects.js
 node test-rules/lodge.js
 node test-rules/realms.js
 node test-rules/tower.js

@@ -55,7 +55,7 @@ const DungeonViews = (() => {
           `<span title="${DB.foes[id][0]}" aria-label="${DB.foes[id][0]}">${sprite(id, 80)}</span>`,
       )
       .join('');
-    const gear = DB.catalog.filter((i) => i.zone === pick);
+    const gear = DB.catalog.filter((i) => i.zone === pick && !i.base);
     const goods = [...gear.filter((i) => i.owner !== null && (pick || i.id.endsWith('b'))), gear.at(-1)];
     const loot = goods
       .map((o) => `<span title="${o.name} · ${o.desc}" aria-label="${o.name}">${wareArt(o)}</span>`)

@@ -476,12 +476,44 @@ body {
 .market-board {
   margin-top: 22rem;
   grid-template-columns: 595rem 1fr;
+  grid-template-rows: minmax(0, 1fr);
   height: 606rem;
   padding: 36rem 35rem 35rem 40rem;
   gap: 32rem;
 }
 .market-stock {
   min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.goods-roll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0 -6rem;
+  padding: 0 6rem 5rem;
+  scrollbar-width: thin;
+  scrollbar-color: #b39969 #100f11;
+}
+.goods-roll .ware {
+  scroll-margin: 5rem;
+}
+.goods-roll .ware.warded:not(.on) {
+  background: radial-gradient(ellipse at 63% 52%, #284c6bbb, #0d121bea 82%);
+  border-color: #70b2d694;
+}
+/* The Ember Keep collection can grow to three rows plus treasure. */
+.market-board .goods-roll.full .goods {
+  row-gap: 7rem;
+}
+.market-board .goods-roll.full .ware {
+  min-height: 0;
+  height: 81rem;
+  gap: 0;
+}
+.market-board .goods-roll.full .ware .ware-art {
+  width: 55rem;
+  height: 55rem;
 }
 .goods-group > .inn-label {
   display: flex;
@@ -494,6 +526,11 @@ body {
   content: '';
   flex: 1;
   background: linear-gradient(90deg, #b4915899, transparent);
+}
+.goods-group > .inn-label small {
+  order: 1;
+  letter-spacing: 0;
+  color: #e9d4af;
 }
 .goods {
   display: grid;
@@ -630,6 +667,29 @@ body {
 }
 .held {
   color: #ffda8c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13rem;
+}
+.ward-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rem;
+  color: #a6e6ff;
+}
+.ward-note .ui {
+  width: 1.14em;
+  height: 1.14em;
+}
+.trade-detail.warded .item-light:after {
+  border-color: #99deff8a;
+}
+.trade-detail.warded .inn-label {
+  letter-spacing: 0.7rem;
+}
+.trade-copy small {
+  text-wrap: balance;
 }
 .trade-ctrl {
   display: grid;
@@ -1149,6 +1209,13 @@ body:has(.lodging) #toast {
   .goods {
     gap: 10rem;
   }
+  .market-board .goods-roll.full .ware {
+    height: 89rem;
+  }
+  .market-board .goods-roll.full .ware .ware-art {
+    width: 58rem;
+    height: 58rem;
+  }
   .ware {
     height: 132rem;
     min-height: 0;
@@ -1175,6 +1242,12 @@ body:has(.lodging) #toast {
   .trade-copy {
     text-align: left;
     gap: 5rem;
+  }
+  .trade-copy .held {
+    justify-content: flex-start;
+  }
+  .trade-detail.warded .inn-label {
+    font-size: 17rem;
   }
   .trade-copy h2 {
     font-size: 32rem;

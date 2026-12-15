@@ -30,7 +30,11 @@ function createInn({
   const owns = (item) => home().bag[item.id] || 0;
   const equipped = (item) => item.owner !== null && home().heroes[item.owner].weapon === item.id;
   const price = (item) => (mode === 'buy' ? item.price : item.sell);
-  const stock = () => DB.catalog.filter((i) => i.zone === shelf && (mode === 'buy' || owns(i)));
+  // Previously purchased gear stays accessible even after the offers change.
+  const stock = () =>
+    mode === 'buy'
+      ? DB.innStock(data, activeRun(), shelf)
+      : DB.catalog.filter((i) => i.zone === shelf && owns(i));
   const restCost = 20;
   const needsRest = () => activeRun()?.heroes.some((h) => h.hp < h.maxhp || h.mp < h.maxmp);
   const action = (id, title, cls = '', blocked = false) =>
@@ -128,6 +132,11 @@ function createInn({
 
     if (travel)
       modal.querySelector('.lodging').style.setProperty('--selection', DungeonViews.scene(preview));
+    if (trade) {
+      const roll = modal.querySelector('.goods-roll');
+      if (roll && roll.scrollHeight > roll.clientHeight)
+        roll.querySelector('.ware.on')?.scrollIntoView({ block: 'nearest' });
+    }
     const fallback =
       page === 'guests'
         ? 'guest-0'
@@ -187,7 +196,7 @@ function createInn({
           ' visitors · ' +
           (data.companion == null ? 'Meet the travellers' : TowerExtras.guests[data.companion].name),
       ) +
-      path('merchant', 'scale', 'Merchant', 'Buy, sell and equip dungeon loot') +
+      path('merchant', 'scale', 'Merchant', 'Buy, sell and equip gear') +
       path('train', 'tree', 'Train heroes', 'Spend XP on stats and AP on skills') +
       path(
         'rest',
@@ -215,12 +224,14 @@ function createInn({
     const items = stock(),
       buying = mode === 'buy';
     const selected = items.find((o) => o.id === picked);
+    const weapons = items.filter((o) => o.owner !== null).length;
+    const hint = buying ? 'New stock after each room or floor' : 'Equip or sell your weapons';
     const group = (treasure) => {
       const list = items.filter((o) => (o.owner === null) === treasure);
       if (!list.length) return '';
       return (
         '<div class="goods-group">' +
-        label(treasure ? 'Treasure' : 'Weapons') +
+        (treasure ? label('Treasure') : label('Weapons<small>' + hint + '</small>')) +
         '<div class="goods">' +
         list
           .map((o) =>
@@ -230,17 +241,21 @@ function createInn({
                 showGold(price(o)) +
                 (owns(o) ? '<i class="quantity">×' + owns(o) + '</i>' : '') +
                 (equipped(o) ? '<i class="worn">' + uiIcon('tick') + '</i>' : ''),
-              'ware' + (o === selected ? ' on' : ''),
+              'ware' + (o.armor ? ' warded' : '') + (o === selected ? ' on' : ''),
               'aria-label="' +
                 o.name +
                 ', ' +
                 price(o) +
                 ' gold, ' +
                 owns(o) +
-                ' owned" aria-pressed="' +
+                ' owned' +
+                (equipped(o) ? ', equipped' : '') +
+                (o.armor ? ', inn exclusive, +' + o.armor + ' armor' : '') +
+                '" aria-pressed="' +
                 (o === selected) +
                 '" title="' +
                 o.name +
+                (o.armor ? ' · Inn exclusive · +' + o.armor + ' armor' : '') +
                 '"',
             ),
           )
@@ -268,7 +283,14 @@ function createInn({
       '<div class="shelves">' +
       DB.zones.map((z, i) => option('stockzone-' + i, z.name, shelf === i, 'shelf')).join('') +
       '</div>' +
-      (items.length ? group(false) + group(true) : empty) +
+      (items.length
+        ? '<div class="goods-roll' +
+          (weapons > 12 ? ' full' : '') +
+          '">' +
+          group(false) +
+          group(true) +
+          '</div>'
+        : empty) +
       '</div>';
     let detail =
       '<div class="no-goods">' + uiIcon('scale') + '<p>Choose an item to see its value.</p></div>';
@@ -278,14 +300,20 @@ function createInn({
         isWorn = equipped(o),
         c = DB.classes[o.owner];
       const old = c ? byId(home().heroes[o.owner].weapon) : null;
-      const txt = !c ? 'Trade treasure' : c.name + ' weapon';
+      const txt = c ? (o.armor ? 'Warded ' : '') + c.name + ' weapon' : 'Trade treasure';
       const amount = buying ? o.price : o.sell;
       const blocked = buying ? purse().gold < amount : isWorn && n === 1;
       const compare = c
         ? isWorn
           ? 'Equipped by ' + c.name
           : old
-            ? 'Equipped · ' + old.name + ' (+' + old.power + ')'
+            ? 'Equipped · ' +
+              old.name +
+              ' (+' +
+              old.power +
+              ' Power' +
+              (old.armor ? ', +' + old.armor + ' Armor' : '') +
+              ')'
             : 'No weapon equipped'
         : 'Sell value · ' + o.sell + ' gold';
       const why = blocked
@@ -294,7 +322,9 @@ function createInn({
           : 'Unequip to sell'
         : '';
       detail =
-        '<div class="trade-detail" style="--tone:' +
+        '<div class="trade-detail' +
+        (o.armor ? ' warded' : '') +
+        '" style="--tone:' +
         (c?.color || '#ffca77') +
         '">' +
         '<div class="item-light">' +
@@ -310,6 +340,7 @@ function createInn({
         compare +
         '</small><span class="held">Owned × ' +
         n +
+        (o.armor ? '<span class="ward-note">' + uiIcon('Guard') + 'Inn exclusive</span>' : '') +
         '</span></div>' +
         '<div class="trade-ctrl">' +
         action('trade', (buying ? 'Buy' : 'Sell') + ' · ' + showGold(amount), 'inn-action', blocked) +
@@ -534,9 +565,12 @@ function createInn({
       mode = returnTo && owned ? 'sell' : 'buy';
       const gear = returnTo ? byId(profile().weapon) || owned : null;
       shelf = gear?.zone ?? run?.zone ?? data.zone;
-      picked = gear?.id || (returnTo ? stock().find((o) => o.owner === hero) : stock()[0]).id;
+      const list = stock();
+      picked = gear?.id || (returnTo && list.find((o) => o.owner === hero)?.id) || list[0]?.id || '';
     } else if (id.startsWith('stockzone-')) {
-      shelf = Number(id.split('-')[1]);
+      const zone = Number(id.slice(10));
+      if (page !== 'merchant' || !DB.zones[zone]) return;
+      shelf = zone;
       picked = stock()[0]?.id || '';
     } else if (id === 'train') {
       page = 'train';
@@ -546,9 +580,12 @@ function createInn({
       mode = id === 'selltab' ? 'sell' : 'buy';
       if (!stock().some((o) => o.id === picked)) picked = stock()[0]?.id || '';
     } else if (id.startsWith('ware-')) {
-      picked = id.slice(5);
+      const key = id.slice(5);
+      if (page !== 'merchant' || !stock().some((o) => o.id === key))
+        return warn('That item is not on this shelf.');
+      picked = key;
     } else if (id === 'trade' || id === 'wear') {
-      const item = byId(picked);
+      const item = page === 'merchant' && stock().find((o) => o.id === picked);
       if (!item) return warn('Choose an item first.');
       const kind = id === 'wear' ? (equipped(item) ? 'unequip' : 'equip') : mode;
       const err = DB.trade(data, run, picked, kind);

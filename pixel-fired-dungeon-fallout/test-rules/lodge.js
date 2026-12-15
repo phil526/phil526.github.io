@@ -66,7 +66,9 @@ check('All classes have unique tradable equipment, treasures and real prices', (
   assert(DB.catalog.filter((item) => item.owner === null).length >= 3);
   for (let i = 0; i < DB.classes.length; i++) {
     const weapons = DB.catalog.filter((item) => item.owner === i && item.zone === 0);
-    assert.equal(weapons.length, 2);
+    assert.equal(weapons.length, 3);
+    assert.equal(weapons[2].base, weapons[1].id);
+    assert.equal(weapons[2].armor,1);
     assert(weapons[0].price <= 15);
     assert(weapons[0].power < weapons[1].power);
   }
@@ -98,6 +100,52 @@ check('All classes have unique tradable equipment, treasures and real prices', (
     assert(!L.bag[item.id]);
     assert.equal(L.gold, item.sell * 2);
   }
+});
+check('Merchant specials rotate with the room, persist on reload, and support free equipment swaps', () => {
+  const {g,data}=fresh();
+  data.saboteur=true;
+  const specials=new Set();
+  for(let zone=0;zone<4;zone++){
+    let last=[];
+    for(let step=0;step<6;step++){
+      g.path=Array(step).fill(1);
+      const market=DB.innStock(data,g,zone);
+      assert.deepEqual(market, DB.innStock(copy(data),DB.restore(copy(g)),zone));
+      assert.equal(market.length,new Set(market.map(o=>o.id)).size);
+      for(let i=0;i<6;i++) assert(market.some(o=>o.owner===i&&!o.base));
+      const featured=market.filter(o=>o.base);
+      assert.equal(featured.length,2);
+      assert(featured.some(o=>!last.includes(o.id)));
+      last=featured.map(o=>o.id);
+      for (const item of featured){
+        const regular=DB.catalog.find(o=>o.id===item.base);
+        assert(regular.owner===item.owner && regular.zone===zone);
+        assert.equal(item.armor,1);
+        assert.equal(item.power,regular.power-1);
+        specials.add(item.id);
+      }
+    }
+  }
+  assert.equal(specials.size,24);
+  g.gold=300;
+  const item=DB.catalog.find(o=>o.base && o.owner===0);
+  const hero=g.heroes[0], profile=data.lodge.heroes[0];
+  const trade=(id,mode)=>assert.equal(DB.trade(data,g,id,mode),'');
+  trade(item.id,'buy');
+  trade(item.id,'equip');
+  assert.equal(hero.armor,1);
+  assert.equal(hero.power,item.power);
+  assert.equal(DB.values(profile)[3],1);
+  const loaded=DB.restore(copy(g));
+  DB.lodge(copy(data),loaded);
+  assert.equal(loaded.heroes[0].armor,1);
+  assert.equal(loaded.heroes[0].power,item.power);
+  trade(item.base,'buy');
+  trade(item.base,'equip');
+  assert.equal(hero.armor,0);
+  assert.equal(hero.power,item.power+1);
+  trade(item.id,'sell');
+  assert.equal(data.lodge.bag[item.id],undefined);
 });
 check('Weapon swaps update an active party without erasing perks or spending banked gold', () => {
   const { data, g, p, h } = fresh();
