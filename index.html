@@ -91,6 +91,10 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 }
 @media(min-width:1300px){.rack{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(min-width:900px){.tv .spot{height:36vh}.tv main{padding-block:16px}.tv .rack-h{margin-bottom:10px}}
+/* Keep the long Dungeon Fallout title and the Play button in view. */
+.spot:has(.play[href$="/pixel-fired-dungeon-fallout/"]){min-height:300px}
+.spot:has(.play[href$="/pixel-fired-dungeon-fallout/"]) .info{gap:clamp(5px,1.15vh,12px);padding-block:10px}
+.spot:has(.play[href$="/pixel-fired-dungeon-fallout/"]) h1{text-wrap:balance;font-size:clamp(24px,min(3.25vw,5.7vh),62px)}
 @media(max-width:899px){.hud .help{display:none}}
 @media(max-width:520px){.hud .padstat{display:none}}
 @media(prefers-reduced-motion:reduce){.card,.thumb img,.spot .art{transition:none}.star{display:none}.card:hover img,.card.on img{transform:none}}
