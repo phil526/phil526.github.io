@@ -1,16 +1,17 @@
+import {augment} from './detail'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {box,glow,scene} from './city'
+import {box,glow,scene,maps} from './city'
 const shell=new RoundedBoxGeometry(1,1,1,2,.23),joint=new T.SphereGeometry(.5,12,9)
-const armor=new T.MeshStandardMaterial({vertexColors:true,metalness:.29,roughness:.52})
+const armor=new T.MeshStandardMaterial({vertexColors:true,map:maps[5],bumpMap:maps[5],bumpScale:.0016,metalness:.32,roughness:.42})
 const dark=0x13161b,metal=0x879190,cloth=0x353239,plate=0x41494c
 function assembly(parent,x,y,z,draw){
  const parts=[]
  draw((x,y,z,w,h,d,c,tilt=0,roll=0,round=false)=>{
  const shape=round?joint.toNonIndexed():shell.clone()
  shape.scale(w,h,d);shape.rotateX(tilt);shape.rotateZ(roll);shape.translate(x,y,z)
- const colors=new Float32Array(shape.attributes.position.count*3),color=new T.Color(c)
+ const colors=new Float32Array(shape.attributes.position.count*3),color=new T.Color(c).multiplyScalar(7.3)
  for(let j=0;j<colors.length;j+=3)color.toArray(colors,j)
  shape.setAttribute('color',new T.BufferAttribute(colors,3));parts.push(shape)
  })
@@ -50,12 +51,16 @@ export function soldier(i){
  })
  box(body,0,.81,.237,.227,.032,.015,0xff1a06,true)
  box(body,0,.48,.265,.12,.027,.018,0xff2912,true)
+ augment(body,i)
  const pulse=glow(body,0,.39,.57,.7,.7,0xff3922)
- const aura=glow(body,0,.81,.256,.7,.32,0xff2105)
+ const aura=glow(body,0,.81,.315,.7,.32,0xff2105)
  const legs=[-1,1].map(s=>{
  const thigh=assembly(g,.143*s,.94,0,b=>{
  b(0,-.225,0,.222,.473,.23,cloth)
  b(s*.083,-.22,.059,.101,.245,.198,plate)
+ b(s*.113,-.22,.126,.078,.214,.079,dark,0,s*.08)
+ b(s*.119,-.214,.169,.035,.138,.017,metal)
+ for(let k=0;k<3;k++)b(-s*.02,-.145-.042*k,.125,.118,.018,.032,plate,0,-s*.24)
  b(0,-.28,0,.241,.064,.251,dark)
  b(0,-.44,0,.19,.203,.2,metal,0,0,true)
  })
@@ -63,6 +68,13 @@ export function soldier(i){
  b(0,-.209,0,.143,.393,.152,metal)
  b(0,-.18,.066,.186,.277,.095,plate)
  b(0,-.023,.098,.181,.167,.096,dark)
+ b(0,-.023,.145,.112,.097,.025,plate)
+ b(0,-.009,.164,.081,.022,.012,accent)
+ for(let side of [-1,1]){
+ b(side*.083,-.214,.053,.031,.258,.035,dark)
+ b(side*.082,-.228,.075,.019,.191,.02,metal)
+ }
+ for(let k=0;k<5;k++)b(0,-.12-.033*k,.119,.12,.014,.018,dark)
  b(0,-.409,.047,.194,.181,.334,dark)
  b(0,-.466,.047,.204,.056,.35,0x09090a)
  })
@@ -80,11 +92,12 @@ export function animate(e,dt,moving,t){
  shin.rotation.x=.15+Math.max(0,stride)*.44
  }
  e.body.position.y=.94+(moving?.034*Math.sin(e.phase*2):.009*Math.sin(t*3))
+ e.body.rotation.y=(moving?.074*Math.cos(e.phase):.035*Math.sin(t*1.8+e.phase))
  e.body.rotation.x=.105+(e.flinch>0?-.23:0)
  const charging=Math.max(0,1-e.timer/.8)
  e.pulse.visible=e.alert&&(charging>0||e.timer>3.27)
  e.pulse.scale.setScalar(e.timer>3.27?2.2:.16+.89*charging)
  e.flinch-=dt
- e.aura.scale.set(e.timer<.57?1.35:.69,e.timer<.57?.81:.35,1)
+ e.aura.scale.set(e.timer<.57?.91:.46,e.timer<.57?.81:.35,1)
  e.aura.material.color.set(e.flinch>0?0xffffff:0xff2105)
 }

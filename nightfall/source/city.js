@@ -4,20 +4,24 @@ export const V=T.Vector3
 export const scene=new T.Scene(), walls=[]
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import surfaceURL from '../assets/surfaces-CID2gnXC.png'
-const surface=new T.TextureLoader().load(surfaceURL,()=>maps.forEach(m=>m.needsUpdate=true))
-surface.colorSpace=T.SRGBColorSpace
-const maps=[0,1,2,3].map(i=>{
+import detailURL from '../assets/detail-u0zd7Gj5.png'
+function atlas(url){
+ const surface=new T.TextureLoader().load(url,()=>views.forEach(m=>m.needsUpdate=true))
+ surface.colorSpace=T.SRGBColorSpace
+ const views=[0,1,2,3].map(i=>{
  const map=surface.clone()
  map.repeat.set(.486,.486);map.offset.set(i%2*.5+.007,i<2?.507:.007)
  map.anisotropy=4
-
  return map
-})
+ })
+ return views
+}
+export const maps=[...atlas(surfaceURL),...atlas(detailURL)]
 
 const rounded=new RoundedBoxGeometry(1,1,1,2,.11)
 const cube=new T.BoxGeometry(), batches=new Map()
 export function box(parent,x,y,z,w,h,d,c,lit=false,tex=-1){
- const mat=lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,map:maps[tex]||null,roughness:.66,metalness:.16})
+ const mat=lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,map:maps[tex]||null,bumpMap:maps[tex]||null,bumpScale:tex===2?.012:.026,roughness:tex===5?.39:.64,metalness:.19})
  const m=new T.Mesh(parent===scene?cube:rounded,mat)
  m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m
 }
@@ -96,7 +100,18 @@ function street(){
  block(s*7.55,y+1.4,z+k,.11,.07,.96,steel)
  }
  }
- for(let k=0;k<23;k++)block(s*7.74,.1+k*.14,z,.25,.132,6.7,grey,false,1)
+ block(s*7.74,1.55,z,.25,3.1,6.7,0xb6b6bf,false,6)
+ for(let k of [-1,1]){
+ block(s*7.44,1.5,z+k*3.25,.42,3.04,.16,grey,false,5)
+ block(s*7.27,.17,z+k*3.25,.3,.33,.36,0xfdb03a,false,1)
+ }
+ block(s*7.4,2,z+2.89,.32,1.33,.62,grey,false,7)
+ block(s*7.23,2.45,z+2.89,.02,.042,.16,warm,true)
+ // Exterior utility runs and conduit clamps
+ for(let k=0;k<3;k++){
+ block(s*(7.21-k*.21),4.66,z,.123,.16,7.98,grey,false,5)
+ for(let a of [-2,2])block(s*(7.21-k*.21),4.66,z+a,.155,.204,.075,steel)
+ }
  block(s*7.15,3.95,z,1.45,.28,7.6,steel)
  block(s*6.48,3.83,z,.075,.06,7.3,c,true)
  for(let k of [3.47,3.68])block(s*7.46,4.5,z+k,.18,9,.16,grey,false,1)
@@ -130,7 +145,16 @@ function gateway(z,x,name,c){
  for(const s of [-1,1]){
  const a=x+s*1.65,b=8.4*s
  solid((a+b)/2,z,Math.abs(b-a),.55,4.6,grey)
- block(a,1.7,z,.26,3.4,.87,grey,false,1)
+ const n=Math.max(1,Math.round(Math.abs(b-a)/3.7)),w=Math.abs(b-a)/n
+ for(let j=0;j<n;j++){
+ const px=a+s*w*(j+.5)
+ block(px,2.15,z+.282,w-.03,4.29,.017,grey,false,j===0?4:0)
+ block(px+s*w*.5,2.12,z+.29,.048,4.22,.046,steel)
+ }
+ block(a,1.7,z,.26,3.4,.87,grey,false,5)
+ block(a+s*.47,1.62,z+.32,.6,1.04,.18,0xe4e6ea,false,7)
+ block(a+s*.47,1.36,z+.42,.25,.053,.04,c,true)
+ for(let i=0;i<5;i++)block(a,.27+i*.15,z+.458,.23,.069,.032,i%2?0xefad37:steel)
  block(a,1.72,z+.45,.052,3,.05,c,true)
  block((a+b)/2,1.05,z,Math.abs(b-a),.22,.6,0x83231c)
  block((a+b)/2,.16,z,Math.abs(b-a),.3,.63,steel)
@@ -161,7 +185,16 @@ function lab(){
  solid(s*8.3,-24,.8,36,4.6,grey)
  for(let i=0;i<9;i++){
  const z=-8-i*4
- block(s*7.86,2,z,.17,4.2,3.97,0xcdd1ce,false,0)
+ block(s*7.86,2,z,.17,4.2,3.97,0xcdd1ce,false,i%3===0?0:4)
+ if((i+s)%3===0){
+ block(s*7.62,2.19,z,.29,2.07,1.68,grey,false,7)
+ for(let j=0;j<4;j++){
+ block(s*7.59,3.58,z-.54+j*.31,.14,.87,.13,grey,false,5)
+ block(s*7.45,1.39,z-.54+j*.31,.045,.047,.068,j%2?red:ice,true)
+ }
+ }
+ block(s*7.68,.48,z,.16,.052,4,steel)
+ block(s*7.66,3.48,z,.21,.26,4,grey,false,5)
  block(s*7.74,1,z,.12,.19,4,0x8b3123)
  block(s*7.69,.2,z,.22,.4,4,steel)
  block(s*7.66,2,z-2,.24,4,.11,steel)
@@ -210,6 +243,12 @@ function lab(){
  solid(2,-39.8,1.6,1.25,1.07,grey,1)
  block(2,1.08,-39.8,1.62,.04,1.27,warm,true)
  sign(2,2.43,-41.65,4.4,1.05,'K-09   //   CORE','#ffd882')
+ for(let z of [-12,-23,-32,-39]){
+ for(let k=0;k<3;k++){
+ const cable=new T.CatmullRomCurve3([new V(-7,3.77,z),new V(-4,3.16+k*.13,z+.5),new V(0,3.91,z+.4),new V(5,3.21+k*.16,z),new V(7,3.72,z)])
+ scene.add(new T.Mesh(new T.TubeGeometry(cable,24,.034,6),new T.MeshStandardMaterial({color:k===1?0x722318:0x17161b})))
+ }
+}
  scene.add(chip)
  box(chip,0,0,0,.48,.48,.075,0x14241c)
  box(chip,0,0,.046,.26,.26,.035,0xffb12b,true)

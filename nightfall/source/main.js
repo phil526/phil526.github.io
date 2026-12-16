@@ -1,3 +1,5 @@
+import {dressRig} from './detail'
+import {searchlight} from './searchlight'
 import {soldier,posts,animate} from './soldier'
 import {pad,poll} from './controller'
 import './style.css'
@@ -5,7 +7,7 @@ import * as T from 'three'
 import {scene,chip,build,V,box,walls,glow} from './city'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
-let renderer,cam,rt,post,quad,rig,flash,worldRain
+let displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
 let active=false,paused=false,life,charge,loading,damage,elapsed,step,yaw,pitch,kick,cool,score,firing,zoom,hit
 let keys={},joy=[0,0],muted=false,audio,gain
 const enemies=[],ray=new T.Ray(),temp=new V()
@@ -79,7 +81,7 @@ function init(){
  }`})
  post.add(new T.Mesh(new T.PlaneGeometry(2,2),quad))
  post.children[0].frustumCulled=false
- build();resize()
+ build();sweep=searchlight();resize()
  const vertices=[]
  for(let i=0;i<2300;i++){
  const x=Math.random()*22-11,y=Math.random()*14,z=Math.random()*32-16
@@ -113,6 +115,7 @@ function init(){
  part(0,-.14,.11,.13,.19,.15,0x11171d).rotation.x=-.3
  part(-.13,-.195,.01,.142,.16,.43,0x20282c).rotation.set(-.42,-.54,0)
  for(let i=0;i<4;i++)part(-.073,-.06,-.15+i*.034,.066,.103,.032,0x15181b).rotation.z=.27
+ displayCharge=dressRig(rig)
  flash=glow(rig,0,.012,-.245,.68,.68,0x77ffff)
  const light=new T.PointLight(0xfff3dd,3.2,8);light.position.set(-.28,.34,-.3);cam.add(light)
  posts.forEach((_,i)=>enemies.push(soldier(i)))
@@ -240,11 +243,13 @@ function update(dt){
  p.y=1.57+shake*(Math.sin(step)*.038+Math.sin(elapsed*2)*.009)
  cam.rotation.set(pitch+kick*.013*shake,yaw,shake*(.012*Math.sin(step*.5)-.018*Math.sign(x)),'YXZ')
  cam.fov=T.MathUtils.lerp(cam.fov,aiming?52:77,Math.min(1,dt*11));cam.updateProjectionMatrix()
- rig.position.set((aiming?.005:.167)+shake*.016*Math.sin(step*.5),aiming?-.156:-.227,-.53+kick*.05)
+ rig.position.set((aiming?.005:.167)+shake*.016*Math.sin(step*.5),aiming?-.156:-.209,-.53+kick*.05)
  rig.rotation.set(.045+kick*.12-Math.sin(loading*2.45)*.85,aiming?.02:.19,loading?-.6:-.08)
  flash.visible=kick>.54
+ displayCharge(charge,loading>0)
  worldRain.position.set(p.x,Math.floor(elapsed*1.2)*14-elapsed*16.8,Math.max(10,p.z))
  worldRain.visible=p.z>-8
+ sweep(elapsed,p.z)
  scene.getObjectByName("wetRoad").visible=p.z>-7||Math.cos(yaw)<.8
  scene.fog.color.set(p.z<-6?0x100f12:0x244047)
  chip.position.set(2,1.58+.066*Math.sin(elapsed*2),-39.8)
@@ -253,7 +258,10 @@ function update(dt){
  if(!active)return
  enemies.forEach((e,i)=>{
  if(!e.hp)return
- const d=p.distanceTo(e.p),eye=e.p.clone();eye.y=1.61
+ const d=p.distanceTo(e.p)
+ e.g.visible=d<34&&!(p.z< -17&&e.p.z> -6)&&!(p.z> -6&&e.p.z< -17)
+ if(!e.g.visible)return
+ const eye=e.p.clone();eye.y=1.61
  const visible=d<16&&clear(eye,p)
  e.alert=visible
  const dx=e.p.x-p.x,dz=e.p.z-p.z,gap=Math.hypot(dx,dz)
