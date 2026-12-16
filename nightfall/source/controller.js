@@ -1,0 +1,69 @@
+// Standard Gamepad API layout. Keep analog values independent of other inputs.
+function stick(x=0,y=0){
+ const radius=Math.hypot(x,y)
+ if(radius<=.17)return [0,0]
+ const scale=(Math.min(radius,1)-.17)/(.83*radius)
+ return [x*scale,y*scale]
+}
+export const pad={x:0,z:0,turn:0,tilt:0,fire:false,focus:false,sprint:false,using:false}
+let index=null,previous=[],direction=0,repeatAt=0
+const $=id=>document.getElementById(id)
+const original=$('info').innerHTML
+function mode(on){
+ if(pad.using===on)return
+ pad.using=on
+ document.documentElement.classList.toggle('gamepad',on)
+ document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
+ $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Hold L3','Fire|RT / R2','Focus|LT / L2','Recharge|X / Square','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
+}
+for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
+function items(){
+ return [...document.querySelectorAll('main button, main input, footer button')].filter(el=>el.offsetWidth)
+}
+export function poll(now,active,pause,resume,reload){
+ let pads=[]
+ try{pads=Array.from(navigator.getGamepads?.()||[]).filter(g=>g?.connected)}catch{}
+ const current=pads.find(g=>g.index===index)
+ if(!current&&index!==null){
+ if(active&&pad.using)pause()
+ mode(false);previous=[];direction=0;index=null
+ }
+ const g=current||pads[0]
+ const [x,z]=stick(...(g?.axes||[]))
+ const [turn,tilt]=stick(...(g?.axes.slice(2)||[]))
+ const down=g?.buttons.map(b=>b.pressed||b.value>.35)||[]
+ const pressed=i=>down[i]&&!previous[i]
+ const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2)
+ const input=x||z||turn||tilt||down.some(Boolean)
+ previous=down
+ Object.assign(pad,{x,z,turn,tilt,fire:!!down[7],focus:!!down[6],sprint:!!down[10]})
+ if(!g)return
+ index=g.index
+ if(!document.hasFocus())return
+ if(input)mode(true)
+ if(active){
+ direction=0
+ if(start)pause()
+ else if(refill)reload()
+ return
+ }
+ if(!pad.using)return
+ const menu=items()
+ let item=menu.includes(document.activeElement)?document.activeElement:menu[0]
+ if(!item)return
+ const dir=down[12]||z<-.5?-1:down[13]||z>.5?1:down[14]||x<-.5?-2:down[15]||x>.5?2:0
+ if(dir&&(dir!==direction||now>=repeatAt)){
+ repeatAt=now+(dir===direction?140:380)
+ if(Math.abs(dir)===2&&item.type==='range'){
+ item.value=Number(item.value)+Math.sign(dir)
+ item.dispatchEvent(new Event('input'))
+ }else{
+ item=menu[(menu.indexOf(item)+Math.sign(dir)+menu.length)%menu.length]
+ }
+ }
+ direction=dir
+ item.focus()
+ if(back&&!$('panel').hidden){$('back').click();$('start').focus()}
+ else if(start&&$('panel').hidden||select&&item.id==='start')resume()
+ else if(select&&item.type!=='range'){item.click();if(!item.offsetWidth)items()[0]?.focus()}
+}
