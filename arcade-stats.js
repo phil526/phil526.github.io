@@ -22,7 +22,9 @@
 (function () {
   'use strict';
   var KEY = 'phc_AappYg9QatPEe8NRiU8czepYJMckWPzPWFA4mg9kzKkn';                                 // PostHog project API key (phc_...), public by design
-  var HOST = 'https://eu.i.posthog.com';          // PostHog EU cloud
+  // PostHog region: the project was created in the US region. Sent to both until confirmed;
+  // the host for the wrong region rejects the key and nothing is stored there.
+  var HOSTS = ['https://us.i.posthog.com', 'https://eu.i.posthog.com'];
   var ARCADE_HOSTS = ['phil526.github.io', 'trocaderoarcade.com', 'www.trocaderoarcade.com'];
 
   var queue = [];
@@ -80,11 +82,13 @@
     };
     for (var k in props) if (Object.prototype.hasOwnProperty.call(props, k)) p[k] = props[k];
     var body = JSON.stringify({ api_key: KEY, event: event, distinct_id: player, properties: p, timestamp: new Date().toISOString() });
-    try {
-      if (!(navigator.sendBeacon && navigator.sendBeacon(HOST + '/e/', body))) {
-        fetch(HOST + '/e/', { method: 'POST', body: body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(function () {});
-      }
-    } catch (e) {}
+    HOSTS.forEach(function (host) {
+      try {
+        if (!(navigator.sendBeacon && navigator.sendBeacon(host + '/e/', body))) {
+          fetch(host + '/e/', { method: 'POST', body: body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(function () {});
+        }
+      } catch (e) {}
+    });
   }
 
   function flushQueue() {
