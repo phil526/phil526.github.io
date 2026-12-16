@@ -91,10 +91,10 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 }
 @media(min-width:1300px){.rack{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(min-width:900px){.tv .spot{height:36vh}.tv main{padding-block:16px}.tv .rack-h{margin-bottom:10px}}
-/* Keep the Tales of the Abyss title and the Play button in view. */
-.spot:has(.play[href$="/tower-of-the-abyss/"]){min-height:300px}
-.spot:has(.play[href$="/tower-of-the-abyss/"]) .info{gap:clamp(5px,1.15vh,12px);padding-block:10px}
-.spot:has(.play[href$="/tower-of-the-abyss/"]) h1{text-wrap:balance;font-size:clamp(24px,min(3.25vw,5.7vh),62px)}
+/* Keep long titles and the Play button in view. */
+.spot:has(.play:is([href$="/tower-of-the-abyss/"],[href$="/endz-street-clash/"])){min-height:300px}
+.spot:has(.play:is([href$="/tower-of-the-abyss/"],[href$="/endz-street-clash/"])) .info{gap:clamp(5px,1.15vh,12px);padding-block:10px}
+.spot:has(.play:is([href$="/tower-of-the-abyss/"],[href$="/endz-street-clash/"])) h1{text-wrap:balance;font-size:clamp(24px,min(3.25vw,5.7vh),62px)}
 @media(max-width:899px){.hud .help{display:none}}
 @media(max-width:520px){.hud .padstat{display:none}}
 @media(prefers-reduced-motion:reduce){.card,.thumb img,.spot .art{transition:none}.star{display:none}.card:hover img,.card.on img{transform:none}}
@@ -140,6 +140,7 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 {
 const USER='phil526';
 const GAMES=[
+ {repo:'endz-street-clash',githubPages:true,title:'ENDZ — Street Clash',genre:'Anime fighter',blurb:'Pick one of six fighters, chain air combos above Brixton and land a slow-motion Super K.O.'},
  {repo:'tower-of-the-abyss',source:'phil526.github.io/tree/main/tower-of-the-abyss',title:'Tales of the Abyss',genre:'Turn-based RPG',blurb:'Recruit allies, equip four heroes and climb three floors of the Transcendent Tower.'},
  {repo:'blackwake',source:'phil526.github.io/tree/main/blackwake',title:'Blackwake',genre:'Naval combat',blurb:'Sail the Serpent Sea, trade broadsides with two pirate fleets and break free of the Kraken’s grip.'},
  {repo:'gangs-of-london',focus:'center 10%',title:'Gangs of London',genre:'Shooter & driving',blurb:'Pick one of ten crews for 5v5 across ten London maps, or race rival riders for phones on West End e-bikes and scooters.'},
@@ -167,7 +168,7 @@ const GAMES=[
 ];
 const ARCADE_HOSTS=['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'];
 const onArcadeHost=ARCADE_HOSTS.includes(location.hostname);
-const urlOf=g=>onArcadeHost?`/${g.repo}/`:`https://${USER}.github.io/${g.repo}/`;
+const urlOf=g=>onArcadeHost&&!g.githubPages?`/${g.repo}/`:`https://${USER}.github.io/${g.repo}/`;
 const framed=(()=>{try{return window.top!==window.self}catch(e){return true}})();
 const isXbox=/\bXbox\b/i.test(navigator.userAgent)||/[?&]xbox\b/.test(location.search);
 if(isXbox)document.documentElement.classList.add('tv');
