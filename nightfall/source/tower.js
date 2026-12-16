@@ -1,0 +1,167 @@
+import * as T from 'three'
+import {V,maps,glow} from './city'
+import {parts} from './detail'
+import panorama from '../assets/skyline-DIMqY45I.webp'
+
+// Local coordinates are shared by the camera and the active floor's actors.
+// Five 9.6 x 12 m floors add exactly the original 16 x 36 m lab footprint.
+export const floors=[
+ {name:'Ground',exit:[2,-39.8],bots:[[-2,-14],[1,-30]]},
+ {name:'Fabrication',jp:'製造',color:0xff9539,exit:[3,-5.5],
+  guards:[[-3,-3.5],[2.4,-2.8]],bots:[[-2,1.2],[2,-1.6]],
+  props:[[-2.25,1.5,3.2,1.4,1.2],[1.9,-.66,3.5,1.7,1.48],[-.96,-2.7,1.48,1.7,2.9]]},
+ {name:'Cryogenics',jp:'冷却',color:0x53eaff,exit:[-3,-5.5],
+  guards:[[-2,-3.8],[3.5,-3.6]],bots:[[0,1.25],[2.15,-3.6]],
+  props:[[-2.45,1.8,1.55,1.55,3.25],[2.45,1.8,1.55,1.55,3.25],[0,-1.7,2,2,3.45],[3,-1,1.35,1.35,3.25]]},
+ {name:'Robotics',jp:'機械',color:0xff4437,exit:[2.85,-5.5],
+  guards:[[-3.6,0],[1,-3.45],[3.52,-1.32]],bots:[[-2.2,-3.85],[2.2,2.3]],
+  props:[[0,1.6,4.88,1.1,1.18],[-1.7,-1.28,1.42,2.4,2.52],[2,-1.2,1.38,2.11,2.52]]},
+ {name:'Neural link',jp:'神経',color:0xd77aff,exit:[-2.95,-5.5],
+  guards:[[-3.5,-2.7],[1.9,-3.7],[3.68,.22]],bots:[[-1.5,3.18],[1.65,-2.45]],
+  props:[[-2.74,1.4,3.8,1,2.25],[1.69,-.8,4,1,1.25],[-.42,-3.3,1.25,1.25,3]]},
+ {name:'Server vault',jp:'金庫',color:0x54ffca,exit:[0,-4.85],
+  guards:[[-3.62,-3.9],[0,-2.38],[3.6,-3.7]],bots:[[0,1.45],[2.55,-3.95]],
+  props:[[-2,1.45,1.21,2,3.06],[2,1.45,1.21,2,3.06],[-2,-1.64,1.21,2,3.06],[2,-1.64,1.21,2,3.06],[0,0,1.9,.72,1.07]]}
+]
+const sky=new T.TextureLoader().load(panorama)
+sky.colorSpace=T.SRGBColorSpace
+const cube=new T.BoxGeometry()
+const steel=0x242a30,white=0xe5ece9,gold=0xffc459
+export function buildFloor(n){
+ const f=floors[n],c=f.color,world=new T.Scene(),root=new T.Group(),walls=[]
+ root.position.y=5*n
+ world.add(root)
+ world.background=new T.Color(0x101829)
+ world.fog=new T.FogExp2(0x172838,.026)
+ world.add(new T.HemisphereLight(0xdfeeff,0x665564,1.08))
+ const batches=new Map()
+ function block(x,y,z,w,h,d,color,tex=-1,lit=false){
+ const key=[color,tex,lit].join('/')
+ if(!batches.has(key))batches.set(key,{color,tex,lit,items:[]})
+ batches.get(key).items.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
+ }
+ function solid(x,z,w,d,h,tex){
+ block(x,h/2,z,w,h,d,white,tex)
+ walls.push(new T.Box3(new V(x-w/2,0,z-d/2),new V(x+w/2,h,z+d/2)))
+ }
+ function sign(x,y,z,w,h,label,color){
+ const canvas=document.createElement('canvas');canvas.width=896;canvas.height=224
+ const g=canvas.getContext('2d')
+ g.fillStyle='#071016';g.fillRect(0,0,896,224)
+ g.fillStyle=g.strokeStyle='#'+color.toString(16).padStart(6,'0')
+ g.lineWidth=9;g.strokeRect(6,6,884,212)
+ g.font='bold 132px sans-serif';g.textAlign='center';g.fillText(label,448,161,830)
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
+ panel.position.set(x,y,z);root.add(panel)
+ }
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+ const x=(i-1)*3.2,z=(j-1)*4
+ block(x,-.075,z,3.2,.15,4,white,n===3?1:2)
+ block(x,4.24,z,3.2,.18,4,white,1)
+ if(j!==1)block(x,2.05,(j===0?-6.12:6.12),3.2,4.1,.24,white,i===1?7:4)
+ }
+ for(let s of [-1,1]){
+ const glass=new T.Mesh(new T.PlaneGeometry(12,3.17),new T.MeshBasicMaterial({map:sky,color:0x91acb8}))
+ glass.position.set(s*4.84,2.18,0);glass.rotation.y=-s*Math.PI/2;root.add(glass)
+ block(4.9*s,.32,0,.24,.64,12,white,1)
+ block(4.9*s,3.95,0,.24,.52,12,steel)
+ block(4.72*s,.68,0,.18,.054,12,c,-1,true)
+ for(let i=-6;i<=6;i+=2){
+ block(4.78*s,2.09,i,.21,4.16,.16,steel)
+ block(4.69*s,2.88,i,.038,.71,.05,c,-1,true)
+ }
+ for(let k=0;k<3;k++){
+ block(s*(3.78+k*.25),3.85,0,.17,.19,12,k===0?c:white,5)
+ block(s*2.26,3.96,-4+k*4,.52,.21,3.52,steel)
+ block(s*2.26,3.84,-4+k*4,.33,.043,3.2,k===1?white:c,-1,true)
+ }
+ block(s*4.18,.013,0,.065,.016,11.8,c,-1,true)
+ }
+ for(let z of [-4,0,4]){
+ const light=new T.PointLight(z===0?0xfff5e2:c,z===0?25:46,8)
+ light.position.set(z/3,3.4,z);root.add(light)
+ block(0,4.01,z,9.6,.13,.2,steel)
+ }
+ const [ex,ez]=f.exit
+ sign(n===5?0:-ex*.56,3.09,-5.95,4.7,1.05,n+'F   '+f.name.toUpperCase(),c)
+ if(n<5){
+ block(ex,1.65,-5.892,2.46,3.3,.19,white,5)
+ for(let s of [-1,1]){
+ block(ex+s*.57,1.54,-5.77,1.1,3,.11,white,1)
+ block(ex+s*1.22,1.58,-5.64,.068,3.17,.12,c,-1,true)
+ }
+ sign(ex,3.36,-5.72,2.56,.59,'↑  LIFT   '+(n+1)+'F',white)
+ sign(ex,1.65,-5.69,1.16,.42,'↑   上へ',c)
+ glow(root,ex,3.09,-5.57,3.8,1.8,c)
+ }else{
+ solid(0,ez,1.49,1.28,1.03,7)
+ block(0,1.06,ez,1.54,.055,1.33,gold,-1,true)
+ sign(0,2.14,-5.9,2.52,.62,'K-09  CORE',gold)
+ }
+ const spin=[]
+ for(const [x,z,w,d,h] of f.props){
+ solid(x,z,w,d,h,n===5?3:n===1?7:n===4?5:1)
+ block(x,h-.09,z,w+.02,.051,d+.02,c,-1,true)
+ block(x,.152,z,w+.035,.22,d+.035,steel)
+ if(n===2){
+ for(let j=0;j<7;j++)block(x,h*.5,z+d/2+.014,w*.76,.076,.04,c,-1,true)
+ for(let s of [-1,1])block(x+s*w*.41,h*.5,z+d/2+.025,.063,h*.87,.08,steel)
+ }else if(n===3){
+ const unit=new T.Group()
+ unit.position.set(x,h+.32,z);root.add(unit);spin.push(unit)
+ parts(unit,(b,l)=>{
+ b(0,0,0,.56,.55,.54,0x464d54)
+ for(let s of [-1,1])b(s*.39,.04,0,.21,.37,.38,steel)
+ l(0,0,.277,.23,.044,c,true)
+ })
+ }else if(n===4){
+ for(let j=0;j<9;j++)block(x+w*(j-4)/10,h*.52,z+d*.5+.018,.035,h*(.23+.37*Math.abs(Math.sin(j))),.042,c,-1,true)
+ }else if(n===5){
+ for(let j=1;j<=8;j++)block(x-.27*w,j*h/10,z+d*.5+.012,.17,.029,.033,j%3?c:gold,-1,true)
+ }else{
+ for(let j=0;j<6;j++)block(x+w*(j-2.5)/7,h+.012,z,.09,.025,d*.91,steel)
+ }
+ }
+ for(const {items,tex,color,lit} of batches.values()){
+ const material=lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,map:maps[tex]||null,metalness:.23,roughness:.52})
+ const batch=new T.InstancedMesh(cube,material,items.length)
+ items.forEach((m,i)=>batch.setMatrixAt(i,m));root.add(batch)
+ }
+ return {world,root,walls,update(t){spin.forEach((m,i)=>m.rotation.y=t*(i%2?1:-1))}}
+}
+
+export function sentinel(){
+ const g=new T.Group(),pods=[]
+ parts(g,(b,l)=>{
+ b(0,0,0,.58,.322,.5,steel)
+ b(0,.151,0,.42,.091,.4,0x979da0)
+ b(0,-.12,.06,.43,.11,.46,0x080b11)
+ l(0,0,.248,.24,.08,0x88959b)
+ l(0,0,.299,.183,.064,0x08080a)
+ l(0,0,.341,.118,.043,0xff4818,true)
+ for(let s of [-1,1]){
+ b(.32*s,.046,0,.26,.102,.15,0x70767a)
+ b(.21*s,.054,.257,.095,.022,.04,0xff8631,0,true)
+ }
+ })
+ for(let s of [-1,1]){
+ const shell=new T.Mesh(new T.TorusGeometry(.216,.046,8,22),new T.MeshStandardMaterial({color:0x636977}))
+ shell.rotation.x=Math.PI/2;shell.position.set(.502*s,.072,0);g.add(shell)
+ const rotor=new T.Group();shell.add(rotor);pods.push(rotor)
+ parts(rotor,(b,l)=>{
+ l(0,0,0,.11,.071,steel)
+ for(let i=0;i<3;i++)b(0,0,0,.39,.031,.018,0x15181c,i*Math.PI/3)
+ })
+ }
+ const aura=glow(g,0,0,.377,.9,.9,0xff4518)
+ return {g,p:g.position,drone:true,pods,aura}
+}
+export function fly(e,p,t,dt,visible){
+ e.p.y=2.32+.24*Math.sin(2.1*t+e.phase)
+ e.g.rotation.set(.075*Math.sin(t*2),Math.atan2(p.x-e.p.x,p.z-e.p.z),Math.sin(t*3+e.phase)*.12,'YXZ')
+ e.pods.forEach((r,i)=>r.rotation.z+=dt*(i?25:-25))
+ e.aura.material.color.set(e.flinch>0?0xffffff:0xff4214)
+ e.aura.scale.setScalar(visible&&e.timer<.75?1.63:.57)
+ e.flinch-=dt
+}

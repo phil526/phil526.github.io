@@ -1,3 +1,4 @@
+import {floors,buildFloor,sentinel,fly} from './tower'
 import {operator} from './motion'
 import {district} from './district'
 import {dressRig} from './detail'
@@ -46,7 +47,7 @@ $('sound').onclick=()=>{
 }
 $('volume').oninput=soundInit
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').title='Fullscreen unavailable in this browser'}}
-$('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Recharge|R','Take chip|E','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
+$('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Recharge|R','Lift / chip|E','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
 function panel(which){
  $('panel').hidden=!which;$('home').hidden=!!which
  $('info').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings'
@@ -118,22 +119,64 @@ function init(){
  displayCharge=dressRig(rig);pose=operator(rig,cam)
  flash=glow(rig,0,.012,-.245,.68,.68,0x77ffff)
  const light=new T.PointLight(0xfff3dd,3.2,8);light.position.set(-.28,.34,-.3);cam.add(light)
- posts.forEach((_,i)=>enemies.push(soldier(i)))
+ posts.forEach((_,i)=>guards.push(soldier(i)))
+ bots.push(sentinel(),sentinel())
+ levels.push({world:scene,root:scene,walls,update(){}})
+
 }
 const homeBrief=$('brief').textContent
 let take=false
 $('take').onclick=()=>{take=true}
+const levels=[],guards=[],bots=[]
+let floor=0,level,ride=0,arrival=0
+function enter(n){
+ floor=n
+ level=levels[n]??(levels[n]=buildFloor(n))
+ const data=floors[n],locations=n?data.guards:posts
+ level.root.add(cam)
+ cam.position.set(0,1.57,n?5:118)
+ yaw=0;pitch=n?.012:.076
+ chip.visible=n===5
+ if(chip.visible)level.root.add(chip)
+ enemies.length=0
+ guards.forEach((e,i)=>{
+ e.g.visible=false
+ if(i>=locations.length)return
+ level.root.add(e.g)
+ e.down=0;e.weight=0;e.phase=i;e.hp=3;e.g.rotation.set(0,0,0)
+ e.body.rotation.set(0,0,0);e.head.visible=true;e.aura.visible=true;e.pulse.visible=false
+ e.timer=2.3+i%3*.56;e.flinch=0
+ e.p.set(locations[i][0],0,locations[i][1])
+ enemies.push(e)
+ })
+ bots.forEach((e,i)=>{
+ level.root.add(e.g)
+ e.hp=2;e.down=0;e.phase=2.5*i;e.timer=3.35+i*.84;e.flinch=0;e.g.visible=false
+ e.origin=data.bots[i]
+ e.p.set(e.origin[0],2.32,e.origin[1])
+ enemies.push(e)
+ })
+ if(n){life=Math.min(100,life+30);charge=18;arrival=2.7}
+ else arrival=0
+ loading=damage=kick=cool=hit=0
+ take=false
+ $('take').hidden=true
+}
+function ascend(){
+ ride=1.22
+ $('ride').hidden=false
+ $('ride').innerHTML='<span>SANEI &nbsp; / &nbsp; ASCENDING</span><strong>0'+(floor+1)+'F</strong><span>'+floors[floor+1].name+'</span>'
+ $('take').hidden=true
+ firing=false;zoom=false
+ beep(230,630,.45)
+}
 function deploy(controller=false){
  if(active)return
  soundInit();beep(170,540,.32)
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
  life=100;charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
- cam.position.set(0,1.57,118);pitch=.076
- enemies.forEach((e,i)=>{
- e.down=0;e.weight=0;e.phase=i;e.hp=3;e.g.visible=false;e.g.rotation.set(0,0,0);e.body.rotation.set(0,0,0);e.head.visible=true;e.aura.visible=true;e.pulse.visible=false;e.timer=2.2+i%3*.52;e.flinch=0
- e.p.set(posts[i][0],0,posts[i][1])
- })
+ ride=0;$('ride').hidden=true;enter(0)
  }
  take=false;$('take').hidden=true;active=true;paused=false;document.body.className='play';$('hud').hidden=false
  if(!controller&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()?.catch(()=>{})
@@ -193,7 +236,7 @@ onpointercancel=onpointerup=e=>{
 }
 function clear(a,b){
  const dist=a.distanceTo(b);ray.set(a,temp.subVectors(b,a).normalize())
- return !walls.some(w=>ray.intersectBox(w,new V())?.distanceTo(a)<dist)
+ return !level.walls.some(w=>ray.intersectBox(w,new V())?.distanceTo(a)<dist)
 }
 function shoot(){
  if(cool>0||loading)return
@@ -202,11 +245,11 @@ function shoot(){
  let target,nearest=100
  const dir=cam.getWorldDirection(new V())
  for(const e of enemies)if(e.hp&&e.g.visible){
- const center=e.p.clone();center.y=1.12
+ const center=e.p.clone();if(!e.drone)center.y=1.12
  const dist=center.clone().sub(cam.position).dot(dir)
  if(dist<=0||dist>=nearest)continue
  const point=dir.clone().multiplyScalar(dist).add(cam.position)
- center.y=T.MathUtils.clamp(point.y,.25,1.72)
+ if(!e.drone)center.y=T.MathUtils.clamp(point.y,.25,1.72)
  if(point.distanceTo(center)<.4+dist*.009&&clear(cam.position,center)){
  nearest=dist;target=e
  }
@@ -219,13 +262,22 @@ function shoot(){
  }
  }
 }
-function move(p,dx,dz){
+function move(p,dx,dz,flying=false){
  for(const [axis,amount] of [['x',dx],['z',dz]]){
  const old=p[axis];p[axis]+=amount
- if(p.x>7.33||p.x< -14.97||(p.x< -7.33&&!(p.z>=26&&p.z<=34||p.z>=-14&&p.z<=-10||p.x< -9.88&&p.z>=-15.25&&p.z<=33.62))||p.z>123.05||p.z< -41.2||walls.some(w=>w.distanceToPoint(temp.set(p.x,.5,p.z))<.38))p[axis]=old
+ const outside=floor?Math.abs(p.x)>4.39||Math.abs(p.z)>5.6:p.x>7.33||p.x< -14.97||(p.x< -7.33&&!(p.z>=26&&p.z<=34||p.z>=-14&&p.z<=-10||p.x< -9.88&&p.z>=-15.25&&p.z<=33.62))||p.z>123.05||p.z< -41.2
+ if(outside||level.walls.some(w=>w.distanceToPoint(temp.set(p.x,flying?p.y:.5,p.z))<(flying?.78:.38)))p[axis]=old
  }
 }
 function update(dt){
+ if(ride>0){
+ ride=Math.max(0,ride-dt)
+ if(ride>0)return
+ enter(floor+1)
+ $('ride').hidden=true
+ beep(850,1170,.2)
+ }
+ arrival=Math.max(0,arrival-dt)
  elapsed+=dt;cool-=dt;damage=Math.max(0,damage-dt*2);kick=Math.max(0,kick-dt*8);hit-=dt
  if(loading>0&&(loading-=dt)<=0){loading=0;charge=18;beep(550,990)}
  const aiming=zoom||pad.focus
@@ -240,32 +292,52 @@ function update(dt){
  const beforeX=p.x,beforeZ=p.z
  move(p,(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,(z*Math.cos(yaw)-x*Math.sin(yaw))*speed)
  pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading,kick,damage,shake})
- surroundings(elapsed,p)
+ if(!floor)surroundings(elapsed,p)
+ level.update(elapsed)
  flash.visible=kick>.54
  displayCharge(charge,loading>0)
+ if(!floor){
  worldRain.position.set(p.x,Math.floor(elapsed*1.2)*14-elapsed*16.8,Math.max(10,p.z))
  worldRain.visible=p.z>-8
  cityLife(elapsed,p.z);sweep(elapsed,p.z)
  scene.getObjectByName("wetRoad").visible=p.z>-7||Math.cos(yaw)<.8
  scene.fog.color.set(p.z<-6?0x100f12:0x244047)
- chip.position.set(2,1.58+.066*Math.sin(elapsed*2),-39.8)
+ }
+ chip.position.set(0,1.58+.066*Math.sin(elapsed*2),-4.85)
  chip.rotation.y=elapsed*1.6
  if(pad.fire||firing||keys.Space)shoot()
  if(!active)return
  enemies.forEach((e,i)=>{
  if(!e.hp){
- if(e.down<1)animate(e,dt,0,elapsed)
+ if(e.drone){
+ e.p.y=Math.max(.16,e.p.y-dt*5);e.g.rotation.z+=dt*9
+ if(e.p.y<=.16)e.g.visible=false
+ }else if(e.down<1)animate(e,dt,0,elapsed)
  return
  }
  const d=p.distanceTo(e.p)
  e.g.visible=d<34&&!(p.z< -17&&e.p.z> -6)&&!(p.z> -6&&e.p.z< -17)
  if(!e.g.visible)return
+ if(e.drone){
+ const [ox,oz]=e.origin
+ const drift=ox+.67*Math.sin(elapsed*1.2+e.phase)
+ move(e.p,(drift-e.p.x)*dt*3,(oz+.42*Math.cos(elapsed+e.phase)-e.p.z)*dt*3,true)
+ const inSight=d<13&&clear(e.p,p)
+ fly(e,p,elapsed,dt,inSight)
+ if(inSight&&e.flinch<=0){
+ e.timer-=dt
+ if(e.timer<=0){
+ life=Math.max(0,life-6);damage=.63;e.timer=3.7;beep(780,110,.28,'triangle')
+ }
+ }
+ return
+ }
  const eye=e.p.clone();eye.y=1.61
  const visible=d<16&&clear(eye,p)
  e.alert=visible
  const dx=e.p.x-p.x,dz=e.p.z-p.z,gap=Math.hypot(dx,dz)
  if(gap<1&&gap>.001)move(e.p,dx*(1-gap)/gap,dz*(1-gap)/gap)
- const moving=visible&&(i>=3||e.p.z<posts[i][1]+3)&&d>3.8&&e.flinch<=0
+ const moving=visible&&(floor||i>=3||e.p.z<posts[i][1]+3)&&d>3.8&&e.flinch<=0
  const lookDir=visible?Math.atan2(p.x-e.p.x,p.z-e.p.z):.31*Math.sin(elapsed*.75+i)
  const delta=lookDir-e.g.rotation.y
  e.g.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*9))
@@ -283,21 +355,28 @@ function update(dt){
  }
  })
  if(life<=0){stop('Signal lost');return}
- const near=p.distanceTo(chip.position)<2.35
+ const [ex,ez]=floors[floor].exit
+ const near=Math.hypot(p.x-ex,p.z-ez)<(floor===0?2.35:1.98)
+ const final=floor===5
+ const action=final?'Take chip':'Lift to 0'+(floor+1)+'F'
  $('take').hidden=!near
- $('take').textContent=pad.using?'A / ×   Take chip':matchMedia('(pointer:coarse)').matches?'Take chip':'[E]   Take chip'
- if(near&&(keys.KeyE||pad.take||take)){beep(340,1060,.65);stop('Chip secured');return}
+ $('take').textContent=(pad.using?'A / ×  ':matchMedia('(pointer:coarse)').matches?'':'[E]  ')+action
+ if(near&&(keys.KeyE||pad.take||take)){
+ if(final){beep(340,1060,.65);stop('Chip secured')}
+ else ascend()
+ return
+ }
  take=false
- const [tx,tz,label]=p.x< -7.33?(p.z>25&&p.x>-10?[-12.55,30,'Turn into service alley']:p.z> -10?[-12.55,-12,'Service entrance']:[-6,-12,'Enter reception']):p.z>70?[3,68,'Cross the rail underpass']:p.z>36?[0,32,'Approach Sanei Labs']:p.z>-6?[0,-6,'Enter Sanei Labs']:p.z>-16?[4,-16,'Enter Research 02']:p.z>-27?[-3.5,-27,'Find Server Room 03']:p.z>-36?[-3.5,-37,'Reach the core']:[2,-39.8,'Recover K-09']
+ const [tx,tz,label]=floor?[ex,ez,'0'+floor+'F  /  '+(final?'Recover K-09':action)]:p.x< -7.33?(p.z>25&&p.x>-10?[-12.55,30,'Turn into service alley']:p.z> -10?[-12.55,-12,'Service entrance']:[-6,-12,'Enter reception']):p.z>70?[3,68,'Cross the rail underpass']:p.z>36?[0,32,'Approach Sanei Labs']:p.z>-6?[0,-6,'Enter Sanei Labs']:p.z>-16?[4,-16,'Enter Research 02']:p.z>-27?[-3.5,-27,'Reach lift lobby']:p.z>-36?[-3.5,-37,'Reach the lift']:[2,-39.8,'Lift to 01F']
  const angle=Math.atan2(tx-p.x,p.z-tz)+yaw
  const arrow=Math.cos(angle)>.88?'↑':Math.sin(angle)>0?'→':'←'
  $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(Math.hypot(tx-p.x,tz-p.z))+' m'
  $('hp').textContent='+ '+life
  $('ammo').textContent=loading?'Recharging':charge+' / 18'
- $('hint').textContent=elapsed<5?'BUYER  //  Recover the K-09 microchip from Server Room 03':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
+ $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BUYER  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':''
  quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
- renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(post,cam)
+ renderer.setRenderTarget(rt);renderer.render(level.world,cam);renderer.setRenderTarget(null);renderer.render(post,cam)
 }
 let last=performance.now()
 function loop(now){

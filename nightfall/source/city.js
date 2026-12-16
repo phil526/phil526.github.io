@@ -280,12 +280,12 @@ function lab(){
  }
  }
  gateway(-16,4,'02   研究   LAB',red)
- gateway(-27,-3.5,'03   SERVER',ice)
+ gateway(-27,-3.5,'03   LIFTS',ice)
  solid(0,-42,16,.6,4.5,grey,1)
  solid(-2,-11,6,1.28,1.12,grey,1)
  sign(-2,.65,-10.34,3.24,.73,'受付    RECEPTION','#dddac3')
  sign(-1,2.28,-15.69,5,1.12,'RESEARCH   →','#ffcb89')
- sign(2,2.18,-26.68,5.2,1.16,'←   SERVER  03','#96fdff')
+ sign(2,2.18,-26.68,5.2,1.16,'←   LIFTS  03','#96fdff')
  for(let x of [-5,0,5]){
  solid(x,-21.5,2.96,1.65,1.09,grey)
  block(x,1.11,-21.5,3.1,.13,1.8,steel)
@@ -307,14 +307,14 @@ function lab(){
  lamp(-4,2.7,-25,red,44);lamp(-3,3,-30,ice,52);lamp(2,3,-39,warm,53)
  solid(2,-39.8,1.6,1.25,1.07,grey,1)
  block(2,1.08,-39.8,1.62,.04,1.27,warm,true)
- sign(2,2.43,-41.65,4.4,1.05,'K-09   //   CORE','#ffd882')
+ sign(2,2.43,-41.65,4.4,1.05,'↑    LIFT   01F','#ffd882')
  for(let z of [-12,-23,-32,-39]){
  for(let k=0;k<3;k++){
  const cable=new T.CatmullRomCurve3([new V(-7,3.77,z),new V(-4,3.16+k*.13,z+.5),new V(0,3.91,z+.4),new V(5,3.21+k*.16,z),new V(7,3.72,z)])
  scene.add(new T.Mesh(new T.TubeGeometry(cable,24,.034,6),new T.MeshStandardMaterial({color:k===1?0x722318:0x17161b})))
  }
 }
- scene.add(chip)
+ chip.visible=false;scene.add(chip)
  box(chip,0,0,0,.48,.48,.075,0x14241c)
  box(chip,0,0,.046,.26,.26,.035,0xffb12b,true)
  for(let i=-3;i<=3;i++)for(let s of [-1,1]){

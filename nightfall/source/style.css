@@ -55,3 +55,10 @@ h1{margin-bottom:.22em}
 #take{width:auto;top:59%;left:50%;transform:translateX(-50%);pointer-events:auto;background:var(--red);color:black;text-shadow:none;font-size:18px}
 #goal{font-size:clamp(10px,1vw,16px);max-width:75vw}
 @media(max-height:550px){#brief{display:none}}
+#ride{inset:0;z-index:4;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:linear-gradient(95deg,#050d12,#14242e,#060a12);animation:rideIn .2s ease-out}
+#ride strong{font:400 min(16vw,19vh) Anton;color:#ff4939;line-height:1.2}
+#ride span{letter-spacing:.28em}
+#ride:after{content:'';background:#ff4939;width:24vw;height:3px;animation:rise 1.2s linear;transform-origin:left}
+@keyframes rideIn{from{opacity:0}}
+@keyframes rise{from{transform:scaleX(0)}}
+#take{white-space:nowrap}
