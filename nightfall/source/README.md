@@ -1,5 +1,5 @@
 # NIGHTFALL
-A single-player Three.js bodycam FPS set in Westminster, 2097. Disable eight drones before your health reaches zero. Use the buses to break line of sight. The red light on a drone brightens before it attacks.
+A Three.js bodycam FPS in Shinjuku, Tokyo, 2097. Your buyer wants the K-09 microchip. Enter Sanei Labs, cross Research 02, and follow the signs to Server Room 03. Evade or fight the cybernetic soldiers. Recover the chip from the illuminated pedestal with E, A/Cross on controller or the touch prompt.
 
 Use a recent WebGL 2 browser with hardware acceleration. Play at https://www.trocaderoarcade.com/nightfall/. For development use Node 22.12+, `npm ci`, then `npm run dev`. Run `npm run build` to regenerate dist.
 

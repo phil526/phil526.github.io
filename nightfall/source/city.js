@@ -2,16 +2,29 @@ import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 export const V=T.Vector3
 export const scene=new T.Scene(), walls=[]
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import surfaceURL from '../assets/surfaces-CID2gnXC.png'
+const surface=new T.TextureLoader().load(surfaceURL,()=>maps.forEach(m=>m.needsUpdate=true))
+surface.colorSpace=T.SRGBColorSpace
+const maps=[0,1,2,3].map(i=>{
+ const map=surface.clone()
+ map.repeat.set(.486,.486);map.offset.set(i%2*.5+.007,i<2?.507:.007)
+ map.anisotropy=4
+
+ return map
+})
+
+const rounded=new RoundedBoxGeometry(1,1,1,2,.11)
 const cube=new T.BoxGeometry(), batches=new Map()
-export function box(parent,x,y,z,w,h,d,c,lit=false){
- const mat=lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,roughness:.53,metalness:.28})
- const m=new T.Mesh(cube,mat)
+export function box(parent,x,y,z,w,h,d,c,lit=false,tex=-1){
+ const mat=lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,map:maps[tex]||null,roughness:.66,metalness:.16})
+ const m=new T.Mesh(parent===scene?cube:rounded,mat)
  m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m
 }
-function block(x,y,z,w,h,d,c=0x253440,lit=false){
- const key=c+':'+lit
+function block(x,y,z,w,h,d,c=0x253440,lit=false,tex=-1){
+ const key=c+':'+lit+':'+tex
  if(!batches.has(key))batches.set(key,[])
- batches.get(key).push([x,y,z,w,h,d,c,lit])
+ batches.get(key).push([x,y,z,w,h,d,c,lit,tex])
 }
 function texture(w,h,draw){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
@@ -38,44 +51,13 @@ const red=0xff2716,ice=0x92faff,steel=0x19232a
 function lamp(x,y,z,c,intensity=40){
  const light=new T.PointLight(c,intensity,11);light.position.set(x,y,z);scene.add(light)
 }
-function solid(x,z,w,d,h,c){
- block(x,h/2,z,w,h,d,c)
+function solid(x,z,w,d,h,c,tex=0){
+ block(x,h/2,z,w,h,d,c,false,tex)
  walls.push(new T.Box3(new V(x-w/2,0,z-d/2),new V(x+w/2,h,z+d/2)))
-}
-function tower(){
- const x=-5,z=-50,gold=0xffbc69
- block(x,12,z,4,24,4,0x554436)
- for(let i=-2;i<=2;i++)block(x+i*.87,10,z+2,.16,20,.3,0x926f49)
- for(let i of [18,19,23.5,24,26])block(x,i,z,4.6,.3,4.6,gold,true)
- for(let i of [-1,1])block(x+i*2,13,z+2,.35,26,.4,0xad885d)
- for(let i=0;i<22;i++)block(x,24+i*.42,z,4.4-i*.195,.45,4.4-i*.195,0x243139)
- block(x,34,z,.11,4,.11,gold,true)
- const map=texture(512,512,g=>{
-  g.translate(256,256);g.fillStyle='#ffe6ae';g.beginPath();g.arc(0,0,245,0,7);g.fill();g.fillStyle='#231907'
-  for(let i=0;i<60;i++){g.rotate(Math.PI/30);g.fillRect(-5,176+(i%5?38:0),10,i%5?20:60)}
-  g.rotate(-.55);g.fillRect(-11,-178,22,190);g.rotate(1.8);g.fillRect(-13,-132,26,150)
- })
- const clock=new T.Mesh(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({map,transparent:true}))
- clock.position.set(x,21.25,z+2.15);scene.add(clock);glow(scene,x,21,z+2.2,10,10,gold)
-}
-function bus(x,z){
- solid(x,z,2.65,8,4.2,0xb41714)
- for(const y of [1.65,3.34]){
- block(x,y,z,2.71,1,8.06,0x0a151c)
- for(let j=-3;j<=3;j++)block(x,y,z+j,2.73,1,.08,0x4e1918)
- block(x,y+.45,z,2.74,.045,8.08,0xffba72,true)
- }
- for(let i of [-1,1]){
- block(x+i*1.12,.62,z+4.04,.21,.5,.1,red,true)
- glow(scene,x+i*1.12,.62,z+4.13,2,2,red)
- for(let j of [-2.6,2.6])block(x,.36,z+j,2.78,.72,1,0x07090a)
- }
- sign(x,3.42,z+4.05,2.2,.65,'148  VICTORIA','#ffc563')
- sign(x+1.38,2.47,z,6,.63,'N I G H T   L I N E','#ffddd0',Math.PI/2)
 }
 function ground(){
  const sh=Reflector.ReflectorShader
- const road=new Reflector(new T.PlaneGeometry(120,120),{textureWidth:640,textureHeight:384,multisample:0,shader:{...sh,
+ const road=new Reflector(new T.PlaneGeometry(80,48),{textureWidth:640,textureHeight:384,multisample:0,shader:{...sh,
  vertexShader:'varying vec2 p;\n'+sh.vertexShader.replace('vUv =','p=position.xy; vUv ='),
  fragmentShader:'varying vec2 p;\n'+sh.fragmentShader.replace(/vec4 base =[^]*?1\.0 \);/, `
  float n=fract(sin(dot(floor(p*vec2(14.,70.)),vec2(13.1,77.7)))*4532.1);
@@ -84,75 +66,164 @@ function ground(){
  vec3 r=texture2D(tDiffuse,uv).rgb;
  gl_FragColor=vec4(r*(.17+n*.36)+vec3(.009,.014,.018)*(m+.2),1.);
  `)}})
- road.rotation.x=-Math.PI/2;scene.add(road)
+ road.name="wetRoad";road.position.z=18;road.rotation.x=-Math.PI/2;scene.add(road)
+}
+export const chip=new T.Group()
+const warm=0xffdfac,white=0xdafaff,grey=0xb7bfc1
+function neon(x,z,text,col){
+ const map=texture(160,768,g=>{
+ g.fillStyle='#140d10';g.fillRect(0,0,160,768)
+ g.strokeStyle=g.fillStyle=col;g.lineWidth=6;g.strokeRect(6,6,148,756)
+ g.font='bold 118px sans-serif';g.textAlign='center';g.textBaseline='middle'
+ g.shadowColor=col;g.shadowBlur=14
+ Array.from(text).forEach((l,i)=>g.fillText(l,80,60+(i+.5)*640/text.length))
+ })
+ block(x,4.45,z,.96,4.6,.25,steel)
+ const m=new T.Mesh(new T.PlaneGeometry(.94,4.58),new T.MeshBasicMaterial({map}))
+ m.position.set(x,4.45,z+.13);scene.add(m)
+ glow(scene,x,4.4,z+.2,2.8,7,col).material.opacity=.38
+}
+function street(){
+ for(let s of [-1,1]){
+ solid(s*8.8,11,2,34,16,0x718087)
+ for(let j=0;j<4;j++){
+ const z=-2+j*8,c=j%2===+(s>0)?red:ice
+ block(s*8.6,19,z,2,10+j*3,7.9,0x607079,false,0)
+ for(let y=5;y<20;y+=3){
+ block(s*7.6,y,z,.35,.24,7.98,steel)
+ for(let k=-3;k<=3;k++){
+ block(s*7.74,y+1.5,z+k,.22,1.54,.84,Math.random()<.25?0xae9165:0x13202a,true)
+ block(s*7.55,y+1.4,z+k,.11,.07,.96,steel)
+ }
+ }
+ for(let k=0;k<23;k++)block(s*7.74,.1+k*.14,z,.25,.132,6.7,grey,false,1)
+ block(s*7.15,3.95,z,1.45,.28,7.6,steel)
+ block(s*6.48,3.83,z,.075,.06,7.3,c,true)
+ for(let k of [3.47,3.68])block(s*7.46,4.5,z+k,.18,9,.16,grey,false,1)
+ sign(s*7.46,3.48,z,6.5,.69,['焼肉  •  SUMI','夜市  NIGHT MARKET','電器  DENKI','居酒屋  KAZE'][j],c===red?'#ff6547':'#ffdfa0',-s*Math.PI/2)
+ neon(s*6.36,z-2,['三栄研究所','ラーメン','居酒屋','カラオケ','東京電機','焼き鳥','中央通り','薬局'][j+(s>0?4:0)],c===red?'#ff351b':'#90edff')
+ for(let k=0;k<4;k++){
+ const line=new T.QuadraticBezierCurve3(new V(-8,9+k*.35,z),new V(0,4.5+k*.7,z+1+k*.7),new V(8,10,z-1))
+ scene.add(new T.Mesh(new T.TubeGeometry(line,16,.025,5),new T.MeshBasicMaterial({color:0x05090c})))
+ }
+ for(let k=0;k<3;k++){
+ const a=z+k*.7
+ block(s*6.32,.47,a,.17,.94,.17,steel)
+ block(s*6.32,.79,a,.18,.064,.18,warm,true)
+ }
+ }
+ block(s*5.63,.013,11,.12,.023,34,0xa9b2ab)
+ }
+ for(let z of [1,19])for(let x=-5;x<=5;x++)block(x,.012,z,.53,.017,3,grey,false,0)
+ solid(0,27,17,1,6,grey,1)
+ for(let [x,z] of [[-4,14],[3.9,6],[-3,-1],[4.3,21]]){
+ solid(x,z,2.85,1.08,1.18,grey,1)
+ for(let i of [-1,1]){
+ block(x+1.15*i,.61,z,.18,1.27,1.14,steel)
+ block(x+.84*i,.89,z,.38,.095,1.11,warm,true)
+ }
+ for(let k=0;k<5;k++)block(x,.26+k*.066,z,1.33,.033,1.1,steel)
+ }
+ lamp(-5,3,12,red,72);lamp(5,3,5,ice,48);lamp(5,3,19,red,70)
+}
+function gateway(z,x,name,c){
+ for(const s of [-1,1]){
+ const a=x+s*1.65,b=8.4*s
+ solid((a+b)/2,z,Math.abs(b-a),.55,4.6,grey)
+ block(a,1.7,z,.26,3.4,.87,grey,false,1)
+ block(a,1.72,z+.45,.052,3,.05,c,true)
+ block((a+b)/2,1.05,z,Math.abs(b-a),.22,.6,0x83231c)
+ block((a+b)/2,.16,z,Math.abs(b-a),.3,.63,steel)
+ }
+ block(x,3.92,z,3.52,1.37,.76,grey,false,1)
+ block(x,3.21,z,3.27,.06,.7,c,true)
+ sign(x,3.81,z+.4,3.36,.84,name,'#ffe3ad')
+ glow(scene,x,3.17,z+.56,5,1.42,c)
+}
+function lab(){
+ gateway(-6,0,'01   入口   ENTRY',white)
+ for(let i=0;i<10;i++){
+ const x=(i-4.5)*3.4,h=47-Math.abs(i-4.5)*5
+ block(x,4.5+h/2,-17,3.39,h,21,grey,false,0)
+ block(x+1.64,4.5+h/2,-6.34,.25,h,.71,steel)
+ for(let y=10;y<h+3;y+=2.25){
+ block(x,y,-6.46,3.16,1.23,.15,steel)
+ for(let k=-2;k<=2;k++)if(Math.random()<.52)block(x+k*.57,y,-6.34,.45,.93,.11,0x97babb,true)
+ }
+ block(x,h+4.6,-6.45,.18,.32,.18,red,true)
+ glow(scene,x,h+4.7,-6,2,2,red)
+ }
+ block(0,7.36,-6.14,16,4,.68,steel)
+ sign(0,7.35,-5.78,14.7,3.34,'▲  SANEI   LABS','#c8ffff')
+ for(let s of [-1,1]){
+ block(s*6.9,4,-5.72,.16,8,.3,red,true)
+ glow(scene,s*6.9,4,-5.44,2.5,9,red)
+ solid(s*8.3,-24,.8,36,4.6,grey)
+ for(let i=0;i<9;i++){
+ const z=-8-i*4
+ block(s*7.86,2,z,.17,4.2,3.97,0xcdd1ce,false,0)
+ block(s*7.74,1,z,.12,.19,4,0x8b3123)
+ block(s*7.69,.2,z,.22,.4,4,steel)
+ block(s*7.66,2,z-2,.24,4,.11,steel)
+ for(let k=0;k<3;k++)block(s*(5.7+k*.38),3.85,z,.24,.31,4,k===1?0x852819:steel)
+ }
+ }
+ for(let i=0;i<4;i++)for(let j=0;j<9;j++){
+ block(-6+i*4,-.1,-8-j*4,4,.2,4,0xeae2d8,false,2)
+ block(-6+i*4,4.32,-8-j*4,4,.3,4,grey,false,1)
+ }
+ for(let z=-7;z>-42;z-=4){
+ block(0,3.99,z,16,.13,.22,steel)
+ for(let x of (z===-15?[-3]:[-3,3])){
+ const c=z<-27?ice:z<-15?red:warm
+ block(x,3.8,z,2.65,.15,.6,steel)
+ block(x,3.7,z,2.35,.068,.4,c,true)
+ glow(scene,x,3.64,z,4,1.1,c).material.opacity=.54
+ }
+ }
+ gateway(-16,4,'02   研究   LAB',red)
+ gateway(-27,-3.5,'03   SERVER',ice)
+ solid(0,-42,16,.6,4.5,grey,1)
+ solid(-2,-11,6,1.28,1.12,grey,1)
+ sign(-2,.65,-10.34,3.24,.73,'受付    RECEPTION','#dddac3')
+ sign(-1,2.28,-15.69,5,1.12,'RESEARCH   →','#ffcb89')
+ sign(2,2.18,-26.68,5.2,1.16,'←   SERVER  03','#96fdff')
+ for(let x of [-5,0,5]){
+ solid(x,-21.5,2.96,1.65,1.09,grey)
+ block(x,1.11,-21.5,3.1,.13,1.8,steel)
+ for(let j=-1;j<=1;j++){
+ block(x+j,1.53,-21.7,.69,.48,.27,steel)
+ block(x+j,1.53,-21.54,.56,.38,.07,grey,false,3)
+ block(x+j,1.39,-21.49,.42,.025,.04,ice,true)
+ }
+ }
+ for(let x of [-6,-1,4])for(let z of [-31,-35]){
+ solid(x,z,2.4,1.56,3.21,grey,1)
+ for(let a of [-1,1])for(let i=0;i<2;i++){
+ block(x,.8+1.55*i,z+a*.793,2.3,1.52,.039,grey,false,3)
+ for(let j=0;j<8;j++)block(x-1+.31*j,.32+1.55*i,z+a*.826,.065,.034,.034,j%3?ice:red,true)
+ }
+ block(x,3.13,z,2.42,.048,1.67,ice,true)
+ }
+ lamp(0,3,-6,white,56);lamp(3,3,-13,warm,42);lamp(1,3,-19,red,68)
+ lamp(-4,2.7,-25,red,44);lamp(-3,3,-30,ice,52);lamp(2,3,-39,warm,53)
+ solid(2,-39.8,1.6,1.25,1.07,grey,1)
+ block(2,1.08,-39.8,1.62,.04,1.27,warm,true)
+ sign(2,2.43,-41.65,4.4,1.05,'K-09   //   CORE','#ffd882')
+ scene.add(chip)
+ box(chip,0,0,0,.48,.48,.075,0x14241c)
+ box(chip,0,0,.046,.26,.26,.035,0xffb12b,true)
+ for(let i=-3;i<=3;i++)for(let s of [-1,1]){
+ box(chip,i*.062,.26*s,0,.022,.1,.022,warm,true)
+ box(chip,.26*s,i*.062,0,.1,.022,.022,warm,true)
+ }
+ glow(chip,0,0,.09,1.8,1.8,0xffa528)
 }
 export function build(){
- scene.background=new T.Color(0x477581);scene.fog=new T.FogExp2(0x396471,.019)
- scene.add(new T.HemisphereLight(0xcaecff,0x564345,1.2))
- const sun=new T.DirectionalLight(0xc3edff,1.8);sun.position.set(10,25,-15);scene.add(sun)
- ground();tower()
- for(let i=0;i<75;i++){
- const x=(Math.random()-.5)*140,z=Math.random()<.5?-60-Math.random()*35:48+Math.random()*35
- const h=15+Math.random()*85
- block(x,h/2,z,7,h,8,steel)
- for(let j=0;j<h;j+=1.6)for(let k=-2;k<3;k++)if(Math.random()<.43)block(x+k*1.3,j,z-Math.sign(z)*4,.75,.29,.08,Math.random()<.7?ice:0xffd589,true)
- }
- for(const side of [-1,1]){
- const X=side*9
- for(let i=-4;i<=4;i++){
- const z=i*10,h=14+Math.random()*32,c=i%2?ice:red
- block(X*1.6,h/2,z,10,h,10,steel)
- block(X,3,z,.8,6,10,0x35414a)
- for(let a=-4;a<=4;a+=2){
- block(X*.953,2,z+a,.15,4,1.85,0x09141d)
- for(let b=7;b<h;b+=2.7)block(X*1.04,b,z+a,.1,1.6,1.34,Math.random()<.28?0x70a4ad:0x0c1b24,true)
- }
- for(let b=6;b<h;b+=5.4)block(X,b,z,.93,.24,10)
- for(let a of [-3.8,3.8]){
- block(X*.91,2,z+a,.4,4,.16,0x5e7274)
- for(let j=0;j<7;j++)block(X*.91,.4+j*.5,z+a,.44,.07,.23,0x131c27)
- }
- for(let a of [-4.6,4.6])block(X*.93,3,z+a,.52,6,.37)
- for(let b=0;b<3;b++)block(X*.926,5+b*.28,z,.22,.12,10,0x536574)
- block(X*.92,4.3,z,.74,.22,9)
- block(X*.88,4.21,z,.08,.09,8.8,c,true)
- block(X*.91,9,z-4,.26,17,.15,c,true)
- glow(scene,X*.89,6,z-4,3,16,c)
- if(i%2===0){
- block(X*.79,6,z,2.5,1.1,.24)
- sign(X*.79,6,z+.14,2.47,1.05,['NOVA','METRO','ALBION','HOTEL','ZONE 9'][i/2+2],c===red?'#ff4732':'#8ffaff')
- }
- sign(X*.94,3.5,z,6.5,1,side>0?'WESTMINSTER  SW1':'CROWN   //   24H',i%2?'#92faff':'#ff634a',-side*Math.PI/2)
- for(let j=0;j<6;j++)block(side*(6.1+j%2*.18),.014,z+j*1.7,.075,.014,1.67,0xe8b951)
- }
- for(let z=-36;z<36;z+=6){
- block(side*6.6,.54,z,.16,1.08,.16)
- block(side*6.6,.92,z,.18,.09,.18,ice,true)
- }
- for(let z of [-39,37]){
- solid(0,z,18,.6,3,steel);block(0,3,z,18,.13,.7,red,true)
- }
- }
- for(let z=-36;z<37;z+=5)block(0,.013,z,.14,.02,2,0xdee3cd)
- for(let z of [-26,-9,12,28]){
- for(let i=0;i<3;i++){
- const line=new T.QuadraticBezierCurve3(new V(-9,10+i,z),new V(0,4+i,z+1),new V(9,9+i,z))
- scene.add(new T.Mesh(new T.TubeGeometry(line,16,.034,4),new T.MeshBasicMaterial({color:0x0b1215})))
- }
- block(0,6.98,z+.5,3,.13,.4,ice,true);glow(scene,0,6.85,z+.5,6,2,ice)
- }
- bus(-4.5,-4);bus(4,-29)
- for(let [x,z] of [[3,10],[-4,15],[4,-7],[-2,-20],[1,28]]){
- solid(x,z,3,1.3,1.26,0x414d52)
- for(let k of [-1,1]){
- block(x+k*1.22,.65,z,.21,1.34,1.41,0x192025)
- block(x+k*1.22,.14,z,.45,.24,1.57,0x101820)
- }
- for(let j=0;j<4;j++)block(x,.21+j*.09,z,1.86,.048,1.32,0x202833)
- block(x,1.22,z,3.01,.079,1.34,0x8b9294)
- for(let k=-1;k<=1;k++)block(x+k,.8,z,.55,.2,1.33,0xff9023,true)
- }
- lamp(-4,1,1,red,65);lamp(6,3,13,red,92);lamp(-6,3,18,ice);lamp(4,2,-23,red)
+ scene.background=new T.Color(0x34565c);scene.fog=new T.FogExp2(0x244047,.021)
+ scene.add(new T.HemisphereLight(0xd9edff,0x917060,.76))
+ const sun=new T.DirectionalLight(0xb4d4e9,1.05);sun.position.set(8,25,10);scene.add(sun)
+ ground();street();lab()
  for(const batch of batches.values()){
  const m=box(scene,...batch[0]);scene.remove(m)
  const mesh=new T.InstancedMesh(cube,m.material,batch.length)
