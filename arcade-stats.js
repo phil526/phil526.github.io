@@ -17,11 +17,11 @@
  * counted. Visit any arcade page with ?nostats to switch tracking off in that browser,
  * and ?stats to switch it back on.
  *
- * Nothing is sent while KEY is empty.
+ * Nothing is sent while KEY is empty. KEY is a public PostHog project key (it can only send events, not read them).
  */
 (function () {
   'use strict';
-  var KEY = '';                                   // PostHog project API key (phc_...), public by design
+  var KEY = 'phc_AappYg9QatPEe8NRiU8czepYJMckWPzPWFA4mg9kzKkn';                                 // PostHog project API key (phc_...), public by design
   var HOST = 'https://eu.i.posthog.com';          // PostHog EU cloud
   var ARCADE_HOSTS = ['phil526.github.io', 'trocaderoarcade.com', 'www.trocaderoarcade.com'];
 
