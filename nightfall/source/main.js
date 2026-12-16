@@ -1,3 +1,4 @@
+import {district} from './district'
 import {dressRig} from './detail'
 import {searchlight} from './searchlight'
 import {soldier,posts,animate} from './soldier'
@@ -7,7 +8,7 @@ import * as T from 'three'
 import {scene,chip,build,V,box,walls,glow} from './city'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
-let displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
+let cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
 let active=false,paused=false,life,charge,loading,damage,elapsed,step,yaw,pitch,kick,cool,score,firing,zoom,hit
 let keys={},joy=[0,0],muted=false,audio,gain
 const enemies=[],ray=new T.Ray(),temp=new V()
@@ -81,7 +82,7 @@ function init(){
  }`})
  post.add(new T.Mesh(new T.PlaneGeometry(2,2),quad))
  post.children[0].frustumCulled=false
- build();sweep=searchlight();resize()
+ build();cityLife=district();sweep=searchlight();resize()
  const vertices=[]
  for(let i=0;i<2300;i++){
  const x=Math.random()*22-11,y=Math.random()*14,z=Math.random()*32-16
@@ -129,9 +130,9 @@ function deploy(controller=false){
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
  life=100;charge=18;loading=damage=elapsed=step=yaw=pitch=kick=cool=score=hit=0
- cam.position.set(0,1.57,22);pitch=.076
+ cam.position.set(0,1.57,118);pitch=.076
  enemies.forEach((e,i)=>{
- e.hp=3;e.g.visible=true;e.timer=2.2+i%3*.52;e.flinch=0
+ e.hp=3;e.g.visible=false;e.g.rotation.y=0;e.timer=2.2+i%3*.52;e.flinch=0
  e.p.set(posts[i][0],0,posts[i][1])
  })
  }
@@ -201,7 +202,7 @@ function shoot(){
  charge--;cool=.135;kick=1;beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')
  let target,nearest=100
  const dir=cam.getWorldDirection(new V())
- for(const e of enemies)if(e.hp){
+ for(const e of enemies)if(e.hp&&e.g.visible){
  const center=e.p.clone();center.y=1.12
  const dist=center.clone().sub(cam.position).dot(dir)
  if(dist<=0||dist>=nearest)continue
@@ -222,7 +223,7 @@ function shoot(){
 function move(p,dx,dz){
  for(const [axis,amount] of [['x',dx],['z',dz]]){
  const old=p[axis];p[axis]+=amount
- if(Math.abs(p.x)>7.78||p.z>26.05||p.z< -41.2||walls.some(w=>w.distanceToPoint(temp.set(p.x,.5,p.z))<.38))p[axis]=old
+ if(Math.abs(p.x)>7.78||p.z>123.05||p.z< -41.2||walls.some(w=>w.distanceToPoint(temp.set(p.x,.5,p.z))<.38))p[axis]=old
  }
 }
 function update(dt){
@@ -249,7 +250,7 @@ function update(dt){
  displayCharge(charge,loading>0)
  worldRain.position.set(p.x,Math.floor(elapsed*1.2)*14-elapsed*16.8,Math.max(10,p.z))
  worldRain.visible=p.z>-8
- sweep(elapsed,p.z)
+ cityLife(elapsed,p.z);sweep(elapsed,p.z)
  scene.getObjectByName("wetRoad").visible=p.z>-7||Math.cos(yaw)<.8
  scene.fog.color.set(p.z<-6?0x100f12:0x244047)
  chip.position.set(2,1.58+.066*Math.sin(elapsed*2),-39.8)
@@ -266,7 +267,7 @@ function update(dt){
  e.alert=visible
  const dx=e.p.x-p.x,dz=e.p.z-p.z,gap=Math.hypot(dx,dz)
  if(gap<1&&gap>.001)move(e.p,dx*(1-gap)/gap,dz*(1-gap)/gap)
- const moving=visible&&d>3.8&&e.flinch<=0
+ const moving=visible&&(i>=3||e.p.z<posts[i][1]+3)&&d>3.8&&e.flinch<=0
  if(visible)e.g.rotation.y=Math.atan2(p.x-e.p.x,p.z-e.p.z)
  if(moving){
  const pace=1.48*dt/d

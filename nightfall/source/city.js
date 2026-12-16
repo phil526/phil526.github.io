@@ -61,7 +61,7 @@ function solid(x,z,w,d,h,c,tex=0){
 }
 function ground(){
  const sh=Reflector.ReflectorShader
- const road=new Reflector(new T.PlaneGeometry(80,48),{textureWidth:640,textureHeight:384,multisample:0,shader:{...sh,
+ const road=new Reflector(new T.PlaneGeometry(80,144),{textureWidth:640,textureHeight:384,multisample:0,shader:{...sh,
  vertexShader:'varying vec2 p;\n'+sh.vertexShader.replace('vUv =','p=position.xy; vUv ='),
  fragmentShader:'varying vec2 p;\n'+sh.fragmentShader.replace(/vec4 base =[^]*?1\.0 \);/, `
  float n=fract(sin(dot(floor(p*vec2(14.,70.)),vec2(13.1,77.7)))*4532.1);
@@ -70,7 +70,7 @@ function ground(){
  vec3 r=texture2D(tDiffuse,uv).rgb;
  gl_FragColor=vec4(r*(.17+n*.36)+vec3(.009,.014,.018)*(m+.2),1.);
  `)}})
- road.name="wetRoad";road.position.z=18;road.rotation.x=-Math.PI/2;scene.add(road)
+ road.name="wetRoad";road.position.z=66;road.rotation.x=-Math.PI/2;scene.add(road)
 }
 export const chip=new T.Group()
 const warm=0xffdfac,white=0xdafaff,grey=0xb7bfc1
@@ -87,12 +87,65 @@ function neon(x,z,text,col){
  m.position.set(x,4.45,z+.13);scene.add(m)
  glow(scene,x,4.4,z+.2,2.8,7,col).material.opacity=.38
 }
-function street(){
+import marketURL from '../assets/market-DRZ64UfT.webp'
+function boulevard(){
+ const market=new T.TextureLoader().load(marketURL)
+ market.colorSpace=T.SRGBColorSpace
+ const displays=[0,1,2,3].map(i=>{
+ const geo=new T.PlaneGeometry(7.04,2.72)
+ const uv=geo.getAttribute('uv')
+ for(let k=0;k<uv.count;k++)uv.setY(k,.753-i*.25+uv.getY(k)*.243)
+ return new T.Mesh(geo,new T.MeshBasicMaterial({map:market,color:0xd2ced0}))
+ })
+ const locations=['大衆酒場   •   YOKOCHO','自動販売機   /   24H','コンビニ   •   MARKET','義体クリニック   +   NEO']
+ const tints=[0xff6a29,0xcdeaff,0x61ffec,0xff2f70]
  for(let s of [-1,1]){
- solid(s*8.8,11,2,34,16,0x718087)
- for(let j=0;j<4;j++){
+ for(let j=4;j<16;j++){
+ if(j===9||j===6)continue
+ const z=-2+j*8,i=(j+(s>0?1:3))%4
+ const shop=displays[i].clone()
+ shop.position.set(s*7.64,1.49,z);shop.rotation.y=-s*Math.PI/2;scene.add(shop)
+ block(s*7.73,1.55,z,.165,3.1,7.3,steel)
+ block(s*7.19,2.94,z,.96,.18,7,steel)
+ block(s*6.76,2.82,z,.04,.064,6.82,tints[i],true)
+ block(s*7.42,.13,z,.79,.23,7.42,grey,false,0)
+ sign(s*7.41,3.42,z,6.47,.66,locations[i],'#fff0ce',-s*Math.PI/2)
+ if(i===0){
+ for(let k=-3;k<=3;k++){
+ const lantern=new T.Mesh(new T.SphereGeometry(1,12,9),new T.MeshBasicMaterial({color:k%2?0xfc491c:warm}))
+ lantern.scale.set(.159,.235,.159);lantern.position.set(s*6.77,2.55,z+k*.92);scene.add(lantern)
+ block(s*6.77,2.32,z+k*.92,.127,.047,.127,steel)
+ }
+ }
+ }
+ for(let z of [34,67,74,99]){
+ solid(s*5.96,z,.66,.81,7.42,grey,0)
+ for(let y=.4;y<1.6;y+=.41)block(s*5.96,y,z,.7,.17,.84,0xffaf32)
+ block(s*5.96,6.24,z,.77,.14,.89,ice,true)
+ }
+ }
+ for(let z=26;z<122;z+=5)block(0,.012,z,.115,.018,2.33,grey,false,0)
+ for(let z of [34,99]){
+ block(0,7.42,z,14,1.03,.68,steel)
+ block(0,6.86,z,10,.069,.42,ice,true)
+ sign(0,7.42,z+.39,8,.96,z===34?'↑   SANEI   /   40 m':'↑   新宿中央駅   SHINJUKU','#ccfff5')
+ }
+ block(0,7.32,70,23,.91,6.89,grey,false,0)
+ for(let z of [66.8,73.2]){
+ block(0,7.49,z,23,.62,1.16,grey,false,5)
+ block(0,7.57,z,21,.052,1.19,red,true)
+ }
+ for(let x=-6;x<=6;x+=2)block(x,6.79,70,.33,.42,6.55,steel)
+ for(let x of [-3,3])block(x,6.5,70,.17,.19,6.4,warm,true)
+}
+function street(){
+ boulevard()
+
+ for(let s of [-1,1]){
+ solid(s*8.8,59,2,130,16,0x718087)
+ for(let j=0;j<16;j++){
  const z=-2+j*8,c=j%2===+(s>0)?red:ice
- block(s*8.6,19,z,2,10+j*3,7.9,0x607079,false,0)
+ block(s*8.6,19,z,2,10+(j*3)%17,7.9,0x607079,false,0)
  for(let y=5;y<20;y+=3){
  block(s*7.6,y,z,.35,.24,7.98,steel)
  for(let k=-3;k<=3;k++){
@@ -100,7 +153,7 @@ function street(){
  block(s*7.55,y+1.4,z+k,.11,.07,.96,steel)
  }
  }
- block(s*7.74,1.55,z,.25,3.1,6.7,0xb6b6bf,false,6)
+ if(j<4||j===9||j===6)block(s*7.74,1.55,z,.25,3.1,6.7,0xb6b6bf,false,6)
  for(let k of [-1,1]){
  block(s*7.44,1.5,z+k*3.25,.42,3.04,.16,grey,false,5)
  block(s*7.27,.17,z+k*3.25,.3,.33,.36,0xfdb03a,false,1)
@@ -115,22 +168,22 @@ function street(){
  block(s*7.15,3.95,z,1.45,.28,7.6,steel)
  block(s*6.48,3.83,z,.075,.06,7.3,c,true)
  for(let k of [3.47,3.68])block(s*7.46,4.5,z+k,.18,9,.16,grey,false,1)
- sign(s*7.46,3.48,z,6.5,.69,['焼肉  •  SUMI','夜市  NIGHT MARKET','電器  DENKI','居酒屋  KAZE'][j],c===red?'#ff6547':'#ffdfa0',-s*Math.PI/2)
- neon(s*6.36,z-2,['三栄研究所','ラーメン','居酒屋','カラオケ','東京電機','焼き鳥','中央通り','薬局'][j+(s>0?4:0)],c===red?'#ff351b':'#90edff')
- for(let k=0;k<4;k++){
+ if(j<4||j===9||j===6)sign(s*7.46,3.48,z,6.5,.69,['焼肉  •  SUMI','夜市  NIGHT MARKET','電器  DENKI','居酒屋  KAZE'][j%4],c===red?'#ff6547':'#ffdfa0',-s*Math.PI/2)
+ if(j<4||j%2===+(s>0))neon(s*6.36,z-2,['三栄研究所','ラーメン','居酒屋','カラオケ','東京電機','焼き鳥','中央通り','薬局'][j%4+(s>0?4:0)],c===red?'#ff351b':'#90edff')
+ if(s===1&&j!==9)for(let k=0;k<4;k++){
  const line=new T.QuadraticBezierCurve3(new V(-8,9+k*.35,z),new V(0,4.5+k*.7,z+1+k*.7),new V(8,10,z-1))
  scene.add(new T.Mesh(new T.TubeGeometry(line,16,.025,5),new T.MeshBasicMaterial({color:0x05090c})))
  }
- for(let k=0;k<3;k++){
+ if(j%2===0)for(let k=0;k<3;k++){
  const a=z+k*.7
  block(s*6.32,.47,a,.17,.94,.17,steel)
  block(s*6.32,.79,a,.18,.064,.18,warm,true)
  }
  }
- block(s*5.63,.013,11,.12,.023,34,0xa9b2ab)
+ block(s*5.63,.013,59,.12,.023,130,0xa9b2ab)
  }
- for(let z of [1,19])for(let x=-5;x<=5;x++)block(x,.012,z,.53,.017,3,grey,false,0)
- solid(0,27,17,1,6,grey,1)
+ for(let z of [1,19,42,76,109])for(let x=-5;x<=5;x++)block(x,.012,z,.53,.017,3,grey,false,0)
+ solid(0,124,17,1,6,grey,1)
  for(let [x,z] of [[-4,14],[3.9,6],[-3,-1],[4.3,21]]){
  solid(x,z,2.85,1.08,1.18,grey,1)
  for(let i of [-1,1]){
@@ -259,7 +312,7 @@ function lab(){
  glow(chip,0,0,.09,1.8,1.8,0xffa528)
 }
 export function build(){
- scene.background=new T.Color(0x34565c);scene.fog=new T.FogExp2(0x244047,.021)
+ scene.background=new T.Color(0x34565c);scene.fog=new T.FogExp2(0x244047,.016)
  scene.add(new T.HemisphereLight(0xd9edff,0x917060,.76))
  const sun=new T.DirectionalLight(0xb4d4e9,1.05);sun.position.set(8,25,10);scene.add(sun)
  ground();street();lab()

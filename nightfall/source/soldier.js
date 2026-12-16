@@ -1,103 +1,158 @@
-import {augment} from './detail'
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {box,glow,scene,maps} from './city'
-const shell=new RoundedBoxGeometry(1,1,1,2,.23),joint=new T.SphereGeometry(.5,12,9)
-const armor=new T.MeshStandardMaterial({vertexColors:true,map:maps[5],bumpMap:maps[5],bumpScale:.0016,metalness:.32,roughness:.42})
-const dark=0x13161b,metal=0x879190,cloth=0x353239,plate=0x41494c
-function assembly(parent,x,y,z,draw){
- const parts=[]
- draw((x,y,z,w,h,d,c,tilt=0,roll=0,round=false)=>{
- const shape=round?joint.toNonIndexed():shell.clone()
- shape.scale(w,h,d);shape.rotateX(tilt);shape.rotateZ(roll);shape.translate(x,y,z)
- const colors=new Float32Array(shape.attributes.position.count*3),color=new T.Color(c).multiplyScalar(7.3)
- for(let j=0;j<colors.length;j+=3)color.toArray(colors,j)
- shape.setAttribute('color',new T.BufferAttribute(colors,3));parts.push(shape)
- })
- const m=new T.Mesh(mergeGeometries(parts),armor)
- m.position.set(x,y,z);parent.add(m);return m
+import {scene,glow,V} from './city'
+import {parts} from './detail'
+import suitURL from '../assets/armor-C_lh4ezo.webp'
+import faceURL from '../assets/faces-DUn-uiy5.webp'
+
+function material(url,brightness){
+ const map=new T.TextureLoader().load(url)
+ map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ return new T.MeshStandardMaterial({map,color:new T.Color().setScalar(brightness),emissiveMap:map,emissive:0x727272,roughness:.63,metalness:.08,side:T.DoubleSide})
 }
-export const posts=[[-1.25,12],[3,1],[-2,-4],[2,-13],[4,-19],[-2,-24],[-3,-32],[1.7,-37.6]]
-export function soldier(i){
- const g=new T.Group();scene.add(g)
- const accent=i%2?0xab422b:0xddd5ba
- const body=assembly(g,0,.94,0,b=>{
- b(0,.25,0,.48,.65,.33,cloth)
- b(0,.44,.04,.56,.42,.37,dark)
- b(0,.45,.21,.38,.31,.09,plate,-.12)
- b(0,.44,-.21,.41,.52,.21,dark)
- for(let j=0;j<6;j++)b(0,.24+j*.066,-.33,.11,.048,.08,metal)
- for(let j=-2;j<=2;j++)b(j*.094,.19,.185,.085,.18,.111,dark)
- b(0,.045,0,.52,.094,.39,dark)
- b(0,.05,.21,.129,.081,.03,metal)
- b(0,.67,.015,.205,.2,.2,metal)
- b(0,.818,.044,.306,.36,.334,dark,0,0,true)
- b(0,.897,.034,.335,.226,.357,plate,0,0,true)
- b(0,.803,.182,.292,.108,.099,0x060808)
- b(0,.721,.183,.186,.117,.126,metal,.21)
- for(let j=-1;j<=1;j++)b(.044*j,.719,.247,.021,.08,.02,dark)
- for(const s of [-1,1]){
- b(.157*s,.8,.036,.078,.155,.154,metal)
- b(.307*s,.51,.015,.208,.231,.276,plate,0,.21*s)
- b(.329*s,.49,.153,.106,.052,.03,accent)
- b(.312*s,.363,.08,.164,.289,.158,metal,-.42)
- b(.306*s,.249,.154,.165,.177,.189,dark,0,0,true)
- b(.231*s,.31,.289,.143,.163,.323,plate,-.34,.13*s)
- for(let j=0;j<3;j++)b(.239*s,.285+.018*j,.23+.055*j,.159,.174,.029,metal,-.34)
- b(.166*s,.39,.436,.141,.156,.163,dark)
- b(.217*s,.428,.203,.063,.317,.047,accent,0,s*.113)
+const armor=material(suitURL,1.24),skin=material(faceURL,1.04)
+const black=0x12151b,steel=0x5b656e,silver=0xabb0ae,scarlet=0xff2208
+const group=(parent,x,y,z)=>{
+ const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g
+}
+
+// Extrude an anatomical profile. Each ring stores height, half-width,
+// depth, and the corresponding centre/width of its texture sample.
+function profile(parent,rings,face=-1){
+ const pos=[],uv=[],color=[],idx=[]
+ const head=face>=0,N=head?64:20
+ for(let row=0;row<rings.length;row++){
+ const [y,w,d,u,v,span,z=0,x=0]=rings[row]
+ for(let j=0;j<=N;j++){
+ const a=Math.PI*2*j/N,s=Math.sin(a),f=Math.cos(a),front=f>0
+ const X=w*s
+ let Z=d*f
+ if(head&&front){
+ const bump=(cx,cy,sx,sy)=>Math.exp(-(((Math.abs(X)-cx)/sx)**2+((y-cy)/sy)**2))
+ Z=d*Math.pow(f,.68)+f*(.027*bump(0,-.011,.015,.024)+.012*bump(0,.01,.011,.042)-.009*bump(.036,.019,.021,.014)+.006*bump(.038,.035,.034,.01)+.009*bump(0,-.045,.04,.016)+.009*bump(0,-.075,.03,.019))
  }
- })
- box(body,0,.81,.237,.227,.032,.015,0xff1a06,true)
- box(body,0,.48,.265,.12,.027,.018,0xff2912,true)
- augment(body,i)
- const pulse=glow(body,0,.39,.57,.7,.7,0xff3922)
- const aura=glow(body,0,.81,.315,.7,.32,0xff2105)
- const legs=[-1,1].map(s=>{
- const thigh=assembly(g,.143*s,.94,0,b=>{
- b(0,-.225,0,.222,.473,.23,cloth)
- b(s*.083,-.22,.059,.101,.245,.198,plate)
- b(s*.113,-.22,.126,.078,.214,.079,dark,0,s*.08)
- b(s*.119,-.214,.169,.035,.138,.017,metal)
- for(let k=0;k<3;k++)b(-s*.02,-.145-.042*k,.125,.118,.018,.032,plate,0,-s*.24)
- b(0,-.28,0,.241,.064,.251,dark)
- b(0,-.44,0,.19,.203,.2,metal,0,0,true)
- })
- const shin=assembly(thigh,0,-.438,0,b=>{
- b(0,-.209,0,.143,.393,.152,metal)
- b(0,-.18,.066,.186,.277,.095,plate)
- b(0,-.023,.098,.181,.167,.096,dark)
- b(0,-.023,.145,.112,.097,.025,plate)
- b(0,-.009,.164,.081,.022,.012,accent)
- for(let side of [-1,1]){
- b(side*.083,-.214,.053,.031,.258,.035,dark)
- b(side*.082,-.228,.075,.019,.191,.02,metal)
+ pos.push(X+x,y,Z+z)
+ if(head){
+ const tx=front?u+s*span:312+s*124
+ uv.push(((face%2)*627+tx)/1254,1-(Math.floor(face/2)*627+(front?v:6+Math.abs(f)*9))/1254)
+ }else uv.push((front?u+s*span:512+92*s)/1024,1-(front?v:475+50*f)/1536)
+ const brightness=front?.58+.42*Math.min(1,f*2):.46
+ color.push(brightness,brightness,brightness)
+ if(row&&j){
+ const k=row*(N+1)+j
+ idx.push(k-N-2,k-1,k,k-N-2,k,k-N-1)
  }
- for(let k=0;k<5;k++)b(0,-.12-.033*k,.119,.12,.014,.018,dark)
- b(0,-.409,.047,.194,.181,.334,dark)
- b(0,-.466,.047,.204,.056,.35,0x09090a)
+ }
+ }
+ const geo=new T.BufferGeometry()
+ for(let [key,data,size] of [['position',pos,3],['uv',uv,2],['color',color,3]])geo.setAttribute(key,new T.Float32BufferAttribute(data,size))
+ geo.setIndex(idx);geo.computeVertexNormals()
+ const mat=head?skin:armor;mat.vertexColors=true
+ const mesh=new T.Mesh(geo,mat);parent.add(mesh);return mesh
+}
+function headModel(body,type){
+ const head=group(body,0,.727,.047)
+ const rows=[[.14,.001,.01,4,5,-.024],[.135,.046,.066,6,133,-.022],[.116,.075,.097,8,193,-.022],[.092,.087,.109,30,212,-.017],[.054,.091,.115,147,222,-.013],[.02,.087,.112,253,218,-.009],[-.01,.084,.109,345,211,-.008],[-.043,.074,.097,448,191,.001],[-.073,.056,.078,540,147,.013],[-.091,.035,.048,583,94,.038],[-.096,.002,.01,593,12,.062]]
+ const rings=[]
+ for(let i=0;i<rows.length-1;i++){
+ for(let k=0;k<5;k++){
+ const [y,w,d,v,span,z]=rows[i].map((a,j)=>T.MathUtils.lerp(a,rows[i+1][j],k/5))
+ rings.push([y,w,d,315,v*(type===1?1.02:1),span,z])
+ }
+ }
+ profile(head,rings,type)
+ const eyeX=[.042,.04,.047,.046][type]
+ const eyeY=[.02,.017,.024,.02][type]
+ parts(head,(b,l,c)=>{
+ for(let s of [-1,1]){
+ b(.088*s,.003,0,.025,.058,.044,black)
+ b(.097*s,.009,.009,.012,.037,.034,steel)
+ b(.098*s,.009,.028,.008,.018,.006,scarlet,0,true)
+ c([[.093*s,.002,-.01],[.104*s,-.052,-.044],[.072*s,-.132,-.065],[.052*s,-.138,-.025]],.006,black)
+ c([[.092*s,.003,-.018],[.115*s,-.046,-.062],[.079*s,-.119,-.081],[.061*s,-.158,-.062]],.003,steel)
+ }
+ l(eyeX,eyeY,.092,.017,.008,black)
+ l(eyeX,eyeY,.098,.012,.006,scarlet,true)
+ l(eyeX,eyeY,.102,.005,.003,0xffe5b2,true)
+ c([[.078,.031,.052],[.09,.006,.035],[.081,-.033,.031],[.056,-.071,.049]],.005,steel)
+ })
+ const aura=glow(head,eyeX,eyeY,.109,.075,.061,scarlet)
+ return {head,aura}
+}
+function limbs(g,body,s){
+ const at=(a)=>s===1?a:1024-a
+ const thigh=group(g,s*.114,.946,0)
+ profile(thigh,[[.125,.084,.111,at(605),660,61],[.044,.118,.134,at(603),747,77],[-.12,.117,.12,at(615),867,81],[-.23,.103,.114,at(620),945,65],[-.36,.082,.09,at(623),1015,54],[-.423,.073,.077,at(626),1056,49]])
+ const shin=group(thigh,0,-.402,0)
+ profile(shin,[[.081,.069,.071,at(627),996,44],[.014,.086,.102,at(630),1055,53],[-.059,.079,.086,at(631),1119,45],[-.17,.081,.083,at(648),1207,50,-.019],[-.302,.061,.068,at(645),1330,38],[-.393,.066,.088,at(649),1402,36,.01],[-.462,.074,.143,at(668),1461,41,.059],[-.531,.077,.151,at(671),1506,41,.061],[-.538,.002,.002,at(671),1510,1,.06]])
+ const arm=group(body,s*.239,.507,0)
+ arm.rotation.x=-.43
+ profile(arm,[[.093,.012,.022,at(683),291,13],[.058,.079,.099,at(689),316,31],[-.019,.105,.118,at(692),363,49],[-.116,.081,.098,at(705),414,37],[-.226,.075,.077,at(727),457,31],[-.303,.064,.065,at(749),505,28]])
+ const fore=group(arm,0,-.282,0)
+ const end=new V(s===1?.006:-.12,.292,s===1?.493:.276)
+ const v=end.sub(arm.position).sub(new V(0,-.282,0).applyQuaternion(arm.quaternion))
+ const length=v.length()
+ fore.quaternion.setFromUnitVectors(new V(0,-1,0),v.normalize().applyQuaternion(arm.quaternion.clone().invert()))
+ profile(fore,[[.048,.052,.054,at(749),495,25],[-.026,.074,.077,at(762),540,30],[-length*.46,.069,.066,at(792),602,28],[-length*.81,.051,.049,at(814),660,22],[-length,.048,.05,at(829),693,19]])
+ parts(fore,(b,l,c)=>{
+ for(let k of [-1,1])c([[.055*k,0,.024],[.064*k,-length*.4,.041],[.039*k,-length*.87,.036]],.008,k>0?steel:black)
+ b(0,-length,0,.106,.125,.12,black)
+ for(let j=0;j<4;j++)b(0,-length+.042-j*.025,.056,.098,.021,.028,steel)
  })
  return {thigh,shin,s}
+}
+export const posts=[[-1.62,6],[2.13,2],[.1,-3],[2,-13],[4,-19],[-2,-24],[-3,-32],[1.7,-37.6]]
+export function soldier(i){
+ const g=group(scene,0,0,0),body=group(g,0,.94,0)
+ const type=[0,1,3,2,3,1,2,0][i]
+ g.scale.setScalar([1.02,.965,1,1.045][type])
+ profile(body,[[.665,.071,.075,512,204,47],[.61,.116,.094,512,242,65],[.565,.169,.113,512,265,111],[.499,.222,.139,512,303,141],[.372,.221,.166,512,401,146],[.264,.196,.146,512,480,137],[.143,.17,.119,512,557,118],[.1,.179,.135,512,601,128],[.032,.196,.133,512,653,135],[-.077,.183,.124,512,732,124],[-.126,.088,.078,512,763,62]])
+ const {head,aura}=headModel(body,type)
+ const legs=[-1,1].map(s=>limbs(g,body,s))
+ parts(body,(b,l,c)=>{
+ for(let s of [-1,1]){
+ b(.19*s,.065,0,.084,.117,.172,black)
+ b(.191*s,.081,.091,.07,.046,.017,steel)
+ b(.198*s,.528,.088,.062,.027,.069,black)
+ b(.204*s,.526,.127,.031,.008,.011,scarlet,0,true)
+ c([[s*.12,.608,-.04],[s*.2,.574,-.094],[s*.215,.368,-.146],[s*.149,.108,-.141]],.011,black)
+ b(.139*s,.298,-.15,.063,.411,.073,steel)
+ }
+ b(0,.321,-.159,.248,.408,.107,black)
+ for(let j=0;j<9;j++){
+ b(0,.165+j*.041,-.215,.102,.032,.026,steel)
+ b(0,.165+j*.041,-.231,.051,.005,.004,scarlet,0,true)
+ }
+ // Fictional security pulse projector, carried across the chest.
+ b(-.089,.362,.299,.122,.143,.425,black)
+ b(-.089,.392,.494,.114,.102,.304,steel)
+ b(-.089,.382,.641,.13,.113,.074,black)
+ b(-.089,.454,.362,.075,.058,.128,black)
+ l(-.089,.384,.683,.093,.025,steel)
+ l(-.089,.384,.699,.069,.016,black)
+ l(-.089,.384,.71,.035,.01,scarlet,true)
+ for(let j=0;j<7;j++)b(-.089,.411,.421+j*.028,.13,.079,.014,black)
+ b(-.089,.268,.375,.079,.188,.087,black)
+ b(-.089,.359,.594,.132,.009,.099,0xff5412,0,true)
  })
- const shadow=new T.Mesh(new T.CircleGeometry(.47,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.56}))
- shadow.rotation.x=-Math.PI/2;shadow.position.y=.038;g.add(shadow)
- return {g,pulse,p:g.position,body,aura,legs,phase:i}
+ const pulse=glow(body,-.089,.384,.731,.2,.2,scarlet)
+ const shadow=new T.Mesh(new T.CircleGeometry(.385,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.5}))
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=.036;g.add(shadow)
+ return {g,body,head,p:g.position,legs,pulse,aura,phase:i}
 }
 export function animate(e,dt,moving,t){
- e.phase+=moving?dt*5:0
+ e.phase+=moving?dt*5.9:0
  for(let {thigh,shin,s} of e.legs){
- const stride=moving?s*Math.sin(e.phase):s*.19
- thigh.rotation.x=-.1+.42*stride
- shin.rotation.x=.15+Math.max(0,stride)*.44
+ const stride=moving?s*Math.sin(e.phase):s*.16
+ thigh.rotation.x=-.11+.353*stride
+ shin.rotation.x=.184+(moving?.53*Math.max(0,s*Math.cos(e.phase)):0)
  }
- e.body.position.y=.94+(moving?.034*Math.sin(e.phase*2):.009*Math.sin(t*3))
- e.body.rotation.y=(moving?.074*Math.cos(e.phase):.035*Math.sin(t*1.8+e.phase))
- e.body.rotation.x=.105+(e.flinch>0?-.23:0)
- const charging=Math.max(0,1-e.timer/.8)
- e.pulse.visible=e.alert&&(charging>0||e.timer>3.27)
- e.pulse.scale.setScalar(e.timer>3.27?2.2:.16+.89*charging)
+ e.body.position.y=.94+(moving?.022*Math.sin(e.phase*2):.005*Math.sin(t*3))
+ e.body.rotation.y=(moving?.079*Math.cos(e.phase):.022*Math.sin(t*1.8+e.phase))
+ e.body.rotation.x=T.MathUtils.damp(e.body.rotation.x,e.flinch>0?-.21:e.alert?.015:.22,10,dt)
+ e.head.rotation.y=e.alert?-.6*e.body.rotation.y:.52*Math.sin(t*1.28+e.phase)
+ e.head.rotation.x=-e.body.rotation.x+.045
+ e.pulse.visible=e.alert&&(e.timer<.7||e.timer>3.27)
+ e.pulse.scale.setScalar(e.timer>3.27?1.37:.15+.5*Math.max(0,1-e.timer/.7))
  e.flinch-=dt
- e.aura.scale.set(e.timer<.57?.91:.46,e.timer<.57?.81:.35,1)
- e.aura.material.color.set(e.flinch>0?0xffffff:0xff2105)
+ e.aura.scale.setScalar(e.timer<.57?.16:.069)
 }

@@ -9,7 +9,7 @@ const finish=new T.MeshStandardMaterial({vertexColors:true,metalness:.41,roughne
 const bright=new T.MeshBasicMaterial({vertexColors:true})
 const black=0x101318,gunmetal=0x303942,alloy=0x8e979d,bone=0xbcbbad,red=0xff2408,amber=0xff8a33
 // Bake the small details into two draw calls per articulated section.
-function parts(parent,draw){
+export function parts(parent,draw){
  const layers=[[],[]]
  function add(geo,c,lit=false){
  const rgb=new T.Color(c),attr=new Float32Array(geo.attributes.position.count*3)
@@ -42,87 +42,6 @@ function label(parent,x,y,z,w,h,angle,draw){
  const paint=(...args)=>{ctx.clearRect(0,0,512,192);draw(ctx,...args);texture.needsUpdate=true}
  paint(18,false)
  return paint
-}
-const uniforms=new Map()
-export function augment(body,i){
- const type=i%3
- if(!uniforms.has(type)){
- const group=new T.Group()
- parts(group,(b,l,cable)=>{
- const trim=[0xa33d25,0x958672,0x566673][type]
- // Segmented cranial shell, recessed optical cluster and jaw actuator.
- b(0,.866,.203,.286,.041,.082,black)
- for(let s of [-1,1]){
- b(s*.086,.907,.183,.128,.076,.061,gunmetal,-s*.18)
- b(s*.077,.866,.249,.146,.024,.027,alloy,s*.135)
- b(s*.112,.766,.205,.077,.123,.068,gunmetal,-s*.37)
- b(s*.079,.707,.244,.038,.088,.047,black,-s*.56)
- l(s*.116,.744,.247,.047,.026,alloy)
- l(s*.116,.744,.262,.028,.013,black)
- l(s*.116,.744,.272,.012,.006,red,true)
- for(let k=0;k<3;k++){
- b(s*(.068+k*.026),.899,.221,.012,.052,.01,black,-s*.14)
- b(s*.159,.814-k*.032,.134,.051,.016,.11,black)
- }
- b(s*.173,.835,.095,.05,.082,.075,trim)
- cable([[s*.123,.744,.229],[s*.158,.663,.224],[s*.211,.63,.106],[s*.197,.52,-.18]],.019,black)
- cable([[s*.11,.714,.235],[s*.152,.628,.21],[s*.182,.604,.117],[s*.184,.49,-.18]],.008,trim)
- cable([[s*.172,.84,.085],[s*.213,.805,.023],[s*.215,.698,-.13],[s*.168,.52,-.245]],.012,alloy)
- // Shoulder laminate, floating collar and segmented forearm servos.
- b(s*.306,.581,.095,.217,.082,.175,black,s*.24)
- b(s*.313,.573,.183,.157,.048,.019,trim,s*.24)
- b(s*.266,.554,.199,.054,.021,.011,red,s*.24,true)
- for(let j=0;j<3;j++){
- b(s*(.332+j*.022),.493+j*.005,.173,.012,.045,.011,bone,-.28)
- b(s*.303,.417-j*.043,.181+j*.016,.125,.024,.043,black,s*.14)
- }
- l(s*.305,.252,.235,.124,.066,black)
- l(s*.305,.252,.272,.087,.017,alloy)
- l(s*.305,.252,.285,.056,.013,gunmetal)
- l(s*.305,.252,.296,.019,.012,red,true)
- cable([[s*.33,.45,.113],[s*.382,.29,.188],[s*.335,.23,.311],[s*.212,.36,.453]],.012,trim)
- for(let k=0;k<4;k++){
- b(s*.17,.343+.032*k,.51,.117,.025,.034,gunmetal,-s*.07)
- b(s*.174,.343+.032*k,.531,.053,.018,.014,k===3?trim:alloy)
- }
- for(let k=0;k<5;k++){
- b(s*.21,.56-k*.054,.244,.069,.022,.018,black)
- l(s*.168,.55-k*.045,.263,.014,.011,alloy)
- }
- b(s*.107,.456,.267,.131,.042,.018,black,s*.2)
- b(s*.111,.466,.278,.102,.009,.007,trim,s*.2)
- for(let k=0;k<3;k++)b(s*.101,.37-k*.03,.263,.126,.013,.012,gunmetal,s*.1)
- cable([[s*.178,.315,.205],[s*.262,.238,.205],[s*.304,.02,.129],[s*.156,-.042,-.067]],.017,black)
- cable([[s*.156,.322,.208],[s*.249,.246,.226],[s*.278,.025,.16],[s*.189,-.026,-.027]],.009,trim)
- b(s*.123,.569,.27,.083,.012,.012,trim,s*.26)
- b(s*.144,.405,.268,.071,.07,.017,black,s*.2)
- for(let j=0;j<3;j++)b(s*.144,.42-j*.016,.28,.048,.006,.009,alloy,s*.2)
- b(s*.22,.133,.227,.072,.104,.055,gunmetal)
- b(s*.22,.14,.26,.05,.009,.008,amber,0,true)
- for(let k=0;k<4;k++)b(s*.118,.26+k*.072,-.334,.045,.036,.02,red,0,true)
- }
- const x=type===1?-.071:.071
- for(let [z,d,c,lit] of [[.252,.12,black],[.272,.098,alloy],[.283,.079,black],[.294,.059,red,true],[.301,.031,0xffd4ab,true]])
- l(x,.812,z,d,.018,c,lit)
- for(let k=0;k<4;k++)b(0,.756-k*.022,.268,.105,.011,.018,gunmetal)
- b(0,.954,.116,.041,.078,.112,trim)
- b(0,.91,.232,.032,.022,.012,red,0,true)
- if(type===2){
- b(-.162,.98,-.043,.027,.32,.029,black,.1)
- b(-.177,1.14,-.043,.023,.037,.024,red,0,true)
- }
- for(let k=0;k<5;k++){
- b((k-2)*.084,.204,.249,.068,.118,.015,gunmetal)
- b((k-2)*.084,.241,.265,.055,.017,.012,black)
- }
- })
- uniforms.set(type,group)
- }
- body.add(uniforms.get(type).clone())
- label(body,0,.548,.269,.198,.069,0,g=>{
- g.fillStyle='#e6e6df';g.font='bold 108px monospace';g.fillText('S-0'+(i+1),15,118)
- for(let j=0;j<34;j++)g.fillRect(18+j*13,139,3+j%7,31)
- })
 }
 export function dressRig(rig){
  rig.children.forEach(m=>{
