@@ -234,6 +234,7 @@ function stars(el){const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.t
 function launch(i,e){
  if(i<0)return;const g=GAMES[i],c=cards[i];
  unlock();play('chime');store.set('arcade.last',g.repo);
+ if(window.ArcadeStats)ArcadeStats.track('game_launch',{game:g.repo,position:i+1,from:e&&e.currentTarget===sP?'spotlight':'rack'});
  c.classList.remove('go');void c.offsetWidth;c.classList.add('go');stars(c);
  if(framed)return; /* inside a preview frame the link opens a new tab by itself */
  if(e)e.preventDefault();
@@ -304,5 +305,6 @@ const start=Math.max(0,GAMES.findIndex(g=>g.repo===last));
 focusCard(start,{sound:false,scroll:false});
 }
 </script>
+<script src="/arcade-stats.js" defer></script>
 </body>
 </html>
