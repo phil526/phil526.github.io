@@ -139,20 +139,49 @@ export function soldier(i){
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.036;g.add(shadow)
  return {g,body,head,p:g.position,legs,pulse,aura,phase:i}
 }
-export function animate(e,dt,moving,t){
- e.phase+=moving?dt*5.9:0
- for(let {thigh,shin,s} of e.legs){
- const stride=moving?s*Math.sin(e.phase):s*.16
- thigh.rotation.x=-.11+.353*stride
- shin.rotation.x=.184+(moving?.53*Math.max(0,s*Math.cos(e.phase)):0)
+export function animate(e,dt,travel,t){
+ const {damp,smoothstep}=T.MathUtils
+ const {sin,cos}=Math
+ if(e.down){
+ e.down=Math.min(1,e.down+dt*1.26)
+ const bend=smoothstep(e.down,0,.48),fall=smoothstep(e.down,.23,.93)
+ e.aura.visible=e.pulse.visible=false
+ for(const {thigh,shin,s} of e.legs){
+ thigh.rotation.x=-bend*(1.18+.19*s)+.85*fall
+ shin.rotation.x=1.86*bend-1.42*fall
  }
- e.body.position.y=.94+(moving?.022*Math.sin(e.phase*2):.005*Math.sin(t*3))
- e.body.rotation.y=(moving?.079*Math.cos(e.phase):.022*Math.sin(t*1.8+e.phase))
- e.body.rotation.x=T.MathUtils.damp(e.body.rotation.x,e.flinch>0?-.21:e.alert?.015:.22,10,dt)
- e.head.rotation.y=e.alert?-.6*e.body.rotation.y:.52*Math.sin(t*1.28+e.phase)
- e.head.rotation.x=-e.body.rotation.x+.045
- e.pulse.visible=e.alert&&(e.timer<.7||e.timer>3.27)
- e.pulse.scale.setScalar(e.timer>3.27?1.37:.15+.5*Math.max(0,1-e.timer/.7))
+ e.body.rotation.x=.47*bend-.69*fall
+ e.head.rotation.x=.39*bend
+ e.body.position.y=.94-.36*bend+.27*fall
+ e.g.rotation.x=-1.39*fall
+ e.p.y=.092*fall
+ return
+ }
+ e.phase+=travel*4.25
+ e.weight=damp(e.weight,Math.min(1,travel/dt/1.12),12,dt)
+ const w=e.weight,beat=sin(e.phase),rise=cos(e.phase*2)
+ // Two-link solve for each leg. Stance follows distance travelled.
+ const hipHeight=.929-.026*w*rise
+ for(const {thigh,shin,s} of e.legs){
+ const reach=s*(.072*(1-w)+.196*beat*w)
+ const lift=.098*w*Math.max(0,s*cos(e.phase))**2
+ const y=hipHeight-.107-lift
+ const knee=Math.acos(T.MathUtils.clamp((y*y+reach*reach-.402**2-.433**2)/(2*.402*.433),-1,1))
+ thigh.rotation.x=-Math.atan2(reach,y)-Math.atan2(.433*sin(knee),.402+.433*cos(knee))
+ shin.rotation.x=knee
+ thigh.position.y=.946+hipHeight-.929
+ }
+ const flinch=Math.max(0,e.flinch/.16)
+ const pulse=e.timer>3.24?(e.timer-3.24)/.21:0
+ e.body.position.y=hipHeight+.006*sin(t*2.7)
+ e.body.position.x=.027*beat*w
+ e.body.rotation.y=.078*w*cos(e.phase)+.026*sin(t*1.65+e.phase)+.176*flinch
+ e.body.rotation.z=.029*beat*w+.12*flinch
+ e.body.rotation.x=damp(e.body.rotation.x,e.alert?.038-.21*flinch-.09*pulse:.246,14,dt)
+ e.head.rotation.y=damp(e.head.rotation.y,e.alert?-.7*e.body.rotation.y:.65*sin(t*1.1+e.phase),8,dt)
+ e.head.rotation.x=-e.body.rotation.x+.052+.017*sin(t*2.5)+flinch*.13
+ e.pulse.visible=e.alert&&(e.timer<.7||pulse>0)
+ e.pulse.scale.setScalar(pulse?1.37*pulse:.15+.5*Math.max(0,1-e.timer/.7))
  e.flinch-=dt
  e.aura.scale.setScalar(e.timer<.57?.16:.069)
 }

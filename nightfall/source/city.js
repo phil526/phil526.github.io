@@ -1,3 +1,4 @@
+import {expand} from './expansion'
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 export const V=T.Vector3
@@ -101,7 +102,7 @@ function boulevard(){
  const tints=[0xff6a29,0xcdeaff,0x61ffec,0xff2f70]
  for(let s of [-1,1]){
  for(let j=4;j<16;j++){
- if(j===9||j===6)continue
+ if(j===9||j===6||(j===4&&s<0))continue
  const z=-2+j*8,i=(j+(s>0?1:3))%4
  const shop=displays[i].clone()
  shop.position.set(s*7.64,1.49,z);shop.rotation.y=-s*Math.PI/2;scene.add(shop)
@@ -142,10 +143,16 @@ function street(){
  boulevard()
 
  for(let s of [-1,1]){
- solid(s*8.8,59,2,130,16,0x718087)
+ if(s>0)solid(s*8.8,59,2,130,16,0x718087)
+ else{
+ solid(-8.8,10,2,32,16,0x718087)
+ solid(-8.8,79,2,90,16,0x718087)
+ block(-8.8,11,30,2,12,8,0x718087,false,0)
+ }
  for(let j=0;j<16;j++){
  const z=-2+j*8,c=j%2===+(s>0)?red:ice
- block(s*8.6,19,z,2,10+(j*3)%17,7.9,0x607079,false,0)
+ if(j===4&&s<0)continue
+ if(j===11||j===12||j===10||j===6){block(s*8.8,10,8*j-2,2.1,13,7.9,grey,false,0)}else block(s*8.6,19,z,2,10+(j*3)%17,7.9,0x607079,false,0)
  for(let y=5;y<20;y+=3){
  block(s*7.6,y,z,.35,.24,7.98,steel)
  for(let k=-3;k<=3;k++){
@@ -235,8 +242,13 @@ function lab(){
  for(let s of [-1,1]){
  block(s*6.9,4,-5.72,.16,8,.3,red,true)
  glow(scene,s*6.9,4,-5.44,2.5,9,red)
- solid(s*8.3,-24,.8,36,4.6,grey)
+ if(s>0)solid(s*8.3,-24,.8,36,4.6,grey)
+ else{
+ solid(-8.3,-28,.8,28,4.6,grey)
+ solid(-8.3,-8,.8,4,4.6,grey)
+ }
  for(let i=0;i<9;i++){
+ if(s<0&&i===1)continue
  const z=-8-i*4
  block(s*7.86,2,z,.17,4.2,3.97,0xcdd1ce,false,i%3===0?0:4)
  if((i+s)%3===0){
@@ -316,10 +328,12 @@ export function build(){
  scene.add(new T.HemisphereLight(0xd9edff,0x917060,.76))
  const sun=new T.DirectionalLight(0xb4d4e9,1.05);sun.position.set(8,25,10);scene.add(sun)
  ground();street();lab()
+ const surroundings=expand(block,solid,sign)
  for(const batch of batches.values()){
  const m=box(scene,...batch[0]);scene.remove(m)
  const mesh=new T.InstancedMesh(cube,m.material,batch.length)
  batch.forEach(([x,y,z,w,h,d],i)=>mesh.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)))
  scene.add(mesh)
  }
+ return surroundings
 }

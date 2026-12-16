@@ -1,5 +1,5 @@
 # NIGHTFALL
-A Three.js bodycam FPS in Shinjuku, Tokyo, 2097. Follow the 124 m approach past the night market and elevated railway to the guarded entrance. Your buyer wants the K-09 microchip. Enter Sanei Labs, cross Research 02, and follow the signs to Server Room 03. Evade or fight the cybernetic soldiers. Recover the chip from the illuminated pedestal with E, A/Cross on controller or the touch prompt.
+A Three.js bodycam FPS in Shinjuku, Tokyo, 2097. Follow the 124 m approach past the night market and elevated railway to the guarded entrance, or take the marked service alley on the left into reception. Your buyer wants the K-09 microchip. Enter Sanei Labs, cross Research 02, and follow the signs to Server Room 03. Evade or fight the cybernetic soldiers. Recover the chip from the illuminated pedestal with E, A/Cross on controller or the touch prompt.
 
 Use a recent WebGL 2 browser with hardware acceleration. Play at https://www.trocaderoarcade.com/nightfall/. For development use Node 22.12+, `npm ci`, then `npm run dev`. Run `npm run build` to regenerate dist.
 

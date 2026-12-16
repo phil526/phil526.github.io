@@ -1,3 +1,4 @@
+import {operator} from './motion'
 import {district} from './district'
 import {dressRig} from './detail'
 import {searchlight} from './searchlight'
@@ -8,8 +9,8 @@ import * as T from 'three'
 import {scene,chip,build,V,box,walls,glow} from './city'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
-let cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
-let active=false,paused=false,life,charge,loading,damage,elapsed,step,yaw,pitch,kick,cool,score,firing,zoom,hit
+let surroundings,pose,cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
+let active=false,paused=false,life,charge,loading,damage,elapsed,yaw,pitch,kick,cool,score,firing,zoom,hit
 let keys={},joy=[0,0],muted=false,audio,gain
 const enemies=[],ray=new T.Ray(),temp=new V()
 const drops=Array.from({length:190},()=>[Math.random(),Math.random(),Math.random()])
@@ -82,7 +83,7 @@ function init(){
  }`})
  post.add(new T.Mesh(new T.PlaneGeometry(2,2),quad))
  post.children[0].frustumCulled=false
- build();cityLife=district();sweep=searchlight();resize()
+ surroundings=build();cityLife=district();sweep=searchlight();resize()
  const vertices=[]
  for(let i=0;i<2300;i++){
  const x=Math.random()*22-11,y=Math.random()*14,z=Math.random()*32-16
@@ -114,9 +115,7 @@ function init(){
  part(0,.157,-.033,.11,.012,.036,0x121820)
  for(let i=0;i<9;i++)part(0,.096,i*.016+.005,.12,.009,.009,0x30383a)
  part(0,-.14,.11,.13,.19,.15,0x11171d).rotation.x=-.3
- part(-.13,-.195,.01,.142,.16,.43,0x20282c).rotation.set(-.42,-.54,0)
- for(let i=0;i<4;i++)part(-.073,-.06,-.15+i*.034,.066,.103,.032,0x15181b).rotation.z=.27
- displayCharge=dressRig(rig)
+ displayCharge=dressRig(rig);pose=operator(rig,cam)
  flash=glow(rig,0,.012,-.245,.68,.68,0x77ffff)
  const light=new T.PointLight(0xfff3dd,3.2,8);light.position.set(-.28,.34,-.3);cam.add(light)
  posts.forEach((_,i)=>enemies.push(soldier(i)))
@@ -129,10 +128,10 @@ function deploy(controller=false){
  soundInit();beep(170,540,.32)
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
- life=100;charge=18;loading=damage=elapsed=step=yaw=pitch=kick=cool=score=hit=0
+ life=100;charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
  cam.position.set(0,1.57,118);pitch=.076
  enemies.forEach((e,i)=>{
- e.hp=3;e.g.visible=false;e.g.rotation.y=0;e.timer=2.2+i%3*.52;e.flinch=0
+ e.down=0;e.weight=0;e.phase=i;e.hp=3;e.g.visible=false;e.g.rotation.set(0,0,0);e.body.rotation.set(0,0,0);e.head.visible=true;e.aura.visible=true;e.pulse.visible=false;e.timer=2.2+i%3*.52;e.flinch=0
  e.p.set(posts[i][0],0,posts[i][1])
  })
  }
@@ -215,7 +214,7 @@ function shoot(){
  if(target){
  hit=.13;target.flinch=.16
  if(--target.hp===0){
- target.g.visible=false;score++;beep(850,85,.42)
+ target.down=.001;score++;beep(850,85,.42)
 
  }
  }
@@ -223,7 +222,7 @@ function shoot(){
 function move(p,dx,dz){
  for(const [axis,amount] of [['x',dx],['z',dz]]){
  const old=p[axis];p[axis]+=amount
- if(Math.abs(p.x)>7.78||p.z>123.05||p.z< -41.2||walls.some(w=>w.distanceToPoint(temp.set(p.x,.5,p.z))<.38))p[axis]=old
+ if(p.x>7.33||p.x< -14.97||(p.x< -7.33&&!(p.z>=26&&p.z<=34||p.z>=-14&&p.z<=-10||p.x< -9.88&&p.z>=-15.25&&p.z<=33.62))||p.z>123.05||p.z< -41.2||walls.some(w=>w.distanceToPoint(temp.set(p.x,.5,p.z))<.38))p[axis]=old
  }
 }
 function update(dt){
@@ -238,14 +237,10 @@ function update(dt){
  const x=k('KeyD')-k('KeyA')+joy[0]+pad.x,z=k('KeyS')-k('KeyW')+joy[1]+pad.z
  const run=pad.sprint||k('ShiftLeft')||k('ShiftRight'),speed=(run?7:aiming?2.4:4.6)*dt/Math.max(1,Math.hypot(x,z))
  const p=cam.position,shake=$('shake').value/5
+ const beforeX=p.x,beforeZ=p.z
  move(p,(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,(z*Math.cos(yaw)-x*Math.sin(yaw))*speed)
- const moving=!!(x||z)
- step+=moving?dt*(run?13:9):0
- p.y=1.57+shake*(Math.sin(step)*.038+Math.sin(elapsed*2)*.009)
- cam.rotation.set(pitch+kick*.013*shake,yaw,shake*(.012*Math.sin(step*.5)-.018*Math.sign(x)),'YXZ')
- cam.fov=T.MathUtils.lerp(cam.fov,aiming?52:77,Math.min(1,dt*11));cam.updateProjectionMatrix()
- rig.position.set((aiming?.005:.167)+shake*.016*Math.sin(step*.5),aiming?-.156:-.209,-.53+kick*.05)
- rig.rotation.set(.045+kick*.12-Math.sin(loading*2.45)*.85,aiming?.02:.19,loading?-.6:-.08)
+ pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading,kick,damage,shake})
+ surroundings(elapsed,p)
  flash.visible=kick>.54
  displayCharge(charge,loading>0)
  worldRain.position.set(p.x,Math.floor(elapsed*1.2)*14-elapsed*16.8,Math.max(10,p.z))
@@ -258,7 +253,10 @@ function update(dt){
  if(pad.fire||firing||keys.Space)shoot()
  if(!active)return
  enemies.forEach((e,i)=>{
- if(!e.hp)return
+ if(!e.hp){
+ if(e.down<1)animate(e,dt,0,elapsed)
+ return
+ }
  const d=p.distanceTo(e.p)
  e.g.visible=d<34&&!(p.z< -17&&e.p.z> -6)&&!(p.z> -6&&e.p.z< -17)
  if(!e.g.visible)return
@@ -268,12 +266,15 @@ function update(dt){
  const dx=e.p.x-p.x,dz=e.p.z-p.z,gap=Math.hypot(dx,dz)
  if(gap<1&&gap>.001)move(e.p,dx*(1-gap)/gap,dz*(1-gap)/gap)
  const moving=visible&&(i>=3||e.p.z<posts[i][1]+3)&&d>3.8&&e.flinch<=0
- if(visible)e.g.rotation.y=Math.atan2(p.x-e.p.x,p.z-e.p.z)
+ const lookDir=visible?Math.atan2(p.x-e.p.x,p.z-e.p.z):.31*Math.sin(elapsed*.75+i)
+ const delta=lookDir-e.g.rotation.y
+ e.g.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*9))
+ const oldX=e.p.x,oldZ=e.p.z
  if(moving){
  const pace=1.48*dt/d
  move(e.p,(p.x-e.p.x)*pace,(p.z-e.p.z)*pace)
  }
- animate(e,dt,moving,elapsed)
+ animate(e,dt,Math.hypot(e.p.x-oldX,e.p.z-oldZ),elapsed)
  if(visible&&e.flinch<=0){
  e.timer-=dt
  if(e.timer<=0){
@@ -287,20 +288,20 @@ function update(dt){
  $('take').textContent=pad.using?'A / ×   Take chip':matchMedia('(pointer:coarse)').matches?'Take chip':'[E]   Take chip'
  if(near&&(keys.KeyE||pad.take||take)){beep(340,1060,.65);stop('Chip secured');return}
  take=false
- const [tx,tz,label]=p.z>-6?[0,-6,'Enter Sanei Labs']:p.z>-16?[4,-16,'Enter Research 02']:p.z>-27?[-3.5,-27,'Find Server Room 03']:p.z>-36?[-3.5,-37,'Reach the core']:[2,-39.8,'Recover K-09']
+ const [tx,tz,label]=p.x< -7.33?(p.z>25&&p.x>-10?[-12.55,30,'Turn into service alley']:p.z> -10?[-12.55,-12,'Service entrance']:[-6,-12,'Enter reception']):p.z>70?[3,68,'Cross the rail underpass']:p.z>36?[0,32,'Approach Sanei Labs']:p.z>-6?[0,-6,'Enter Sanei Labs']:p.z>-16?[4,-16,'Enter Research 02']:p.z>-27?[-3.5,-27,'Find Server Room 03']:p.z>-36?[-3.5,-37,'Reach the core']:[2,-39.8,'Recover K-09']
  const angle=Math.atan2(tx-p.x,p.z-tz)+yaw
  const arrow=Math.cos(angle)>.88?'↑':Math.sin(angle)>0?'→':'←'
  $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(Math.hypot(tx-p.x,tz-p.z))+' m'
  $('hp').textContent='+ '+life
  $('ammo').textContent=loading?'Recharging':charge+' / 18'
- $('hint').textContent=elapsed<5?'BUYER  //  Recover the K-09 microchip from Server Room 03':!charge?'Recharge':''
+ $('hint').textContent=elapsed<5?'BUYER  //  Recover the K-09 microchip from Server Room 03':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':''
  quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(post,cam)
 }
 let last=performance.now()
 function loop(now){
- const dt=Math.min(.08,(now-last)/1000);last=now
+ const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
  poll(now,active,()=>stop(),()=>deploy(true),reload)
  if(active)update(dt)
