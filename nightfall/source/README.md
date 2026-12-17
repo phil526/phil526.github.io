@@ -7,3 +7,6 @@ WASD moves. Shift sprints. Mouse or arrows look. Hold left click or Space to fir
 
 ## Controllers
 Connect a standard Gamepad API controller and press a button with the game in focus. Use the D-pad or left stick to navigate, left/right to adjust sliders, A/Cross to select and B/Circle to go back. Menu/Options starts, pauses or resumes. Move with the left stick, hold L3 to sprint and look with the right stick. LT/L2 focuses, RT/R2 fires and X/Square recharges. Stick sensitivity is under Settings. Disconnecting the active controller pauses the game. Some browsers require a click for sound or fullscreen.
+
+## Threat pulse
+Use Q, LB/L1 or tap Pulse. The scan reaches 28 metres on the current floor, tags live guards and drones through cover for seven seconds from activation, and is available every eleven seconds. Moving the reticle toward a contact selects it. Red brackets mean the enemy can attack, amber means it is obstructed or out of range. The white brackets mark the analysed target. The readout shows remaining hit points, damage per shot, distance and time to fire if the enemy keeps a clear shot. On larger screens the radar shows guards as squares and drones as circles. A lift ride resets the scanner.

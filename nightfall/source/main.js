@@ -1,3 +1,4 @@
+import {uniforms,pulseShader,resetPulse,emit,analyse} from './pulse'
 import {floors,buildFloor,sentinel,fly} from './tower'
 import {operator} from './motion'
 import {district} from './district'
@@ -47,7 +48,7 @@ $('sound').onclick=()=>{
 }
 $('volume').oninput=soundInit
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').title='Fullscreen unavailable in this browser'}}
-$('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Recharge|R','Lift / chip|E','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
+$('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Threat pulse|Q','Recharge|R','Lift / chip|E','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
 function panel(which){
  $('panel').hidden=!which;$('home').hidden=!!which
  $('info').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings'
@@ -58,13 +59,14 @@ function init(){
  renderer=new T.WebGLRenderer({antialias:false})
  document.body.prepend(renderer.domElement)
  cam=new T.PerspectiveCamera(77,1,.025,180);scene.add(cam)
- rt=new T.WebGLRenderTarget(1,1)
+ rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
  post=new T.Scene()
  quad=new T.ShaderMaterial({
- uniforms:{frame:{value:rt.texture},time:{value:0},damage:{value:0}},
+ uniforms:{...uniforms,frame:{value:rt.texture},time:{value:0},damage:{value:0}},
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
  uniform sampler2D frame;uniform float time,damage;varying vec2 v;
+ ${pulseShader}
  void main(){
  vec2 q=v*2.-1.;float r=dot(q,q);
  vec2 uv=.5+q*(.411+.058*r);
@@ -76,6 +78,7 @@ function init(){
  bloom+=max(texture2D(frame,uv+vec2(cos(a),sin(a))*float(i)*.002).rgb-.48,0.);
  }
  col=pow(col+bloom*.11,vec3(1.12))*1.23;
+ if(scan>0.)col=analyse(col,uv);
  col+=vec3(.8,.018,.003)*damage*r;
  col*=1.-.98*smoothstep(.53,1.68,r);
  gl_FragColor=vec4(col,1.);
@@ -130,6 +133,7 @@ $('take').onclick=()=>{take=true}
 const levels=[],guards=[],bots=[]
 let floor=0,level,ride=0,arrival=0
 function enter(n){
+ resetPulse()
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
  const data=floors[n],locations=n?data.guards:posts
@@ -194,12 +198,17 @@ function stop(msg='Paused'){
 $('quit').onclick=()=>stop('Aborted');$('pause').onclick=()=>stop()
 onblur=()=>{if(active)stop()}
 document.onpointerlockchange=()=>{if(active&&!document.pointerLockElement)stop()}
+function pulse(){
+ if(active&&!ride&&emit(elapsed,cam))beep(1280,90,.52,'sine')
+}
+$('scan').onclick=pulse
 function reload(){if(active&&!loading&&charge<18){loading=1.28;beep(220,55,.38)}}
 $('reload').onclick=reload
 onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='Escape'||e.code==='KeyP'){if(active)stop();else panel();return}
  if(!active){if(e.code==='Enter'&&$('panel').hidden&&document.activeElement!==$('full')&&document.activeElement!==$('sound')&&document.activeElement!==$('settings')&&document.activeElement!==$('controls')&&document.activeElement!==$('quit')){e.preventDefault();deploy()}return}
+ if(e.code==='KeyQ')pulse()
  keys[e.code]=true;if(e.code==='KeyR')reload()
 }
 onkeyup=e=>keys[e.code]=false
@@ -210,7 +219,7 @@ function look(dx,dy){
 }
 const touches={}
 onpointerdown=e=>{
- if(!active||['take','pause','reload'].includes(e.target.id))return
+ if(!active||['take','pause','reload','scan'].includes(e.target.id))return
  if(e.pointerType==='touch'){
  touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
  if(e.target.id==='fire')firing=true
@@ -324,6 +333,7 @@ function update(dt){
  const drift=ox+.67*Math.sin(elapsed*1.2+e.phase)
  move(e.p,(drift-e.p.x)*dt*3,(oz+.42*Math.cos(elapsed+e.phase)-e.p.z)*dt*3,true)
  const inSight=d<13&&clear(e.p,p)
+ e.alert=inSight
  fly(e,p,elapsed,dt,inSight)
  if(inSight&&e.flinch<=0){
  e.timer-=dt
@@ -377,13 +387,13 @@ function update(dt){
  $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BUYER  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':''
  quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
- renderer.setRenderTarget(rt);renderer.render(level.world,cam);renderer.setRenderTarget(null);renderer.render(post,cam)
+ renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad);renderer.setRenderTarget(null);renderer.render(post,cam)
 }
 let last=performance.now()
 function loop(now){
  const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
- poll(now,active,()=>stop(),()=>deploy(true),reload)
+ poll(now,active,()=>stop(),()=>deploy(true),reload,pulse)
  if(active)update(dt)
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)

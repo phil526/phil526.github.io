@@ -8,19 +8,20 @@ function stick(x=0,y=0){
 export const pad={x:0,z:0,turn:0,tilt:0,fire:false,focus:false,sprint:false,using:false}
 let index=null,previous=[],direction=0,repeatAt=0
 const $=id=>document.getElementById(id)
-const original=$('info').innerHTML
+let original
 function mode(on){
  if(pad.using===on)return
+ if(on)original=$('info').innerHTML
  pad.using=on
  document.documentElement.classList.toggle('gamepad',on)
  document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
- $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Hold L3','Fire|RT / R2','Focus|LT / L2','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
+ $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Hold L3','Fire|RT / R2','Focus|LT / L2','Threat pulse|LB / L1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
  return [...document.querySelectorAll('main button, main input, footer button')].filter(el=>el.offsetWidth)
 }
-export function poll(now,active,pause,resume,reload){
+export function poll(now,active,pause,resume,reload,pulse){
  let pads=[]
  try{pads=Array.from(navigator.getGamepads?.()||[]).filter(g=>g?.connected)}catch{}
  const current=pads.find(g=>g.index===index)
@@ -33,7 +34,7 @@ export function poll(now,active,pause,resume,reload){
  const [turn,tilt]=stick(...(g?.axes.slice(2)||[]))
  const down=g?.buttons.map(b=>b.pressed||b.value>.35)||[]
  const pressed=i=>down[i]&&!previous[i]
- const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2)
+ const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(4)
  const input=x||z||turn||tilt||down.some(Boolean)
  previous=down
  Object.assign(pad,{x,z,turn,tilt,take:select,fire:!!down[7],focus:!!down[6],sprint:!!down[10]})
@@ -44,6 +45,7 @@ export function poll(now,active,pause,resume,reload){
  if(active){
  direction=0
  if(start)pause()
+ else if(scan)pulse()
  else if(refill)reload()
  return
  }
