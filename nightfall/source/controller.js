@@ -15,13 +15,13 @@ function mode(on){
  pad.using=on
  document.documentElement.classList.toggle('gamepad',on)
  document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
- $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Hold L3','Fire|RT / R2','Focus|LT / L2','Threat pulse|LB / L1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
+ $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Hold L3','Fire|RT / R2','Focus|LT / L2','Threat pulse|LB / L1','Bullet time|RB / R1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
  return [...document.querySelectorAll('main button, main input, footer button')].filter(el=>el.offsetWidth)
 }
-export function poll(now,active,pause,resume,reload,pulse){
+export function poll(now,active,pause,resume,reload,pulse,slow){
  let pads=[]
  try{pads=Array.from(navigator.getGamepads?.()||[]).filter(g=>g?.connected)}catch{}
  const current=pads.find(g=>g.index===index)
@@ -34,7 +34,7 @@ export function poll(now,active,pause,resume,reload,pulse){
  const [turn,tilt]=stick(...(g?.axes.slice(2)||[]))
  const down=g?.buttons.map(b=>b.pressed||b.value>.35)||[]
  const pressed=i=>down[i]&&!previous[i]
- const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(4)
+ const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(4),bullet=pressed(5)
  const input=x||z||turn||tilt||down.some(Boolean)
  previous=down
  Object.assign(pad,{x,z,turn,tilt,take:select,fire:!!down[7],focus:!!down[6],sprint:!!down[10]})
@@ -45,6 +45,7 @@ export function poll(now,active,pause,resume,reload,pulse){
  if(active){
  direction=0
  if(start)pause()
+ else if(bullet)slow()
  else if(scan)pulse()
  else if(refill)reload()
  return

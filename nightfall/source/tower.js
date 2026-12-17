@@ -35,6 +35,19 @@ export function buildFloor(n){
  world.background=new T.Color(0x101829)
  world.fog=new T.FogExp2(0x172838,.026)
  world.add(new T.HemisphereLight(0xdfeeff,0x665564,1.08))
+ const rainTime={value:0}
+ const pane=new T.ShaderMaterial({uniforms:{sky:{value:sky},t:rainTime},
+ vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 v;uniform sampler2D sky;uniform float t;
+ void main(){
+ vec2 grid=v*vec2(164.,6.);
+ float seed=fract(sin(floor(grid.x)*37.56)*893.03);
+ grid.y+=t*(.35+seed*.88)+seed*9.;
+ vec2 q=fract(grid)-.5;
+ float drip=step(.47,seed)*(1.-smoothstep(.04,.2,abs(q.x)))*(1.-smoothstep(.005,.32,abs(q.y-.15)));
+ vec3 city=texture2D(sky,v+drip*vec2(.003,-.007)).rgb;
+ gl_FragColor=vec4(city*vec3(.35,.52,.64)+drip*vec3(.08,.13,.15),1.);
+ }`})
  const batches=new Map()
  function block(x,y,z,w,h,d,color,tex=-1,lit=false){
  const key=[color,tex,lit].join('/')
@@ -63,7 +76,7 @@ export function buildFloor(n){
  if(j!==1)block(x,2.05,(j===0?-6.12:6.12),3.2,4.1,.24,white,i===1?7:4)
  }
  for(let s of [-1,1]){
- const glass=new T.Mesh(new T.PlaneGeometry(12,3.17),new T.MeshBasicMaterial({map:sky,color:0x91acb8}))
+ const glass=new T.Mesh(new T.PlaneGeometry(12,3.17),pane)
  glass.position.set(s*4.84,2.18,0);glass.rotation.y=-s*Math.PI/2;root.add(glass)
  block(4.9*s,.32,0,.24,.64,12,white,1)
  block(4.9*s,3.95,0,.24,.52,12,steel)
@@ -76,6 +89,13 @@ export function buildFloor(n){
  block(s*(3.78+k*.25),3.85,0,.17,.19,12,k===0?c:white,5)
  block(s*2.26,3.96,-4+k*4,.52,.21,3.52,steel)
  block(s*2.26,3.84,-4+k*4,.33,.043,3.2,k===1?white:c,-1,true)
+ }
+ for(let z=-5;z<=5;z+=2){
+ block(s*4.74,.33,z,.10,.44,1.74,white,5)
+ for(let j=0;j<5;j++)block(s*4.676,.21+j*.058,z,.021,.029,1.33,steel)
+ block(s*4.655,.51,z+.69,.035,.034,.18,c,-1,true)
+ block(s*3.91,3.78,z,.91,.28,.14,white,5)
+ for(let j=0;j<3;j++)block(s*4.02,.022,z+j*.15,.19,.01,.057,0xffbe65)
  }
  block(s*4.18,.013,0,.065,.016,11.8,c,-1,true)
  }
@@ -99,6 +119,10 @@ export function buildFloor(n){
  solid(0,ez,1.49,1.28,1.03,7)
  block(0,1.06,ez,1.54,.055,1.33,gold,-1,true)
  sign(0,2.85,-5.9,2.52,.62,'K-09  CORE',gold)
+ }
+ for(let s of [-1,1]){
+ block(s*4.51,2,-5.89,.22,3.92,.22,white,5)
+ sign(s*3.98,2.81,-5.74,1.09,.43,'0'+n+' / '+f.jp,c)
  }
  const animate=exhibits(n,root,f,block,walls)
  const spin=[]
@@ -128,7 +152,7 @@ export function buildFloor(n){
  const batch=new T.InstancedMesh(cube,material,items.length)
  items.forEach((m,i)=>batch.setMatrixAt(i,m));root.add(batch)
  }
- return {world,root,walls,update(t){animate(t);spin.forEach((m,i)=>m.rotation.y=t*(i%2?1:-1))}}
+ return {world,root,walls,update(t){rainTime.value=t;animate(t);spin.forEach((m,i)=>m.rotation.y=t*(i%2?1:-1))}}
 }
 
 export function sentinel(){
@@ -160,13 +184,42 @@ export function sentinel(){
  for(let i=0;i<3;i++)b(0,0,0,.39,.031,.018,0x15181c,i*Math.PI/3)
  })
  }
+ const optic=new T.Group();g.add(optic)
+ optic.position.set(0,-.182,.15)
+ parts(optic,(b,l,c)=>{
+ b(0,0,0,.238,.129,.171,steel)
+ l(0,0,.092,.122,.061,0xabb6b3)
+ l(0,0,.13,.093,.021,0x0d161d)
+ l(0,0,.144,.052,.012,0x85fffc,true)
+ for(let s of [-1,1]){
+ l(.088*s,0,.091,.032,.024,0xfba143,true)
+ b(.112*s,.022,0,.032,.142,.128,0x825245)
+ }
+ })
+ parts(g,(b,l,c)=>{
+ for(let s of [-1,1]){
+ for(let k=0;k<6;k++){
+ const a=k*Math.PI/3
+ b(.502*s+.215*Math.cos(a),.091,.215*Math.sin(a),.041,.085,.04,0x212833)
+ }
+ b(.502*s,.073,.214,.109,.034,.048,s>0?0x92ffff:0xff3f1f,0,true)
+ c([[.121*s,-.08,-.167],[.26*s,-.194,-.078],[.39*s,.028,.076]],.014,0xb14a22)
+ b(.34*s,.104,-.16,.057,.27,.17,0x424955,-s*.51)
+ b(.392*s,.207,-.069,.05,.039,.023,0xff6324,-s*.51,true)
+ }
+ for(let k=0;k<12;k++){
+ const a=k*Math.PI/6
+ b(.11*Math.cos(a),.11*Math.sin(a),.294,.026,.011,.018,k%3?0x282e34:0xffb24e,a,k%3===0)
+ }
+ })
  const aura=glow(g,0,0,.377,.9,.9,0xff4518)
- return {g,p:g.position,drone:true,pods,aura}
+ return {g,p:g.position,drone:true,pods,aura,optic}
 }
 export function fly(e,p,t,dt,visible){
- e.p.y=2.32+.24*Math.sin(2.1*t+e.phase)
- e.g.rotation.set(.075*Math.sin(t*2),Math.atan2(p.x-e.p.x,p.z-e.p.z),Math.sin(t*3+e.phase)*.12,'YXZ')
- e.pods.forEach((r,i)=>r.rotation.z+=dt*(i?25:-25))
+ e.p.y=2.47+.29*Math.sin(2.95*t+e.phase)+.13*Math.cos(t*5+e.phase)
+ e.optic.rotation.set(.21+.18*Math.cos(t*4),.56*Math.sin(t*3+e.phase),-e.bank)
+ e.g.rotation.set(.135*Math.sin(t*3)+.26*Math.max(0,e.flinch/.16),Math.atan2(p.x-e.p.x,p.z-e.p.z),e.bank+.095*Math.sin(t*3+e.phase),'YXZ')
+ e.pods.forEach((r,i)=>{r.parent.rotation.x=Math.PI/2+.16*Math.sin(t*5+i);r.rotation.z+=dt*(i?38:-38)})
  e.aura.material.color.set(e.flinch>0?0xffffff:0xff4214)
  e.aura.scale.setScalar(visible&&e.timer<.75?1.63:.57)
  e.flinch-=dt

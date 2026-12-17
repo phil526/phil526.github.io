@@ -93,8 +93,43 @@ export function dressRig(rig){
  g.fillRect(221+14*i,93,9,47)
  }
  })
+ const slide=new T.Group();rig.add(slide)
+ parts(slide,(b,l,c)=>{
+ for(let s of [-1,1]){
+ b(s*.038,.107,.096,.022,.019,.153,gunmetal)
+ b(s*.038,.118,.099,.009,.004,.124,alloy)
+ for(let j=0;j<8;j++)b(s*.038,.121,.043+j*.015,.016,.004,.005,black)
+ b(s*.069,.054,.176,.017,.056,.042,0x815136)
+ l(s*.068,.058,.198,.011,.006,alloy)
+ }
+ b(0,.103,.103,.048,.015,.145,black)
+ for(let j=0;j<7;j++)b(0,.112,.053+j*.016,.035,.003,.007,j%2?0xaf5c21:0x705535)
+ })
+ const battery=new T.Group();rig.add(battery)
+ parts(battery,(b,l,c)=>{
+ b(-.079,.004,.105,.028,.088,.122,gunmetal)
+ b(-.095,.008,.105,.007,.064,.096,black)
+ for(let j=0;j<6;j++)b(-.099,.009,.073+j*.013,.004,.043,.006,j%2?0xff922d:0xffca80,.06,true)
+ for(let k of [-1,1])b(-.083,.008,.106+.058*k,.035,.089,.013,alloy)
+ })
+ parts(rig,(b,l,c)=>{
+ for(let s of [-1,1]){
+ b(s*.056,.123,-.008,.016,.047,.038,gunmetal)
+ l(s*.056,.134,.014,.012,.006,alloy)
+ l(s*.056,.134,.018,.006,.002,black)
+ b(s*.024,.161,-.012,.028,.006,.009,alloy)
+ for(let i=0;i<5;i++)b(s*(.035+i*.005),.078,.238,.003,.006,.003,amber,-.36,true)
+ c([[s*.054,.082,.21],[s*.074,.094,.148],[s*.08,.082,.06],[s*.069,.056,-.058]],.003,black)
+ }
+ })
+ const optic=new T.Mesh(new T.PlaneGeometry(.086,.052),new T.MeshBasicMaterial({transparent:true,opacity:.105,depthWrite:false,color:0x67e9ff}))
+ optic.position.set(0,.128,-.016);rig.add(optic)
  let last
- return (n,loading)=>{
+ return (n,loading,kick,remaining,slow)=>{
+ slide.position.z=.032*kick+.044*Math.sin(remaining*Math.PI)
+ const pull=Math.sin(remaining*Math.PI)**3
+ battery.position.set(-.038*pull,.055*pull,.075*pull)
+ optic.material.opacity=.1+.16*slow+.09*kick
  const id=n+100*Number(loading)
  if(id!==last){paint(n,loading);last=id}
  }

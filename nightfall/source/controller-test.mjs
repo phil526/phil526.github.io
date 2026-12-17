@@ -21,6 +21,7 @@ try{
  assert.equal(await p.inputValue('#stickSpeed'),'6')
  await tap(1);await tap(0)
  assert(await p.isVisible('#hud'))
+ await tap(5);assert.match(await p.innerText('#slow'),/SLOW/i)
  await tap(4)
  assert(await p.isVisible('#intel'))
  assert.match(await p.innerText('#scan'),/LB \/ L1/i)

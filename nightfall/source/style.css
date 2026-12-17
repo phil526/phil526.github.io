@@ -70,3 +70,9 @@ h1{margin-bottom:.22em}
 #risk{border-top:1px solid #ff675977;padding-top:.3em;margin-top:.3em}
 @media(pointer:coarse){#scan{height:44px;bottom:3.5%}}
 @media(max-height:560px),(max-width:600px){#intel{font-size:10px;line-height:1.38;padding:.4em .65em}#unit{font-size:1.46em}#info label{margin:.48em 0;font-size:11px}}
+#scan{transform:none;left:auto;right:50.45%}
+#slow{bottom:5.3%;left:50.45%;height:2.35em;width:auto;border:1px solid #82cbd9;background:linear-gradient(90deg,#9aefff var(--meter),transparent 0) left bottom/100% 2px no-repeat,#06161bc9;color:#dffcff;white-space:pre;pointer-events:auto;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';letter-spacing:.06em}
+#slow.engaged{color:white;box-shadow:0 0 18px #54daff73}
+@media(pointer:coarse){#slow{height:44px;bottom:3.5%}}
+@media(max-width:570px){#scan,#slow{font-size:10px;padding:0 .55em}#hp,#ammo{bottom:13%}#hint{bottom:17%}}
+@media(max-height:480px){#info label{margin:.28em 0;line-height:1.1}#panel h2{font-size:31px}}

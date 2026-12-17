@@ -1,3 +1,4 @@
+import {skylineDetails} from './skyline'
 import * as T from 'three'
 import skyline from '../assets/skyline-DIMqY45I.webp'
 import advert from '../assets/advert-BbnsHMdX.webp'
@@ -120,6 +121,7 @@ function labDetails(block,solid,sign){
 export function expand(block,solid,sign){
  nightMarket(block,solid,sign)
  alley(block,solid,sign);crossing(block,solid,sign);labDetails(block,solid,sign)
+ const rooftops=skylineDetails(block)
  const clock=screens()
  const map=picture(skyline)
  map.wrapS=T.RepeatWrapping;map.repeat.x=2
@@ -138,6 +140,7 @@ export function expand(block,solid,sign){
  }
  return (t,p)=>{
  sky.position.set(p.x,23,p.z)
+ rooftops(t)
  clock.value=t
  traffic.forEach((cab,i)=>{
  const direction=i%2?1:-1

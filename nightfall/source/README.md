@@ -10,3 +10,6 @@ Connect a standard Gamepad API controller and press a button with the game in fo
 
 ## Threat pulse
 Use Q, LB/L1 or tap Pulse. The scan reaches 28 metres on the current floor, tags live guards and drones through cover for seven seconds from activation, and is available every eleven seconds. Moving the reticle toward a contact selects it. Red brackets mean the enemy can attack, amber means it is obstructed or out of range. The white brackets mark the analysed target. The readout shows remaining hit points, damage per shot, distance and time to fire if the enemy keeps a clear shot. On larger screens the radar shows guards as squares and drones as circles. A lift ride resets the scanner.
+
+## Bullet time
+Press B, tap Bullet Time or press RB/R1 to slow the world to 25% speed for four seconds. The meter recharges over the following eight seconds. Lifts reset both abilities. Movement, aiming, your weapon and the scanner stay at normal speed. Enemy shots travel through the level, so you can sidestep or take cover. Recharging the Kiri now takes 0.96 seconds.

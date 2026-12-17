@@ -139,7 +139,7 @@ function radar(targets,cam,w,h,age){
  ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(3,3);ctx.lineTo(-3,3);ctx.fill()
  ctx.restore()
 }
-export function analyse(renderer,cam,rt,enemies,time,pad){
+export function analyse(renderer,cam,rt,enemies,time,pad,slowLeft=0){
  const age=time-start,active=age<duration
  const key=pad.using?'LB / L1':matchMedia('(pointer:coarse)').matches?'◎':'Q'
  const text=key+'  PULSE'+(age<cycle?'  '+Math.ceil(cycle-age)+'s':'')
@@ -192,5 +192,7 @@ export function analyse(renderer,cam,rt,enemies,time,pad){
  $('risk').style.color=color
  $('risk').textContent='THREAT  /  '+threat
  $('readings').textContent='HP '+e.hp+'/'+(e.drone?2:3)+'   DMG '+(e.drone?6:9)+'   '+dist.toFixed(1)+' M'
- $('status').textContent=focus.off?'TURN TO TARGET':danger?'FIRE IN  '+(Math.max(0,e.timer)+Math.max(0,e.flinch)).toFixed(1)+' s':'NO FIRING LINE'
+ const remaining=Math.max(0,e.timer)+Math.max(0,e.flinch)
+ const seconds=remaining+3*Math.min(remaining,slowLeft*.25)
+ $('status').textContent=focus.off?'TURN TO TARGET':danger?'FIRE IN  '+seconds.toFixed(1)+' s':'NO FIRING LINE'
 }

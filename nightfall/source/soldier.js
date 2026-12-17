@@ -152,7 +152,7 @@ function limbs(g,body,s,type){
  b(0,-length,0,.106,.125,.12,black)
  for(let j=0;j<4;j++)b(0,-length+.042-j*.025,.056,.098,.021,.028,steel)
  })
- return {thigh,shin,s}
+ return {thigh,shin,arm,s}
 }
 export const posts=[[-1.62,6],[2.13,2],[.1,-3],[2,-13],[4,-19],[-2,-24],[-3,-32],[1.7,-37.6]]
 export function soldier(i){
@@ -223,14 +223,18 @@ export function animate(e,dt,travel,t){
  e.p.y=.092*fall
  return
  }
- e.phase+=travel*4.25
+ e.phase+=travel*4.88
  e.weight=damp(e.weight,Math.min(1,travel/dt/1.12),12,dt)
  const w=e.weight,beat=sin(e.phase),rise=cos(e.phase*2)
  // Two-link solve for each leg. Stance follows distance travelled.
- const hipHeight=.929-.026*w*rise
- for(const {thigh,shin,s} of e.legs){
- const reach=s*(.072*(1-w)+.196*beat*w)
- const lift=.098*w*Math.max(0,s*cos(e.phase))**2
+ const hipHeight=.921-.043*w*rise-e.duck-.049*e.burst
+ for(const {thigh,shin,arm,s} of e.legs){
+ const side=e.lean
+ thigh.rotation.z=.058*s+side*.21*s*beat*w
+ arm.rotation.z=.066*s+.072*side+.082*s*e.burst
+ arm.rotation.x=-.43+.074*w*beat-.18*Math.max(0,e.flinch/.16)
+ const reach=s*(.072*(1-w)+.245*beat*w*(1-.64*Math.abs(side)))
+ const lift=(.127+.04*e.burst)*w*Math.max(0,s*cos(e.phase))**2
  const y=hipHeight-.107-lift
  const knee=Math.acos(T.MathUtils.clamp((y*y+reach*reach-.402**2-.433**2)/(2*.402*.433),-1,1))
  thigh.rotation.x=-Math.atan2(reach,y)-Math.atan2(.433*sin(knee),.402+.433*cos(knee))
@@ -239,12 +243,13 @@ export function animate(e,dt,travel,t){
  }
  const flinch=Math.max(0,e.flinch/.16)
  const pulse=e.timer>3.24?(e.timer-3.24)/.21:0
- e.body.position.y=hipHeight+.006*sin(t*2.7)
- e.body.position.x=.027*beat*w
- e.body.rotation.y=.078*w*cos(e.phase)+.026*sin(t*1.65+e.phase)+.176*flinch
- e.body.rotation.z=.029*beat*w+.12*flinch
- e.body.rotation.x=damp(e.body.rotation.x,e.alert?.038-.21*flinch-.09*pulse:.246,14,dt)
+ e.body.position.y=hipHeight+.013*sin(t*3.1+e.seed)
+ e.body.position.x=.052*beat*w+.067*e.lean
+ e.body.rotation.y=.126*w*cos(e.phase)+.074*sin(t*2.1+e.phase)+.39*flinch+.16*e.lean
+ e.body.rotation.z=.071*beat*w+.26*flinch-.22*e.lean
+ e.body.rotation.x=damp(e.body.rotation.x,e.alert?.032+.18*e.burst-.4*flinch-.19*pulse:.19+.083*sin(t*2.6+e.seed),14,dt)
  e.head.rotation.y=damp(e.head.rotation.y,e.alert?-.7*e.body.rotation.y:.65*sin(t*1.1+e.phase),8,dt)
+ e.head.rotation.z=.14*e.lean+.072*sin(t*4+e.seed)
  e.head.rotation.x=-e.body.rotation.x+.052+.017*sin(t*2.5)+flinch*.13
  e.pulse.visible=e.alert&&(e.timer<.7||pulse>0)
  e.pulse.scale.setScalar(pulse?1.37*pulse:.15+.5*Math.max(0,1-e.timer/.7))

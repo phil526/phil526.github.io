@@ -2,6 +2,7 @@ import * as T from 'three'
 import {parts} from './detail'
 import {box} from './city'
 const {damp,clamp,smoothstep}=T.MathUtils
+export const rechargeTime=.96
 const {sin,cos}=Math
 // The off hand moves independently while the bodycam follows the torso.
 export function operator(rig,cam){
@@ -42,7 +43,7 @@ export function operator(rig,cam){
  lastYaw=yaw;lastPitch=pitch
  const gait=weight*(1-.71*focus),breath=sin(t*2.04),bob=-cos(phase*2)*gait
  const sway=gait*sin(phase),impact=damage*shake
- const reload=1-loading/1.28
+ const reload=1-loading/rechargeTime
  const lift=smoothstep(reload,0,.27)*(1-smoothstep(reload,.72,1))
  const reach=smoothstep(reload,.13,.45)*(1-smoothstep(reload,.55,.86))
  const deploy=1-smoothstep(t,0,.65)
