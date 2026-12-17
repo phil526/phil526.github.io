@@ -1,3 +1,4 @@
+import {workstations} from './workspace'
 import {exhibits} from './exhibits'
 import * as T from 'three'
 import {V,maps,glow} from './city'
@@ -5,9 +6,9 @@ import {parts} from './detail'
 import panorama from '../assets/skyline-DIMqY45I.webp'
 
 // Local coordinates are shared by the camera and the active floor's actors.
-// Five 9.6 x 12 m floors add exactly the original 16 x 36 m lab footprint.
+// Upper floors have two additional 3.2 m workstation bays.
 export const floors=[
- {name:'Ground',exit:[2,-39.8],bots:[[-2,-14],[1,-30]]},
+ {name:'Ground',exit:[2,-39.8],bots:[[-2,-14],[1,-30],[1,99],[-1,70],[1,48],[-1,18]]},
  {name:'Fabrication',jp:'製造',color:0xff9539,exit:[3,-5.5],
   guards:[[-3,-3.5],[2.4,-2.8]],bots:[[.1,2.45],[2,-2.15]],
   props:[[-1.82,1.5,2.64,1.4,1.2],[2.67,2.37,1.5,.89,2.64],[1.9,-.66,3.5,1.7,1.48],[-.96,-2.7,1.48,1.7,2.9]]},
@@ -69,7 +70,7 @@ export function buildFloor(n){
  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
  panel.position.set(x,y,z);root.add(panel)
  }
- for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+ for(let j=0;j<3;j++)for(let i=-1;i<4;i++){
  const x=(i-1)*3.2,z=(j-1)*4
  block(x,-.075,z,3.2,.15,4,white,n===3?1:2)
  block(x,4.24,z,3.2,.18,4,white,1)
@@ -77,32 +78,32 @@ export function buildFloor(n){
  }
  for(let s of [-1,1]){
  const glass=new T.Mesh(new T.PlaneGeometry(12,3.17),pane)
- glass.position.set(s*4.84,2.18,0);glass.rotation.y=-s*Math.PI/2;root.add(glass)
- block(4.9*s,.32,0,.24,.64,12,white,1)
- block(4.9*s,3.95,0,.24,.52,12,steel)
- block(4.72*s,.68,0,.18,.054,12,c,-1,true)
+ glass.position.set(s*8.04,2.18,0);glass.rotation.y=-s*Math.PI/2;root.add(glass)
+ block(8.1*s,.32,0,.24,.64,12,white,1)
+ block(8.1*s,3.95,0,.24,.52,12,steel)
+ block(7.92*s,.68,0,.18,.054,12,c,-1,true)
  for(let i=-6;i<=6;i+=2){
- block(4.78*s,2.09,i,.21,4.16,.16,steel)
- block(4.69*s,2.88,i,.038,.71,.05,c,-1,true)
+ block(7.98*s,2.09,i,.21,4.16,.16,steel)
+ block(7.89*s,2.88,i,.038,.71,.05,c,-1,true)
  }
  for(let k=0;k<3;k++){
- block(s*(3.78+k*.25),3.85,0,.17,.19,12,k===0?c:white,5)
+ block(s*(6.98+k*.25),3.85,0,.17,.19,12,k===0?c:white,5)
  block(s*2.26,3.96,-4+k*4,.52,.21,3.52,steel)
  block(s*2.26,3.84,-4+k*4,.33,.043,3.2,k===1?white:c,-1,true)
  }
  for(let z=-5;z<=5;z+=2){
- block(s*4.74,.33,z,.10,.44,1.74,white,5)
- for(let j=0;j<5;j++)block(s*4.676,.21+j*.058,z,.021,.029,1.33,steel)
- block(s*4.655,.51,z+.69,.035,.034,.18,c,-1,true)
- block(s*3.91,3.78,z,.91,.28,.14,white,5)
+ block(s*7.94,.33,z,.10,.44,1.74,white,5)
+ for(let j=0;j<5;j++)block(s*7.876,.21+j*.058,z,.021,.029,1.33,steel)
+ block(s*7.855,.51,z+.69,.035,.034,.18,c,-1,true)
+ block(s*7.11,3.78,z,.91,.28,.14,white,5)
  for(let j=0;j<3;j++)block(s*4.02,.022,z+j*.15,.19,.01,.057,0xffbe65)
  }
- block(s*4.18,.013,0,.065,.016,11.8,c,-1,true)
+ block(s*7.38,.013,0,.065,.016,11.8,c,-1,true)
  }
  for(let z of [-4,0,4]){
  const light=new T.PointLight(z===0?0xfff5e2:c,z===0?25:46,8)
  light.position.set(z/3,3.4,z);root.add(light)
- block(0,4.01,z,9.6,.13,.2,steel)
+ block(0,4.01,z,16,.13,.2,steel)
  }
  const [ex,ez]=f.exit
  sign(n===5?0:-ex*.56,3.53,-5.95,4.7,.87,n+'F   '+f.name.toUpperCase(),c)
@@ -124,6 +125,7 @@ export function buildFloor(n){
  block(s*4.51,2,-5.89,.22,3.92,.22,white,5)
  sign(s*3.98,2.81,-5.74,1.09,.43,'0'+n+' / '+f.jp,c)
  }
+ workstations(root,walls,n,c,block)
  const animate=exhibits(n,root,f,block,walls)
  const spin=[]
  for(const [x,z,w,d,h] of f.props){
@@ -216,7 +218,7 @@ export function sentinel(){
  return {g,p:g.position,drone:true,pods,aura,optic}
 }
 export function fly(e,p,t,dt,visible){
- e.p.y=2.47+.29*Math.sin(2.95*t+e.phase)+.13*Math.cos(t*5+e.phase)
+ if(!e.patrol)e.p.y=2.47+.29*Math.sin(2.95*t+e.phase)+.13*Math.cos(t*5+e.phase)
  e.optic.rotation.set(.21+.18*Math.cos(t*4),.56*Math.sin(t*3+e.phase),-e.bank)
  e.g.rotation.set(.135*Math.sin(t*3)+.26*Math.max(0,e.flinch/.16),Math.atan2(p.x-e.p.x,p.z-e.p.z),e.bank+.095*Math.sin(t*3+e.phase),'YXZ')
  e.pods.forEach((r,i)=>{r.parent.rotation.x=Math.PI/2+.16*Math.sin(t*5+i);r.rotation.z+=dt*(i?38:-38)})

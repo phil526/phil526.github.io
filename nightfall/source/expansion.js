@@ -1,3 +1,4 @@
+import {roadX} from './route'
 import {skylineDetails} from './skyline'
 import * as T from 'three'
 import skyline from '../assets/skyline-DIMqY45I.webp'
@@ -145,6 +146,7 @@ export function expand(block,solid,sign){
  traffic.forEach((cab,i)=>{
  const direction=i%2?1:-1
  cab.position.set(((t*(7+i)+i*13)%52-26)*direction,14+2*i+.42*Math.sin(t+i),[98,84,49,32][i])
+ cab.position.x+=roadX(cab.position.z)
  cab.rotation.y=direction<0?Math.PI:0
  cab.visible=Math.abs(cab.position.z-p.z)<57
  })

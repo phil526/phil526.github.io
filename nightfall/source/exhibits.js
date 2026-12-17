@@ -16,7 +16,7 @@ function cylinder(parent,x,y,z,r,h,color){
 // The floor texture remains visible through the polished resin.
 function resin(root){
  const sh=Reflector.ReflectorShader
- const floor=new Reflector(new T.PlaneGeometry(9.6,12),{textureWidth:432,textureHeight:256,multisample:0,shader:{...sh,
+ const floor=new Reflector(new T.PlaneGeometry(16,12),{textureWidth:432,textureHeight:256,multisample:0,shader:{...sh,
  fragmentShader:sh.fragmentShader.replace(/vec4 base =[^]*?1\.0 \);/,`
  vec2 uv=vUv.xy/vUv.w;
  vec3 reflection=.4*texture2D(tDiffuse,uv).rgb;

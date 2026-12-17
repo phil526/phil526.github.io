@@ -1,3 +1,4 @@
+import {roadX} from './route'
 import * as T from 'three'
 import {scene,glow} from './city'
 import {parts} from './detail'
@@ -35,6 +36,8 @@ function commuter(i){
  const turn=progress<1?1-progress:progress>179?181-progress:T.MathUtils.smoothstep(progress,89,91)*2
  g.rotation.y=Math.PI*.5*turn
  g.position.set(side*(3.77+(i%3)*.53+.33*Math.sin(a*.29)),.027+.016*Math.sin(10*a),29+Math.min(progress,180-progress))
+ g.position.x+=roadX(g.position.z)
+ g.rotation.y+=Math.atan((roadX(g.position.z+.1)-roadX(g.position.z-.1))*5)
  g.visible=Math.abs(g.position.z-z)<41
  if(!g.visible)return
  legs[0].rotation.x=.384*Math.cos(5*a);legs[1].rotation.x=-legs[0].rotation.x
@@ -62,11 +65,11 @@ export function district(){
  const lights=[-1,1].map(()=>{const l=new T.PointLight(0xff7942,48,9);scene.add(l);return l})
  return (t,z)=>{
  for(let walk of walkers)walk(t,z)
- train.position.set((t*12+25)%102-51,9.21,70)
+ train.position.set(21+(t*12+25)%102-51,9.21,70)
  train.visible=Math.abs(z-70)<60
  glowA.material.opacity=.8+.17*Math.sin(t*5)
  lights.forEach((l,i)=>{
- l.position.set(i?6.3:-6.3,2.39,Math.max(22,z-5))
+ l.position.set(roadX(z-5)+(i?6.3:-6.3),2.39,Math.max(22,z-5))
  l.color.set(i?0x58ecff:0xff582c)
  l.intensity=54*T.MathUtils.smoothstep(z,22,30)
  })

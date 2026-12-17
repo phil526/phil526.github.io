@@ -1,3 +1,4 @@
+import {roadX} from './route'
 import * as T from 'three'
 import {scene,glow} from './city'
 
@@ -56,7 +57,7 @@ function koi(z,side){
  glow(school,0,0,0,3,1.65,0xff3311).material.opacity=.24
  return t=>{
  time.value=t
- school.position.set(side*(2.8+1.45*Math.sin(t*.51)),7.9+.58*Math.sin(t*.86),z+1.5*Math.cos(t*.41))
+ school.position.set(roadX(z)+side*(2.8+1.45*Math.sin(t*.51)),7.9+.58*Math.sin(t*.86),z+1.5*Math.cos(t*.41))
  school.rotation.set(.13*Math.cos(t),side>0?Math.PI+.38*Math.sin(t*.64):.38*Math.sin(t*.64),.17*Math.sin(t*.93))
  }
 }

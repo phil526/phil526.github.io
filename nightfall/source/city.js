@@ -1,3 +1,5 @@
+import {workstations} from './workspace'
+import {roadX,roadMatrix,sections,placeStreet} from './route'
 import {expand} from './expansion'
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -29,7 +31,7 @@ export function box(parent,x,y,z,w,h,d,c,lit=false,tex=-1){
 function block(x,y,z,w,h,d,c=0x253440,lit=false,tex=-1){
  const key=c+':'+lit+':'+tex
  if(!batches.has(key))batches.set(key,[])
- batches.get(key).push([x,y,z,w,h,d,c,lit,tex])
+ sections(z,d,(cz,depth)=>batches.get(key).push([x,y,cz,w,h,depth,c,lit,tex]))
 }
 function texture(w,h,draw){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
@@ -58,18 +60,26 @@ function lamp(x,y,z,c,intensity=40){
 }
 function solid(x,z,w,d,h,c,tex=0){
  block(x,h/2,z,w,h,d,c,false,tex)
- walls.push(new T.Box3(new V(x-w/2,0,z-d/2),new V(x+w/2,h,z+d/2)))
+ sections(z,d,(cz,depth)=>{
+ const count=Math.max(1,Math.ceil(Math.abs(roadX(cz+depth/2)-roadX(cz-depth/2))/.55))
+ for(let i=0;i<count;i++){
+ const a=cz-depth/2+i*depth/count,b=a+depth/count
+ walls.push(new T.Box3(new V(x+Math.min(roadX(a),roadX(b))-w/2,0,a),new V(x+Math.max(roadX(a),roadX(b))+w/2,h,b)))
+ }
+ })
 }
 function ground(){
  const sh=Reflector.ReflectorShader
- const road=new Reflector(new T.PlaneGeometry(80,144),{textureWidth:640,textureHeight:384,multisample:0,shader:{...sh,
+ const road=new Reflector(new T.PlaneGeometry(80,144),{textureWidth:832,textureHeight:480,multisample:0,shader:{...sh,
  vertexShader:'varying vec2 p;\n'+sh.vertexShader.replace('vUv =','p=position.xy; vUv ='),
  fragmentShader:'varying vec2 p;\n'+sh.fragmentShader.replace(/vec4 base =[^]*?1\.0 \);/, `
  float n=fract(sin(dot(floor(p*vec2(14.,70.)),vec2(13.1,77.7)))*4532.1);
  float m=fract(sin(dot(floor(p*130.),vec2(31.1,17.7)))*9832.1);
  vec2 uv=vUv.xy/vUv.w+vec2(.004*(m-.5),.046*(n-.5)+.013*(m-.5));
+ float wet=smoothstep(-.5,.65,sin(p.x*2.7+p.y*.82)+sin(p.y*2.2+.5*sin(p.x*5.))+m*.45);
+ uv.y=mix(uv.y,vUv.y/vUv.w,.57*wet);
  vec3 r=texture2D(tDiffuse,uv).rgb;
- gl_FragColor=vec4(r*(.17+n*.36)+vec3(.009,.014,.018)*(m+.2),1.);
+ gl_FragColor=vec4(r*(.14+n*.28+wet*.22)+vec3(.009,.014,.018)*(m+.2),1.);
  `)}})
  road.name="wetRoad";road.position.z=66;road.rotation.x=-Math.PI/2;scene.add(road)
 }
@@ -125,11 +135,18 @@ function boulevard(){
  block(s*5.96,6.24,z,.77,.14,.89,ice,true)
  }
  }
+ for(let s of [-1,1]){
+ block(s*5.39,.012,70,.049,.012,74,0xf2ac46,false,0)
+ for(let z=36;z<=104;z+=4){
+ block(s*5.38,.026,z,.112,.025,.22,0xffc05a,true)
+ block(s*5.2,.015,z,.16,.024,1.08,steel,false,5)
+ }
+ }
  for(let z=26;z<122;z+=5)block(0,.012,z,.115,.018,2.33,grey,false,0)
  for(let z of [34,99]){
  block(0,7.42,z,14,1.03,.68,steel)
  block(0,6.86,z,10,.069,.42,ice,true)
- sign(0,7.42,z+.39,8,.96,z===34?'↑   SANEI   /   40 m':'↑   新宿中央駅   SHINJUKU','#ccfff5')
+ sign(0,7.42,z+.39,8,.96,z===34?'↑   SANEI   /   40 m':'新宿中央駅    SHINJUKU   ↗','#ccfff5')
  }
  block(0,7.32,70,23,.91,6.89,grey,false,0)
  for(let z of [66.8,73.2]){
@@ -203,7 +220,7 @@ function street(){
 }
 function gateway(z,x,name,c){
  for(const s of [-1,1]){
- const a=x+s*1.65,b=8.4*s
+ const a=x+s*1.65,b=(z===-6?8.4:12.4)*s
  solid((a+b)/2,z,Math.abs(b-a),.55,4.6,grey)
  const n=Math.max(1,Math.round(Math.abs(b-a)/3.7)),w=Math.abs(b-a)/n
  for(let j=0;j<n;j++){
@@ -242,36 +259,37 @@ function lab(){
  for(let s of [-1,1]){
  block(s*6.9,4,-5.72,.16,8,.3,red,true)
  glow(scene,s*6.9,4,-5.44,2.5,9,red)
- if(s>0)solid(s*8.3,-24,.8,36,4.6,grey)
+ if(s>0){solid(12.3,-24,.8,36,4.6,grey);solid(10,-6,4,.55,4.6,grey)}
  else{
- solid(-8.3,-28,.8,28,4.6,grey)
+ solid(-12.3,-29,.8,26,4.6,grey);solid(-8.3,-15,.8,2,4.6,grey)
  solid(-8.3,-8,.8,4,4.6,grey)
  }
  for(let i=0;i<9;i++){
  if(s<0&&i===1)continue
- const z=-8-i*4
- block(s*7.86,2,z,.17,4.2,3.97,0xcdd1ce,false,i%3===0?0:4)
+ const z=-8-i*4,wing=s>0||z<-16?4:0
+ block(s*wing+s*7.86,2,z,.17,4.2,3.97,0xcdd1ce,false,i%3===0?0:4)
  if((i+s)%3===0){
- block(s*7.62,2.19,z,.29,2.07,1.68,grey,false,7)
+ block(s*wing+s*7.62,2.19,z,.29,2.07,1.68,grey,false,7)
  for(let j=0;j<4;j++){
- block(s*7.59,3.58,z-.54+j*.31,.14,.87,.13,grey,false,5)
- block(s*7.45,1.39,z-.54+j*.31,.045,.047,.068,j%2?red:ice,true)
+ block(s*wing+s*7.59,3.58,z-.54+j*.31,.14,.87,.13,grey,false,5)
+ block(s*wing+s*7.45,1.39,z-.54+j*.31,.045,.047,.068,j%2?red:ice,true)
  }
  }
- block(s*7.68,.48,z,.16,.052,4,steel)
- block(s*7.66,3.48,z,.21,.26,4,grey,false,5)
- block(s*7.74,1,z,.12,.19,4,0x8b3123)
- block(s*7.69,.2,z,.22,.4,4,steel)
- block(s*7.66,2,z-2,.24,4,.11,steel)
+ block(s*wing+s*7.68,.48,z,.16,.052,4,steel)
+ block(s*wing+s*7.66,3.48,z,.21,.26,4,grey,false,5)
+ block(s*wing+s*7.74,1,z,.12,.19,4,0x8b3123)
+ block(s*wing+s*7.69,.2,z,.22,.4,4,steel)
+ block(s*wing+s*7.66,2,z-2,.24,4,.11,steel)
  for(let k=0;k<3;k++)block(s*(5.7+k*.38),3.85,z,.24,.31,4,k===1?0x852819:steel)
  }
  }
- for(let i=0;i<4;i++)for(let j=0;j<9;j++){
+ for(let i=-1;i<5;i++)for(let j=0;j<9;j++){
+ if(i===-1&&j<2)continue
  block(-6+i*4,-.1,-8-j*4,4,.2,4,0xeae2d8,false,2)
  block(-6+i*4,4.32,-8-j*4,4,.3,4,grey,false,1)
  }
  for(let z=-7;z>-42;z-=4){
- block(0,3.99,z,16,.13,.22,steel)
+ block(0,3.99,z,24,.13,.22,steel)
  for(let x of (z===-15?[-3]:[-3,3])){
  const c=z<-27?ice:z<-15?red:warm
  block(x,3.8,z,2.65,.15,.6,steel)
@@ -281,7 +299,7 @@ function lab(){
  }
  gateway(-16,4,'02   研究   LAB',red)
  gateway(-27,-3.5,'03   LIFTS',ice)
- solid(0,-42,16,.6,4.5,grey,1)
+ solid(0,-42,24,.6,4.5,grey,1)
  solid(-2,-11,6,1.28,1.12,grey,1)
  sign(-2,.65,-10.34,3.24,.73,'受付    RECEPTION','#dddac3')
  sign(-1,2.28,-15.69,5,1.12,'RESEARCH   →','#ffcb89')
@@ -328,11 +346,14 @@ export function build(){
  scene.add(new T.HemisphereLight(0xd9edff,0x917060,.76))
  const sun=new T.DirectionalLight(0xb4d4e9,1.05);sun.position.set(8,25,10);scene.add(sun)
  ground();street();lab()
+ workstations(scene,walls,0,ice,(x,y,z,w,h,d,c,tex=-1,lit=false)=>block(x,y,z,w,h,d,c,lit,tex))
+ lamp(8,3,-11,ice,36);lamp(-8,3,-21,warm,28);lamp(8,3,-33,ice,26)
  const surroundings=expand(block,solid,sign)
+ placeStreet(scene)
  for(const batch of batches.values()){
  const m=box(scene,...batch[0]);scene.remove(m)
  const mesh=new T.InstancedMesh(cube,m.material,batch.length)
- batch.forEach(([x,y,z,w,h,d],i)=>mesh.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)))
+ batch.forEach(([x,y,z,w,h,d],i)=>mesh.setMatrixAt(i,roadMatrix(x,y,z,w,h,d)))
  scene.add(mesh)
  }
  return surroundings

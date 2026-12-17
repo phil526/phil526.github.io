@@ -1,3 +1,4 @@
+import {roadX,waypoint} from './route'
 import {reflex,resetReflex,engage,step,launch,incoming} from './reflex'
 import {uniforms,pulseShader,resetPulse,emit,analyse} from './pulse'
 import {floors,buildFloor,sentinel,fly} from './tower'
@@ -68,6 +69,22 @@ function init(){
  fragmentShader:`
  uniform sampler2D frame;uniform float time,damage,slowMo;varying vec2 v;
  ${pulseShader}
+ float depthM(vec2 uv){
+ return 4.5/(180.-texture2D(depthFrame,uv).x*179.975);
+ }
+ // Paired samples suppress flat slopes and distant silhouette halos.
+ float contact(vec2 uv){
+ float z=depthM(uv),occlusion=0.;
+ vec2 px=1./vec2(textureSize(depthFrame,0));
+ for(int j=0;j<5;j++){
+ float a=float(j)*2.4;
+ vec2 offset=vec2(cos(a),sin(a))*px*(2.+float(j)*2.1);
+ vec2 d=z-vec2(depthM(uv-offset),depthM(uv+offset));
+ float edge=(d.x+d.y)/max(.2,z);
+ occlusion+=smoothstep(.003,.048,edge)*(1.-smoothstep(.17,.85,max(abs(d.x),abs(d.y))));
+ }
+ return 1.-occlusion*.081;
+ }
  void main(){
  vec2 q=v*2.-1.;float r=dot(q,q);
  vec2 uv=.5+q*(.411+.058*r);
@@ -78,7 +95,7 @@ function init(){
  float a=float(i)*2.4;
  bloom+=max(texture2D(frame,uv+vec2(cos(a),sin(a))*float(i)*.002).rgb-.48,0.);
  }
- col=pow(col+bloom*.11,vec3(1.12))*1.23;
+ col=pow(col*contact(uv)+bloom*.11,vec3(1.12))*1.23;
  if(slowMo>.001){
  float lum=dot(col,vec3(.24,.65,.11));
  col=mix(col,col*vec3(.72,1.,1.13)+vec3(.02,.07,.10)*lum+vec3(.0,.05,.079)*r,slowMo);
@@ -128,7 +145,7 @@ function init(){
  flash=glow(rig,0,.012,-.245,.68,.68,0x77ffff)
  const light=new T.PointLight(0xfff3dd,3.2,8);light.position.set(-.28,.34,-.3);cam.add(light)
  posts.forEach((_,i)=>guards.push(soldier(i)))
- bots.push(sentinel(),sentinel())
+ for(let i=0;i<6;i++)bots.push(sentinel())
  levels.push({world:scene,root:scene,walls,update(){}})
 
 }
@@ -160,10 +177,12 @@ function enter(n){
  enemies.push(e)
  })
  bots.forEach((e,i)=>{
+ if(i>=data.bots.length){e.g.visible=false;return}
+ e.patrol=!n&&i>=2
  level.root.add(e.g)
- e.hp=2;e.down=0;e.phase=2.5*i;e.timer=3.35+i*.84;e.flinch=0;e.g.visible=false
+ e.hp=2;e.down=0;e.phase=2.5*i;e.timer=e.patrol?1.8+.27*(i%3):3.35+i*.84;e.flinch=0;e.g.visible=false
  e.bank=0;e.origin=data.bots[i]
- e.p.set(e.origin[0],2.32,e.origin[1])
+ e.p.set(e.origin[0]+roadX(e.origin[1]),2.32,e.origin[1])
  enemies.push(e)
  })
  if(n){life=Math.min(100,life+30);charge=18;arrival=2.7}
@@ -285,7 +304,10 @@ function shoot(){
 function move(p,dx,dz,flying=false){
  for(const [axis,amount] of [['x',dx],['z',dz]]){
  const old=p[axis];p[axis]+=amount
- const outside=floor?Math.abs(p.x)>4.39||Math.abs(p.z)>5.6:p.x>7.33||p.x< -14.97||(p.x< -7.33&&!(p.z>=26&&p.z<=34||p.z>=-14&&p.z<=-10||p.x< -9.88&&p.z>=-15.25&&p.z<=33.62))||p.z>123.05||p.z< -41.2
+ const x=p.x-roadX(p.z)
+ const outside=floor?Math.abs(p.x)>7.56||Math.abs(p.z)>5.6:
+ p.z>123.05||p.z< -41.2||x>(p.z< -6?11.36:7.33)||
+ (p.z< -16?x< -11.36:x< -14.97||(x< -7.33&&!(p.z>=26&&p.z<=34||p.z>=-14&&p.z<=-10||x< -9.88&&p.z>=-15.25&&p.z<=33.62)))
  if(outside||level.walls.some(w=>w.distanceToPoint(temp.set(p.x,flying?p.y:.5,p.z))<(flying?.78:.38)))p[axis]=old
  }
 }
@@ -338,6 +360,12 @@ function update(dt){
  }else if(e.down<1)animate(e,deltaWorld,0,worldTime)
  return
  }
+ if(e.patrol&&e.hp){
+ const [side,center]=e.origin,phase=worldTime*.54+e.phase+2.4
+ const z=center+7*Math.sin(phase),x=roadX(z)+side*(2.98+.58*Math.sin(phase*2.3))
+ e.bank=T.MathUtils.damp(e.bank,T.MathUtils.clamp((e.p.x-x)*.17,-.37,.37),8,deltaWorld)
+ e.p.set(x,3.07+.21*Math.cos(phase*3),z)
+ }
  const d=p.distanceTo(e.p)
  e.g.visible=d<34&&!(p.z< -17&&e.p.z> -6)&&!(p.z> -6&&e.p.z< -17)
  if(!e.g.visible)return
@@ -346,8 +374,8 @@ function update(dt){
  const dart=worldTime*1.75+e.phase
  const drift=ox+.94*Math.tanh(1.9*Math.sin(dart))
  const lastX=e.p.x
- move(e.p,(drift-e.p.x)*deltaWorld*4,(oz+.61*Math.cos(dart*.83)-e.p.z)*deltaWorld*4,true)
- e.bank=T.MathUtils.damp(e.bank,(lastX-e.p.x)/deltaWorld*.16,9,deltaWorld)
+ if(!e.patrol)move(e.p,(drift-e.p.x)*deltaWorld*4,(oz+.61*Math.cos(dart*.83)-e.p.z)*deltaWorld*4,true)
+ if(!e.patrol)e.bank=T.MathUtils.damp(e.bank,(lastX-e.p.x)/deltaWorld*.16,9,deltaWorld)
  const inSight=d<13&&clear(e.p,p)
  e.alert=inSight
  fly(e,p,worldTime,deltaWorld,inSight)
@@ -407,7 +435,7 @@ function update(dt){
  return
  }
  take=false
- const [tx,tz,label]=floor?[ex,ez,'0'+floor+'F  /  '+(final?'Recover K-09':action)]:p.x< -7.33?(p.z>25&&p.x>-10?[-12.55,30,'Turn into service alley']:p.z> -10?[-12.55,-12,'Service entrance']:[-6,-12,'Enter reception']):p.z>70?[3,68,'Cross the rail underpass']:p.z>36?[0,32,'Approach Sanei Labs']:p.z>-6?[0,-6,'Enter Sanei Labs']:p.z>-16?[4,-16,'Enter Research 02']:p.z>-27?[-3.5,-27,'Reach lift lobby']:p.z>-36?[-3.5,-37,'Reach the lift']:[2,-39.8,'Lift to 01F']
+ const [tx,tz,label]=floor?[ex,ez,'0'+floor+'F  /  '+(final?'Recover K-09':action)]:p.x< -7.33&&p.z>=-15.5?(p.z>25&&p.x>-10?[-12.55,30,'Turn into service alley']:p.z> -10?[-12.55,-12,'Service entrance']:[-6,-12,'Enter reception']):p.z>36?waypoint(p):p.z>-6?[0,-6,'Enter Sanei Labs']:p.z>-16?[4,-16,'Enter Research 02']:p.z>-27?[-3.5,-27,'Reach lift lobby']:p.z>-36?[-3.5,-37,'Reach the lift']:[2,-39.8,'Lift to 01F']
  const angle=Math.atan2(tx-p.x,p.z-tz)+yaw
  const arrow=Math.cos(angle)>.88?'↑':Math.sin(angle)>0?'→':'←'
  $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(Math.hypot(tx-p.x,tz-p.z))+' m'
@@ -415,6 +443,7 @@ function update(dt){
  $('ammo').textContent=loading?'Recharging':charge+' / 18'
  $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BUYER  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':''
+ quad.uniforms.depthFrame.value=rt.depthTexture
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad,reflex.left);renderer.setRenderTarget(null);renderer.render(post,cam)
 }

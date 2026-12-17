@@ -1,3 +1,4 @@
+import {roadX} from './route'
 import * as T from 'three'
 import {scene,glow,box,V} from './city'
 
@@ -49,6 +50,7 @@ export function searchlight(){
  b.set(5.32*Math.sin(t*.73-.35),.01,10+7.1*Math.sin(t*.42+.23))
  const offset=Math.max(0,z-22)
  a.z+=offset;b.z+=offset
+ a.x+=roadX(a.z);b.x+=roadX(b.z)
  light.position.copy(a)
  const dist=axis.subVectors(a,b).length(),radius=dist*Math.tan(light.angle)
  shaft.position.lerpVectors(a,b,.5)
