@@ -139,7 +139,8 @@ function enter(n){
  chip.visible=n===5
  if(chip.visible)level.root.add(chip)
  enemies.length=0
- guards.forEach((e,i)=>{
+ guards.forEach((e,index)=>{
+ const i=(index+n)%guards.length
  e.g.visible=false
  if(i>=locations.length)return
  level.root.add(e.g)

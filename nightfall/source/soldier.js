@@ -11,6 +11,15 @@ function material(url,brightness){
 }
 const armor=material(suitURL,1.24),skin=material(faceURL,1.04)
 const black=0x12151b,steel=0x5b656e,silver=0xabb0ae,scarlet=0xff2208
+// Grazing light traces the outer edge of the suit in dark areas.
+armor.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+ float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+ outgoingLight+=vec3(.10,.23,.33)*edge;
+ #include <opaque_fragment>`)
+}
+armor.bumpMap=armor.map;armor.bumpScale=.0014
+skin.bumpMap=skin.map;skin.bumpScale=.00018
 const group=(parent,x,y,z)=>{
  const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g
 }
@@ -75,10 +84,37 @@ function headModel(body,type){
  l(eyeX,eyeY,.102,.005,.003,0xffe5b2,true)
  c([[.078,.031,.052],[.09,.006,.035],[.081,-.033,.031],[.056,-.071,.049]],.005,steel)
  })
- const aura=glow(head,eyeX,eyeY,.109,.075,.061,scarlet)
+ // Offset optic, temple harness and segmented respirator.
+ parts(head,(b,l,c)=>{
+ l(eyeX,eyeY,.104,.042,.007,black)
+ l(eyeX,eyeY,.109,.034,.005,silver)
+ l(eyeX,eyeY,.113,.028,.005,black)
+ l(eyeX,eyeY,.116,.018,.004,scarlet,true)
+ l(eyeX,eyeY,.12,.006,.003,0xffe5b2,true)
+ for(let s of [-1,1]){
+ c([[.094*s,.017,.016],[.08*s,.057,.042],[.059*s,.081,.062]],.005,black)
+ for(let j=0;j<3;j++)b(s*.094,.027-j*.012,.032,.018,.005,.012,j===1?scarlet:silver,0,j===1)
+ c([[s*.104,-.01,-.026],[s*.118,-.108,-.005],[s*.086,-.146,.064]],.007,black)
+ if(type===1||type===3){
+ b(s*.037,-.056,.096,.071,.075,.045,black,s*.37)
+ l(s*.057,-.055,.121,.047,.015,steel)
+ l(s*.057,-.055,.132,.036,.008,black)
+ for(let k=-1;k<=1;k++)b(s*.057,-.055+k*.008,.138,.028,.003,.003,silver)
+ }
+ }
+ if(type===1||type===3){
+ b(0,-.044,.119,.054,.065,.038,steel)
+ for(let j=0;j<5;j++)b(0,-.025-j*.01,.139,.045-j*.004,.006,.006,black)
+ }
+ if(type===3){
+ b(0,.03,.097,.169,.05,.024,black)
+ b(0,.023,.112,.145,.006,.004,scarlet,0,true)
+ }
+ })
+ const aura=glow(head,eyeX,eyeY,.126,.075,.061,scarlet)
  return {head,aura}
 }
-function limbs(g,body,s){
+function limbs(g,body,s,type){
  const at=(a)=>s===1?a:1024-a
  const thigh=group(g,s*.114,.946,0)
  profile(thigh,[[.125,.084,.111,at(605),660,61],[.044,.118,.134,at(603),747,77],[-.12,.117,.12,at(615),867,81],[-.23,.103,.114,at(620),945,65],[-.36,.082,.09,at(623),1015,54],[-.423,.073,.077,at(626),1056,49]])
@@ -87,6 +123,24 @@ function limbs(g,body,s){
  const arm=group(body,s*.239,.507,0)
  arm.rotation.x=-.43
  profile(arm,[[.093,.012,.022,at(683),291,13],[.058,.079,.099,at(689),316,31],[-.019,.105,.118,at(692),363,49],[-.116,.081,.098,at(705),414,37],[-.226,.075,.077,at(727),457,31],[-.303,.064,.065,at(749),505,28]])
+ const enamel=[0x7d8992,0xe5ded0,0x998875,0x882b22][type]
+ parts(arm,(b,l,c)=>{
+ // Layered shoulder shell with recessed ID lights.
+ b(.011*s,.029,0,.167,.063,.19,enamel,-s*.32)
+ b(.076*s,-.017,0,.07,.102,.168,enamel,-s*.51)
+ b(.009*s,.062,0,.111,.018,.148,steel,-s*.32)
+ b(.056*s,-.037,.036,.095,.102,.145,black,-s*.28)
+ b(.037*s,-.018,.111,.088,.052,.014,enamel,-s*.32)
+ for(let j=0;j<=type;j++)b(s*(.012+j*.016),-.008-j*.005,.122,.007,.026,.005,black,-s*.32)
+ for(let k=0;k<3;k++)b(s*.083,-.083-k*.021,.033,.03,.013,.089,steel)
+ c([[.058*s,.047,.073],[.103*s,-.024,.065],[.094*s,-.132,.042],[.068*s,-.235,.015]],.009,black)
+ })
+ parts(shin,(b,l,c)=>{
+ b(0,0,.087,.119,.132,.036,black)
+ b(0,.016,.108,.092,.074,.017,enamel)
+ for(let k=0;k<3;k++)b(0,-.057-.038*k,.085-.008*k,.11-k*.009,.031,.025,steel)
+ c([[s*.073,.02,.013],[s*.085,-.129,.03],[s*.059,-.334,.015]],.012,silver)
+ })
  const fore=group(arm,0,-.282,0)
  const end=new V(s===1?.006:-.12,.292,s===1?.493:.276)
  const v=end.sub(arm.position).sub(new V(0,-.282,0).applyQuaternion(arm.quaternion))
@@ -107,9 +161,21 @@ export function soldier(i){
  g.scale.setScalar([1.02,.965,1,1.045][type])
  profile(body,[[.665,.071,.075,512,204,47],[.61,.116,.094,512,242,65],[.565,.169,.113,512,265,111],[.499,.222,.139,512,303,141],[.372,.221,.166,512,401,146],[.264,.196,.146,512,480,137],[.143,.17,.119,512,557,118],[.1,.179,.135,512,601,128],[.032,.196,.133,512,653,135],[-.077,.183,.124,512,732,124],[-.126,.088,.078,512,763,62]])
  const {head,aura}=headModel(body,type)
- const legs=[-1,1].map(s=>limbs(g,body,s))
+ const legs=[-1,1].map(s=>limbs(g,body,s,type))
  parts(body,(b,l,c)=>{
  for(let s of [-1,1]){
+ for(let i=0;i<4;i++){
+ b(.106*s,.485-i*.043,.122+i*.009,.112,.036,.035,i%2?0x353c43:0x454f56,s*.21)
+ b(.144*s,.496-i*.043,.155+i*.009,.014,.01,.006,silver)
+ }
+ b(.148*s,.49,.154,.049,.105,.021,black,-.25*s)
+ b(.148*s,.495,.167,.035,.04,.009,steel,-.25*s)
+ for(let j=0;j<3;j++)b(.148*s,.49+j*.009,.174,.026,.004,.004,scarlet,0,true)
+ c([[s*.065,.608,.025],[s*.131,.56,.117],[s*.13,.469,.166],[s*.178,.301,.102]],.012,black)
+ for(let j=0;j<2;j++){
+ b(s*(.044+.081*j),.13,.133,.074,.13,.059,black)
+ b(s*(.044+.081*j),.164,.166,.068,.041,.017,steel)
+ }
  b(.19*s,.065,0,.084,.117,.172,black)
  b(.191*s,.081,.091,.07,.046,.017,steel)
  b(.198*s,.528,.088,.062,.027,.069,black)

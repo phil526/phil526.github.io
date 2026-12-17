@@ -118,6 +118,7 @@ function labDetails(block,solid,sign){
  }
 }
 export function expand(block,solid,sign){
+ nightMarket(block,solid,sign)
  alley(block,solid,sign);crossing(block,solid,sign);labDetails(block,solid,sign)
  const clock=screens()
  const map=picture(skyline)
@@ -145,4 +146,47 @@ export function expand(block,solid,sign){
  cab.visible=Math.abs(cab.position.z-p.z)<57
  })
  }
+}
+
+// Lanterns share a ribbed paper material and instanced geometry across the street.
+function nightMarket(block,solid,sign){
+ const lanterns=new T.InstancedMesh(new T.SphereGeometry(1,20,18),new T.ShaderMaterial({
+ vertexShader:`varying vec2 st; varying vec3 tint;
+ void main(){st=uv;tint=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 st; varying vec3 tint;
+ void main(){
+ float rim=sin(3.14159*st.y);
+ float rib=.73+.27*smoothstep(.06,.24,abs(fract(st.y*18.)-.5));
+ gl_FragColor=vec4(tint*rim*rim*1.8*rib+vec3(.25,.047,.003)*pow(rim,9.),1.);
+ }`}),48)
+ let i=0
+ for(let z of [107,94,87,43]){
+ const at=x=>4.37+.041*x*x
+ const path=new T.QuadraticBezierCurve3(new V(-7,at(7),z),new V(0,2.36,z),new V(7,at(7),z))
+ scene.add(new T.Mesh(new T.TubeGeometry(path,24,.026,5),new T.MeshBasicMaterial({color:0x0a0d12})))
+ for(let j=0;j<12;j++){
+ const x=(j-5.5)*1.12,y=at(x)-.48
+ lanterns.setMatrixAt(i,new T.Matrix4().makeScale(.244,.353,.244).setPosition(x,y,z))
+ lanterns.setColorAt(i++,new T.Color(j%4===1?0xffbe60:0xff3d14))
+ block(x,y+.39,z,.061,.22,.061,steel)
+ for(let s of [-1,1])block(x,y+.32*s,z,.219,.083,.23,steel)
+ if(j%3===1)glow(scene,x,y,z+.21,1.73,1.63,red).material.opacity=.37
+ }
+ }
+ scene.add(lanterns)
+ // Vermilion gate at the fork, framing the main approach.
+ for(let s of [-1,1]){
+ solid(s*5.25,37,.64,.68,6.4,0x93271a)
+ block(s*5.25,1,37,.74,2,.78,steel)
+ for(let y of [1.85,4.4,5.8])block(s*5.25,y,37,.78,.09,.79,amber,true)
+ block(s*5.25,3.1,37.36,.048,2.42,.05,red,true)
+ }
+ block(0,4.88,37,13,.35,.48,0xbd2f16)
+ block(0,5.91,37,14,.46,.79,0xbd2f16)
+ block(0,6.21,37,14.6,.22,.92,steel)
+ block(0,5.69,37.4,13.85,.05,.07,red,true)
+ sign(0,5.39,37.5,3.7,1.16,'新宿   夜市','#ffb85e')
+ // A lit awning marks the optional alley before the checkpoint.
+ sign(-5.64,3.32,33.69,3.1,.64,'←  搬入口   SERVICE','#80ffe6')
+ for(let y of [2.88,3.75])block(-5.65,y,33.53,3.23,.066,.21,cyan,true)
 }

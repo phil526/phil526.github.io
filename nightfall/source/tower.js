@@ -1,3 +1,4 @@
+import {exhibits} from './exhibits'
 import * as T from 'three'
 import {V,maps,glow} from './city'
 import {parts} from './detail'
@@ -8,20 +9,20 @@ import panorama from '../assets/skyline-DIMqY45I.webp'
 export const floors=[
  {name:'Ground',exit:[2,-39.8],bots:[[-2,-14],[1,-30]]},
  {name:'Fabrication',jp:'製造',color:0xff9539,exit:[3,-5.5],
-  guards:[[-3,-3.5],[2.4,-2.8]],bots:[[-2,1.2],[2,-1.6]],
-  props:[[-2.25,1.5,3.2,1.4,1.2],[1.9,-.66,3.5,1.7,1.48],[-.96,-2.7,1.48,1.7,2.9]]},
+  guards:[[-3,-3.5],[2.4,-2.8]],bots:[[.1,2.45],[2,-2.15]],
+  props:[[-1.82,1.5,2.64,1.4,1.2],[2.67,2.37,1.5,.89,2.64],[1.9,-.66,3.5,1.7,1.48],[-.96,-2.7,1.48,1.7,2.9]]},
  {name:'Cryogenics',jp:'冷却',color:0x53eaff,exit:[-3,-5.5],
   guards:[[-2,-3.8],[3.5,-3.6]],bots:[[0,1.25],[2.15,-3.6]],
   props:[[-2.45,1.8,1.55,1.55,3.25],[2.45,1.8,1.55,1.55,3.25],[0,-1.7,2,2,3.45],[3,-1,1.35,1.35,3.25]]},
  {name:'Robotics',jp:'機械',color:0xff4437,exit:[2.85,-5.5],
-  guards:[[-3.6,0],[1,-3.45],[3.52,-1.32]],bots:[[-2.2,-3.85],[2.2,2.3]],
-  props:[[0,1.6,4.88,1.1,1.18],[-1.7,-1.28,1.42,2.4,2.52],[2,-1.2,1.38,2.11,2.52]]},
+  guards:[[-3.6,0],[1,-3.45],[3.52,-1.32]],bots:[[-2.2,-3.85],[.12,2.88]],
+  props:[[-1.91,1.6,2.04,1.1,1.18],[1.91,1.6,2.04,1.1,1.18],[-1.7,-1.28,1.42,2.4,2.52],[2,-1.2,1.38,2.11,2.52]]},
  {name:'Neural link',jp:'神経',color:0xd77aff,exit:[-2.95,-5.5],
   guards:[[-3.5,-2.7],[1.9,-3.7],[3.68,.22]],bots:[[-1.5,3.18],[1.65,-2.45]],
   props:[[-2.74,1.4,3.8,1,2.25],[1.69,-.8,4,1,1.25],[-.42,-3.3,1.25,1.25,3]]},
  {name:'Server vault',jp:'金庫',color:0x54ffca,exit:[0,-4.85],
   guards:[[-3.62,-3.9],[0,-2.38],[3.6,-3.7]],bots:[[0,1.45],[2.55,-3.95]],
-  props:[[-2,1.45,1.21,2,3.06],[2,1.45,1.21,2,3.06],[-2,-1.64,1.21,2,3.06],[2,-1.64,1.21,2,3.06],[0,0,1.9,.72,1.07]]}
+  props:[[-2.72,1.85,1.21,2,3.06],[2.72,1.85,1.21,2,3.06],[-2,-1.64,1.21,2,3.06],[2,-1.64,1.21,2,3.06],[0,.72,1.9,.72,1.07]]}
 ]
 const sky=new T.TextureLoader().load(panorama)
 sky.colorSpace=T.SRGBColorSpace
@@ -84,7 +85,7 @@ export function buildFloor(n){
  block(0,4.01,z,9.6,.13,.2,steel)
  }
  const [ex,ez]=f.exit
- sign(n===5?0:-ex*.56,3.09,-5.95,4.7,1.05,n+'F   '+f.name.toUpperCase(),c)
+ sign(n===5?0:-ex*.56,3.53,-5.95,4.7,.87,n+'F   '+f.name.toUpperCase(),c)
  if(n<5){
  block(ex,1.65,-5.892,2.46,3.3,.19,white,5)
  for(let s of [-1,1]){
@@ -97,17 +98,16 @@ export function buildFloor(n){
  }else{
  solid(0,ez,1.49,1.28,1.03,7)
  block(0,1.06,ez,1.54,.055,1.33,gold,-1,true)
- sign(0,2.14,-5.9,2.52,.62,'K-09  CORE',gold)
+ sign(0,2.85,-5.9,2.52,.62,'K-09  CORE',gold)
  }
+ const animate=exhibits(n,root,f,block,walls)
  const spin=[]
  for(const [x,z,w,d,h] of f.props){
+ if(n===2)continue
  solid(x,z,w,d,h,n===5?3:n===1?7:n===4?5:1)
  block(x,h-.09,z,w+.02,.051,d+.02,c,-1,true)
  block(x,.152,z,w+.035,.22,d+.035,steel)
- if(n===2){
- for(let j=0;j<7;j++)block(x,h*.5,z+d/2+.014,w*.76,.076,.04,c,-1,true)
- for(let s of [-1,1])block(x+s*w*.41,h*.5,z+d/2+.025,.063,h*.87,.08,steel)
- }else if(n===3){
+ if(n===3&&h>2){
  const unit=new T.Group()
  unit.position.set(x,h+.32,z);root.add(unit);spin.push(unit)
  parts(unit,(b,l)=>{
@@ -124,16 +124,16 @@ export function buildFloor(n){
  }
  }
  for(const {items,tex,color,lit} of batches.values()){
- const material=lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,map:maps[tex]||null,metalness:.23,roughness:.52})
+ const material=lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,map:maps[tex]||null,bumpMap:maps[tex]||null,bumpScale:.011,metalness:.23,roughness:.52})
  const batch=new T.InstancedMesh(cube,material,items.length)
  items.forEach((m,i)=>batch.setMatrixAt(i,m));root.add(batch)
  }
- return {world,root,walls,update(t){spin.forEach((m,i)=>m.rotation.y=t*(i%2?1:-1))}}
+ return {world,root,walls,update(t){animate(t);spin.forEach((m,i)=>m.rotation.y=t*(i%2?1:-1))}}
 }
 
 export function sentinel(){
  const g=new T.Group(),pods=[]
- parts(g,(b,l)=>{
+ parts(g,(b,l,c)=>{
  b(0,0,0,.58,.322,.5,steel)
  b(0,.151,0,.42,.091,.4,0x979da0)
  b(0,-.12,.06,.43,.11,.46,0x080b11)
@@ -141,6 +141,12 @@ export function sentinel(){
  l(0,0,.299,.183,.064,0x08080a)
  l(0,0,.341,.118,.043,0xff4818,true)
  for(let s of [-1,1]){
+ for(let k=0;k<4;k++)b(s*.215,.073-.04*k,.255,.108,.016,.018,0x090d14)
+ b(s*.277,.002,.116,.071,.279,.272,0x879397,s*.14)
+ l(s*.249,-.089,.267,.067,.035,steel)
+ l(s*.249,-.089,.29,.033,.012,0xffbf63,true)
+ b(s*.174,.182,-.115,.019,.188,.02,steel,-s*.23)
+ c([[.16*s,.146,0],[.27*s,.177,-.044],[.36*s,.078,-.02]],.012,0x992c13)
  b(.32*s,.046,0,.26,.102,.15,0x70767a)
  b(.21*s,.054,.257,.095,.022,.04,0xff8631,0,true)
  }
