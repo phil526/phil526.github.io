@@ -13,3 +13,8 @@ Use Q, LB/L1 or tap Pulse. The scan reaches 28 metres on the current floor, tags
 
 ## Bullet time
 Press B, tap Bullet Time or press RB/R1 to slow the world to 25% speed for four seconds. The meter recharges over the following eight seconds. Lifts reset both abilities. Movement, aiming, your weapon and the scanner stay at normal speed. Enemy shots travel through the level, so you can sidestep or take cover. Recharging the Kiri now takes 0.96 seconds.
+
+## Cover and flanking
+Toggle crouch with C, B/Circle on a controller, or Low on touch. Hold Z or X to lean left or right, then release to tuck back in. On controller use the left or right D-pad button, and on touch use the curved arrows. Press the same side again to return. Crouch slows movement. Leaning raises your view over low cover and exposes you to fire. Move closer to an edge to get around a tall panel.
+
+Guards share sightings, look for low cover, and move around obstacles to reach firing positions on your sides. Watch the other aisle when a guard disappears behind the desks.

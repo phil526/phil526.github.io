@@ -76,3 +76,13 @@ h1{margin-bottom:.22em}
 @media(pointer:coarse){#slow{height:44px;bottom:3.5%}}
 @media(max-width:570px){#scan,#slow{font-size:10px;padding:0 .55em}#hp,#ammo{bottom:13%}#hint{bottom:17%}}
 @media(max-height:480px){#info label{margin:.28em 0;line-height:1.1}#panel h2{font-size:31px}}
+#stance{left:4%;bottom:11%;color:#a8eeff;white-space:pre;font-size:.91em}
+#touch #duck,#touch #leftLean,#touch #rightLean{bottom:42%;left:4%;width:44px;height:44px;font-size:21px;justify-content:center;padding:0;background:#050d15bd}
+#touch #duck{left:calc(4% + 48px);font-size:14px}
+#touch #rightLean{left:calc(4% + 96px)}
+#touch button[aria-pressed=true]{border-color:#91edff;color:#91edff;box-shadow:0 0 9px #71ecff77}
+@media(max-width:570px){#stance{bottom:10%;font-size:9px}}
+@media(max-height:620px){#panel #info{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}#panel #info label{font-size:11px;margin:.42em 0}#panel{max-width:86vw}}
+@media(pointer:coarse) and (max-height:390px){#touch #duck,#touch #leftLean,#touch #rightLean{bottom:45%}}
+@media(max-height:620px){#panel:has(#info:not([hidden])){width:min(86vw,560px);padding:12px 18px}#panel #info label{gap:4px;letter-spacing:0}#panel #info label span{margin-left:0}}
+@media(max-width:570px){#panel #info{display:block}}

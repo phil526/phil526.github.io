@@ -15,7 +15,7 @@ function mode(on){
  pad.using=on
  document.documentElement.classList.toggle('gamepad',on)
  document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
- $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Hold L3','Fire|RT / R2','Focus|LT / L2','Threat pulse|LB / L1','Bullet time|RB / R1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
+ $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Hold L3','Fire|RT / R2','Focus|LT / L2','Crouch|B / Circle','Lean|D-pad ← / →','Threat pulse|LB / L1','Bullet time|RB / R1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
@@ -36,6 +36,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow){
  const pressed=i=>down[i]&&!previous[i]
  const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(4),bullet=pressed(5)
  const input=x||z||turn||tilt||down.some(Boolean)
+ pad.stance=active?(back?0:pressed(14)?-1:pressed(15)?1:undefined):undefined
  previous=down
  Object.assign(pad,{x,z,turn,tilt,take:select,fire:!!down[7],focus:!!down[6],sprint:!!down[10]})
  if(!g)return

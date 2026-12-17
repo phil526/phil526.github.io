@@ -1,3 +1,5 @@
+import {stance,resetStance,body,posture,peek,releaseLean} from './stance'
+import {tactics,resetGuard} from './tactics'
 import {roadX,waypoint} from './route'
 import {reflex,resetReflex,engage,step,launch,incoming} from './reflex'
 import {uniforms,pulseShader,resetPulse,emit,analyse} from './pulse'
@@ -50,7 +52,7 @@ $('sound').onclick=()=>{
 }
 $('volume').oninput=soundInit
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').title='Fullscreen unavailable in this browser'}}
-$('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Threat pulse|Q','Bullet time|B','Recharge|R','Lift / chip|E','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
+$('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Crouch|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Lift / chip|E','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
 function panel(which){
  $('panel').hidden=!which;$('home').hidden=!!which
  $('info').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings'
@@ -155,7 +157,7 @@ $('take').onclick=()=>{take=true}
 const levels=[],guards=[],bots=[]
 let floor=0,level,ride=0,arrival=0
 function enter(n){
- resetPulse();resetReflex()
+ resetStance();resetPulse();resetReflex()
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
  const data=floors[n],locations=n?data.guards:posts
@@ -170,6 +172,7 @@ function enter(n){
  e.g.visible=false
  if(i>=locations.length)return
  level.root.add(e.g)
+ resetGuard(e,i)
  e.down=0;e.weight=0;e.lean=0;e.duck=0;e.burst=0;e.slot=i;e.seed=i*2.17;e.alert=false;e.phase=i;e.hp=3;e.g.rotation.set(0,0,0)
  e.body.rotation.set(0,0,0);e.head.visible=true;e.aura.visible=true;e.pulse.visible=false
  e.timer=2.3+i%3*.56;e.flinch=0
@@ -213,7 +216,7 @@ function deploy(controller=false){
 $('start').onclick=()=>deploy()
 function stop(msg='Paused'){
  if(!active&&!paused)return
- active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false
+ releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false
  document.exitPointerLock?.();document.body.className='';$('hud').hidden=true
  $('city').innerHTML='<b></b>'+msg
  $('brief').textContent=msg==='Chip secured'?'K-09 recovered for your buyer. Contract complete.':homeBrief
@@ -236,6 +239,8 @@ onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='Escape'||e.code==='KeyP'){if(active)stop();else panel();return}
  if(!active){if(e.code==='Enter'&&$('panel').hidden&&document.activeElement!==$('full')&&document.activeElement!==$('sound')&&document.activeElement!==$('settings')&&document.activeElement!==$('controls')&&document.activeElement!==$('quit')){e.preventDefault();deploy()}return}
+ if(e.code==='KeyC'&&!ride)stance(0)
+ if(e.code==='KeyZ'||e.code==='KeyX')releaseLean()
  if(e.code==='KeyB')slow()
  if(e.code==='KeyQ')pulse()
  keys[e.code]=true;if(e.code==='KeyR')reload()
@@ -246,9 +251,12 @@ function look(dx,dy){
  const s=.00043*$('speed').value*(zoom?.56:1)
  yaw-=dx*s;pitch=T.MathUtils.clamp(pitch-dy*s,-1.25,1.25)
 }
+for(const [id,action] of [['duck',0],['leftLean',-1],['rightLean',1]]){
+ $(id).onclick=()=>{if(active&&!ride)stance(action)}
+}
 const touches={}
 onpointerdown=e=>{
- if(!active||['take','pause','reload','scan','slow'].includes(e.target.id))return
+ if(!active||['take','pause','reload','scan','slow','duck','leftLean','rightLean'].includes(e.target.id))return
  if(e.pointerType==='touch'){
  touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
  if(e.target.id==='fire')firing=true
@@ -289,7 +297,7 @@ function shoot(){
  if(dist<=0||dist>=nearest)continue
  const point=dir.clone().multiplyScalar(dist).add(cam.position)
  if(!e.drone)center.y=T.MathUtils.clamp(point.y,.25,1.72-e.duck)
- if(point.distanceTo(center)<.4+dist*.009&&clear(cam.position,center)){
+ if(point.distanceTo(center)<.4+dist*.009&&clear(cam.position,center)&&clear(cam.position,point)){
  nearest=dist;target=e
  }
  }
@@ -304,12 +312,15 @@ function shoot(){
 function move(p,dx,dz,flying=false){
  for(const [axis,amount] of [['x',dx],['z',dz]]){
  const old=p[axis];p[axis]+=amount
+ if(!canStand(temp.set(p.x,flying?p.y:.5,p.z),flying?.78:.38))p[axis]=old
+ }
+}
+function canStand(p,radius){
  const x=p.x-roadX(p.z)
  const outside=floor?Math.abs(p.x)>7.56||Math.abs(p.z)>5.6:
  p.z>123.05||p.z< -41.2||x>(p.z< -6?11.36:7.33)||
  (p.z< -16?x< -11.36:x< -14.97||(x< -7.33&&!(p.z>=26&&p.z<=34||p.z>=-14&&p.z<=-10||x< -9.88&&p.z>=-15.25&&p.z<=33.62)))
- if(outside||level.walls.some(w=>w.distanceToPoint(temp.set(p.x,flying?p.y:.5,p.z))<(flying?.78:.38)))p[axis]=old
- }
+ return !outside&&!level.walls.some(w=>w.distanceToPoint(p)<radius)
 }
 function update(dt){
  if(ride>0){
@@ -329,11 +340,15 @@ function update(dt){
  const k=code=>keys[code]?1:0
  look((k('ArrowRight')-k('ArrowLeft'))*dt*800,(k('ArrowDown')-k('ArrowUp'))*dt*600)
  const x=k('KeyD')-k('KeyA')+joy[0]+pad.x,z=k('KeyS')-k('KeyW')+joy[1]+pad.z
- const run=pad.sprint||k('ShiftLeft')||k('ShiftRight'),speed=(run?7:aiming?2.4:4.6)*dt/Math.max(1,Math.hypot(x,z))
- const p=cam.position,shake=$('shake').value/5
+ if(pad.stance!==undefined)stance(pad.stance)
+ const stanceNow=posture(keys)
+ const run=!stanceNow.low&&!stanceNow.side&&(pad.sprint||k('ShiftLeft')||k('ShiftRight')),speed=(run?7:stanceNow.low?1.86:aiming||stanceNow.side?2.4:4.6)*dt/Math.max(1,Math.hypot(x,z))
+ const p=body(cam),shake=$('shake').value/5
  const beforeX=p.x,beforeZ=p.z
  move(p,(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,(z*Math.cos(yaw)-x*Math.sin(yaw))*speed)
  pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading,kick,damage,shake})
+ const bodyX=p.x,bodyZ=p.z
+ peek(cam,yaw,dt,stanceNow,canStand)
  const deltaWorld=step(dt,pad.using),worldTime=reflex.clock
  if(!floor)surroundings(worldTime,p)
  level.update(worldTime)
@@ -392,39 +407,43 @@ function update(dt){
  e.alert=visible
  const dx=e.p.x-p.x,dz=e.p.z-p.z,gap=Math.hypot(dx,dz)
  if(gap<1&&gap>.001)move(e.p,dx*(1-gap)/gap,dz*(1-gap)/gap)
+ const oldX=e.p.x,oldZ=e.p.z
+ const tactical=tactics(e,p,visible,deltaWorld,enemies,canStand,clear,move)
+ const tucked=tactical&&e.hidden>0
  const free=floor||i>=3||e.p.z<posts[i][1]+3
  const beat=worldTime*(2.65+.14*i)+e.seed
  const rush=Math.max(0,Math.sin(beat))**3
  const feint=Math.sin(beat*.86+1.2)
  const poised=visible&&e.timer<.54
  const lateral=visible&&!poised?feint*(.35+2.7*feint*feint):0
- e.duck=T.MathUtils.damp(e.duck,visible?.27*Math.max(0,-Math.cos(beat*1.23))**3:0,10,deltaWorld)
+ e.duck=T.MathUtils.damp(e.duck,tucked?.77:tactical?0:visible?.27*Math.max(0,-Math.cos(beat*1.23))**3:0,10,deltaWorld)
  e.burst=T.MathUtils.damp(e.burst,visible&&free&&d>4?rush:0,9,deltaWorld)
- const lookDir=visible?Math.atan2(p.x-e.p.x,p.z-e.p.z):.31*Math.sin(worldTime*.75+i)
+ const lookDir=visible||tactical?Math.atan2(e.lastSeen.x-e.p.x,e.lastSeen.z-e.p.z):.31*Math.sin(worldTime*.75+i)
  const delta=lookDir-e.g.rotation.y
  e.g.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-deltaWorld*9))
- const oldX=e.p.x,oldZ=e.p.z
- if(visible&&gap>.01){
+ if(!tactical&&visible&&gap>.01){
  const advance=e.flinch>0?-1.8:poised?0:d<2.3?-1.45:free&&d>3.8?1.35+2.18*rush:0
  const pace=deltaWorld/gap
  move(e.p,(-dx*advance+dz*lateral)*pace,(-dz*advance-dx*lateral)*pace)
- }else if(!visible){
+ }else if(!tactical&&!visible){
  const anchor=floor?floors[floor].guards[e.slot]:posts[i]
  move(e.p,(anchor[0]+.88*Math.sin(beat*.47)-e.p.x)*deltaWorld*.77,(anchor[1]+.5*Math.cos(beat*.63)-e.p.z)*deltaWorld*.77)
  }
  const slide=((e.p.x-oldX)*Math.cos(lookDir)-(e.p.z-oldZ)*Math.sin(lookDir))/deltaWorld
  e.lean=T.MathUtils.damp(e.lean,T.MathUtils.clamp(slide*.37,-1,1),11,deltaWorld)
  animate(e,deltaWorld,Math.hypot(e.p.x-oldX,e.p.z-oldZ),worldTime)
- if(visible&&e.flinch<=0){
+ const muzzle=level.root.worldToLocal(e.pulse.getWorldPosition(new V()))
+ e.alert=visible&&!tucked&&clear(muzzle,p)&&clear(eye,muzzle)
+ if(e.alert&&e.flinch<=0){
  e.timer-=deltaWorld
  if(e.timer<=0){
- launch(level.root,e,p);e.timer=3.45;beep(100,28,.37,'sawtooth')
+ launch(level.root,e,p);if(e.goal?.cover&&!e.goal.path.length)e.hidden=1.41;e.timer=3.45;beep(100,28,.37,'sawtooth')
  }
  }
  })
  if(life<=0){stop('Signal lost');return}
  const [ex,ez]=floors[floor].exit
- const near=Math.hypot(p.x-ex,p.z-ez)<(floor===0?2.35:1.98)
+ const near=Math.hypot(bodyX-ex,bodyZ-ez)<(floor===0?2.35:1.98)
  const final=floor===5
  const action=final?'Take chip':'Lift to 0'+(floor+1)+'F'
  $('take').hidden=!near
