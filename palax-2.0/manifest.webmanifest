@@ -1,0 +1,16 @@
+{
+  "name": "Palax 2.0 — First Flight",
+  "short_name": "Palax 2.0",
+  "description": "Fly the Sunlance N-01 from the Koran frontier to Lyria in a five-world arcade campaign.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#081525",
+  "theme_color": "#081525",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
