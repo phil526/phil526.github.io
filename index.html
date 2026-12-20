@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en-GB">
 <head>
+  <script src="/arcade-pad.js?v=1" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -79,6 +80,10 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 .keys{display:flex;flex-wrap:wrap;gap:6px 14px}
 .k{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin-right:4px;border-radius:12px;background:#2c2738;color:var(--ink);font-size:12px;font-weight:700}
 .k.a{background:#3fae4a;color:#fff}
+.k.x{background:#3d76cf;color:#fff}
+#xbox-guide{font:inherit;color:inherit;padding:0;display:inline-flex;align-items:center;border:0;cursor:pointer;background:none}
+#xbox-guide:focus-visible{outline:2px solid #93ccff;outline-offset:4px;border-radius:5px}
+#xbox-guide:hover{color:var(--ink)}
 .moving{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-block:10px;background:#2a1f0a;border-bottom:1px solid #6b5212;font-size:15px}
 .moving b{color:var(--gold)}
 .moving a{font:15px/1 Bungee,Impact,sans-serif;color:var(--bg);background:var(--gold);padding:8px 14px;border-radius:8px;text-decoration:none;white-space:nowrap}
@@ -132,7 +137,7 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 </main>
 
 <footer class="wrap">
- <span class="keys"><span><span class="k a">A</span>or Enter to play</span><span><span class="k">✥</span>D-pad, stick or arrows to move</span></span>
+ <span class="keys"><span><span class="k a">A</span>or Enter to play</span><span><span class="k">✥</span>D-pad, stick or arrows to move</span><button id="xbox-guide" title="Xbox controls for the highlighted game (F2)"><span class="k x">X</span>Xbox controls</button></span>
  <span>Each game runs from its own <a href="https://github.com/phil526">GitHub</a> page.</span>
 </footer>
 
@@ -233,7 +238,7 @@ sP.addEventListener('click',e=>launch(cur,e));
 let launching=false;
 function stars(el){const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.35;for(let k=0;k<7;k++){const s=document.createElement('i');s.className='star';const a=k/7*6.283+Math.random()*.5,dist=40+Math.random()*40;s.style.left=cx+'px';s.style.top=cy+'px';s.style.setProperty('--dx',Math.cos(a)*dist+'px');s.style.setProperty('--dy',Math.sin(a)*dist+'px');document.body.appendChild(s);setTimeout(()=>s.remove(),600)}}
 function launch(i,e){
- if(i<0)return;const g=GAMES[i],c=cards[i];
+ if(i<0||globalThis.TrocaderoPad?.open)return;const g=GAMES[i],c=cards[i];
  unlock();play('chime');store.set('arcade.last',g.repo);
  if(window.ArcadeStats)ArcadeStats.track('game_launch',{game:g.repo,position:i+1,from:e&&e.currentTarget===sP?'spotlight':'rack'});
  c.classList.remove('go');void c.offsetWidth;c.classList.add('go');stars(c);
@@ -267,16 +272,30 @@ addEventListener('keydown',e=>{
 /* Gamepad API, once the browser hands the pad to the page */
 const padTxt=document.getElementById('padtxt'),padStat=document.getElementById('padstat');
 let held={},nextAt={},frames={};
-function padState(){let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean)}catch(e){}return pads}
+function padGuide(){
+ const slug=GAMES[cur<0?0:cur]?.repo;
+ if(!slug||launching)return;
+ globalThis.TrocaderoPad?.show(slug);
+}
+document.getElementById('xbox-guide').addEventListener('click',padGuide);
+addEventListener('keydown',e=>{
+ if((e.key==='F2'||e.key==='GamepadX')&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+  e.preventDefault();padGuide()
+ }
+});
+function resetPad(){held={};nextAt={};frames={}}
+addEventListener('blur',resetPad);
+addEventListener('gamepaddisconnected',resetPad);
+function padState(){let pads=[];try{pads=[...(navigator.getGamepads?(globalThis.TrocaderoPad?.read() ?? navigator.getGamepads()):[])].filter(Boolean)}catch(e){}return pads}
 function setPad(on){padStat.classList.toggle('pad-on',on);padTxt.textContent=on?'Controller ready':'No controller';if(on&&isXbox)countEl.textContent=`${GAMES.length} games`}
 addEventListener('gamepadconnected',()=>setPad(true));
 addEventListener('gamepaddisconnected',()=>setPad(padState().length>0));
 function loop(t){
- if(document.documentElement.classList.contains('intro-on')){held={u:1,d:1,l:1,r:1,a:1};requestAnimationFrame(loop);return} /* the intro has the pad */
+ if(document.hidden||!document.hasFocus()||globalThis.TrocaderoPad?.open||document.documentElement.classList.contains('intro-on')){held={u:1,d:1,l:1,r:1,a:1,x:1};requestAnimationFrame(loop);return} /* the intro has the pad */
  const pads=padState();
  if(pads.length){
-  const p=pads[0],b=i=>!!(p.buttons[i]&&p.buttons[i].pressed),ax=p.axes[0]||0,ay=p.axes[1]||0;
-  const want={u:b(12)||ay<-.5,d:b(13)||ay>.5,l:b(14)||ax<-.5,r:b(15)||ax>.5,a:b(0)};
+  const p=pads.find(g=>g.buttons.some(b=>b.pressed)||g.axes.slice(0,2).some(v=>Math.abs(v)>.5))||pads[0],b=i=>!!(p.buttons[i]&&p.buttons[i].pressed),ax=p.axes[0]||0,ay=p.axes[1]||0;
+  const want={u:b(12)||ay<-.5,d:b(13)||ay>.5,l:b(14)||ax<-.5,r:b(15)||ax>.5,a:b(0),x:b(2)};
   if(Object.values(want).some(Boolean)){setPad(true);unlock()}
   for(const k of ['u','d','l','r']){
    if(want[k]){
@@ -284,7 +303,13 @@ function loop(t){
     else{frames[k]++;if(t>=nextAt[k]&&frames[k]>=8){nextAt[k]=t+140;frames[k]=0;move(k)}}
    }else held[k]=false;
   }
-  if(want.a&&!held.a){held.a=true;launch(cur<0?0:cur)}else if(!want.a)held.a=false;
+   if(want.x&&!held.x){held.x=true;padGuide()}else if(!want.x)held.x=false;
+   if(want.a&&!held.a&&!globalThis.TrocaderoPad?.open){
+    held.a=true;
+    const index=cur<0?0:cur;
+    globalThis.TrocaderoPad?.enter(GAMES[index].repo);
+    launch(index)
+   }else if(!want.a)held.a=false;
  }
  requestAnimationFrame(loop);
 }

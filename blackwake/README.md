@@ -21,3 +21,7 @@ The renderer requires WebGL 2. Use a hardware-accelerated browser for best perfo
 The ocean surface and the buoyancy calculation sample the same traveling waves. A mirrored camera renders the silhouettes and colors of vessels for the water shader. The foam texture records recent routes and impacts. The second fleet arrives under storm clouds. Lighting warms again for the Kraken.
 
 Sail damage persists between hits. At zero hull strength, each enemy ship releases its bow, midsection, stern and separate masts. The game integrates velocity, spin, water drag and buoyancy for those sections and smaller debris. This is an arcade approximation. Wrecks have no collision damage and clear after a few seconds.
+
+## Xbox controls
+
+Use A to skip the intro and push the left stick forward to take the helm. Steer with the left stick or D-pad and look around with the right stick. RT fires the broadside, LT slows down, X repairs, A sets full sail and Y toggles sound. Press Menu to pause. Use A to choose and B to resume.

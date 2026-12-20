@@ -648,14 +648,14 @@ for(let e of foes)e.o.position.add(shift)
 let d=hero.position.distanceTo(contact)
 if(level<3&&!foes.length&&d<178)spawn()
 let range=foes.length?Math.min(...foes.map(distance)):d
-if(helm&&(range<78||((keys[' ']||taps[' '])&&range<145&&foes.length))){
+if(helm&&(range<78||((keys[' ']||taps[' ']||helmPad.fire)&&range<145&&foes.length))){
 phase='combat';$('route').hidden=true
 if(!foes.length)spawn()
 tell(level===3?'The Kraken rises':seaNames[level]+' • Battle stations')
 return}
 let delta=(foes.length?foes.reduce((a,b)=>distance(a)<distance(b)?a:b).o.position:contact).clone().sub(hero.position),a=Math.atan2(-delta.x,-delta.z)-angle
 let deg=Math.round(Math.atan2(sin(a),cos(a))*180/pi)
-$('route').textContent=!helm?'Take the helm  •  Press W or ▲ to sail':(Math.abs(deg)<7?'◆ ':deg>0?'‹ ':'› ')+seaNames[level]+'  ·  '+Math.round(range)+' m'+(Math.abs(deg)<7?'  ·  Ahead':'  ·  '+Math.abs(deg)+'° '+(deg>0?'left':'right'))
+$('route').textContent=!helm?(helmPad.using?'Push the left stick forward to sail':'Take the helm  •  Press W or ▲ to sail'):(Math.abs(deg)<7?'◆ ':deg>0?'‹ ':'› ')+seaNames[level]+'  ·  '+Math.round(range)+' m'+(Math.abs(deg)<7?'  ·  Ahead':'  ·  '+Math.abs(deg)+'° '+(deg>0?'left':'right'))
 if(range<145&&level<3&&clearance!==level){clearance=level;tell('Sails sighted • Close in or turn away')}
 }
 
@@ -861,12 +861,12 @@ if(clock<duration+32){clock+=dt;convoy(dt)}
 if(phase==='departure'){
 hero.position.z=departure*(1-clock/duration)
 if(clock>=duration)sail()}
-let steer=(keys.a||taps.a?1:0)-(keys.d||taps.d?1:0)
+let steer=T.MathUtils.clamp((keys.a||taps.a?1:0)-(keys.d||taps.d?1:0)+helmPad.steer,-1,1)
 if(running){
 angle+=steer*dt*.72
-speed=T.MathUtils.clamp(speed+((keys.w?1:0)-(keys.s?1:0))*dt*10,0,24)
+speed=T.MathUtils.clamp(speed+T.MathUtils.clamp((keys.w?1:0)-(keys.s?1:0)+helmPad.throttle,-1,1)*dt*10,0,24)
 let motion=dt*(cd[2]>8?19:speed*.46);hero.position.x-=motion*sin(angle);hero.position.z-=motion*cos(angle)
-if(drag===null)orbit*=Math.exp(-dt*1.6)
+if(drag===null){if(helmPad.orbit)orbit+=helmPad.orbit*dt*2.5;else orbit*=Math.exp(-dt*1.6)}
 cd=cd.map(n=>Math.max(0,n-dt))
 if((keys.q||taps.q)&&!cd[0]){if(hp<100){hp=Math.min(100,hp+36);cd[0]=18;tell('Hull repaired')}else tell('Hull at full strength')}
 if((keys.e||taps.e)&&!cd[2]){grip=0;cd[2]=11;tell('Full sail')}
@@ -880,7 +880,7 @@ sea.material.uniforms.underway.value=phase==="departure"||cd[2]>8?1:speed
 boat.value.set(hero.position.x,hero.position.z,angle)
 foes.sort((a,b)=>distance(a)-distance(b))
 let target=foes[0]
-if(phase==='combat'&&(!target?.boss||target.emerge>.47)&&(keys[' ']||taps[' '])&&!cd[1]&&target){if(distance(target)<160){shoot(target,true);cd[1]=1.55}else tell('Close to within 160 m')}
+if(phase==='combat'&&(!target?.boss||target.emerge>.47)&&(keys[' ']||taps[' ']||helmPad.fire)&&!cd[1]&&target){if(distance(target)<160){shoot(target,true);cd[1]=1.55}else tell('Close to within 160 m')}
 for(let e of foes){
 let {o,boss}=e,d=distance(e),v=o.position.clone().sub(hero.position),a=Math.atan2(v.x,v.z)
 o.position.y=.35*sin(t*1.6+v.x)
@@ -967,6 +967,80 @@ if(phase==='sailing'){let v=contact.clone().sub(hero.position).multiplyScalar(sc
 ring(v.x,v.z,12,'#fb532440','#ff7550')}
 for(let e of foes){let v=e.o.position.clone().sub(hero.position).multiplyScalar(scale).clampLength(0,128);ring(v.x,v.z,8,'#ff5036','#ffb568');if(e===foes[0])ring(v.x,v.z,15,'transparent','#ffd58a')}
 c.rotate(-angle);c.fillStyle='#fff3c9';c.fill(new Path2D('M0 -20 L12 14 L0 8 L-12 14 Z'));c.restore()}
+// Keyboard / touch and gamepad state are independent. Losing a pad must
+// never cancel a key that is still held or leave the helm turning.
+const helmPad={index:-1,using:false,prev:[],steer:0,throttle:0,orbit:0,fire:false,block:false}
+const helmHints=$('controls').innerHTML
+function helmStyle(yes){
+ if(helmPad.using===yes)return
+ helmPad.using=yes
+ $('controls').innerHTML=yes?'<span><kbd>LS</kbd> Steer / speed</span><span><kbd>RT</kbd> Fire</span><span><kbd>LT</kbd> Slow</span><span><kbd>X</kbd> Repair</span><span><kbd>A</kbd> Boost</span><span><kbd>RS</kbd> Look</span>':helmHints
+ for(const el of document.querySelectorAll('[data-key] span')){
+  const key=el.parentElement.dataset.key
+  el.textContent=(yes?{q:'X',' ':'RT',e:'A'}:{q:'Q',' ':'SPACE',e:'E'})[key]
+ }
+ $('skip').textContent=yes?'A  Skip intro':'Skip intro ›'
+}
+for(const event of ['keydown','pointerdown'])addEventListener(event,()=>helmStyle(false))
+function clearHelm(){
+ helmPad.steer=helmPad.throttle=helmPad.orbit=0
+ helmPad.fire=false
+}
+function handleHelm(){
+ clearHelm()
+ let all=[]
+ try{all=Array.from((globalThis.TrocaderoPad?.read() ?? navigator.getGamepads?.())||[]).filter(p=>p?.connected&&p.axes.length>=2&&p.buttons.length>=16)}catch{}
+ const input=p=>p.buttons.some(b=>b.pressed||b.value>.25)||p.axes.some(a=>Math.abs(a)>.27)
+ let p=all.find(p=>p.index===helmPad.index)
+ if(!p&&helmPad.index>=0){
+  helmPad.index=-1;helmPad.prev=[];helmPad.block=true
+  if(helmPad.using&&helm&&!paused)menu('Battle paused')
+  helmStyle(false)
+ }
+ if(!p||!input(p))p=all.find(input)||p||all[0]
+ if(!p)return
+ if(helmPad.index!==p.index){helmPad.prev=[];helmPad.index=p.index}
+ const now=p.buttons.map(b=>b.pressed||b.value>.25)
+ const prev=helmPad.prev
+ helmPad.prev=now
+ const edge=i=>now[i]&&!prev[i]
+ const live=input(p)
+ if(!document.hasFocus()||document.hidden){helmPad.block=true;return}
+ if(helmPad.block){helmPad.block=live;return}
+ if(live)helmStyle(true)
+ if(!live)return
+ if(phase==='departure'){
+  if(edge(0)||edge(9)||edge(7)){sail();helmPad.block=true}
+  return
+ }
+ if(paused){
+  const resume=$('resume').style.display==='grid'
+  if(edge(1)||edge(9)){if(resume)$('resume').click()}
+  else if(edge(0))(document.activeElement===$('restart')||!resume?$('restart'):$('resume')).click()
+  else if(resume&&(edge(12)||edge(13)||edge(14)||edge(15)||p.axes.slice(0,2).some(v=>Math.abs(v)>.65))){
+   ;(document.activeElement===$('restart')?$('resume'):$('restart')).focus()
+   helmPad.block=true
+  }
+  return
+ }
+ if(edge(9)){menu('Battle paused');helmPad.block=true;return}
+ if(edge(3))$('sound').click()
+ const axis=n=>{const v=p.axes[n]||0;return Math.sign(v)*Math.min(1,Math.max(0,(Math.abs(v)-.18)/.82))}
+ const cap=v=>Math.max(-1,Math.min(1,v))
+ helmPad.steer=cap(-axis(0)+Number(now[14])-Number(now[15]))
+ helmPad.throttle=cap(-axis(1)+Number(now[12])-Number(now[13])-(p.buttons[6]?.value||+now[6]))
+ helmPad.orbit=axis(2)
+ helmPad.fire=now[7]
+ const boost=edge(0)||edge(5)
+ if(!helm&&(helmPad.throttle||helmPad.steer||boost||helmPad.fire)){
+  helm=true;speed=helmPad.throttle<0?0:12
+  tell('Follow the red marker or explore')
+ }
+ if(helm){audio??=new AudioContext;running=true}
+ if(edge(2)||edge(4))taps.q=true
+ if(boost)taps.e=true
+}
+
 function menu(title){paused=true;keys={};taps={};$('titleText').textContent=title;$('resume').style.display=title==='Battle paused'?'grid':'none';$('menu').showModal()}
 $('pause').onclick=()=>menu('Battle paused')
 $('restart').onclick=()=>location.reload()
@@ -993,6 +1067,6 @@ renderer.domElement.onlostpointercapture=()=>drag=null
 let last=performance.now()
 function loop(now){fast=now-last<25?fast+1:0;if(fast>140&&limit<Math.min(devicePixelRatio,1.5,1600/innerWidth)){limit=Math.min(1.5,limit+.1);fast=0;resize()}
 slow=now-last>48?slow+1:0;if(slow>=5&&limit>.61){limit=Math.max(.6,Math.min(renderer.getPixelRatio()*.78,1));resize();slow=0}
-let dt=Math.min(phase==="departure"?1.25:.15,Math.max(0,(now-last)/1000));last=now;if(!paused&&!document.hidden){time.value+=dt;step(dt)}requestAnimationFrame(loop)}
+let dt=Math.min(phase==="departure"?1.25:.15,Math.max(0,(now-last)/1000));last=now;handleHelm();if(!paused&&!document.hidden){time.value+=dt;step(dt)}requestAnimationFrame(loop)}
 if(matchMedia('(prefers-reduced-motion: reduce)').matches)sail()
 loop(last)

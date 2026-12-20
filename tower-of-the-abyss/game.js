@@ -678,7 +678,7 @@
     if (!navigator.getGamepads) return;
     let pad;
     try {
-      pad = Array.from(navigator.getGamepads()).find((p) => p?.connected);
+      pad = Array.from((globalThis.TrocaderoPad?.read() ?? navigator.getGamepads())).find((p) => p?.connected);
     } catch {
       return;
     }

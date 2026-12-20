@@ -586,7 +586,7 @@ function start() {
   const padHeld = {};
   let firstPoll = true;
   function pollPads() {
-    let pads = []; try { pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean) } catch (e) {}
+    let pads = []; try { pads = [...(navigator.getGamepads ? (globalThis.TrocaderoPad?.read() ?? navigator.getGamepads()) : [])].filter(Boolean) } catch (e) {}
     if (pads.length) ov.classList.add('pad');
     for (const p of pads) p.buttons.forEach((b, i) => {
       const id = p.index + ':' + i, on = !!(b && b.pressed);

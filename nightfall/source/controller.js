@@ -23,7 +23,7 @@ function items(){
 }
 export function poll(now,active,pause,resume,reload,pulse,slow){
  let pads=[]
- try{pads=Array.from(navigator.getGamepads?.()||[]).filter(g=>g?.connected)}catch{}
+ try{pads=Array.from((globalThis.TrocaderoPad?.read() ?? navigator.getGamepads?.())||[]).filter(g=>g?.connected)}catch{}
  const current=pads.find(g=>g.index===index)
  if(!current&&index!==null){
  if(active&&pad.using)pause()
