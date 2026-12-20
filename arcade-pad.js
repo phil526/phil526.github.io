@@ -144,7 +144,7 @@
       "Slide, crouch / rear view",
       "Reload / use",
       "Tap to swap, hold for melee / enter or exit car",
-      "Swap weapons / interact on foot",
+      "Swap or answer phone / interact on foot",
       "Throw grenade",
       "Aim / brake or reverse",
       "Fire / accelerate",
@@ -152,12 +152,12 @@
       "Pause",
       "Sprint / horn",
       "Melee",
-      "Answer call",
+      "Ping",
       "Car camera",
       "Swap weapons",
       "Swap weapons"
     ],
-    "note": "Choose your faction, then A to start. On the loadout screen use the D-pad for gear and Y for lighting. In matches tap Y to swap, hold it for melee and press RB to throw."
+    "note": "Choose your faction, then A to start. On the loadout screen use the D-pad for gear and Y for lighting. In matches tap Y to swap, hold it for melee and press RB to throw. Press D-pad up to ping and LB to answer a ringing phone."
   },
   "elevens": {
     "title": "Elevens",
