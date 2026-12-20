@@ -143,9 +143,9 @@
       "Jump / handbrake",
       "Slide, crouch / rear view",
       "Reload / use",
-      "Next weapon / enter or exit car",
-      "Previous weapon / interact on foot",
-      "Next weapon",
+      "Tap to swap, hold for melee / enter or exit car",
+      "Swap weapons / interact on foot",
+      "Throw grenade",
       "Aim / brake or reverse",
       "Fire / accelerate",
       "Scores / map",
@@ -154,10 +154,10 @@
       "Melee",
       "Answer call",
       "Car camera",
-      "Previous weapon",
-      "Next weapon"
+      "Swap weapons",
+      "Swap weapons"
     ],
-    "note": "In a match, click LS to sprint. In Open World, use Y for cars and LB to interact on foot."
+    "note": "Choose your faction, then A to start. On the loadout screen use the D-pad for gear and Y for lighting. In matches tap Y to swap, hold it for melee and press RB to throw."
   },
   "elevens": {
     "title": "Elevens",
