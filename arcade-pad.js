@@ -134,7 +134,7 @@
     "note": "Steer with the left stick. Push up to take the helm. RT fires at the nearest ship."
   },
   "gangs-of-london": {
-    "title": "Gangs of London",
+    "title": "The Dons of London",
     "sticks": [
       "Move / steer",
       "Look"
