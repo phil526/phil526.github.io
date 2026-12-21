@@ -145,19 +145,19 @@
       "Reload / use",
       "Tap to swap, hold for melee / enter or exit car",
       "Swap or answer phone / interact on foot",
-      "Throw grenade",
+      "Hold and release to throw",
       "Aim / brake or reverse",
       "Fire / accelerate",
-      "Scores / map",
+      "Scores / grenade shop / map",
       "Pause",
       "Sprint / horn",
       "Melee",
       "Ping",
-      "Car camera",
+      "Change view",
       "Swap weapons",
-      "Swap weapons"
+      "Tap to swap or change shoulder, hold to cycle grenades"
     ],
-    "note": "Choose your faction, then A to start. On the loadout screen use the D-pad for gear and Y for lighting. In matches tap Y to swap, hold it for melee and press RB to throw. Press D-pad up to ping and LB to answer a ringing phone."
+    "note": "Choose your crew and outfit. Use View on the loadout or result screen for extra grenades. Tap Y to switch guns or hold it for melee. Hold RB to throw further and release to throw. Hold D-pad right to cycle grenades. D-pad down changes view. D-pad up pings. LB answers a call."
   },
   "elevens": {
     "title": "Elevens",
