@@ -106,12 +106,17 @@ function headModel(body,type){
  b(0,-.044,.119,.054,.065,.038,steel)
  for(let j=0;j<5;j++)b(0,-.025-j*.01,.139,.045-j*.004,.006,.006,black)
  }
+ if(type!==3){
+ // Tactical goggles with red night lenses.
+ b(0,.031,.092,.172,.022,.03,black)
+ for(const s of [-1,1]){l(s*.032,.031,.108,.021,.012,black);l(s*.032,.031,.115,.016,.004,scarlet,true)}
+ }
  if(type===3){
  b(0,.03,.097,.169,.05,.024,black)
  b(0,.023,.112,.145,.006,.004,scarlet,0,true)
  }
  })
- const aura=glow(head,eyeX,eyeY,.126,.075,.061,scarlet)
+ const aura=glow(head,0,.031,.13,.24,.1,scarlet)
  return {head,aura}
 }
 function limbs(g,body,s,type){

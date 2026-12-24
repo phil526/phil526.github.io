@@ -6,6 +6,9 @@ import {Reflector} from 'three/addons/objects/Reflector.js'
 export const V=T.Vector3
 export const scene=new T.Scene(), walls=[]
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {facadeMaterial,FLOOR,BASE,BAY} from './facade'
+import {dressStreet} from './debris'
+export const facadeMat=facadeMaterial()
 import surfaceURL from '../assets/surfaces-CID2gnXC.png'
 import detailURL from '../assets/detail-u0zd7Gj5.png'
 function atlas(url){
@@ -24,7 +27,7 @@ export const maps=[...atlas(surfaceURL),...atlas(detailURL)]
 const rounded=new RoundedBoxGeometry(1,1,1,2,.11)
 const cube=new T.BoxGeometry(), batches=new Map()
 export function box(parent,x,y,z,w,h,d,c,lit=false,tex=-1){
- const mat=lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,map:maps[tex]||null,bumpMap:maps[tex]||null,bumpScale:tex===2?.012:.026,roughness:tex===5?.39:.64,metalness:.19})
+ const mat=tex===10?facadeMat:lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,map:maps[tex]||null,bumpMap:maps[tex]||null,bumpScale:tex===2?.012:.026,roughness:tex===5?.39:.64,metalness:.19})
  const m=new T.Mesh(parent===scene?cube:rounded,mat)
  m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m
 }
@@ -47,9 +50,19 @@ export function glow(parent,x,y,z,w,h,color){
  const s=new T.Sprite(new T.SpriteMaterial({map:halo,color,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:.8}))
  s.position.set(x,y,z);s.scale.set(w,h,1);parent.add(s);return s
 }
+// Bent-glass neon: a wide coloured bloom, the tube, then a hot pale core.
+export function tube(g,draw,color,width=7){
+ g.save();g.lineJoin=g.lineCap='round'
+ g.strokeStyle=color;g.shadowColor=color;g.shadowBlur=width*4;g.lineWidth=width;draw(g);draw(g)
+ g.shadowBlur=0;g.strokeStyle='rgba(255,255,255,.82)';g.lineWidth=width*.34;draw(g)
+ g.restore()
+}
 function sign(x,y,z,w,h,label,color='#ff4433',angle=0){
  const map=texture(768,192,(g,w,h)=>{
- g.fillStyle='#07131a';g.fillRect(0,0,w,h);g.strokeStyle=g.fillStyle=color;g.lineWidth=6;g.strokeRect(5,5,w-10,h-10);g.textAlign='center';g.font='bold 110px sans-serif';g.fillText(label,w/2,134,w-60)
+ g.fillStyle='#05080b';g.fillRect(0,0,w,h)
+ tube(g,g=>g.strokeRect(9,9,w-18,h-18),color,4)
+ g.textAlign='center';g.font='bold 104px sans-serif'
+ tube(g,g=>g.strokeText(label,w/2,132,w-70),color,5)
  })
  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
  m.position.set(x,y,z);m.rotation.y=angle;scene.add(m)
@@ -68,18 +81,39 @@ function solid(x,z,w,d,h,c,tex=0){
  }
  })
 }
+export const roadTime={value:0}
 function ground(){
  const sh=Reflector.ReflectorShader
  const road=new Reflector(new T.PlaneGeometry(80,144),{textureWidth:832,textureHeight:480,multisample:0,shader:{...sh,
+ uniforms:{...sh.uniforms,time:roadTime},
  vertexShader:'varying vec2 p;\n'+sh.vertexShader.replace('vUv =','p=position.xy; vUv ='),
- fragmentShader:'varying vec2 p;\n'+sh.fragmentShader.replace(/vec4 base =[^]*?1\.0 \);/, `
- float n=fract(sin(dot(floor(p*vec2(14.,70.)),vec2(13.1,77.7)))*4532.1);
- float m=fract(sin(dot(floor(p*130.),vec2(31.1,17.7)))*9832.1);
- vec2 uv=vUv.xy/vUv.w+vec2(.004*(m-.5),.046*(n-.5)+.013*(m-.5));
- float wet=smoothstep(-.5,.65,sin(p.x*2.7+p.y*.82)+sin(p.y*2.2+.5*sin(p.x*5.))+m*.45);
- uv.y=mix(uv.y,vUv.y/vUv.w,.57*wet);
+ fragmentShader:'varying vec2 p;uniform float time;\n'+`
+ float gh(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+ float gn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
+ float gf(vec2 q){return gn(q)*.5+gn(q*2.03)*.25+gn(q*4.1)*.15+gn(q*8.3)*.1;}
+ vec2 ripple(vec2 q){
+ vec2 cell=floor(q),f=fract(q)-.5,acc=vec2(0.);
+ float r=gh(cell),t=fract(time*.9+r);
+ float d=length(f-(vec2(gh(cell+3.1),gh(cell+7.7))-.5)*.5);
+ float ring=sin((d-t*.45)*48.)*smoothstep(.45*t+.05,.45*t,d)*smoothstep(0.,.1,d)*(1.-t);
+ return normalize(f+.0001)*ring;
+ }
+ `+sh.fragmentShader.replace(/vec4 base =[^]*?1\.0 \);/, `
+ // Asphalt grit, puddles that mirror the street, rough wet tarmac between.
+ float grit=gh(floor(p*180.)),grain=gf(p*7.);
+ float puddle=smoothstep(.52,.6,gf(p*.32+vec2(3.,9.))+.18*gf(p*1.7));
+ vec2 rip=(ripple(p*2.6)+ripple(p*2.6+.5))*puddle*.012;
+ float stretch=(1.-puddle);
+ vec2 jitter=vec2(grit-.5,gh(floor(p*90.)+5.)-.5)*.012*stretch+vec2(0.,(grain-.5)*.05*stretch);
+ vec2 uv=vUv.xy/vUv.w+jitter+rip;
  vec3 r=texture2D(tDiffuse,uv).rgb;
- gl_FragColor=vec4(r*(.14+n*.28+wet*.22)+vec3(.009,.014,.018)*(m+.2),1.);
+ // Rough tarmac smears highlights along the view axis.
+ vec3 smear=(texture2D(tDiffuse,uv+vec2(0.,.012)).rgb+texture2D(tDiffuse,uv-vec2(0.,.018)).rgb+texture2D(tDiffuse,uv+vec2(.004,.03)).rgb)/3.;
+ r=mix(smear,r,puddle*.85+.15);
+ vec3 tar=vec3(.028,.027,.026)*(.55+grain*.8+grit*.25);
+ float sheen=mix(.32+.25*grain,.95,puddle);
+ vec3 col=tar*(1.-puddle*.85)+r*sheen*mix(.55+grit*.5,1.,puddle);
+ gl_FragColor=vec4(col,1.);
  `)}})
  road.name="wetRoad";road.position.z=66;road.rotation.x=-Math.PI/2;scene.add(road)
 }
@@ -87,11 +121,10 @@ export const chip=new T.Group()
 const warm=0xffdfac,white=0xdafaff,grey=0xb7bfc1
 function neon(x,z,text,col){
  const map=texture(160,768,g=>{
- g.fillStyle='#140d10';g.fillRect(0,0,160,768)
- g.strokeStyle=g.fillStyle=col;g.lineWidth=6;g.strokeRect(6,6,148,756)
- g.font='bold 118px sans-serif';g.textAlign='center';g.textBaseline='middle'
- g.shadowColor=col;g.shadowBlur=14
- Array.from(text).forEach((l,i)=>g.fillText(l,80,60+(i+.5)*640/text.length))
+ g.fillStyle='#0b080a';g.fillRect(0,0,160,768)
+ tube(g,g=>g.strokeRect(10,10,140,748),col,5)
+ g.font='bold 112px sans-serif';g.textAlign='center';g.textBaseline='middle'
+ Array.from(text).forEach((l,i)=>tube(g,g=>g.strokeText(l,80,60+(i+.5)*640/text.length),col,6))
  })
  block(x,4.45,z,.96,4.6,.25,steel)
  const m=new T.Mesh(new T.PlaneGeometry(.94,4.58),new T.MeshBasicMaterial({map}))
@@ -160,23 +193,36 @@ function street(){
  boulevard()
 
  for(let s of [-1,1]){
- if(s>0)solid(s*8.8,59,2,130,16,0x718087)
+ if(s>0)solid(s*8.8,59,2,130,16,0xffffff,10)
  else{
- solid(-8.8,10,2,32,16,0x718087)
- solid(-8.8,79,2,90,16,0x718087)
- block(-8.8,11,30,2,12,8,0x718087,false,0)
+ solid(-8.8,10,2,32,16,0xffffff,10)
+ solid(-8.8,79,2,90,16,0xffffff,10)
+ block(-8.8,11,30,2,12,8,0xffffff,false,10)
  }
  for(let j=0;j<16;j++){
  const z=-2+j*8,c=j%2===+(s>0)?red:ice
  if(j===4&&s<0)continue
- if(j===11||j===12||j===10||j===6){block(s*8.8,10,8*j-2,2.1,13,7.9,grey,false,0)}else block(s*8.6,19,z,2,10+(j*3)%17,7.9,0x607079,false,0)
- for(let y=5;y<20;y+=3){
- block(s*7.6,y,z,.35,.24,7.98,steel)
- for(let k=-3;k<=3;k++){
- block(s*7.74,y+1.5,z+k,.22,1.54,.84,Math.random()<.25?0xae9165:0x13202a,true)
- block(s*7.55,y+1.4,z+k,.11,.07,.96,steel)
+ if(j===11||j===12||j===10||j===6){block(s*8.8,10,8*j-2,2.1,13,7.9,0xffffff,false,10)}else block(s*8.6,19,z,2,10+(j*3)%17,7.9,0xffffff,false,10)
+ const escape=j>=4&&j%2!==+(s>0)&&j!==9
+ for(let k=0;k<4;k++){
+ const y=BASE+k*FLOOR
+ for(let c=-2;c<=2;c++){
+ const zc=(Math.floor((z+c*BAY)/BAY)+.5)*BAY
+ if(!escape&&Math.random()<.3){
+ block(s*7.58,y+.42,zc,.36,.44,.68,0x7d8589,false,5)
+ block(s*7.39,y+.42,zc,.02,.3,.3,0x1b2126)
+ block(s*7.71,y+.18,zc,.16,.035,.6,steel)
  }
  }
+ if(escape){
+ block(s*7.15,y+.04,z,1.2,.06,4.2,0x1a1d20)
+ block(s*6.58,y+1.04,z,.05,.05,4.2,0x1a1d20)
+ block(s*6.58,y+.55,z,.03,.03,4.2,0x1a1d20)
+ for(let q=-2;q<=2;q++)block(s*6.58,y+.52,z+q*1.02,.05,1.02,.05,0x1a1d20)
+ if(k<3)for(let st=0;st<11;st++)block(s*7.2,y+.1+st*FLOOR/11,z-1.75+st*.32,.9,.035,.24,0x202428)
+ }
+ }
+ for(const a of [-3.92,3.92])block(s*7.68,9.5,z+a,.13,19,.13,0x2b3034,false,5)
  if(j<4||j===9||j===6)block(s*7.74,1.55,z,.25,3.1,6.7,0xb6b6bf,false,6)
  for(let k of [-1,1]){
  block(s*7.44,1.5,z+k*3.25,.42,3.04,.16,grey,false,5)
@@ -341,14 +387,41 @@ function lab(){
  }
  glow(chip,0,0,.09,1.8,1.8,0xffa528)
 }
+// Picture signs in bent tube: noodle bowl, eye, cat, koi, sake bottle, arrows.
+const icons={
+ bowl:g=>{g.beginPath();g.moveTo(40,120);g.quadraticCurveTo(128,250,216,120);g.closePath();g.moveTo(70,60);g.lineTo(150,110);g.moveTo(100,40);g.lineTo(170,105);g.moveTo(90,200);g.lineTo(166,200)},
+ eye:g=>{g.beginPath();g.moveTo(24,128);g.quadraticCurveTo(128,30,232,128);g.quadraticCurveTo(128,226,24,128);g.moveTo(168,128);g.arc(128,128,40,0,7);g.moveTo(140,128);g.arc(128,128,12,0,7);for(let i=0;i<5;i++){g.moveTo(60+i*34,62-(i%4?6:0));g.lineTo(52+i*38,30)}},
+ cat:g=>{g.beginPath();g.moveTo(50,90);g.lineTo(70,30);g.lineTo(105,72);g.quadraticCurveTo(128,66,151,72);g.lineTo(186,30);g.lineTo(206,90);g.quadraticCurveTo(230,200,128,214);g.quadraticCurveTo(26,200,50,90);g.moveTo(110,120);g.arc(98,120,12,0,7);g.moveTo(170,120);g.arc(158,120,12,0,7);g.moveTo(112,160);g.quadraticCurveTo(128,176,144,160);g.moveTo(40,150);g.lineTo(90,156);g.moveTo(216,150);g.lineTo(166,156)},
+ koi:g=>{g.beginPath();g.moveTo(30,128);g.quadraticCurveTo(110,50,190,118);g.lineTo(232,80);g.lineTo(222,128);g.lineTo(232,176);g.lineTo(190,138);g.quadraticCurveTo(110,206,30,128);g.moveTo(74,118);g.arc(68,118,6,0,7);g.moveTo(110,80);g.quadraticCurveTo(130,128,110,176)},
+ sake:g=>{g.beginPath();g.moveTo(108,20);g.lineTo(148,20);g.lineTo(148,70);g.quadraticCurveTo(196,100,196,150);g.lineTo(196,236);g.lineTo(60,236);g.lineTo(60,150);g.quadraticCurveTo(60,100,108,70);g.closePath();g.moveTo(80,140);g.lineTo(176,140);g.lineTo(176,200);g.lineTo(80,200);g.closePath()},
+ arrows:g=>{g.beginPath();for(let i=0;i<3;i++){g.moveTo(60,60+i*58);g.lineTo(128,100+i*58);g.lineTo(196,60+i*58)}}
+}
+function picto(x,y,z,kind,col,angle,size=1.6){
+ const map=texture(256,256,g=>tube(g,icons[kind],col,9))
+ const m=new T.Mesh(new T.PlaneGeometry(size,size),new T.MeshBasicMaterial({map,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
+ m.position.set(x,y,z);m.rotation.y=angle;scene.add(m)
+ glow(scene,x,y,z,size*2.2,size*2.2,new T.Color(col).getHex()).material.opacity=.32
+}
+function pictograms(){
+ const list=['bowl','eye','cat','koi','sake','arrows'],cols=['#ffb340','#ff4fd8','#ff5ad2','#ff6a3a','#5ff0ff','#ffd060']
+ let n=0
+ for(const s of [-1,1])for(let j=1;j<16;j+=2){
+ const z=-2+j*8+(s>0?3:-1)
+ if(z<22)continue
+ const i=(n++)%list.length
+ picto(s*7.45,6.6+(j%3)*1.4,z,list[i],cols[(i+j)%cols.length],-s*Math.PI/2,1.5+(j%2)*.4)
+ }
+}
 export function build(){
- scene.background=new T.Color(0x34565c);scene.fog=new T.FogExp2(0x244047,.016)
- scene.add(new T.HemisphereLight(0xd9edff,0x917060,.76))
+ scene.background=new T.Color(0x1d2029);scene.fog=new T.FogExp2(0x262833,.017)
+ scene.add(new T.HemisphereLight(0xc8d4ff,0x6a5048,.62))
  const sun=new T.DirectionalLight(0xb4d4e9,1.05);sun.position.set(8,25,10);scene.add(sun)
  ground();street();lab()
  workstations(scene,walls,0,ice,(x,y,z,w,h,d,c,tex=-1,lit=false)=>block(x,y,z,w,h,d,c,lit,tex))
  lamp(8,3,-11,ice,36);lamp(-8,3,-21,warm,28);lamp(8,3,-33,ice,26)
  const surroundings=expand(block,solid,sign)
+ dressStreet(block,solid)
+ pictograms()
  placeStreet(scene)
  for(const batch of batches.values()){
  const m=box(scene,...batch[0]);scene.remove(m)
