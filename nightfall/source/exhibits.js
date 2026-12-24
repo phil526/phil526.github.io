@@ -7,7 +7,7 @@ const steel=0x272f39,alloy=0x93a3ad,orange=0xff8022
 function mesh(parent,g,m,x,y,z){
  const o=new T.Mesh(g,m);parent.add(o);o.position.set(x,y,z);return o
 }
-function ring(parent,x,y,z,r,t,c){
+export function ring(parent,x,y,z,r,t,c){
  return mesh(parent,new T.TorusGeometry(r,t,7,56),new T.MeshBasicMaterial({color:c}),x,y,z)
 }
 function cylinder(parent,x,y,z,r,h,color){
@@ -28,7 +28,7 @@ function resin(root){
  floor.material.transparent=true;floor.material.depthWrite=false
  floor.rotation.x=-Math.PI/2;floor.position.y=.005;root.add(floor)
 }
-function arm(root,x,y,z,accent,updates){
+export function arm(root,x,y,z,accent,updates){
  const base=cylinder(root,x,y+.081,z,.31,.16,steel)
  const elbow=new T.Group();base.add(elbow)
  elbow.position.y=.17
@@ -56,7 +56,7 @@ function arm(root,x,y,z,accent,updates){
  torch.material.opacity=Math.max(0,Math.sin(3*t+x))*(.68+.3*Math.sin(t*59))
  })
 }
-function cryo(root,x,z,w,d,h,accent,updates){
+export function cryo(root,x,z,w,d,h,accent,updates){
  const r=Math.min(w,d)*.48
  for(let y of [.24,h-.24]){
  cylinder(root,x,y,z,r,.48,steel)
@@ -80,7 +80,7 @@ function cryo(root,x,z,w,d,h,accent,updates){
  glow(root,x,h-.55,z,1.44,1.45,accent)
  updates.push(t=>{scan.position.y=h/2+(h/2-.6)*Math.sin(t+x);pod.rotation.y=.41*Math.sin(t+z)})
 }
-function strand(root,x,y,z,accent,updates){
+export function strand(root,x,y,z,accent,updates){
  const model=new T.Group();root.add(model);model.position.set(x,y,z)
  const points=[]
  parts(model,(b,l,c)=>{

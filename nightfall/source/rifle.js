@@ -8,7 +8,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 // "arm C") in fingerless gloves, with a heartbeat hologram over the left wrist.
 // Everything static is merged by material so the weapon costs few draw calls.
 let envMap
-function neonEnvironment(renderer){
+export function neonEnvironment(renderer){
  if(envMap)return envMap
  const s=new T.Scene();s.background=new T.Color(0x06080b)
  const panel=(c,x,y,z,w,h,ry=0,rx=0)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.set(rx,ry,0);s.add(m)}
@@ -17,13 +17,13 @@ function neonEnvironment(renderer){
  const pm=new T.PMREMGenerator(renderer);envMap=pm.fromScene(s,.04).texture;pm.dispose()
  return envMap
 }
-function screen(w,h,draw){
+export function screen(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  const g=c.getContext('2d')
  return [t,(...a)=>{draw(g,w,h,...a);t.needsUpdate=true}]
 }
-function kit(){
+export function kit(){
  const sets=new Map()
  const add=(key,geo,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{
  const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz))
@@ -35,11 +35,11 @@ function kit(){
  const build=(parent,mats)=>{for(const [k,list] of sets){const m=new T.Mesh(mergeGeometries(list),mats[k]);m.frustumCulled=false;parent.add(m)}}
  return {add,build}
 }
-const rb=(w,h,d,r=.006,seg=2)=>new RoundedBoxGeometry(w,h,d,seg,r)
-const cyl=(r1,r2,l,n=16,open=false)=>new T.CylinderGeometry(r1,r2,l,n,1,open).rotateX(Math.PI/2)
-const cap=(r,l)=>new T.CapsuleGeometry(r,l,4,10)
+export const rb=(w,h,d,r=.006,seg=2)=>new RoundedBoxGeometry(w,h,d,seg,r)
+export const cyl=(r1,r2,l,n=16,open=false)=>new T.CylinderGeometry(r1,r2,l,n,1,open).rotateX(Math.PI/2)
+export const cap=(r,l)=>new T.CapsuleGeometry(r,l,4,10)
 // A tapered limb segment from point a to point b.
-function limb(set,key,a,b,r1,r2){
+export function limb(set,key,a,b,r1,r2){
  const A=new T.Vector3(...a),B=new T.Vector3(...b),len=A.distanceTo(B)
  const geo=new T.CylinderGeometry(r2,r1,len,16,1)
  const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),B.clone().sub(A).normalize())
@@ -48,7 +48,7 @@ function limb(set,key,a,b,r1,r2){
 }
 
 // A box stretched from point a to point b (struts, plates).
-function bar(set,key,a,b,w,h,r=.003){
+export function bar(set,key,a,b,w,h,r=.003){
  const A=new T.Vector3(...a),B=new T.Vector3(...b),len=A.distanceTo(B)
  const geo=rb(w,len,h,r).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),B.clone().sub(A).normalize()))
  geo.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2)
@@ -57,7 +57,7 @@ function bar(set,key,a,b,w,h,r=.003){
 const lerp3=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 // Cybernetic forearm from the wrist (a) back to the elbow (b): a dark cable
 // core, faceted armour sleeves with gaps, piston rods and cyan joint rings.
-function cyberArm(set,a,b,r1,r2,side){
+export function cyberArm(set,a,b,r1,r2,side){
  limb(set,'cable',a,b,r1*.8,r2*.8)
  const segs=[[.1,.36],[.4,.66],[.7,1.05]]
  for(const [t0,t1] of segs){
@@ -84,7 +84,7 @@ function cyberArm(set,a,b,r1,r2,side){
  limb(set,'dark',lerp3(a,b,-.04),lerp3(a,b,.08),r1*.92,r1*.95)
 }
 
-function materials(env){
+export function materials(env){
  const std=(c,m,r,extra={})=>new T.MeshStandardMaterial({color:c,metalness:m,roughness:r,envMap:env,envMapIntensity:1.1,...extra})
  return {
  metal:std(0x3a3f45,.8,.34),

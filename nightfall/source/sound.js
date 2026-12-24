@@ -9,6 +9,7 @@ const FILES={
  reload:['reload'],reloadDone:['reload-done'],dry:['dry'],
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  rattle:['drone-rattle'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
+ glass:['glass'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],turret:['turret'],frag:['frag'],shock:['shock'],cloak:['cloak'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3'],crash:['drone-crash1','drone-crash2']
 }
 const buf={},turn={}
@@ -91,6 +92,16 @@ export function enemyShot(drone,p,yaw,q,heard){
  const key=drone?(far?'droneGunFar':'droneGun'):(far?'guardFar':'guard')
  return play(key,{gain:level,pan,rate:(drone?1.12:1)*jitter(),tone:heard?16000/(1+d*.05):1400})
 }
+// A sound in the world, by name.
+export function at(key,p,yaw,q,gain=.7,fall=.06){
+ const {d,pan}=place(p,yaw,q)
+ return play(key,{gain:gain/(1+d*fall),pan,rate:jitter(),tone:17000/(1+d*.04)})
+}
+export const cannon=()=>play('cannon',{gain:.95,rate:jitter()})
+export const dash=()=>play('dash',{gain:.42,rate:.92+Math.random()*.2})
+export const cock=()=>play('cock',{gain:.7})
+export const shieldBreak=()=>play('shieldBreak',{gain:.6})
+export const cloak=on=>play('cloak',{gain:.6,rate:on?1:1.35})
 export const reload=()=>play('reload',{gain:.55})
 export const reloadDone=()=>play('reloadDone',{gain:.55})
 export const dry=()=>play('dry',{gain:.5})

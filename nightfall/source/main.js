@@ -17,6 +17,9 @@ import {lensMap,updateLens,wipeLens} from './lens'
 import {storm} from './storm'
 import {manholes,burn} from './debris'
 import * as story from './story'
+import {drive,resetDrive,dash,slide,jump,advance} from './drive'
+import {shield,resetShield,absorb,tickShield,shieldShader,uniforms as shieldUniforms} from './shield'
+import {setupShots,resetShots,fireBolt,strikeAt,tickShots} from './shots'
 import * as S from './sound'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
@@ -72,7 +75,7 @@ function storySfx(kind){
  else if(kind==='shot'){if(!S.carbine(true))noise(1.4,5200,1.6,7);beep(150,38,.5,'sawtooth')}
  else if(kind==='boom'){thunder()}
 }
-let trap=0,introSeen=false,menuLock=0,inStory=false
+let charging=0,trigger=false,sprintLock=false,threat=null,rush=0,trap=0,introSeen=false,menuLock=0,inStory=false
 $('sound').onclick=()=>{
  muted=!muted;soundInit()
  $('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')
@@ -80,7 +83,7 @@ $('sound').onclick=()=>{
 $('volume').oninput=soundInit;$('music').oninput=soundInit
 {const d=document,el=d.documentElement;if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled))$('full').hidden=true
 $('full').onclick=async e=>{e.stopPropagation();try{if(d.fullscreenElement||d.webkitFullscreenElement)await(d.exitFullscreen||d.webkitExitFullscreen).call(d);else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch{$('full').title='Fullscreen unavailable in this browser'}}}
-$('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Crouch|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Lift / chip|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
+$('info').innerHTML=['Move|W A S D','Sprint|Shift','Dash|F','Jump, boost in the air|Space','Look|Mouse / arrows','Fire|Left click','Aim, hold fire to charge|Right click','Crouch, slide at a run|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Lift / chip|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag the left pad to move, all the way to sprint. Swipe to look. Hold ◎ to fire.':'')
 function panel(which){
  $('panel').hidden=!which;$('home').hidden=!!which
  $('info').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings'
@@ -94,10 +97,11 @@ function init(){
  rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  post=new T.Scene()
  quad=new T.ShaderMaterial({
- uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0}},
+ uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},rush:{value:0},aspect:{value:1},...shieldUniforms},
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
- uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus;varying vec2 v;
+ uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect;varying vec2 v;
+ ${shieldShader}
  ${pulseShader}
  float depthM(vec2 uv){
  return 4.5/(180.-texture2D(depthFrame,uv).x*179.975);
@@ -130,6 +134,13 @@ function init(){
  coc=coc*(1.-.85*smoothstep(.75,1.,max(sharp.r,max(sharp.g,sharp.b))))+drop*.9;
  vec2 d=q*r*.0016;
  vec3 col=vec3(textureLod(frame,uv+d,coc).r,textureLod(frame,uv,coc).g,textureLod(frame,uv-d,coc).b);
+ // Speed smears the edges of the view; the centre stays sharp.
+ float smear=rush*smoothstep(.16,1.35,r);
+ if(smear>.004){
+ vec3 sum=col;float w=1.;
+ for(int i=1;i<=6;i++){float k=float(i)*.0135*smear;float a=1.-float(i)*.11;sum+=textureLod(frame,uv-q*k,smear*1.4).rgb*a;w+=a;}
+ col=sum/w;
+ }
  vec3 bloom=max(textureLod(frame,uv,2.).rgb-.5,0.)*.3+max(textureLod(frame,uv,3.5).rgb-.4,0.)*.6+max(textureLod(frame,uv,5.).rgb-.28,0.)*1.1;
  vec3 haze=textureLod(frame,uv,6.5).rgb;
  col=pow(col*contact(uv)+bloom*.55+haze*.1,vec3(1.12))*1.2;
@@ -141,6 +152,7 @@ function init(){
  col=mix(col,col*vec3(.72,1.,1.13)+vec3(.02,.07,.10)*lum+vec3(.0,.05,.079)*r,slowMo);
  }
  if(scan>0.)col=analyse(col,uv);
+ col+=shieldGlow(q,aspect,r);
  col+=vec3(.8,.018,.003)*damage*r;
  col*=1.-.98*smoothstep(.53,1.68,r);
  gl_FragColor=vec4(col,1.);
@@ -158,7 +170,7 @@ function init(){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  worldRain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xb3e6ff,transparent:true,opacity:.21,depthWrite:false}));scene.add(worldRain)
- rig=new T.Group();cam.add(rig)
+ rig=new T.Group();cam.add(rig);setupShots(cam)
  let gun;pose=operator(rig,cam,arm=>{gun=rifle(rig,renderer,arm)})
  displayCharge=(n,l,k,r,sl)=>gun.update(n,l,k,r,sl,elapsed)
  flash=glow(rig,gun.muzzle.x,gun.muzzle.y,gun.muzzle.z,.5,.5,0xffc27a)
@@ -174,11 +186,11 @@ $('take').onclick=()=>{take=true}
 const levels=[],guards=[],bots=[]
 let floor=0,level,ride=0,arrival=0
 function enter(n){
- resetStance();resetPulse();resetReflex();S.resetDrones()
+ resetStance();resetDrive();resetPulse();resetReflex();S.resetDrones()
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
  const data=floors[n],locations=n===5?[]:n?data.guards:posts
- level.root.add(cam)
+ level.root.add(cam);resetShots(level.root);charging=0
  cam.position.set(0,1.57,n?5:118)
  yaw=0;pitch=n?.012:.076
  chip.visible=n===5
@@ -231,7 +243,7 @@ function deploy(controller=false,skipIntro=false){
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
  S.restartMusic()
- life=100;charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
+ life=100;resetShield();charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
  ride=0;$('ride').hidden=true;enter(0)
  }
  take=false;$('take').hidden=true;active=true;paused=false;document.body.className='play';$('hud').hidden=false
@@ -240,7 +252,7 @@ function deploy(controller=false,skipIntro=false){
 $('start').onclick=()=>deploy()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -257,6 +269,22 @@ function slow(){
  if(active&&!ride&&engage())beep(560,48,.65,'triangle')
 }
 $('slow').onclick=slow
+const heading=()=>{const k=c=>keys[c]?1:0,x=k('KeyD')-k('KeyA')+joy[0]+pad.x,z=k('KeyS')-k('KeyW')+joy[1]+pad.z;return [x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw)]}
+function doDash(){
+ if(!active||ride||trap)return
+ if(dash(...heading(),yaw)){S.dash?.()||(noise(.24,2600,.5,1.4),beep(190,820,.17,'sawtooth'))}
+}
+function doJump(){
+ if(!active||ride||trap)return
+ const n=jump(yaw)
+ if(n===1)noise(.09,700,.28,2)
+ else if(n===2){noise(.3,1900,.5,1.6);beep(140,520,.24,'sawtooth')}
+}
+function crouch(action){
+ if(action===0&&slide()){noise(.5,900,.42,1.2);return}
+ stance(action)
+}
+$('leap').onclick=doJump;$('burst').onclick=doDash
 function pulse(){
  if(active&&!ride&&emit(elapsed,cam))beep(1280,90,.52,'sine')
 }
@@ -268,7 +296,9 @@ onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='Escape'||e.code==='KeyP'){if(active)stop();else panel();return}
  if(!active){if(e.code==='Enter'&&$('panel').hidden&&document.activeElement!==$('full')&&document.activeElement!==$('sound')&&document.activeElement!==$('settings')&&document.activeElement!==$('controls')&&document.activeElement!==$('quit')){e.preventDefault();deploy()}return}
- if(e.code==='KeyC'&&!ride)stance(0)
+ if(e.code==='KeyC'&&!ride)crouch(0)
+ if(e.code==='KeyF')doDash()
+ if(e.code==='Space'){e.preventDefault();doJump()}
  if(e.code==='KeyZ'||e.code==='KeyX')releaseLean()
  if(e.code==='KeyB')slow()
  if(e.code==='KeyV')wipeLens()
@@ -282,11 +312,11 @@ function look(dx,dy){
  yaw-=dx*s;pitch=T.MathUtils.clamp(pitch-dy*s,-1.25,1.25)
 }
 for(const [id,action] of [['duck',0],['leftLean',-1],['rightLean',1]]){
- $(id).onclick=()=>{if(active&&!ride)stance(action)}
+ $(id).onclick=()=>{if(active&&!ride)crouch(action)}
 }
 const touches={}
 onpointerdown=e=>{
- if(!active||['take','pause','reload','scan','slow','duck','leftLean','rightLean','sight'].includes(e.target.id))return
+ if(!active||['take','pause','reload','scan','slow','duck','leftLean','rightLean','sight','leap','burst'].includes(e.target.id))return
  if(e.pointerType==='touch'){
  touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
  if(e.target.id==='fire')firing=true
@@ -315,31 +345,51 @@ function clear(a,b){
  const dist=a.distanceTo(b);ray.set(a,temp.subVectors(b,a).normalize())
  return !level.walls.some(w=>ray.intersectBox(w,new V())?.distanceTo(a)<dist)
 }
-function shoot(){
+// Hip fire is automatic. Down the sight each pull fires one bolt, and holding
+// it charges a heavy bolt that goes through everything in line.
+function trigger_(){
+ const down=pad.fire||firing,aiming=zoom||pad.focus
+ if(!down){charging=0;trigger=false;return}
+ if(!aiming){charging=0;trigger=true;shoot();return}
+ if(!trigger){trigger=true;shoot();return}
+ if(loading||cool>0)return
+ if(charge<4){shoot();return}
+ if(!charging)beep(120,900,.62,'sine')
+ charging+=frameTime/.62
+ if(charging>=1){charging=0;shoot(true)}
+}
+let frameTime=0
+function hurt(e,amount){
+ if(!e.hp)return
+ e.flinch=.16
+ if(e.drone)S.droneHit(cam.position,yaw,e.p)
+ e.hp=Math.max(0,e.hp-amount)
+ if(!e.hp){e.down=.001;score++;beep(850,85,.42)}
+}
+const muzzleAt=new V()
+function shoot(heavy=false){
  if(cool>0||loading)return
  if(!charge){S.dry();reload();return}
- charge--;cool=.135;kick=1
+ charge-=heavy?4:1;cool=heavy?.42:.135;kick=heavy?1.9:1
  if(!S.carbine(floor>0||cam.position.z<-7)){beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')}
- let target,nearest=100
- const dir=cam.getWorldDirection(new V())
+ if(heavy){noise(.4,1500,.8,1.5);beep(210,32,.5,'sawtooth')}
+ const dir=cam.getWorldDirection(new V()),wall=strikeAt(cam.position,dir,level.walls,floor?4.15:0),found=[]
  for(const e of enemies)if(e.hp&&e.g.visible){
  const center=e.p.clone();if(!e.drone)center.y=1.12-e.duck
  const dist=center.clone().sub(cam.position).dot(dir)
- if(dist<=0||dist>=nearest)continue
+ if(dist<=0||dist>=100)continue
  const point=dir.clone().multiplyScalar(dist).add(cam.position)
  if(!e.drone)center.y=T.MathUtils.clamp(point.y,.25,1.72-e.duck)
- if(point.distanceTo(center)<.4+dist*.009&&clear(cam.position,center)&&clear(cam.position,point)){
- nearest=dist;target=e
+ if(point.distanceTo(center)<(heavy?.62:.4)+dist*.009&&clear(cam.position,center)&&clear(cam.position,point))found.push({e,dist,point})
  }
- }
- if(target){
- hit=.13;target.flinch=.16
- if(target.drone)S.droneHit(cam.position,yaw,target.p)
- if(--target.hp===0){
- target.down=.001;score++;beep(850,85,.42)
-
- }
- }
+ found.sort((a,b)=>a.dist-b.dist)
+ if(!heavy)found.length=Math.min(1,found.length)
+ for(const f of found){hit=.13;hurt(f.e,heavy?4:1)}
+ const last=heavy?null:found[0]
+ const to=last?last.point:dir.clone().multiplyScalar(wall.distance).add(cam.position)
+ level.root.worldToLocal(flash.getWorldPosition(muzzleAt))
+ fireBolt(muzzleAt,to,last?null:wall.solid?wall.normal:null,!!last,heavy?2.6:1)
+ if(heavy)for(const f of found)fireBolt(muzzleAt,f.point,null,true,1.4)
 }
 function move(p,dx,dz,flying=false){
  for(const [axis,amount] of [['x',dx],['z',dz]]){
@@ -363,7 +413,7 @@ function update(dt){
  beep(850,1170,.2)
  }
  arrival=Math.max(0,arrival-dt)
- elapsed+=dt;cool-=dt;damage=Math.max(0,damage-dt*2);kick=Math.max(0,kick-dt*8);hit-=dt
+ frameTime=dt;elapsed+=dt;cool-=dt;damage=Math.max(0,damage-dt*2);kick=Math.max(0,kick-dt*8);hit-=dt
  if(loading>0&&(loading-=dt)<=0){loading=0;charge=18;S.reloadDone()||beep(550,990)}
  if(trap>0){
  trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=false
@@ -378,13 +428,19 @@ function update(dt){
  const k=code=>keys[code]?1:0
  look((k('ArrowRight')-k('ArrowLeft'))*dt*800,(k('ArrowDown')-k('ArrowUp'))*dt*600)
  const x=k('KeyD')-k('KeyA')+joy[0]+pad.x,z=k('KeyS')-k('KeyW')+joy[1]+pad.z
- if(pad.stance!==undefined)stance(pad.stance)
+ if(pad.stance!==undefined)crouch(pad.stance)
+ if(pad.dash)doDash()
+ if(pad.jump&&$('take').hidden)doJump()
  const stanceNow=posture(keys)
- const run=!stanceNow.low&&!stanceNow.side&&(pad.sprint||k('ShiftLeft')||k('ShiftRight')),speed=(run?7:stanceNow.low?1.86:aiming||stanceNow.side?2.4:4.6)*dt/Math.max(1,Math.hypot(x,z))
+ if(drive.slide>0){stanceNow.low=true;stanceNow.side=0}
+ // Pushing the touch pad all the way sprints.
+ const run=!stanceNow.low&&!stanceNow.side&&!aiming&&z<.1&&(pad.sprint||k('ShiftLeft')||k('ShiftRight')||Math.hypot(...joy)>1.45)
+ const top=run?12:stanceNow.low?3:aiming||stanceNow.side?3.8:7
  const p=body(cam),shake=$('shake').value/5
  const beforeX=p.x,beforeZ=p.z
- move(p,(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,(z*Math.cos(yaw)-x*Math.sin(yaw))*speed)
- pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading,kick,damage,shake})
+ advance(dt,p,x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),top,level.walls,canStand)
+ pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading,kick,damage,shake,drive,charging})
+ rush=T.MathUtils.damp(rush,drive.dash>0?1:drive.slide>0?.62:drive.speed>9?.34:0,drive.dash>0?26:7,dt)
  const bodyX=p.x,bodyZ=p.z
  peek(cam,yaw,dt,stanceNow,canStand)
  const deltaWorld=step(dt,pad.using),worldTime=reflex.clock
@@ -396,7 +452,7 @@ function update(dt){
  if(!floor)burn(worldTime,p)
  roadTime.value=worldTime
  const fs=facadeMat.userData.shader;if(fs)fs.uniforms.lightning.value=flashV
- level.update(worldTime)
+ level.update(worldTime,dt)
  flash.visible=kick>.54
  displayCharge(charge,loading>0,kick,loading/rechargeTime,reflex.mix)
  if(!floor){
@@ -408,10 +464,18 @@ function update(dt){
  }
  chip.position.set(0,1.58+.066*Math.sin(worldTime*2),-4.85)
  chip.rotation.y=worldTime*1.6
- if(pad.fire||firing||keys.Space)shoot()
+ trigger_()
  if(!active)return
  const impact=incoming(deltaWorld,p,level.walls)
- if(impact){life=Math.max(0,life-impact);damage=impact>=9?.88:.63}
+ if(impact){
+ const side=Math.atan2(incoming.x,-incoming.z)+yaw // where the shot came from, relative to the view
+ const [through,broke]=absorb(impact,side)
+ if(broke){noise(.5,4200,.7,2.4);beep(900,70,.42,'sawtooth')}
+ else if(!through){noise(.12,3000,.3,3);beep(620,340,.12,'sine')}
+ if(through){life=Math.max(0,life-Math.ceil(through));damage=through>=9?.88:.63}
+ }
+ if(tickShield(dt))beep(260,980,.55,'sine')
+ tickShots(dt,cam)
  enemies.forEach((e,i)=>{
  if(!e.hp){
  if(e.drone){
@@ -505,11 +569,12 @@ function update(dt){
  const angle=Math.atan2(tx-p.x,p.z-tz)+yaw
  const arrow=Math.cos(angle)>.88?'↑':Math.sin(angle)>0?'→':'←'
  $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(Math.hypot(tx-p.x,tz-p.z))+' m'
- $('hp').textContent='+ '+life
+ $('hp').textContent='+ '+life;$('shield').style.setProperty('--shield',shield.value+'%');$('shield').classList.toggle('empty',shield.value<=0)
+ $('dashes').dataset.n=drive.charges
  $('ammo').textContent=loading?'Recharging':charge+' / 18'
  $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor===5?(trap?'VAULT SEALED  //  INTRUSION DETECTED':'No guards. No drones. Too quiet.'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BENEFACTOR  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
- quad.uniforms.depthFrame.value=rt.depthTexture
+ quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.aspect.value=cam.aspect
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad,reflex.left);renderer.setRenderTarget(null);renderer.render(post,cam)

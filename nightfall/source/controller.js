@@ -6,7 +6,7 @@ function stick(x=0,y=0){
  return [x*scale,y*scale]
 }
 export const pad={x:0,z:0,turn:0,tilt:0,fire:false,focus:false,sprint:false,using:false}
-let index=null,previous=[],direction=0,repeatAt=0,swallow=false
+let running=false,index=null,previous=[],direction=0,repeatAt=0,swallow=false
 // Ignore buttons still held from a cutscene skip so they don't act in the game.
 export function swallowPad(){swallow=true}
 const $=id=>document.getElementById(id)
@@ -17,7 +17,7 @@ function mode(on){
  pad.using=on
  document.documentElement.classList.toggle('gamepad',on)
  document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
- $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Hold L3','Fire|RT / R2','Focus|LT / L2','Crouch|B / Circle','Lean|D-pad ← / →','Threat pulse|LB / L1','Bullet time|RB / R1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
+ $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Click L3','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Aim, hold fire to charge|LT / L2','Crouch, slide at a run|B / Circle','Lean|D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
@@ -37,11 +37,14 @@ export function poll(now,active,pause,resume,reload,pulse,slow){
  const down=g?.buttons.map(b=>b.pressed||b.value>.35)||[]
  if(swallow){swallow=false;previous=down.map(()=>true)}
  const pressed=i=>down[i]&&!previous[i]
- const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(4),bullet=pressed(5)
+ const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(12),bullet=pressed(5),pressed4=pressed(4)
+ // One click of the stick starts a sprint; easing off the stick ends it.
+ if(pressed(10))running=true
+ if(z>-.35)running=false
  const input=x||z||turn||tilt||down.some(Boolean)
  pad.stance=active?(back?0:pressed(14)?-1:pressed(15)?1:undefined):undefined
  previous=down
- Object.assign(pad,{x,z,turn,tilt,take:select,fire:!!down[7],focus:!!down[6],sprint:!!down[10]})
+ Object.assign(pad,{x,z,turn,tilt,take:select,fire:!!down[7],focus:!!down[6],jump:active&&select,dash:active&&pressed4,sprint:running})
  if(!g)return
  index=g.index
  if(!document.hasFocus())return

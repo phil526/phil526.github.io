@@ -58,7 +58,7 @@ export function incoming(dt,p,walls){
  }
  const along=T.MathUtils.clamp(point.subVectors(p,b.position).dot(b.dir),0,stop)
  if(ray.at(along,point).distanceToSquared(p)<.32**2&&stop>0){
- damage+=b.damage;b.visible=false
+ damage+=b.damage;b.visible=false;incoming.x=-b.dir.x;incoming.z=-b.dir.z
  }else if(stop<step||(b.life-=dt)<=0)b.visible=false
  else b.position.addScaledVector(b.dir,step)
  }

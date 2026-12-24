@@ -90,3 +90,13 @@ h1{margin-bottom:.22em}
 @media(max-width:570px){#panel #info{display:block}}
 #alarm{inset:0;background:radial-gradient(ellipse at center,#ff1a0a38 25%,#ff1a0ad0);mix-blend-mode:hard-light;animation:alarm .55s infinite alternate}
 @keyframes alarm{from{opacity:.25}to{opacity:1}}
+
+#shield{left:4%;bottom:4.7%;width:clamp(96px,11vw,190px);height:5px;background:#0b2a40b0;box-shadow:0 0 0 1px #58c8ff40}
+#shield i{display:block;height:100%;width:var(--shield,100%);background:linear-gradient(90deg,#1f8dff,#8fe9ff);box-shadow:0 0 9px #3fb4ff}
+#shield.empty{animation:alarm .4s infinite alternate;box-shadow:0 0 0 1px #ff4631,0 0 10px #ff463199}
+#dashes{left:4%;bottom:3.3%;display:flex;gap:4px}
+#dashes i{width:clamp(20px,2.2vw,38px);height:3px;background:#8fe9ff;opacity:.95}
+#dashes[data-n="1"] i:last-child,#dashes[data-n="0"] i{opacity:.2}
+#touch #leap,#touch #burst{width:54px;height:54px;font-size:26px}
+#touch #leap{right:8%;bottom:calc(18% + 80px)}#touch #burst{right:calc(8% + 80px);bottom:calc(18% + 74px)}
+@media(max-width:570px){#shield{bottom:11.6%}#dashes{bottom:10.6%}}

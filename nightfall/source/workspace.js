@@ -2,7 +2,7 @@ import * as T from 'three'
 import {V,glow} from './city'
 
 const graphite=0x222831,shell=0xb2b4ad,ink=0x0a1016
-function monitor(color,n){
+export function monitor(color,n){
  const canvas=document.createElement('canvas')
  canvas.width=512;canvas.height=256
  const g=canvas.getContext('2d'),c='#'+color.toString(16).padStart(6,'0')
