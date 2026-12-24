@@ -230,6 +230,7 @@ function deploy(controller=false,skipIntro=false){
  }
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
+ S.restartMusic()
  life=100;charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
  ride=0;$('ride').hidden=true;enter(0)
  }
@@ -517,8 +518,8 @@ let last=performance.now()
 function loop(now){
  const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
- if(story.playing()){story.tick(dt);inStory=true}
- else{if(inStory){swallowPad();inStory=false}poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)}
+ if(story.playing()){story.tick(dt);inStory=true;S.storyMix(true)}
+ else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)}
  if(active)update(dt)
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)

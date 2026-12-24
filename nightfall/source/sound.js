@@ -1,5 +1,5 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
-// a quiet synth score and metal drone clanks. Files live in public/audio
+// a driving synth score that builds into the fight, and metal drone clanks. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
 const V='?v=1'
 const FILES={
@@ -7,7 +7,7 @@ const FILES={
  guard:['guard1','guard2','guard3'],guardFar:['guard-far'],
  droneGun:['drone-gun1','drone-gun2'],droneGunFar:['drone-gun-far'],
  reload:['reload'],reloadDone:['reload-done'],dry:['dry'],
- thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],
+ thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  rattle:['drone-rattle'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3'],crash:['drone-crash1','drone-crash2']
 }
@@ -36,12 +36,23 @@ export function startSound(audio,master,musicLevel){
  buf[key].push(await ctx.decodeAudioData(await r.arrayBuffer()))
  }catch(e){console.warn('Sound unavailable',n,e.message)}
  if(key==='rain')loop('rain',rainTone)
- if(key==='music')loop('music',musicTone)
+ if(key==='music'||key==='musicBuild')restartMusic()
  })()
  }
 }
-let musicLevel=.4
+let musicLevel=.4,score=[]
 export function setMusic(level){musicLevel=level}
+// The score plays its build-up once, then loops the full-energy section.
+// Called again on each fresh deployment so every run starts with the build.
+export function restartMusic(){
+ if(!ctx||!buf.music?.length||!buf.musicBuild?.length)return
+ for(const s of score)try{s.stop()}catch{}
+ const t=ctx.currentTime+.05,build=ctx.createBufferSource(),body=ctx.createBufferSource()
+ build.buffer=buf.musicBuild[0];body.buffer=buf.music[0];body.loop=true
+ build.connect(musicTone);body.connect(musicTone)
+ build.start(t);body.start(t+build.buffer.duration)
+ score=[build,body]
+}
 function loop(key,dest){
  const b=buf[key]?.[0];if(!b)return
  const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.connect(dest);s.start()
@@ -118,17 +129,24 @@ export function quietDrones(){if(ctx)for(const h of hums.values())h.g.gain.setTa
 export function resetDrones(){for(const h of hums.values()){try{h.s.stop()}catch{}}hums.clear()}
 // Rain is loud on the street, a muffled patter inside the lab. The score
 // stays quiet underneath and closes in a little indoors.
+// Story scenes have their own sound, so the score and rain drop right back.
+let inStory=false
+export function storyMix(on){
+ if(on===inStory||!ctx||!rainGain)return
+ inStory=on
+ if(on){const t=ctx.currentTime;musicGain.gain.setTargetAtTime(.06*musicLevel,t,.3);rainGain.gain.setTargetAtTime(.1,t,.3)}
+}
 export function ambience(outdoors,floor,slow){
- if(!ctx||!rainGain)return
+ if(!ctx||!rainGain||inStory)return
  const t=ctx.currentTime
  rainGain.gain.setTargetAtTime(outdoors?.5:floor?.07:.16,t,.6)
  rainTone.frequency.setTargetAtTime(outdoors?(slow?2400:18000):floor?700:1300,t,.4)
- musicGain.gain.setTargetAtTime(.32*musicLevel*(outdoors?1:.8),t,.8)
+ musicGain.gain.setTargetAtTime(.42*musicLevel*(outdoors?1:.85),t,.8)
  musicTone.frequency.setTargetAtTime(slow?1800:outdoors?18000:5200,t,.5)
 }
 export function menuAmbience(){
- if(!ctx||!rainGain)return
+ if(!ctx||!rainGain||inStory)return
  const t=ctx.currentTime
  rainGain.gain.setTargetAtTime(.22,t,.6);rainTone.frequency.setTargetAtTime(3000,t,.4)
- musicGain.gain.setTargetAtTime(.32*musicLevel,t,.8);musicTone.frequency.setTargetAtTime(18000,t,.5)
+ musicGain.gain.setTargetAtTime(.42*musicLevel,t,.8);musicTone.frequency.setTargetAtTime(18000,t,.5)
 }
