@@ -203,7 +203,9 @@ export function watch(e,p,t,dt,hidden,clear,floorAt,reach){
  e.yoke.rotation.y=e.yawNow;e.head.rotation.x=e.pitchNow
  // Beam length: whatever it lands on first
  aim.set(Math.sin(e.yawNow)*Math.cos(e.pitchNow),-Math.sin(e.pitchNow),Math.cos(e.yawNow)*Math.cos(e.pitchNow))
- const len=reach(lensAt,aim)
+ // It stops short of the player's face, or the whole view would turn red.
+ let len=reach(lensAt,aim);const near=lensAt.distanceTo(p)
+ if(e.lock&&len>near-1.3&&near<30)len=Math.max(.3,near-1.3)
  e.beam.scale.set(e.lock?.55:1,e.lock?.55:1,len);e.spot.position.copy(aim).multiplyScalar(len-.06)
  e.beam.children[0].material.opacity=e.lock?.95:.55+.2*Math.sin(t*9)
  e.aura.scale.setScalar(e.lock?1.5+.4*Math.sin(t*24):.85)

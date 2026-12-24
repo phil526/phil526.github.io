@@ -2,7 +2,8 @@ import {Vector3} from 'three'
 import {trail} from './machines'
 
 // Mercenaries on the research floors fight as a squad. Some pin the hunter down
-// from cover while the rest dash round through the laboratories.
+// from cover while the rest dash round through the laboratories. The robots are
+// there to be spent: they are sent in first and the men stay behind them.
 const ROLES=['pin','flank','flank','rush','pin','flank','rush','pin']
 const eye=new Vector3(),crouch=new Vector3(),step=new Vector3(),old=new Vector3(),A=new Vector3(),B=new Vector3()
 export function recruit(e,i){
@@ -19,15 +20,18 @@ export function alert(enemies,at,reach,p){
 function choose(e,p,ctx){
  const taken=ctx.enemies.filter(o=>o!==e&&o.hp&&o.spot)
  const bearing=Math.atan2(e.p.x-p.x,e.p.z-p.z)
+ // While there are machines to hide behind, nobody in a uniform goes first.
+ const front=ctx.fodder.filter(r=>Math.hypot(r.p.x-p.x,r.p.z-p.z)<19),back=front.length?4:0
  let best=null,score=-1e9
  for(const s of ctx.level.spots){
  const go=Math.hypot(s.x-e.p.x,s.z-e.p.z),d=Math.hypot(s.x-p.x,s.z-p.z)
  if(go>17||d<4||d>21||!ctx.level.free(s))continue
  if(taken.some(o=>Math.hypot(o.spot.x-s.x,o.spot.z-s.z)<1.7))continue
  const turn=Math.atan2(s.x-p.x,s.z-p.z)-bearing,angle=Math.atan2(Math.sin(turn),Math.cos(turn))
- const want=e.role==='pin'?11:e.role==='flank'?8.5:6
+ const want=(e.role==='pin'?11:e.role==='flank'?8.5:6)+(e.role==='flank'?back*.4:back)
  let rank=-Math.abs(d-want)*.5-go*.16
  if(e.role==='flank')rank+=Math.min(1.3,Math.abs(angle))*5+(angle*e.side>0?1.6:0)+(Math.abs(s.x)>6.6?1.2:0)
+ if(e.role!=='flank')for(const r of front)if(screened(r.p,s,p)){rank+=2.6;break}
  if(rank<=score)continue
  // Worth taking only if it hides a crouching man and opens a line when he stands.
  if(ctx.clear(crouch.set(s.x,.72,s.z),p))rank-=4.5
@@ -36,12 +40,26 @@ function choose(e,p,ctx){
  }
  return best
 }
+// Is this machine standing between the cover and the hunter?
+function screened(r,s,p){
+ const x=s.x-p.x,z=s.z-p.z,l=x*x+z*z,k=((r.x-p.x)*x+(r.z-p.z)*z)/l
+ return k>.12&&k<.92&&Math.hypot(r.x-p.x-x*k,r.z-p.z-z*k)<1.7
+}
+// The first man to see him sends every machine within call.
+function order(e,ctx){
+ if(ctx.time<(e.ordered||0))return
+ e.ordered=ctx.time+7;let n=0
+ for(const r of ctx.enemies)if(r.android&&r.hp&&r.p.distanceTo(e.p)<24){
+ if(r.dormant&&n++<3&&!r.wakeIn)r.wakeIn=.25+n*.35
+ if(!r.dormant)r.memory=12
+ }
+}
 // Moves one guard. Returns 'fire' whenever he looses a shot.
 export function squad(e,p,visible,dt,ctx){
  const {level,move,time}=ctx
  if(e.stun>0){e.stun-=dt;e.path=null;e.travel=0;return null}
  e.memory=Math.max(0,e.memory-dt);e.think-=dt
- if(visible){if(e.memory<7)alert(ctx.enemies,e.p,15,p);e.memory=8;e.lastSeen.copy(p);e.searched=0}
+ if(visible){order(e,ctx);if(e.memory<7)alert(ctx.enemies,e.p,15,p);e.memory=8;e.lastSeen.copy(p);e.searched=0}
  old.copy(e.p)
  let pace=0,shot=null,down=0
  const gap=Math.hypot(p.x-e.p.x,p.z-e.p.z)
@@ -84,7 +102,7 @@ export function squad(e,p,visible,dt,ctx){
  if(hiding){e.timer=.55;e.shots=e.role==='pin'?4:3}
  else if(visible)shot=burst(e,dt,.35)
  const exposed=hiding&&ctx.clear(crouch.set(e.p.x,.72,e.p.z),p)&&visible
- if(e.hold>(e.role==='pin'?9.3:6.2)||(exposed&&gap<6)||(!visible&&e.hold>3.4)){e.spot=null;e.think=.1;e.side*=-1;if(Math.random()<.4)e.role=e.role==='pin'?'flank':'pin'}
+ if(e.hold>(e.role==='pin'?9.3:6.2)+(ctx.fodder.length&&e.role!=='flank'?5:0)||(exposed&&gap<6)||(!visible&&e.hold>3.4)){e.spot=null;e.think=.1;e.side*=-1;if(Math.random()<.4)e.role=e.role==='pin'?'flank':'pin'}
  }else if(visible){
  // Caught in the open: strafe and shoot.
  const s=Math.sin(time*1.7+e.seed)>0?1:-1,k=2.6*dt/Math.max(gap,.1)

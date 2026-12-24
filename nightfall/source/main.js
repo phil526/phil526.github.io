@@ -22,7 +22,8 @@ import {manholes,burn} from './debris'
 import * as story from './story'
 import {drive,resetDrive,dash,slide,jump,advance} from './drive'
 import {shield,resetShield,absorb,tickShield,shieldShader,uniforms as shieldUniforms} from './shield'
-import {setupShots,resetShots,fireBolt,strikeAt,tickShots,burst,chip as scrap} from './shots'
+import {setupShots,resetShots,fireBolt,strikeAt,tickShots,chip as scrap} from './shots'
+import {burst,fail} from './sparks'
 import * as S from './sound'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
@@ -186,11 +187,11 @@ function init(){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  worldRain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xb3e6ff,transparent:true,opacity:.21,depthWrite:false}));scene.add(worldRain)
- rig=new T.Group();cam.add(rig);setupShots(cam)
+ setupShots(cam)
  setupTrails();setupGrenades()
- arms=armoury(rig,cam,renderer)
+ arms=armoury(cam,renderer);rig=arms.rig
  flash=glow(rig,0,0,0,.5,.5,0xffc27a)
- const light=new T.PointLight(0xfff3dd,3.2,8);light.position.set(-.28,.34,-.3);cam.add(light)
+ const light=new T.PointLight(0xdfe9ff,2.4,8);light.position.set(-.28,.34,-.3);cam.add(light)
  posts.forEach((_,i)=>guards.push(soldier(i)))
  for(let i=0;i<6;i++)bots.push(sentinel())
  levels.push({world:scene,root:scene,walls,update(){}})
@@ -284,7 +285,7 @@ function deploy(controller=false,skipIntro=false){
 $('start').onclick=()=>deploy()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1)=>{for(let i=0;i<n;i++)update(dt)},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1)=>{for(let i=0;i<n;i++)update(dt)},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -321,23 +322,26 @@ function pulse(){
  if(active&&!ride&&emit(elapsed,cam))beep(1280,90,.52,'sine')
 }
 $('scan').onclick=pulse
-function reload(){if(active&&!loading&&!swap&&!rack&&charge<weapons[gun].max){loading=weapons[gun].load;S.reload()||beep(220,55,.38)}}
+function reload(){if(active&&!loading&&!swap&&!rack&&!throwing&&charge<weapons[gun].max)loading=weapons[gun].load}
 $('reload').onclick=reload
 function swapGun(to=1-gun){
- if(!active||swap||rack||to===gun)return
+ if(!active||swap||rack||throwing||to===gun)return
  swap=.44;loading=charging=0;zoom=false;$('sight').setAttribute('aria-pressed',false);beep(300,620,.1,'triangle')
 }
 function toggleCloak(){
  if(!active||trap)return
  cloak.on=!cloak.on;S.cloak(cloak.on);$('cloak').setAttribute('aria-pressed',cloak.on)
 }
-const aimed=new V()
+const aimed=new V(),THROW=.62,LETGO=.27
+let holding=0
 function lob(kind){
- if(!active||ride||trap||rack||throwing>0)return
+ if(!active||ride||trap||rack||swap||throwing)return
  if(!pouch[kind]){S.dry();return}
- pouch[kind]--;throwing=.42;noise(.16,1800,.3,2)
- cam.getWorldDirection(aimed)
- toss(cam.position.clone().addScaledVector(aimed,.45).add(temp.set(-.22*Math.cos(yaw),-.12,.22*Math.sin(yaw))),aimed,temp.set(drive.vx*.5,0,drive.vz*.5),kind===1)
+ pouch[kind]--;throwing=THROW;loading=charging=0;holding=kind
+}
+function letGo(){
+ noise(.16,1800,.3,2);cam.getWorldDirection(aimed)
+ toss(cam.position.clone().addScaledVector(aimed,.45).add(temp.set(-.22*Math.cos(yaw),-.12,.22*Math.sin(yaw))),aimed,temp.set(drive.vx*.5,0,drive.vz*.5),holding===1)
 }
 $('swap').onclick=()=>swapGun();$('cloak').onclick=toggleCloak;$('frag').onclick=()=>lob(0);$('shock').onclick=()=>lob(1)
 onwheel=e=>{if(active&&Math.abs(e.deltaY)>4)swapGun()}
@@ -404,7 +408,7 @@ function clear(a,b){
 // Hip fire is automatic. Down the sight each pull fires one bolt, and holding
 // it charges a heavy bolt that goes through everything in line.
 function trigger_(){
- const down=(pad.fire||firing)&&!swap&&!rack&&throwing<=.12,aiming=zoom||pad.focus
+ const down=(pad.fire||firing)&&!swap&&!rack&&!throwing,aiming=zoom||pad.focus
  if(!down){charging=0;trigger=false;return}
  if(gun){charging=0;if(!trigger){trigger=true;shoot()}return}
  if(!aiming){charging=0;trigger=true;shoot();return}
@@ -421,12 +425,17 @@ function hurt(e,amount){
  if(e.dormant)release(e,field())
  e.flinch=.16
  if(e.memory!==undefined)e.memory=Math.max(e.memory,6)
- if(e.drone||e.turret||e.android)S.droneHit(cam.position,yaw,e.p)
  e.hp=Math.max(0,e.hp-amount)
- if(e.hp)return
+ const flyer=e.drone||e.turret,middle=()=>e.g.visible||e.down<2?new V(e.p.x,flyer?e.p.y:Math.max(.35,1.15-e.down*1.1),e.p.z):null
+ if(e.hp){
+ ;(flyer?S.droneHit:S.robotHit)(cam.position,yaw,e.p)
+ if(e.hp<2)fail(middle,.5)
+ return
+ }
+ ;(flyer?S.droneDie:S.robotDie)(cam.position,yaw,e.p);fail(middle,e.drone?2.2:1.6)
  e.down=.001;score++;beep(850,85,.42)
- if(e.turret){e.beam.visible=e.aura.visible=e.spot.visible=e.pulse.visible=false;burst(e.p,up,34,4.4);scrap(e.p,up,12);S.droneCrash(cam.position,yaw,e.p)}
- if(e.android){burst(temp.set(e.p.x,1.3,e.p.z).clone(),up,22,3.6,0x7fdcff);S.droneCrash(cam.position,yaw,e.p)}
+ if(e.turret){e.beam.visible=e.aura.visible=e.spot.visible=e.pulse.visible=false;burst(e.p,up,34,4.4);scrap(e.p,up,12)}
+ if(e.android){burst(temp.set(e.p.x,1.3,e.p.z).clone(),up,22,3.6,0x7fdcff);scrap(temp,up,7)}
 }
 const up=new V(0,1,0),muzzleAt=new V()
 // Everything the squads, robots and grenades need to know about the scene.
@@ -485,7 +494,7 @@ function shoot(heavy=false){
  if(dist<=0||dist>=100)continue
  const point=dir.clone().multiplyScalar(dist).add(cam.position)
  if(!air)center.y=T.MathUtils.clamp(point.y,.25,1.72-e.duck)
- if(point.distanceTo(center)<wide+dist*.009&&clear(cam.position,center)&&clear(cam.position,point))found.push({e,dist,point})
+ if(point.distanceTo(center)<wide+dist*.009&&clear(cam.position,center)&&clear(cam.position,point))found.push({e,dist,point:point.lerp(center,.4).addScaledVector(dir,-.16)})
  }
  found.sort((a,b)=>a.dist-b.dist)
  const through=heavy||gun
@@ -526,10 +535,14 @@ function update(dt){
  }
  arrival=Math.max(0,arrival-dt)
  frameTime=dt;elapsed+=dt;cool-=dt;damage=Math.max(0,damage-dt*2);kick=Math.max(0,kick-dt*8);hit-=dt
- throwing=Math.max(0,throwing-dt)
+ if(throwing){const before=throwing;throwing=Math.max(0,throwing-dt);if(before>LETGO&&throwing<=LETGO)letGo()}
  if(swap){const before=swap;swap=Math.max(0,swap-dt);if(before>.22&&swap<=.22){stock[gun]=charge;gun=1-gun;charge=stock[gun];arms.show(gun)}}
  if(rack){rack=Math.max(0,rack-dt);if(!cocked&&rack<RACK-.12){cocked=true;S.cock()}}
- if(loading>0&&(loading-=dt)<=0){loading=0;charge=weapons[gun].max;S.reloadDone()||beep(550,990)}
+ if(loading>0){
+ const w=weapons[gun],before=1-loading/w.load;loading=Math.max(0,loading-dt)
+ for(const [at,cue] of w.cues)if(before<at&&1-loading/w.load>=at)S.handle(cue)||beep(420,180,.05)
+ if(!loading)charge=w.max
+ }
  if(trap>0){
  trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=false
  damage=.45+.4*Math.sin(elapsed*9);yaw+=dt*.35*Math.sin(elapsed*1.3)
@@ -560,7 +573,7 @@ function update(dt){
  const beforeX=p.x,beforeZ=p.z
  advance(dt,p,x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),top,level.walls,canStand,floorAt,crashThrough)
  const flat=1-Math.abs(swap/.22-1)
- arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading,kick,damage,shake,drive,charging,load:weapons[gun].load,stow:Math.max(swap?flat:0,throwing>.1?.55:0),rack:rack?1-rack/RACK:0})
+ arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick,damage,shake,drive,charging,gun,stow:swap?flat:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0})
  arms.tick(dt,elapsed)
  rush=T.MathUtils.damp(rush,drive.dash>0?1:drive.slide>0?.62:drive.speed>9?.34:0,drive.dash>0?26:7,dt)
  const bodyX=p.x,bodyZ=p.z
@@ -576,8 +589,8 @@ function update(dt){
  const fs=facadeMat.userData.shader;if(fs)fs.uniforms.lightning.value=flashV
  level.update(worldTime,dt)
  flash.visible=kick>.54
- arms.guns[gun].update(charge,loading>0,kick,loading?loading/weapons[gun].load:rack?1-T.MathUtils.clamp((RACK-rack)/RACK*2.4-.6,0,1):0,reflex.mix,elapsed)
- flash.position.copy(arms.guns[gun].muzzle);flash.scale.setScalar(gun?1.15:.5)
+ arms.update({rounds:charge,max:weapons[gun].max,loading:loading?1-loading/weapons[gun].load:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,kick,slow:reflex.mix,t:elapsed})
+ flash.position.copy(arms.muzzles[gun]);flash.scale.setScalar(gun?1.15:.5)
  if(!floor){
  worldRain.position.set(p.x,Math.floor(worldTime*1.2)*14-worldTime*16.8,Math.max(10,p.z))
  worldRain.visible=p.z>-8

@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {glow,V} from './city'
+import {burst,resetSparks,setupSparks,strike,tickSparks} from './sparks'
 
 // Player fire you can see: cyan bolts, gold sparks, cooling scorch marks and
 // chips of armour. One roaming light throws the colour onto the scene.
-const bolts=[],scorches=[],chips=[],sparks=[],SPARKS=170,CHIPS=36,SCORCH=26
+const bolts=[],scorches=[],chips=[],CHIPS=36,SCORCH=26
 const axis=new V(0,0,1),tmp=new V(),hitPoint=new V(),ray=new T.Ray(),m4=new T.Matrix4(),q=new T.Quaternion(),one=new V(1,1,1),zero=new T.Matrix4().makeScale(0,0,0)
-let fadeRate=11,light,points,shard,parent,cursor=0,chipCursor=0,scorchCursor=0,scorchMap
+let fadeRate=11,light,shard,parent,chipCursor=0,scorchCursor=0,scorchMap
 const lightAt=new V()
 function burnMap(){
  const c=document.createElement('canvas');c.width=c.height=64
@@ -15,22 +16,16 @@ function burnMap(){
 }
 export function setupShots(cam){
  light=new T.PointLight(0x49e8ff,0,9,1.8);cam.add(light)
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.BufferAttribute(new Float32Array(SPARKS*3).fill(-99),3))
- geo.setAttribute('color',new T.BufferAttribute(new Float32Array(SPARKS*3),3))
- points=new T.Points(geo,new T.PointsMaterial({size:.05,vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false}))
- points.frustumCulled=false
- for(let i=0;i<SPARKS;i++)sparks.push({p:new V(0,-99,0),v:new V(),life:0})
+ setupSparks()
  shard=new T.InstancedMesh(new T.BoxGeometry(.055,.018,.04),new T.MeshStandardMaterial({color:0x3b4147,metalness:.8,roughness:.4}),CHIPS)
  shard.frustumCulled=false
  for(let i=0;i<CHIPS;i++){chips.push({p:new V(),v:new V(),r:new V(),a:new T.Euler(),life:0});shard.setMatrixAt(i,zero)}
  scorchMap=burnMap()
 }
 export function resetShots(root){
- parent=root;root.add(points,shard)
+ parent=root;root.add(shard);resetSparks(root)
  for(const b of bolts){b.visible=false;b.removeFromParent()}
  for(const s of scorches){s.visible=false;s.removeFromParent()}
- for(const s of sparks){s.life=0;s.p.y=-99}
  chips.forEach((c,i)=>{c.life=0;shard.setMatrixAt(i,zero)});shard.instanceMatrix.needsUpdate=true
  if(light)light.intensity=0
 }
@@ -38,14 +33,6 @@ function newBolt(){
  const g=new T.Group(),add=(r,l,color,opacity)=>g.add(new T.Mesh(new T.CylinderGeometry(r,r*.25,l,8).rotateX(Math.PI/2).translate(0,0,-l/2),new T.MeshBasicMaterial({color,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false})))
  add(.012,1.5,0xe8ffff,1);add(.034,1.9,0x22d5ff,.55)
  g.halo=glow(g,0,0,-.1,.5,.5,0x3fe4ff);bolts.push(g);return g
-}
-export function burst(at,normal,count,speed=3.4,color=0xffc254){
- const c=new T.Color(color)
- for(let i=0;i<count;i++){
- const s=sparks[cursor=(cursor+1)%SPARKS]
- s.p.copy(at);s.life=s.full=.22+Math.random()*.4;s.c=c
- s.v.set(Math.random()-.5,Math.random()-.25,Math.random()-.5).multiplyScalar(speed*1.5).addScaledVector(normal,speed*(.3+Math.random()*.8))
- }
 }
 export function chip(at,normal,count=4){
  for(let i=0;i<count;i++){
@@ -103,7 +90,7 @@ export function tickShots(dt,cam){
  if(b.left>0)continue
  b.visible=false
  const n=b.surface||tmp.copy(b.dir).negate().clone()
- if(b.enemy){burst(b.to,n,b.power>1?26:10,3.2);chip(b.to,n,b.power>1?9:3)}
+ if(b.enemy){strike(b.to,n,b.power>1);chip(b.to,n,b.power>1?9:4)}
  else if(b.surface){burst(b.to,n,b.power>1?24:7,2.6);scorch(b.to,n,b.power>1?.62:.24)}
  else continue
  flare(b.to.clone().addScaledVector(n,.25),b.power>1?30:11,b.enemy||b.hot?0xffc060:0x49e8ff)
@@ -111,15 +98,7 @@ export function tickShots(dt,cam){
  light.intensity*=Math.exp(-dt*fadeRate);if(light.intensity<.02)light.intensity=0
  // The light rides on the camera so every floor shares it.
  light.position.copy(cam.worldToLocal(parent.localToWorld(tmp.copy(lightAt))))
- const pos=points.geometry.attributes.position,col=points.geometry.attributes.color
- sparks.forEach((s,i)=>{
- if(s.life<=0){if(s.p.y>-90){s.p.y=-99;pos.setXYZ(i,0,-99,0)}return}
- s.life-=dt;s.v.y-=dt*9;s.p.addScaledVector(s.v,dt)
- if(s.p.y<.02){s.p.y=.02;s.v.y*=-.4}
- const k=Math.max(0,s.life/s.full)
- pos.setXYZ(i,s.p.x,s.p.y,s.p.z);col.setXYZ(i,s.c.r*k*1.6,s.c.g*k*1.4,s.c.b*k)
- })
- pos.needsUpdate=col.needsUpdate=true
+ tickSparks(dt)
  let moved=false
  chips.forEach((c,i)=>{
  if(c.life<=0)return

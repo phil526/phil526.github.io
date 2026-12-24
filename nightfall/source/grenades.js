@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {glow,V} from './city'
-import {burst,chip,flare,scorch} from './shots'
+import {chip,flare,scorch} from './shots'
+import {burst} from './sparks'
 
 // Frag and shock grenades. Both arc, bounce and break glass on the way; the
 // frag throws fire and shrapnel, the shock grenade throws lightning.
@@ -17,7 +18,7 @@ function puffMap(hard){
  }
  return new T.CanvasTexture(c)
 }
-function model(shock){
+export function model(shock){
  const g=new T.Group(),std=(c,m,r)=>new T.MeshStandardMaterial({color:c,metalness:m,roughness:r}),led=new T.MeshBasicMaterial({color:shock?0x5fe9ff:0xff5a20})
  const add=(geo,mat,y=0,x=0,z=0)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);g.add(o);return o}
  if(shock){add(new T.SphereGeometry(.052,18,14),std(0xdfe7ea,.3,.3));add(new T.TorusGeometry(.053,.009,8,24).rotateX(Math.PI/2),led);add(new T.CylinderGeometry(.02,.026,.03,12),std(0x20262a,.7,.4),.055)}

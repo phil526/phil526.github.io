@@ -104,8 +104,9 @@ export const dash=()=>play('dash',{gain:.42,rate:.92+Math.random()*.2})
 export const cock=()=>play('cock',{gain:.7})
 export const shieldBreak=()=>play('shieldBreak',{gain:.6})
 export const cloak=on=>play('cloak',{gain:.6,rate:on?1:1.35})
-export const reload=()=>play('reload',{gain:.55})
-export const reloadDone=()=>play('reloadDone',{gain:.55})
+// The parts of a reload, each struck as the hand gets there.
+const HANDLE={magOut:['reload',.6,1],magIn:['reloadDone',.75,.86],slap:['reloadDone',.5,.62],bolt:['reloadDone',.7,1.22],cells:['reload',.45,1.5]}
+export const handle=cue=>{const [key,gain,rate]=HANDLE[cue];return play(key,{gain,rate:rate*(.97+Math.random()*.06)})}
 export const dry=()=>play('dry',{gain:.5})
 export function thunder(){return play('thunder',{gain:.95,rate:.94+Math.random()*.12})}
 export function droneHit(p,yaw,q){

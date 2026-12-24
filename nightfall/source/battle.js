@@ -55,6 +55,7 @@ export function battle(dt,p,time,ctx){
  if((flowIn-=dt)<=0){flowIn=.22;level.flow(p)}
  if(level.alarmed()&&(calmIn-=dt)<=0)level.calm()
  const hooks={time,slam:ctx.slam,hunting:e=>!hidden&&e.memory>0}
+ ctx.fodder=enemies.filter(e=>e.android&&e.hp&&!e.dormant)
  for(const e of enemies){
  if(!e.hp){
  if(e.turret)watch(e,p,time,dt,true,clear,floorAt,ctx.reach)
