@@ -25,7 +25,7 @@ export function armoury(cam,renderer){
  // The holder carries the arms' own field of view, see motion.js.
  const holder=new T.Group(),rig=new T.Group();cam.add(holder);holder.add(rig)
  const skins=[],body=hunter(rig,renderer,()=>{skins.length=0;rig.traverse(o=>{if(o.isMesh&&!o.material.transparent)skins.push([o,o.material])})})
- return {rig,pose:operator(rig,cam),show:body.show,muzzles:body.muzzles,update:body.update,
+ return {rig,pose:operator(rig,cam),show:body.show,light:body.light,muzzles:body.muzzles,update:body.update,
  // LEDs swap their own materials while visible, so remember the latest one.
  tick(dt,t){
  clock.value=t;const before=cloak.mix

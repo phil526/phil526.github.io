@@ -171,7 +171,7 @@ function init(){
  }
  if(scan>0.)col=analyse(col,uv);
  col+=shieldGlow(q,aspect,r);
- col+=vec3(.8,.018,.003)*damage*r;
+ col+=vec3(.7,.018,.003)*damage*smoothstep(.35,1.5,r);
  col*=1.-.98*smoothstep(.53,1.68,r);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
@@ -208,6 +208,7 @@ function enter(n){
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
  const data=floors[n],locations=posts
+ arms.light(n&&n<5?2.6:1.6)
  level.root.add(cam);resetShots(level.root);resetTrails(level.root);resetGrenades(level.root);charging=climb=throwing=0
  pouch=[POUCH,POUCH]
  cam.position.set(0,1.57,n?26:118)
@@ -287,7 +288,7 @@ function deploy(controller=false,skipIntro=false){
 $('start').onclick=()=>deploy()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1)=>{for(let i=0;i<n;i++){blind=i<n-1;update(dt)}},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)

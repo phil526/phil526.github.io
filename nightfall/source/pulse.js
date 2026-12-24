@@ -53,7 +53,8 @@ function trace(enemy){
  const group=new T.Group()
  enemy.g.traverse(m=>{
  if(!m.isMesh||m.material.transparent)return
- const copy=new T.Mesh(m.geometry,ink)
+ const copy=m.isSkinnedMesh?new T.SkinnedMesh(m.geometry,ink):new T.Mesh(m.geometry,ink)
+ if(m.isSkinnedMesh){copy.bind(m.skeleton,m.bindMatrix);copy.bindMatrixInverse=m.bindMatrixInverse;copy.frustumCulled=false}
  copy.matrixAutoUpdate=copy.matrixWorldAutoUpdate=false
  copy.matrixWorld=m.matrixWorld
  group.add(copy)

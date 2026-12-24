@@ -254,7 +254,7 @@ export function buildLabs(n,f,helpers){
  if(!vault)for(const s of [-1,1])for(const i of f.desks||[1,2,4,5]){
  const z=24-i*8,x=s*4.35
  wall(x-.5,x+.5,0,1.02,z-1.75,z+1.75);shade(x,z,1.1,3.7)
- block(x,.99,z,1.04,.06,3.56,0xf0f3f2)
+ block(x,.99,z,1.04,.06,3.56,0xb4babb)
  for(const k of [-1,1]){
  block(x,.5,z+k*1.45,.96,.94,.58,white);block(x,.05,z+k*1.45,.9,.1,.52,ink)
  for(let j=0;j<3;j++){block(x-s*.485,.24+j*.27,z+k*1.45,.02,.245,.52,bone);block(x-s*.5,.31+j*.27,z+k*1.45,.02,.025,.2,steel)}
@@ -272,7 +272,7 @@ export function buildLabs(n,f,helpers){
  }
  // Free-standing cover in the middle, staggered so the hall never has one safe lane
  for(const [x,z,w,d,h=1.02,kind='bar'] of f.islands||[]){
- cover(x,z,w,d,h,white);block(x,h+.02,z,w+.08,.05,d+.08,0xf0f3f2)
+ cover(x,z,w,d,h,white);block(x,h+.02,z,w+.08,.05,d+.08,0xb4babb)
  lamp(x,.16,z,w+.02,.035,d+.02,c)
  if(kind==='holo'){
  const halo=ring(root,x,h+1.15,z,.62,.012,c),inner=ring(root,x,h+1.15,z,.44,.008,0xc8fbff)

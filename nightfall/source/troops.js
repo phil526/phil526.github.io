@@ -164,7 +164,7 @@ const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 const MOVING={patrol:1,aimWalk:1,sprint:1,crouchWalk:1,strafeL:1,strafeR:1}
 export function animateTroop(e,dt,travel,t){
  time.value=t
- const fire=e.timer>3.24?Math.min(1,(e.timer-3.24)/.21):0
+ const fire=e.blink>0?Math.min(1,e.blink/.09):0
  const dead=e.down>0
  // muzzle: aiming glow while the shot charges, a flash when it goes
  e.pulse.visible=!dead&&!!e.alert&&!e.dormant&&(e.timer<.7||fire>0)

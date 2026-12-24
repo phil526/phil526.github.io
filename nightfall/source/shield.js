@@ -71,5 +71,5 @@ export const shieldShader=`
  float line=mix(1.25,-1.25,s);
  col+=vec3(.12,.6,1.)*exp(-pow((mid.y-line)*3.4,2.))*(.1+edge*.8)*smoothstep(.1,.95,r);
  }
- return col;
+ return col*(.22+.78*smoothstep(.15,1.05,r)); // the middle stays clear to aim through
  }`

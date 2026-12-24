@@ -93,7 +93,7 @@ export function tickShots(dt,cam){
  if(b.enemy){strike(b.to,n,b.power>1);chip(b.to,n,b.power>1?9:4)}
  else if(b.surface){burst(b.to,n,b.power>1?24:7,2.6);scorch(b.to,n,b.power>1?.62:.24)}
  else continue
- flare(b.to.clone().addScaledVector(n,.25),b.power>1?30:11,b.enemy||b.hot?0xffc060:0x49e8ff)
+ flare(b.to.clone().addScaledVector(n,.25),b.enemy?(b.power>1?14:5.5):b.power>1?30:11,b.enemy||b.hot?0xffb050:0x49e8ff)
  }
  light.intensity*=Math.exp(-dt*fadeRate);if(light.intensity<.02)light.intensity=0
  // The light rides on the camera so every floor shares it.

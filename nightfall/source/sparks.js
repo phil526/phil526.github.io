@@ -19,7 +19,7 @@ export function setupSparks(){
  void main(){
  vec4 a=modelViewMatrix*vec4(at,1.),b=modelViewMatrix*vec4(at+tail,1.);
  vec2 d=b.xy/max(.05,-b.z)-a.xy/max(.05,-a.z);d=length(d)>1e-5?normalize(d):vec2(0.,1.);
- vec4 p=mix(a,b,position.y);float w=.0055+.0011*-p.z;
+ vec4 p=mix(a,b,position.y);float w=.0075+.0019*-p.z;
  p.xy+=vec2(-d.y,d.x)*position.x*w+d*(position.y*2.-1.)*w;
  tone=ink;u=vec2(position.x,position.y);
  gl_Position=dot(ink,ink)>0.?projectionMatrix*p:vec4(2.,2.,2.,1.);
@@ -44,7 +44,7 @@ export function burst(at,normal,count,speed=3.4,color=0xffc254){
  tint.set(color)
  for(let i=0;i<count;i++){
  const s=sparks[cursor=(cursor+1)%N]
- s.p.copy(at);s.life=s.full=.2+Math.random()*Math.random()*.75;s.c.copy(tint);s.still=false
+ s.p.copy(at);s.life=s.full=.24+Math.random()*Math.random()*.9;s.c.copy(tint);s.still=false
  s.v.set(Math.random()-.5,Math.random()-.25,Math.random()-.5).multiplyScalar(speed*1.7).addScaledVector(normal,speed*(.3+Math.random()))
  }
 }
@@ -62,7 +62,7 @@ export function puff(at,size=.5,life=1.5){
 }
 // A round striking metal.
 export function strike(at,normal,heavy){
- burst(at,normal,heavy?46:24,heavy?6.2:4.4,0xffb545);burst(at,normal,heavy?14:7,heavy?3.6:2.4,0xfff0c0)
+ burst(at,normal,heavy?60:34,heavy?6.4:4.8,0xffb545);burst(at,normal,heavy?18:10,heavy?3.6:2.4,0xfff0c0)
  for(let i=0;i<(heavy?4:2);i++)fork(at,heavy?.6:.34)
  const s=stars[starTurn=(starTurn+1)%stars.length];s.visible=true;s.position.copy(at).addScaledVector(normal,.05);s.age=0;s.big=heavy?.62:.34;s.material.rotation=Math.random()*3
 }

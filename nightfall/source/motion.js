@@ -6,7 +6,7 @@ const {sin,cos}=Math
 // Where the weapon sits: at the hip, and with the eye exactly behind the sight.
 // The arms are drawn through their own lens so they stay large in the
 // frame whatever the bodycam's field of view is doing.
-export const HOLD={lens:50,hip:[[.150,-.172,-.540],[.150,-.168,-.560]],turn:[[.070,.190,-.090],[.070,.190,-.090]],eye:[-.200,-.250]}
+export const HOLD={lens:50,hip:[[.155,-.192,-.540],[.155,-.186,-.560]],turn:[[.070,.190,-.090],[.070,.190,-.090]],eye:[-.200,-.250]}
 const mix=(a,b,k)=>a+(b-a)*k
 // stow lowers the weapon (0 up, 1 down); rack runs 0 to 1 while he works the
 // bolt; toss runs 0 to 1 through a throw.

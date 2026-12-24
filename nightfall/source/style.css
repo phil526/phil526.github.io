@@ -109,3 +109,5 @@ h1{margin-bottom:.22em}
 .arriving>*{opacity:0!important}#hud>*{transition:opacity .5s}
 @media(pointer:coarse){#cloak,#frag,#shock{height:44px;right:4%}#cloak{top:26%;bottom:auto}#shock{top:calc(26% + 50px);bottom:auto}#frag{top:calc(26% + 100px);bottom:auto}
 #touch #swap{right:calc(8% + 160px);bottom:18%;width:54px;height:54px;font-size:24px}}
+/* A phone on its side: abilities in a row along the top, clear of the thumb. */
+@media(pointer:coarse) and (max-height:560px){#cloak,#shock,#frag{top:24%}#cloak{right:4%}#shock{right:calc(4% + 78px)}#frag{right:calc(4% + 166px)}#touch #reload{right:calc(8% + 165px);bottom:calc(18% + 74px)}}

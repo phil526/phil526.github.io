@@ -25,9 +25,12 @@ export function muster(data,level,bots,enemies){
  e.origin=[x,z];e.p.set(x,2.6,z);e.g.rotation.set(0,0,0)
  Object.assign(e,{patrol:false,hp:2,max:2,down:0,phase:2.5*i,timer:2+i*.8,flinch:0,bank:0,alert:false,power:6,memory:0});join(e)
  })
+ arrived=0
  level.cabinets.forEach((c,i)=>{const e=reuse(androids,i,()=>Object.assign(combatAndroid(),{android:true,slot:i}));resetAndroid(e,i,c);e.wakeIn=0;e.power=5;e.memory=0;c.unit=e;join(e)})
  ;(data.turrets||[]).forEach(([x,z],i)=>{const e=reuse(turrets,i,turret);resetTurret(e,i,x,z);e.power=4;join(e)})
 }
+// The cabinets beside the lift stay shut until the hunter has his bearings.
+let arrived=0
 // Opens a cabinet: the front glass goes and the machine steps out.
 export function release(e,ctx){
  if(!e.dormant||!e.hp)return
@@ -51,6 +54,7 @@ export function noiseAt(at,reach,ctx){
 const turn=x=>Math.atan2(Math.sin(x),Math.cos(x))
 export function battle(dt,p,time,ctx){
  const {level,clear,move,enemies,hidden,floorAt}=ctx
+ arrived+=dt
  if((flowIn-=dt)<=0){flowIn=.22;level.flow(p)}
  if(level.alarmed()&&(calmIn-=dt)<=0)level.calm()
  const hooks={time,slam:ctx.slam,hunting:e=>!hidden&&e.memory>0}
@@ -62,10 +66,10 @@ export function battle(dt,p,time,ctx){
  ctx.hum(e,dt,false);if(!e.g.visible)continue
  e.p.y=Math.max(.16,e.p.y-dt*5);e.g.rotation.z+=dt*9
  if(e.p.y<=.16){e.g.visible=false;ctx.crash(e)}
- }else if(e.down<1)animate(e,dt,0,time)
+ }else if(e.settle!==1){e.down=Math.min(1,e.down+dt/1.05);animate(e,dt,0,time);if(e.down>=1&&(e.settle=(e.settle||0)+dt)>.5)e.settle=1}
  continue
  }
- const d=p.distanceTo(e.p)
+ const d=p.distanceTo(e.p);e.settle=0;e.blink=Math.max(0,(e.blink||0)-dt)
  if(e.turret){
  const event=watch(e,p,time,dt,hidden,clear,floorAt,ctx.reach)
  if(event==='lock'){ctx.sound('turret',e.p,.75);raiseAlarm(e.p,p,ctx)}
@@ -94,7 +98,7 @@ export function battle(dt,p,time,ctx){
  was.copy(e.p)
  if(e.android){
  if(e.dormant){
- if(e.wakeIn>0&&(e.wakeIn-=dt)<=0||visible&&d<8.5)release(e,ctx)
+ if(arrived>3.5&&(e.wakeIn>0&&(e.wakeIn-=dt)<=0||visible&&d<8.5))release(e,ctx)
  else{e.head.rotation.y=.12*Math.sin(time*.6+e.seed);e.aura.scale.setScalar(.1+.05*Math.sin(time*2+e.seed));continue}
  }
  e.memory=visible?9:Math.max(0,e.memory-dt)
@@ -107,7 +111,7 @@ export function battle(dt,p,time,ctx){
  e.burst=T.MathUtils.damp(e.burst,fast?1:0,9,dt);e.alert=visible
  animate(e,dt,travel,time)
  if(!e.rusher&&visible&&!(e.wake>0)&&e.flinch<=0&&(e.timer-=dt)<=0){
- e.salvo=(e.salvo||0)+1;e.timer=e.salvo%2?.16:1.7+Math.random()*.6;ctx.fire(e,.5)
+ e.salvo=(e.salvo||0)+1;e.timer=e.salvo%2?.16:1.7+Math.random()*.6;ctx.fire(e,.5);e.blink=.1
  }
  continue
  }
@@ -121,7 +125,7 @@ export function battle(dt,p,time,ctx){
  e.lean=T.MathUtils.damp(e.lean,T.MathUtils.clamp(side*.22,-1,1),11,dt)
  }
  animate(e,dt,e.travel,time)
- if(shot&&d>1)ctx.fire(e,.55)
+ if(shot&&d>1){ctx.fire(e,.55);e.blink=.1}
  }
 }
 function face(e,look,dt,rate){e.g.rotation.y+=turn(look-e.g.rotation.y)*(1-Math.exp(-dt*rate))}

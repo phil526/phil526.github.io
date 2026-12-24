@@ -106,7 +106,7 @@ export function hunter(rig,renderer,ready){
  // ---- hand cannon: coil that runs from hot orange to cyan, six lit chambers
  const coil=[],hot=new T.Color(0xff5a18),cold=new T.Color(0x45e6ff)
  for(let i=0;i<13;i++){
- const m=new T.Mesh(new T.TorusGeometry(.0112,.0027,8,20),new T.MeshBasicMaterial());m.position.set(0,.064,-.119-i*.0128);m.tone=cold.clone().lerp(hot,i/12);short.add(m);coil.push(m)
+ const m=new T.Mesh(new T.TorusGeometry(.0112,.0027,8,20),new T.MeshBasicMaterial());m.position.set(0,.064,-.119-i*.0128);m.tone=cold.clone().lerp(hot,i/12);m.paint=m.material;short.add(m);coil.push(m)
  }
  const core=new T.Mesh(new T.CylinderGeometry(.0055,.0055,.178,10).rotateX(Math.PI/2),led(0xeafcff));core.position.set(0,.064,-.196);short.add(core)
  const lamps=[]
@@ -147,6 +147,8 @@ export function hunter(rig,renderer,ready){
  let gun=0,last=[],lastClock,spin=0,view=1
  const set=(g,k,scale=1)=>{g.position.set(g.home.x+k[0]*scale,g.home.y+k[1]*scale,g.home.z+k[2]*scale);g.rotation.set(k[3],k[4],k[5])}
  return {
+ // The laboratories are far brighter than the street, so the metal answers them.
+ light(k){for(const m of Object.values(skins))m.envMapIntensity=k},
  show(i){gun=i;long.visible=i===0;short.visible=i===1},
  // s: rounds, loading 0..1 (0 = not reloading), rack 0..1, toss 0..1, kick, slow, t
  update(s){
@@ -169,7 +171,7 @@ export function hunter(rig,renderer,ready){
  if(c.visible){c.position.set(c.home.x-.066-u*.02,c.home.y-.014-.9*u*u,c.home.z+.10*u);c.rotation.set(u*(3+i),0,u*i)}
  })
  const glowK=(.55+.9*Math.min(1.6,s.kick)+.18*Math.sin(s.t*7))*(k?.35+.65*k:1)
- coil.forEach((m,i)=>m.material.color.copy(m.tone).multiplyScalar(glowK*(1+.35*Math.sin(s.t*9-i*.7))))
+ coil.forEach((m,i)=>m.paint.color.copy(m.tone).multiplyScalar(glowK*(1+.35*Math.sin(s.t*9-i*.7))))
  }
  glass[gun].material.uniforms.hot.value=s.slow*.8+s.kick*.7
  const fresh=k>(rifle?.67:.62),n=fresh?s.max:s.rounds,busy=k>0&&!fresh,id=n+100*Number(busy)
