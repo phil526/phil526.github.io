@@ -21,3 +21,6 @@ Press B, tap Bullet Time or press RB/R1 to slow the world to 25% speed for four 
 Toggle crouch with C, B/Circle on a controller, or Low on touch. Hold Z or X to lean left or right, then release to tuck back in. On controller use the left or right D-pad button, and on touch use the curved arrows. Press the same side again to return. Crouch slows movement. Leaning raises your view over low cover and exposes you to fire. Move closer to an edge to get around a tall panel.
 
 Guards share sightings, look for low cover, and move around obstacles to reach firing positions on your sides. Watch the other aisle when a guard disappears behind the desks.
+
+## Sound
+Gunshots are the recorded weapon takes from The Dons of London: the KIRI-07 uses the SW9 carbine shots with a street or room tail, guards fire the pistol and drones the Skorpion, with distant versions past 16 metres. Rain, thunder, the quiet synth score, the drones' rattling loop, metal clanks, bullet pings and crash landings were made in ElevenLabs. Rain is loud on the street and muffled inside the lab; the score sits under it and has its own Music volume slider in Settings. Files are in `public/audio` (copied to `../audio` by the build, sources in `CREDITS.txt`) and the mixing is in `sound.js`.
