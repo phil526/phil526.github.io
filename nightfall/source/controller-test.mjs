@@ -20,6 +20,8 @@ try{
  await tap(1);await tap(13);await tap(13);await tap(0);await tap(13);await tap(15)
  assert.equal(await p.inputValue('#stickSpeed'),'6')
  await tap(1);await tap(0)
+ assert(await p.isVisible('#story')) // contract cutscene plays first
+ await tap(1)
  assert(await p.isVisible('#hud'))
  await tap(1);assert.match(await p.innerText('#stance'),/CROUCHED/i)
  await tap(14);assert.match(await p.innerText('#stance'),/LEAN/i)

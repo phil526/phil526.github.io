@@ -10,13 +10,15 @@ import {streetPeople,alarm} from './people'
 import {rifle} from './rifle'
 import {searchlight} from './searchlight'
 import {soldier,posts,animate} from './soldier'
-import {pad,poll} from './controller'
+import {pad,poll,swallowPad} from './controller'
 import './style.css'
 import * as T from 'three'
 import {scene,chip,build,V,box,walls,glow,facadeMat,roadTime} from './city'
 import {lensMap,updateLens,wipeLens} from './lens'
 import {storm} from './storm'
 import {manholes,burn} from './debris'
+import * as story from './story'
+import * as S from './sound'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
 let surroundings,crowd,strike,flashV=0,lensAmt=1,pose,cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
@@ -35,16 +37,13 @@ onresize=resize;resize()
 function soundInit(){
  if(!audio){
  audio=new AudioContext();gain=audio.createGain();gain.connect(audio.destination)
- const src=audio.createBufferSource(),buf=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate)
- let last=0
- const channel=buf.getChannelData(0)
- for(let i=0;i<channel.length;i++)channel[i]=last=last*.89+(Math.random()-.5)*.056
- src.buffer=buf;src.loop=true;src.connect(gain);src.start()
+ S.startSound(audio,gain,$('music').value/10)
  }
  audio.resume();gain.gain.value=muted?0:$('volume').value/10
+ S.setMusic($('music').value/10);if(!active)S.menuAmbience()
 }
 function thunder(){
- if(!audio)return
+ if(!audio||S.thunder())return
  const t=audio.currentTime,len=3.2,buf=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate),data=buf.getChannelData(0)
  let last=0
  for(let i=0;i<data.length;i++){last=last*.97+(Math.random()-.5)*.3;data[i]=last*(1+Math.sin(i/audio.sampleRate*9)*.4)}
@@ -60,11 +59,26 @@ function beep(f,end,d=.12,type='sine'){
  o.connect(g);g.connect(gain);g.gain.value=.19;g.gain.exponentialRampToValueAtTime(.001,t+d)
  o.start();o.stop(t+d)
 }
+function noise(len,cut,vol,decay){
+ if(!audio)return
+ const t=audio.currentTime,buf=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate),d=buf.getChannelData(0)
+ for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/audio.sampleRate*decay)
+ const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain()
+ src.buffer=buf;f.type='lowpass';f.frequency.value=cut;g.gain.value=vol
+ src.connect(f);f.connect(g);g.connect(gain);src.start(t)
+}
+function storySfx(kind){
+ if(kind==='tick')beep(1900,1500,.035,'square')
+ else if(kind==='alarm'){for(let i=0;i<4;i++)setTimeout(()=>beep(880,440,.42,'sawtooth'),i*550)}
+ else if(kind==='shot'){if(!S.carbine(true))noise(1.4,5200,1.6,7);beep(150,38,.5,'sawtooth')}
+ else if(kind==='boom'){thunder()}
+}
+let trap=0,introSeen=false,menuLock=0,inStory=false
 $('sound').onclick=()=>{
  muted=!muted;soundInit()
  $('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')
 }
-$('volume').oninput=soundInit
+$('volume').oninput=soundInit;$('music').oninput=soundInit
 {const d=document,el=d.documentElement;if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled))$('full').hidden=true
 $('full').onclick=async e=>{e.stopPropagation();try{if(d.fullscreenElement||d.webkitFullscreenElement)await(d.exitFullscreen||d.webkitExitFullscreen).call(d);else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch{$('full').title='Fullscreen unavailable in this browser'}}}
 $('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Crouch|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Lift / chip|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
@@ -161,10 +175,10 @@ $('take').onclick=()=>{take=true}
 const levels=[],guards=[],bots=[]
 let floor=0,level,ride=0,arrival=0
 function enter(n){
- resetStance();resetPulse();resetReflex()
+ resetStance();resetPulse();resetReflex();S.resetDrones()
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
- const data=floors[n],locations=n?data.guards:posts
+ const data=floors[n],locations=n===5?[]:n?data.guards:posts
  level.root.add(cam)
  cam.position.set(0,1.57,n?5:118)
  yaw=0;pitch=n?.012:.076
@@ -184,7 +198,7 @@ function enter(n){
  enemies.push(e)
  })
  bots.forEach((e,i)=>{
- if(i>=data.bots.length){e.g.visible=false;return}
+ if(i>=data.bots.length||n===5){e.g.visible=false;return}
  e.patrol=!n&&i>=2
  level.root.add(e.g)
  e.hp=2;e.down=0;e.phase=2.5*i;e.timer=e.patrol?1.8+.27*(i%3):3.35+i*.84;e.flinch=0;e.g.visible=false
@@ -195,7 +209,7 @@ function enter(n){
  if(n){life=Math.min(100,life+30);charge=18;arrival=2.7}
  else arrival=0
  loading=damage=kick=cool=hit=0
- take=false
+ take=false;trap=0;$('alarm').hidden=true
  $('take').hidden=true
 }
 function ascend(){
@@ -206,9 +220,15 @@ function ascend(){
  firing=false;zoom=false
  beep(230,630,.45)
 }
-function deploy(controller=false){
- if(active)return
+function deploy(controller=false,skipIntro=false){
+ if(active||story.playing()||performance.now()<menuLock)return
  soundInit();beep(170,540,.32)
+ if(!paused&&!skipIntro&&!introSeen){
+ introSeen=true
+ if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
+ story.play('intro',{sfx:storySfx,done:()=>deploy(controller||pad.using,true)})
+ return
+ }
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
  life=100;charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
@@ -220,13 +240,14 @@ function deploy(controller=false){
 $('start').onclick=()=>deploy()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false
+ S.quietDrones();S.menuAmbience()
  document.exitPointerLock?.();document.body.className='';$('hud').hidden=true
  $('city').innerHTML='<b></b>'+msg
- $('brief').textContent=msg==='Chip secured'?'K-09 recovered for your buyer. Contract complete.':homeBrief
+ $('brief').textContent=msg==='Prelude complete'?'The chip was bait. Fifty years later, in a military lab, he wakes. To be continued.':homeBrief
  $('start').querySelector('strong').textContent=paused?'Resume':'Redeploy';$('quit').hidden=!paused
 }
 $('quit').onclick=()=>stop('Aborted');$('pause').onclick=()=>stop()
@@ -240,7 +261,7 @@ function pulse(){
  if(active&&!ride&&emit(elapsed,cam))beep(1280,90,.52,'sine')
 }
 $('scan').onclick=pulse
-function reload(){if(active&&!loading&&charge<18){loading=rechargeTime;beep(220,55,.38)}}
+function reload(){if(active&&!loading&&charge<18){loading=rechargeTime;S.reload()||beep(220,55,.38)}}
 $('reload').onclick=reload
 onkeydown=e=>{
  if(e.repeat)return
@@ -295,8 +316,9 @@ function clear(a,b){
 }
 function shoot(){
  if(cool>0||loading)return
- if(!charge){reload();return}
- charge--;cool=.135;kick=1;if(!floor)alarm(cam.position);beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')
+ if(!charge){S.dry();reload();return}
+ charge--;cool=.135;kick=1;if(!floor)alarm(cam.position)
+ if(!S.carbine(floor>0||cam.position.z<-7)){beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')}
  let target,nearest=100
  const dir=cam.getWorldDirection(new V())
  for(const e of enemies)if(e.hp&&e.g.visible){
@@ -311,6 +333,7 @@ function shoot(){
  }
  if(target){
  hit=.13;target.flinch=.16
+ if(target.drone)S.droneHit(cam.position,yaw,target.p)
  if(--target.hp===0){
  target.down=.001;score++;beep(850,85,.42)
 
@@ -340,7 +363,13 @@ function update(dt){
  }
  arrival=Math.max(0,arrival-dt)
  elapsed+=dt;cool-=dt;damage=Math.max(0,damage-dt*2);kick=Math.max(0,kick-dt*8);hit-=dt
- if(loading>0&&(loading-=dt)<=0){loading=0;charge=18;beep(550,990)}
+ if(loading>0&&(loading-=dt)<=0){loading=0;charge=18;S.reloadDone()||beep(550,990)}
+ if(trap>0){
+ trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=false
+ damage=.45+.4*Math.sin(elapsed*9);yaw+=dt*.35*Math.sin(elapsed*1.3)
+ if(trap<=0){trap=0;active=false;releaseLean();document.exitPointerLock?.();$('hud').hidden=true
+ story.play('ending',{sfx:storySfx,done:()=>{active=true;stop('Prelude complete');$('alarm').hidden=true;menuLock=performance.now()+1500}})}
+ }
  const aiming=zoom||pad.focus
  const sensitivity=dt*.7*$('stickSpeed').value*(aiming?.47:1)
  yaw-=pad.turn*Math.abs(pad.turn)*sensitivity
@@ -362,6 +391,7 @@ function update(dt){
  const outdoors=!floor&&p.z>-7
  lensAmt=updateLens(dt,outdoors?1:0,Math.hypot(p.x-beforeX,p.z-beforeZ)/dt)
  flashV=floor?0:strike(worldTime,dt,p,outdoors)
+ S.ambience(outdoors,floor,reflex.mix>.5)
  if(!floor)burn(worldTime,p)
  roadTime.value=worldTime
  const fs=facadeMat.userData.shader;if(fs)fs.uniforms.lightning.value=flashV
@@ -384,8 +414,9 @@ function update(dt){
  enemies.forEach((e,i)=>{
  if(!e.hp){
  if(e.drone){
+ S.droneNoise(e,p,yaw,deltaWorld,false)
  e.p.y=Math.max(.16,e.p.y-deltaWorld*5);e.g.rotation.z+=deltaWorld*9
- if(e.p.y<=.16)e.g.visible=false
+ if(e.p.y<=.16&&e.g.visible){e.g.visible=false;S.droneCrash(p,yaw,e.p)}
  }else if(e.down<1)animate(e,deltaWorld,0,worldTime)
  return
  }
@@ -397,6 +428,7 @@ function update(dt){
  }
  const d=p.distanceTo(e.p)
  e.g.visible=d<34&&!(p.z< -17&&e.p.z> -6)&&!(p.z> -6&&e.p.z< -17)
+ if(e.drone)S.droneNoise(e,p,yaw,deltaWorld,e.g.visible)
  if(!e.g.visible)return
  if(e.drone){
  const [ox,oz]=e.origin
@@ -411,7 +443,7 @@ function update(dt){
  if(inSight&&e.flinch<=0){
  e.timer-=deltaWorld
  if(e.timer<=0){
- launch(level.root,e,p);e.timer=3.7;beep(780,110,.28,'triangle')
+ launch(level.root,e,p);e.timer=3.7;S.enemyShot(true,p,yaw,e.p,true)||beep(780,110,.28,'triangle')
  }
  }
  return
@@ -451,7 +483,7 @@ function update(dt){
  if(e.alert&&e.flinch<=0){
  e.timer-=deltaWorld
  if(e.timer<=0){
- launch(level.root,e,p);if(e.goal?.cover&&!e.goal.path.length)e.hidden=1.41;e.timer=3.45;beep(100,28,.37,'sawtooth')
+ launch(level.root,e,p);if(e.goal?.cover&&!e.goal.path.length)e.hidden=1.41;e.timer=3.45;S.enemyShot(false,p,yaw,e.p,true)||beep(100,28,.37,'sawtooth')
  }
  }
  })
@@ -460,10 +492,10 @@ function update(dt){
  const near=Math.hypot(bodyX-ex,bodyZ-ez)<(floor===0?2.35:1.98)
  const final=floor===5
  const action=final?'Take chip':'Lift to 0'+(floor+1)+'F'
- $('take').hidden=!near
+ $('take').hidden=!near||trap>0
  $('take').textContent=(pad.using?'A / ×  ':matchMedia('(pointer:coarse)').matches?'':'[E]  ')+action
- if(near&&(keys.KeyE||pad.take||take)){
- if(final){beep(340,1060,.65);stop('Chip secured')}
+ if(near&&!trap&&(keys.KeyE||pad.take||take)){
+ if(final){if(!trap){beep(340,1060,.65);trap=2.4;chip.visible=false;storySfx('alarm');$('alarm').hidden=false;$('take').hidden=true}}
  else ascend()
  return
  }
@@ -474,7 +506,7 @@ function update(dt){
  $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(Math.hypot(tx-p.x,tz-p.z))+' m'
  $('hp').textContent='+ '+life
  $('ammo').textContent=loading?'Recharging':charge+' / 18'
- $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BUYER  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
+ $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor===5?(trap?'VAULT SEALED  //  INTRUSION DETECTED':'No guards. No drones. Too quiet.'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BENEFACTOR  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':''
  quad.uniforms.depthFrame.value=rt.depthTexture
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
@@ -485,7 +517,8 @@ let last=performance.now()
 function loop(now){
  const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
- poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)
+ if(story.playing()){story.tick(dt);inStory=true}
+ else{if(inStory){swallowPad();inStory=false}poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)}
  if(active)update(dt)
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)

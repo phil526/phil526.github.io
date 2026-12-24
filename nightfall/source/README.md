@@ -5,6 +5,9 @@ Use a recent WebGL 2 browser with hardware acceleration. Play at https://www.tro
 
 WASD moves. Shift sprints. Mouse or arrows look. Hold left click or Space to fire, right click to focus, R to recharge, V to wipe rain off the bodycam lens, P or Escape to pause. Camera shake and sensitivity are adjustable under Settings.
 
+## Story (prelude)
+Neo Tokyo, 2099. A techno bounty hunter is hired by an unknown benefactor to take the K-09 chip from the Sanei Labs vault. A fresh Deploy plays the contract cutscene (`story.js`, painted stills in `story/`; A / Enter / click for the next line, B / Esc / Skip to skip). The 05F vault is empty ("too quiet"); taking the chip seals the vault with a red alarm, then the ending plays: the ambush, the benefactor's betrayal, the kill, his body taken for his gene, and fifty years later he wakes in a military lab. The menu then reads Prelude complete.
+
 ## Look
 The street is a thunderstorm at night. Apartment blocks use a world-space facade shader (brick, stone and tile fronts with window grids, lit rooms, sills and rain stains, `facade.js`) with fire escapes, AC units and drainpipes. The road has mirror puddles with rain ripples and rough wet tarmac between them. Neon signs are drawn as bent glass tubes, with picture signs on the upper floors. Rubble, newspapers, cones, caution tape, barriers, a wrecked saloon, burning barrels and steaming manholes dress the route (`debris.js`). Lightning strikes over the street with a sky flash and thunder (`storm.js`). Rain beads on the bodycam lens refract the picture and run down the glass (`lens.js`). The post pass adds distance blur, shallow focus when aiming, wide neon bloom and haze. The KIRI-07 is a modern carbine with a red-dot sight, gloved hands and a mission watch (`rifle.js`).
 
@@ -21,3 +24,6 @@ Press B, tap Bullet Time or press RB/R1 to slow the world to 25% speed for four 
 Toggle crouch with C, B/Circle on a controller, or Low on touch. Hold Z or X to lean left or right, then release to tuck back in. On controller use the left or right D-pad button, and on touch use the curved arrows. Press the same side again to return. Crouch slows movement. Leaning raises your view over low cover and exposes you to fire. Move closer to an edge to get around a tall panel.
 
 Guards share sightings, look for low cover, and move around obstacles to reach firing positions on your sides. Watch the other aisle when a guard disappears behind the desks.
+
+## Sound
+Gunshots are the recorded weapon takes from The Dons of London: the KIRI-07 uses the SW9 carbine shots with a street or room tail, guards fire the pistol and drones the Skorpion, with distant versions past 16 metres. Rain, thunder, the quiet synth score, the drones' rattling loop, metal clanks, bullet pings and crash landings were made in ElevenLabs. Rain is loud on the street and muffled inside the lab; the score sits under it and has its own Music volume slider in Settings. Files are in `public/audio` (copied to `../audio` by the build, sources in `CREDITS.txt`) and the mixing is in `sound.js`.
