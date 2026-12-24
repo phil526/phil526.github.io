@@ -5,6 +5,9 @@ Use a recent WebGL 2 browser with hardware acceleration. Play at https://www.tro
 
 WASD moves. Shift sprints. Mouse or arrows look. Hold left click or Space to fire, right click to focus, R to recharge, V to wipe rain off the bodycam lens, P or Escape to pause. Camera shake and sensitivity are adjustable under Settings.
 
+## Story (prelude)
+Neo Tokyo, 2099. A techno bounty hunter is hired by an unknown benefactor to take the K-09 chip from the Sanei Labs vault. A fresh Deploy plays the contract cutscene (`story.js`, painted stills in `story/`; A / Enter / click for the next line, B / Esc / Skip to skip). The 05F vault is empty ("too quiet"); taking the chip seals the vault with a red alarm, then the ending plays: the ambush, the benefactor's betrayal, the kill, his body taken for his gene, and fifty years later he wakes in a military lab. The menu then reads Prelude complete.
+
 ## Look
 The street is a thunderstorm at night. Apartment blocks use a world-space facade shader (brick, stone and tile fronts with window grids, lit rooms, sills and rain stains, `facade.js`) with fire escapes, AC units and drainpipes. The road has mirror puddles with rain ripples and rough wet tarmac between them. Neon signs are drawn as bent glass tubes, with picture signs on the upper floors. Rubble, newspapers, cones, caution tape, barriers, a wrecked saloon, burning barrels and steaming manholes dress the route (`debris.js`). Lightning strikes over the street with a sky flash and thunder (`storm.js`). Rain beads on the bodycam lens refract the picture and run down the glass (`lens.js`). The post pass adds distance blur, shallow focus when aiming, wide neon bloom and haze. The KIRI-07 is a modern carbine with a red-dot sight, gloved hands and a mission watch (`rifle.js`).
 
