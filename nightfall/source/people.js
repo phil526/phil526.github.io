@@ -33,18 +33,18 @@ skin.onBeforeCompile=s=>{
 
 // What each person does. walk: clips used on the move; stand: things they do when stopped.
 const CAST={
- salaryman:{walk:['walkUmbrella','walkUmbrella','walkCarry','walkPhone'],stand:['phone','smoke','talk'],umbrella:'black',carry:'briefcase'},
- officeworker:{walk:['walkUmbrella','walkUmbrella','walkPhone'],stand:['phone','talk','idle'],umbrella:'clear'},
- student:{walk:['walkPhone','walk','walk'],stand:['lean','phone','lookUp']},
- courier:{walk:['walk'],stand:['phone','idle'],pace:1.15},
- grandma:{walk:['walkUmbrella','walkCarry'],stand:['idle','lookUp'],umbrella:'plum',carry:'shopping',pace:.8},
- vendor:{walk:['walk'],stand:['cook']},
- clubber:{walk:['walkPhone','walk','walkUmbrella'],stand:['smoke','talk','lean'],umbrella:'clear'},
- chromearm:{walk:['walk','walkCarry'],stand:['smoke','lean','talk'],carry:'toolcase'},
- visor:{walk:['walkUmbrella','walk'],stand:['lookUp','talk','idle'],umbrella:'neon'},
- bruiser:{walk:['walk'],stand:['smoke','lean','idle']},
- netrunner:{walk:['walkPhone','walk'],stand:['lean','phone']},
- executive:{walk:['walkUmbrella','walkPhone'],stand:['phone','talk'],umbrella:'neonAmber'},
+ salaryman:{walk:['walkUmbrella','walkUmbrella','walkCarry','walkPhone'],stand:['phoneCall','smoke','talk','watch'],pause:['watch','phoneCall'],umbrella:'black',carry:'briefcase'},
+ officeworker:{walk:['walkUmbrella','walkUmbrella','walkPhone'],stand:['phone','talk','idle','watch'],pause:['watch','phone'],umbrella:'clear'},
+ student:{walk:['walkPhone','walk','walk'],stand:['lean','phone','lookUp','listen'],pause:['phone','lookUp']},
+ courier:{walk:['walk'],stand:['phoneCall','idle','watch'],pause:['watch','phoneCall'],pace:1.15},
+ grandma:{walk:['walkUmbrella','walkCarry'],stand:['idle','lookUp','listen'],pause:['lookUp','idle'],umbrella:'plum',carry:'shopping',pace:.8},
+ vendor:{walk:['walk'],stand:['cook'],pause:['idle']},
+ clubber:{walk:['walkPhone','walk','walkUmbrella'],stand:['smoke','talk','lean','phoneCall'],pause:['phoneCall','idle'],umbrella:'clear'},
+ chromearm:{walk:['walk','walkCarry'],stand:['smoke','lean','talk','listen'],pause:['idle']},
+ visor:{walk:['walkUmbrella','walk'],stand:['lookUp','talk','idle','phoneCall'],pause:['lookUp','phoneCall'],umbrella:'neon'},
+ bruiser:{walk:['walk'],stand:['smoke','lean','idle','watch'],pause:['watch','idle']},
+ netrunner:{walk:['walkPhone','walk'],stand:['lean','phone','lookUp'],pause:['phone','lookUp']},
+ executive:{walk:['walkUmbrella','walkPhone'],stand:['phoneCall','talk','watch'],pause:['watch','phoneCall'],umbrella:'neonAmber'},
 }
 const Z0=37,Z1=122,SEE=46,MAXSHOWN=13
 
@@ -141,14 +141,16 @@ function person(name){
  const mixer=new T.AnimationMixer(root),actions={}
  for(const c of src.animations)if(c.name.startsWith(name+'|'))actions[c.name.split('|')[1]]=mixer.clipAction(c)
  const p={name,root,mixer,actions,cur:null,info:CAST[name],
- hand:bone(root,'hand_r'),handL:bone(root,'hand_l'),head:bone(root,'head'),finger:bone(root,'index_02_r'),
- props:{}}
+ hand:bone(root,'hand_r'),handL:bone(root,'hand_l'),head:bone(root,'head'),neck:bone(root,'neck_01'),finger:bone(root,'index_02_r'),
+ props:{},morph:null,blinkT:Math.random()*4,lookW:0}
+ root.traverse(o=>{if(o.isMesh&&o.morphTargetInfluences&&o.morphTargetInfluences.length)p.morph=o})
  root.add(blob())
  scene.add(root)
  return p
 }
 function play(p,clip,fade=.35,speed=1){
- const a=p.actions[clip]||p.actions.walk;if(!a)return
+ if(!p.actions[clip])clip=p.actions.idle?'idle':'walk'
+ const a=p.actions[clip];if(!a)return
  a.timeScale=speed
  if(a===p.cur)return
  a.reset().play();a.time=Math.random()*a.getClip().duration
@@ -159,7 +161,7 @@ const gait={}
 function measure(name){
  const p=person(name);gait[name]={}
  const foot=[bone(p.root,'foot_l'),bone(p.root,'foot_r')],w=new V()
- for(const clip of ['walk','walkPhone','walkUmbrella','walkCarry','run']){
+ for(const clip of ['walk','walkPhone','walkUmbrella','walkCarry','run','runCover']){
  const a=p.actions[clip];if(!a){continue}
  a.reset().play();const d=a.getClip().duration,n=24
  let prev=null,sum=0,cnt=0
@@ -194,11 +196,11 @@ function equip(p){
  const c=p.clip,info=p.info
  if(c==='walkUmbrella')p.props.umbrella=umbrella(info.umbrella||'black')
  if(c==='walkCarry')p.props.carry=carried(info.carry||'briefcase')
- if(c==='walkPhone'||c==='phone')p.props.phone=phone()
+ if(c==='walkPhone'||c==='phone'||c==='phoneCall')p.props.phone=phone()
  if(c==='smoke')p.props.cig=cigarette()
 }
 function placeStander(p,spot){
- p.mode='stand';p.spot=spot;p.clip=spot.clip
+ p.mode='stand';p.spot=spot;p.clip=p.actions[spot.clip]?spot.clip:'idle'
  p.root.position.copy(spot.p);p.root.rotation.y=spot.face
  equip(p);play(p,p.clip,0,.9+Math.random()*.2)
 }
@@ -233,7 +235,8 @@ export function streetPeople(){
  const names=Object.keys(CAST).filter(n=>n!=='vendor')
  // the stall: vendor cooking, a customer on a stool
  const v=person('vendor');placeStander(v,{p:stallObj.vendor,face:stallObj.face,clip:'cook'});people.push(v)
- const cu=person('salaryman');placeStander(cu,{p:stallObj.customer[0],face:stallObj.face+Math.PI,clip:'idle'});people.push(cu)
+ const cu=person('salaryman');placeStander(cu,{p:stallObj.customer[0],face:stallObj.face+Math.PI,clip:'eat'});cu.seat=true;people.push(cu)
+ const cu2=person('officeworker');placeStander(cu2,{p:stallObj.customer[1],face:stallObj.face+Math.PI,clip:'sit'});cu2.seat=true;people.push(cu2)
  // standers at free spots: pairs chatting, smokers and leaners against walls, phones, sign gazers
  const sp=spots().sort(()=>Math.random()-.5)
  let made=0
@@ -242,13 +245,14 @@ export function streetPeople(){
  if(Math.abs(s.p.z-111)<4&&s.side<0)continue
  const n=names[(made*5+3)%names.length],info=CAST[n]
  let clip=info.stand[Math.floor(Math.random()*info.stand.length)]
- if(clip==='lean'&&!s.wall)clip='phone'
+ if(clip==='lean'&&!s.wall)clip=info.stand.find(c=>c!=='lean'&&c!=='talk')||'idle'
  if(clip==='talk'){
  // a partner facing them
  const n2=names[(made*7+1)%names.length]
  const b=person(n2);const p2=s.p.clone().add(tmp.set(0,0,.95))
- placeStander(b,{p:p2,face:Math.PI+(Math.random()-.5)*.3,clip:'talk'});people.push(b)
+ placeStander(b,{p:p2,face:Math.PI+(Math.random()-.5)*.3,clip:'listen'});people.push(b)
  const a=person(n);placeStander(a,{p:s.p,face:(Math.random()-.5)*.3,clip:'talk'});people.push(a)
+ a.partner=b;b.partner=a;a.talkT=2.5+Math.random()*3;b.talkT=99
  made+=2;continue
  }
  const a=person(n);placeStander(a,{p:s.p,face:clip==='lean'?Math.atan2(-s.side,0):s.face,clip});people.push(a);made++
@@ -260,7 +264,7 @@ export function streetPeople(){
  placeWalker(p,Z0+((i*37)%85)+Math.random()*3,dir,side)
  people.push(p)
  if(i%5===0){
- const m=person(names[(i*3+5)%names.length]);placeWalker(m,p.z+.4,dir,side)
+ const m=person(names[(i*3+5)%names.length]);placeWalker(m,p.z+.4,dir,side);p.lead=true
  m.lane=p.lane+.8*(side);m.pace=p.pace;m.clip=m.clip==='walkCarry'?'walk':m.clip;equip(m);play(m,m.clip,0,m.pace);m.speed=(gait[m.name][m.clip]||1.2)*m.pace;m.buddy=p
  if(m.lane>6.5)m.lane=p.lane-.8;people.push(m)
  }
@@ -276,6 +280,7 @@ export function alarm(at){
  const d=Math.hypot(p.root.position.x-at.x,p.root.position.z-at.z)
  if(d>34||p.mode==='flee')continue
  p.flee=4+Math.random()*4;p.fleeDelay=Math.random()*.35+d*.012
+ p.cower=d<15?.45+Math.random()*.8:0;p.runClip=Math.random()<.45&&p.actions.runCover?'runCover':'run';p.seat=false
  p.dir=Math.sign(p.root.position.z-at.z)||1
  if(p.mode==='stand'){p.z=p.root.position.z;p.side=Math.sign(p.root.position.x-roadX(p.z))||1;p.lane=Math.min(6.3,Math.abs(p.root.position.x-roadX(p.z)));p.lat=0;p.latGoal=0}
  p.mode='flee'
@@ -289,6 +294,13 @@ function seen(cam,pos){
  return va.dot(cam.getWorldDirection(vb))>-2
 }
 function handPos(p,b,out){return b.getWorldPosition(out)}
+// turn a bone about the world vertical, on top of the clip
+const qa=new T.Quaternion(),qb=new T.Quaternion()
+function turnBone(b,ang){
+ if(!b||!b.parent)return
+ b.parent.getWorldQuaternion(qa);qb.setFromAxisAngle(up,ang)
+ b.quaternion.premultiply(qa.clone().invert().multiply(qb).multiply(qa))
+}
 
 function update(t,dt,cam){
  time.value=t
@@ -303,11 +315,19 @@ function update(t,dt,cam){
  // ------------- moving people
  if(p.mode==='flee'){
  if(p.fleeDelay>0){p.fleeDelay-=dt}
- else{
- if(p.clip!=='run'){
+ else if(p.cower>0){
+ if(p.clip!=='cower'){
  if(p.props.umbrella){const u=p.props.umbrella;u.rotation.set(Math.PI/2*.9,Math.random()*6,0);u.position.y=.08;dropped.push(u);p.props.umbrella=null}
  if(p.props.cig){scene.remove(p.props.cig);p.props.cig=null}
- p.clip='run';play(p,'run',.2,1);p.speed=gait[p.name].run||3.5
+ p.clip='cower';play(p,'cower',.15,1)
+ }
+ p.cower-=dt
+ }
+ else{
+ if(p.clip!==p.runClip){
+ if(p.props.umbrella){const u=p.props.umbrella;u.rotation.set(Math.PI/2*.9,Math.random()*6,0);u.position.y=.08;dropped.push(u);p.props.umbrella=null}
+ if(p.props.cig){scene.remove(p.props.cig);p.props.cig=null}
+ p.clip=p.runClip||'run';play(p,p.clip,.2,1);p.speed=gait[p.name][p.clip]||gait[p.name].run||3.5
  }
  p.flee-=dt
  if(p.flee<=0){
@@ -316,7 +336,22 @@ function update(t,dt,cam){
  }
  }
  }
- if(p.mode==='walk'||(p.mode==='flee'&&p.fleeDelay<=0)){
+ // ------------- talking pairs take turns; walkers sometimes stop to check the time, a call, a shop window
+ if(p.mode==='stand'&&p.partner&&p.partner.mode==='stand'){
+ p.talkT-=dt
+ if(p.talkT<0){play(p,'listen',.6,1);play(p.partner,'talk',.6,1);p.talkT=99;p.partner.talkT=2.5+Math.random()*4}
+ }
+ if(p.mode==='walk'&&!p.buddy&&!p.lead&&p.info.pause&&Math.random()<dt*.03&&Math.hypot(r.position.x-px,r.position.z-pz)>5){
+ p.mode='pause';p.pauseT=3+Math.random()*4;p.walkClip=p.clip
+ p.clip=p.info.pause[Math.floor(Math.random()*p.info.pause.length)];equip(p);play(p,p.clip,.45,1)
+ p.faceYaw=p.clip==='lookUp'?Math.atan2(p.side,0):r.rotation.y
+ }
+ if(p.mode==='pause'){
+ p.pauseT-=dt
+ let dy=p.faceYaw-r.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));r.rotation.y+=dy*Math.min(1,dt*2.5)
+ if(p.pauseT<0){p.mode='walk';p.clip=p.walkClip;equip(p);play(p,p.clip,.45,p.pace);p.speed=(gait[p.name][p.clip]||1.2)*p.pace}
+ }
+ if(p.mode==='walk'||(p.mode==='flee'&&p.fleeDelay<=0&&!(p.cower>0))){
  const look=1.5*p.dir
  // keep to the lane unless something is in the way: walls, the player, other people
  let goal=0
@@ -360,6 +395,19 @@ function update(t,dt,cam){
  const step=(p.skip||0)+dt;p.skip=0
  if(d>22&&(p.tick=(p.tick||0)+1)%2){p.skip=step;continue}
  p.mixer.update(step)
+ // ------------- blinking, and a look at the player when close
+ if(p.morph){
+ p.blinkT-=step;let v=0
+ if(p.blinkT<0){const k=-p.blinkT/.17;v=k<1?Math.sin(k*Math.PI):0;if(k>=1)p.blinkT=(Math.random()<.2?.25:2)+Math.random()*4}
+ p.morph.morphTargetInfluences[0]=v
+ }
+ if(p.head&&d<9){
+ const a0=Math.atan2(px-r.position.x,pz-r.position.z)-r.rotation.y,a=Math.atan2(Math.sin(a0),Math.cos(a0))
+ const busy=/^(run|runCover|cower|eat|phone|walkPhone|cook)$/.test(p.clip)
+ const want=!busy&&d<6.5&&Math.abs(a)<1.75?1:0
+ p.lookW+=(want-p.lookW)*Math.min(1,step*(want?2.2:1.4))
+ if(p.lookW>.01){const yaw=Math.max(-1.15,Math.min(1.15,a))*p.lookW;turnBone(p.neck,yaw*.4);turnBone(p.head,yaw*.6)}
+ }else p.lookW=0
  // ------------- props follow the hands
  const pr=p.props
  if(pr.umbrella||pr.carry||pr.phone||pr.cig)r.updateMatrixWorld(true)
@@ -371,6 +419,7 @@ function update(t,dt,cam){
  if(pr.phone){
  const ph=pr.phone
  if(p.clip==='phone'){handPos(p,p.hand,ph.position);handPos(p,p.handL,tmp);ph.position.lerp(tmp,.5)}
+ else if(p.clip==='phoneCall')handPos(p,p.hand,ph.position)
  else handPos(p,p.finger,ph.position)
  ph.position.y+=.02
  p.head.getWorldPosition(tmp);ph.lookAt(tmp);ph.visible=propsVis
