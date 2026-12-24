@@ -217,7 +217,7 @@ function ascend(){
  $('ride').hidden=false
  $('ride').innerHTML='<span>SANEI &nbsp; / &nbsp; ASCENDING</span><strong>0'+(floor+1)+'F</strong><span>'+floors[floor+1].name+'</span>'
  $('take').hidden=true
- firing=false;zoom=false
+ firing=false;zoom=false;$('sight').setAttribute('aria-pressed',false)
  beep(230,630,.45)
 }
 function deploy(controller=false,skipIntro=false){
@@ -231,6 +231,7 @@ function deploy(controller=false,skipIntro=false){
  }
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
+ S.restartMusic()
  life=100;charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
  ride=0;$('ride').hidden=true;enter(0)
  }
@@ -243,7 +244,7 @@ if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].include
 if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
- releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false
+ releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
  S.quietDrones();S.menuAmbience()
  document.exitPointerLock?.();document.body.className='';$('hud').hidden=true
  $('city').innerHTML='<b></b>'+msg
@@ -263,6 +264,7 @@ function pulse(){
 $('scan').onclick=pulse
 function reload(){if(active&&!loading&&charge<18){loading=rechargeTime;S.reload()||beep(220,55,.38)}}
 $('reload').onclick=reload
+$('sight').onclick=()=>{if(active){zoom=!zoom;$('sight').setAttribute('aria-pressed',zoom)}}
 onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='Escape'||e.code==='KeyP'){if(active)stop();else panel();return}
@@ -285,7 +287,7 @@ for(const [id,action] of [['duck',0],['leftLean',-1],['rightLean',1]]){
 }
 const touches={}
 onpointerdown=e=>{
- if(!active||['take','pause','reload','scan','slow','duck','leftLean','rightLean'].includes(e.target.id))return
+ if(!active||['take','pause','reload','scan','slow','duck','leftLean','rightLean','sight'].includes(e.target.id))return
  if(e.pointerType==='touch'){
  touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
  if(e.target.id==='fire')firing=true
@@ -507,7 +509,7 @@ function update(dt){
  $('hp').textContent='+ '+life
  $('ammo').textContent=loading?'Recharging':charge+' / 18'
  $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor===5?(trap?'VAULT SEALED  //  INTRUSION DETECTED':'No guards. No drones. Too quiet.'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BENEFACTOR  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
- $('dot').textContent=hit>0?'✕':''
+ $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
  quad.uniforms.depthFrame.value=rt.depthTexture
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
@@ -517,8 +519,8 @@ let last=performance.now()
 function loop(now){
  const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
- if(story.playing()){story.tick(dt);inStory=true}
- else{if(inStory){swallowPad();inStory=false}poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)}
+ if(story.playing()){story.tick(dt);inStory=true;S.storyMix(true)}
+ else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)}
  if(active)update(dt)
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)
