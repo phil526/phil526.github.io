@@ -144,7 +144,7 @@ export function hunter(rig,renderer,ready){
  })
  const holo=new T.Mesh(new T.PlaneGeometry(.094,.047),new T.MeshBasicMaterial({map:holoTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
  holo.position.set(-.150,-.005,-.085);holo.rotation.set(-.25,.35,.12);hand.inner.add(holo)
- let gun=0,last=[],lastClock,spin=0,held
+ let gun=0,last=[],lastClock,spin=0,view=1
  const set=(g,k,scale=1)=>{g.position.set(g.home.x+k[0]*scale,g.home.y+k[1]*scale,g.home.z+k[2]*scale);g.rotation.set(k[3],k[4],k[5])}
  return {
  show(i){gun=i;long.visible=i===0;short.visible=i===1},
@@ -154,6 +154,7 @@ export function hunter(rig,renderer,ready){
  const grip=s.toss?track('toss',s.toss):s.rack?track('rack',s.rack):k?track(rifle?'swapMag':'feed',k):track(rifle?'hold':'away',0)
  set(hand,grip);if(morph)morph.morphTargetInfluences[0]=grip[6]
  left.visible=rifle||grip[1]>-.42
+ view+=((k||s.toss?0:1)-view)*.2;holo.scale.setScalar(Math.max(.001,view));holo.visible=view>.03
  triggers[gun].rotation.x=-.22*Math.min(1,s.kick)
  if(rifle){
  set(mag,track('mag',k||0))

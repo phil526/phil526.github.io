@@ -1,24 +1,23 @@
 import * as T from 'three'
 import {V} from './city'
 import {fly} from './tower'
-import {animate} from './soldier'
+import {trooper,combatAndroid,animateTroop as animate} from './troops'
 import {recruit,squad,alert} from './squad'
-import {android,resetAndroid,think,turret,resetTurret,watch,trail} from './machines'
+import {resetAndroid,think,turret,resetTurret,watch,trail} from './machines'
 
 // One research floor's fight: who is on it, what they can see and what they do.
-const androids=[],turrets=[]
+const men=[],androids=[],turrets=[]
 const eye=new V(),was=new V(),a=new V(),b=new V(),out=new V()
 let flowIn=0,calmIn=0
 const reuse=(pool,i,make)=>pool[i]??(pool[i]=make())
-export function muster(data,level,guards,bots,enemies){
+export function muster(data,level,bots,enemies){
  flowIn=calmIn=0
- for(const e of [...guards,...bots,...androids,...turrets])e.g.visible=false
+ for(const e of [...men,...bots,...androids,...turrets])e.g.visible=false
  const join=e=>{level.root.add(e.g);e.g.visible=true;e.stun=0;e.zap=0;enemies.push(e)}
  data.guards.forEach(([x,z],i)=>{
- const e=guards[(i+Math.round(data.color/7))%guards.length]
- if(enemies.includes(e))return
+ const e=reuse(men,i,()=>Object.assign(trooper(i),{slot:i}))
  e.p.set(x,0,z);e.g.rotation.set(0,0,0);e.body.rotation.set(0,0,0);e.head.visible=e.aura.visible=true;e.pulse.visible=false
- Object.assign(e,{down:0,weight:0,lean:0,duck:0,burst:0,seed:i*2.17,alert:false,phase:i,hp:3,max:3,timer:1,flinch:0,strike:0,power:5,look:0})
+ Object.assign(e,{down:0,weight:0,lean:0,duck:0,burst:0,seed:i*2.17,alert:false,phase:i,hp:3,max:3,timer:1,flinch:0,strike:0,power:5,gaze:0})
  recruit(e,i);join(e)
  })
  data.bots.forEach(([x,z],i)=>{
@@ -26,7 +25,7 @@ export function muster(data,level,guards,bots,enemies){
  e.origin=[x,z];e.p.set(x,2.6,z);e.g.rotation.set(0,0,0)
  Object.assign(e,{patrol:false,hp:2,max:2,down:0,phase:2.5*i,timer:2+i*.8,flinch:0,bank:0,alert:false,power:6,memory:0});join(e)
  })
- level.cabinets.forEach((c,i)=>{const e=reuse(androids,i,android);resetAndroid(e,i,c);e.wakeIn=0;e.power=5;e.memory=0;c.unit=e;join(e)})
+ level.cabinets.forEach((c,i)=>{const e=reuse(androids,i,()=>Object.assign(combatAndroid(),{android:true,slot:i}));resetAndroid(e,i,c);e.wakeIn=0;e.power=5;e.memory=0;c.unit=e;join(e)})
  ;(data.turrets||[]).forEach(([x,z],i)=>{const e=reuse(turrets,i,turret);resetTurret(e,i,x,z);e.power=4;join(e)})
 }
 // Opens a cabinet: the front glass goes and the machine steps out.
@@ -107,7 +106,6 @@ export function battle(dt,p,time,ctx){
  face(e,!hidden&&e.memory?Math.atan2(p.x-e.p.x,p.z-e.p.z):e.g.rotation.y+.6*dt*Math.sin(time*.7+e.seed),dt,11)
  e.burst=T.MathUtils.damp(e.burst,fast?1:0,9,dt);e.alert=visible
  animate(e,dt,travel,time)
- if(fast&&!(e.strike>0))e.body.rotation.x=T.MathUtils.damp(e.body.rotation.x,.42,10,dt)
  if(!e.rusher&&visible&&!(e.wake>0)&&e.flinch<=0&&(e.timer-=dt)<=0){
  e.salvo=(e.salvo||0)+1;e.timer=e.salvo%2?.16:1.7+Math.random()*.6;ctx.fire(e,.5)
  }
@@ -118,7 +116,7 @@ export function battle(dt,p,time,ctx){
  if(!(e.stun>0)){
  e.duck=T.MathUtils.damp(e.duck,e.want,10,dt)
  e.burst=T.MathUtils.damp(e.burst,e.sprinting?1:0,9,dt)
- face(e,e.look,dt,9)
+ face(e,e.gaze,dt,9)
  const side=((e.p.x-was.x)*Math.cos(e.g.rotation.y)-(e.p.z-was.z)*Math.sin(e.g.rotation.y))/dt
  e.lean=T.MathUtils.damp(e.lean,T.MathUtils.clamp(side*.22,-1,1),11,dt)
  }

@@ -3,8 +3,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {glow,V} from './city'
 
-// Sanei's own machines: the combat androids kept in glass cabinets and the
-// camera turrets that hang from the ceiling.
+// Sanei's own machines: how the combat androids kept in glass cabinets behave,
+// and the camera turrets that hang from the ceiling.
 const shell=new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.3})
 shell.onBeforeCompile=s=>{
  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
@@ -32,70 +32,6 @@ function sculpt(parent,draw){
  layers.forEach((g,i)=>{if(g.length)parent.add(new T.Mesh(mergeGeometries(g),i?bright:shell))})
 }
 const group=(parent,name,x,y,z)=>{const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);return g}
-function buildAndroid(){
- const g=new T.Group(),body=group(g,'body',0,.94,0)
- sculpt(body,({cap,ball,box,rod})=>{
- // Pelvis, segmented waist, broad white chest
- cap(white,.12,.1,0,-.01,0,1.25,.95,0,Math.PI/2);box(black,.2,.12,.2,0,-.08,0)
- for(let i=0;i<4;i++)rod(joint,.105-.006*i,.035,0,.1+i*.045,0)
- for(const s of [-1,1])rod(grey,.014,.24,s*.1,.17,.045,0,s*.12)
- ball(white,.215,0,.42,0,1.02,.92,.7);ball(white,.13,.095,.45,.085,.95,.8,.62);ball(white,.13,-.095,.45,.085,.95,.8,.62)
- box(black,.05,.2,.03,0,.42,.155);box(red,.02,.07,.02,0,.46,.17,0,0,true)
- for(const s of [-1,1]){box(black,.1,.012,.02,s*.105,.36,.148,.2,s*.25);box(grey,.07,.1,.05,s*.16,.31,.09,.2,s*.3);box(red,.05,.008,.012,s*.13,.53,.125,-.5,0,true)}
- rod(black,.055,.1,0,.63,0);for(const s of [-1,1])rod(grey,.011,.13,s*.06,.62,.02,0,s*.4)
- // Power pack
- box(joint,.26,.3,.1,0,.43,-.16);for(let i=0;i<5;i++)box(black,.2,.02,.02,0,.33+i*.05,-.215)
- for(const s of [-1,1])rod(0x59e2ff,.012,.2,s*.1,.43,-.212,0,0,true)
- // Compact shock carbine held across the chest
- box(black,.07,.1,.46,-.09,.36,.33);box(grey,.075,.05,.3,-.09,.405,.3);rod(joint,.022,.22,-.09,.375,.62,Math.PI/2)
- box(joint,.045,.14,.07,-.09,.27,.36,.15);box(red,.08,.012,.16,-.09,.36,.42,0,0,true)
- })
- const head=group(body,'head',0,.765,.02)
- sculpt(head,({ball,box,rod,cap})=>{
- ball(white,.108,0,.03,-.005,.9,1.16,1.03);ball(grey,.07,0,-.07,.025,.86,.72,1)
- box(black,.168,.05,.12,0,.035,.05);box(red,.15,.02,.03,0,.037,.1,0,0,true);box(0xffd0c0,.05,.008,.02,0,.037,.112,0,0,true)
- for(const s of [-1,1]){rod(joint,.03,.03,s*.1,.02,-.01,0,Math.PI/2);rod(grey,.018,.04,s*.105,.02,-.01,0,Math.PI/2)}
- box(grey,.02,.1,.12,0,.135,-.03,-.2);box(black,.09,.012,.02,0,-.06,.09)
- })
- const pulse=group(body,'pulse',-.09,.375,.75)
- for(const s of [-1,1]){
- const thigh=group(g,'thigh'+s,s*.114,.946,0)
- sculpt(thigh,({cap,ball,rod,box})=>{
- ball(joint,.085,0,0,0);cap(white,.082,.18,0,-.17,.008,1,1.1);box(black,.03,.2,.06,s*.07,-.17,.02);box(grey,.1,.06,.03,0,-.1,.085)
- rod(grey,.012,.2,-s*.045,-.28,-.05);ball(joint,.062,0,-.402,0);box(white,.09,.09,.05,0,-.385,.05,.15);box(red,.03,.008,.01,0,-.385,.079,0,0,true)
- })
- const shin=group(thigh,'shin'+s,0,-.402,0)
- sculpt(shin,({cap,ball,rod,box})=>{
- cap(white,.062,.2,0,-.17,.012,1,1.15);box(black,.05,.2,.03,0,-.18,-.062);rod(grey,.013,.2,0,-.3,-.03)
- ball(joint,.045,0,-.42,0);box(white,.1,.06,.2,0,-.49,.05);box(black,.105,.025,.23,0,-.52,.055);box(grey,.08,.03,.06,0,-.468,.12,.25)
- })
- const arm=group(body,'arm'+s,s*.252,.507,0);arm.rotation.x=-.43
- sculpt(arm,({cap,ball,box})=>{
- ball(white,.1,s*.01,.012,0,1,.92,1);ball(joint,.06,0,-.06,0);cap(white,.056,.13,0,-.16,0);box(black,.02,.1,.05,s*.052,-.16,0);ball(joint,.05,0,-.282,0)
- box(red,.012,.03,.05,s*.1,.02,.03,0,0,true)
- })
- const fore=group(arm,'fore'+s,0,-.282,0)
- const end=new V(s===1?.01:-.12,.292,s===1?.493:.276),v=end.sub(arm.position).sub(new V(0,-.282,0).applyQuaternion(arm.quaternion))
- const length=v.length();fore.quaternion.setFromUnitVectors(new V(0,-1,0),v.normalize().applyQuaternion(arm.quaternion.clone().invert()))
- sculpt(fore,({cap,box,ball})=>{
- cap(white,.05,length*.5,0,-length*.45,0,1,1.05);box(grey,.03,.12,.03,s*.045,-length*.4,.02);box(black,.075,.1,.07,0,-length,0)
- for(let k=0;k<4;k++)box(joint,.016,.05,.02,-.027+k*.018,-length-.05,.02,-.5)
- })
- }
- return g
-}
-let mould
-export function android(){
- mould??=buildAndroid()
- const g=mould.clone(true),find=n=>g.getObjectByName(n)
- const body=find('body'),head=find('head'),pulse=find('pulse')
- const aura=glow(head,0,.037,.13,.3,.12,red),flash=glow(pulse,0,0,0,1,1,0xff4a20)
- flash.scale.setScalar(1)
- const shadow=new T.Mesh(new T.CircleGeometry(.385,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.5}))
- shadow.rotation.x=-Math.PI/2;shadow.position.y=.03;g.add(shadow)
- const legs=[-1,1].map(s=>({thigh:find('thigh'+s),shin:find('shin'+s),arm:find('arm'+s),s}))
- return {g,body,head,p:g.position,legs,pulse,aura,phase:0,android:true}
-}
 export function resetAndroid(e,i,cabinet){
  Object.assign(e,{cabinet,dormant:true,hp:3,max:3,down:0,weight:0,lean:0,duck:0,burst:0,seed:i*1.7,alert:false,timer:1.2+i*.3,flinch:0,wake:0,strike:0,recoil:0,stun:0,phase:i,rusher:i%3!==2,weave:i})
  e.g.rotation.set(0,cabinet.x>0?-Math.PI/2:Math.PI/2,0);e.body.rotation.set(0,0,0);e.p.set(cabinet.x,.2,cabinet.z)

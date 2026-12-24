@@ -12,6 +12,7 @@ import {district} from './district'
 import {streetPeople,alarm} from './people'
 import {searchlight} from './searchlight'
 import {soldier,posts,animate} from './soldier'
+import {droneDetail} from './troops'
 import {pad,poll,swallowPad} from './controller'
 import './style.css'
 import * as T from 'three'
@@ -191,9 +192,9 @@ function init(){
  setupTrails();setupGrenades()
  arms=armoury(cam,renderer);rig=arms.rig
  flash=glow(rig,0,0,0,.5,.5,0xffc27a)
- const light=new T.PointLight(0xdfe9ff,2.4,8);light.position.set(-.28,.34,-.3);cam.add(light)
+ const light=new T.PointLight(0xdfe9ff,3,8);light.position.set(-.55,.95,.25);cam.add(light)
  posts.forEach((_,i)=>guards.push(soldier(i)))
- for(let i=0;i<6;i++)bots.push(sentinel())
+ for(let i=0;i<6;i++){const b=sentinel();droneDetail(b.g);bots.push(b)}
  levels.push({world:scene,root:scene,walls,update(){}})
 
 }
@@ -217,7 +218,8 @@ function enter(n){
  if(n){
  level.reset()
  level.broken=pane=>{S.at('glass',cam.position,yaw,pane,.8);const c=level.cabinets.find(c=>c.box===pane.box);if(c?.unit)release(c.unit,field())}
- muster(data,level,guards,bots,enemies)
+ for(const e of guards)e.g.visible=false
+ muster(data,level,bots,enemies)
  life=Math.min(100,life+30);stock=weapons.map(w=>w.max);charge=stock[gun];arrival=2.7
  }else{
  arrival=0
@@ -285,7 +287,7 @@ function deploy(controller=false,skipIntro=false){
 $('start').onclick=()=>deploy()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1)=>{for(let i=0;i<n;i++)update(dt)},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1)=>{for(let i=0;i<n;i++){blind=i<n-1;update(dt)}},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -419,7 +421,7 @@ function trigger_(){
  charging+=frameTime/.62
  if(charging>=1){charging=0;shoot(true)}
 }
-let frameTime=0
+let frameTime=0,blind=false // blind: the debug stepper skips drawing
 function hurt(e,amount){
  if(!e.hp)return
  if(e.dormant)release(e,field())
@@ -714,11 +716,12 @@ function update(dt){
  quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.cloak.value=cloak.mix;quad.uniforms.aspect.value=cam.aspect
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
+ if(blind)return
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad,reflex.left);renderer.setRenderTarget(null);renderer.render(post,cam)
 }
 function tally(){
  const left=k=>enemies.filter(e=>e.hp&&k(e)).length
- return 'Mercs '+left(e=>!e.drone&&!e.turret&&!e.android)+'   •   Robots '+left(e=>e.android)+'   •   Drones '+left(e=>e.drone)+'   •   Turrets '+left(e=>e.turret)
+ return 'Soldiers '+left(e=>!e.drone&&!e.turret&&!e.android)+'   •   Robots '+left(e=>e.android)+'   •   Drones '+left(e=>e.drone)+'   •   Turrets '+left(e=>e.turret)
 }
 let last=performance.now(),frozen=false
 function loop(now){

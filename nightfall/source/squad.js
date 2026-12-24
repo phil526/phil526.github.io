@@ -68,10 +68,10 @@ export function squad(e,p,visible,dt,ctx){
  e.spot=e.path=null
  const x=e.anchorX+1.1*Math.sin(time*.33+e.seed),z=e.anchorZ+1.5*Math.cos(time*.27+e.seed*2),d=Math.hypot(x-e.p.x,z-e.p.z)
  if(d>.12)move(e.p,(x-e.p.x)/d*Math.min(d,1.15*dt),(z-e.p.z)/d*Math.min(d,1.15*dt))
- e.look=Math.atan2(e.p.x-old.x,e.p.z-old.z)
- if(Math.hypot(e.p.x-old.x,e.p.z-old.z)<.002)e.look=e.g.rotation.y+.4*dt*Math.sin(time*.5+e.seed)
+ e.gaze=Math.atan2(e.p.x-old.x,e.p.z-old.z)
+ if(Math.hypot(e.p.x-old.x,e.p.z-old.z)<.002)e.gaze=e.g.rotation.y+.4*dt*Math.sin(time*.5+e.seed)
  }else{
- e.look=Math.atan2(e.lastSeen.x-e.p.x,e.lastSeen.z-e.p.z)
+ e.gaze=Math.atan2(e.lastSeen.x-e.p.x,e.lastSeen.z-e.p.z)
  if(!e.path&&!e.spot&&e.think<=0){
  e.think=.5+Math.random()*.4
  const s=choose(e,e.lastSeen,ctx),route=s&&level.route(e.p,s)

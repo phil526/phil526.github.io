@@ -186,7 +186,7 @@ export function analyse(renderer,cam,rt,enemies,time,pad,slowLeft=0){
  const title=(sweeping?'SWEEP  '+Math.round(age*speed)+' M':'TRACKING  '+targets.length)+'   //   '+Math.ceil(duration-age)+'s'
  $('feed').textContent=title
  $('stats').hidden=!focus
- $('unit').textContent=focus?focus.id+'  '+(focus.e.turret?'CAMERA TURRET':focus.e.android?'COMBAT ANDROID':focus.e.drone?'SENTINEL':'MERCENARY'):(sweeping?'Scanning…':'No contacts')
+ $('unit').textContent=focus?focus.id+'  '+(focus.e.turret?'CAMERA TURRET':focus.e.android?'COMBAT ANDROID':focus.e.drone?'SENTINEL':focus.e.look?'SOLDIER':'MERCENARY'):(sweeping?'Scanning…':'No contacts')
  if(!focus)return
  const {e,dist,danger,threat,color}=focus
  $('risk').style.color=color
