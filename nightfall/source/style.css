@@ -33,7 +33,9 @@ footer span{gap:8px}
 #panel{width:min(84vw,390px);padding:24px;background:#03080beb;border-top:3px solid var(--red);max-height:78vh;overflow:auto;touch-action:pan-y}
 label{justify-content:space-between;margin:1.65em 0;gap:10px;font-size:13px}input{accent-color:var(--red);width:38%}
 #info label{margin:1em 0}#back{margin:24px 0 0}
-.play #cover,.play footer,.play main,.play #rain{display:none}
+#full{position:fixed;top:calc(5vh + 2.4em);right:3.6vw;z-index:3;padding:0;width:44px;height:44px;justify-content:center;font-size:21px;border:1px solid #ffffff40;background:#0007;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+#full:hover,#full:focus-visible{color:var(--red);border-color:var(--red)}
+.play #cover,.play footer,.play main,.play #rain,.play #full{display:none}
 #hud{z-index:1;pointer-events:none;text-shadow:1px 2px 4px black}
 #hud>*{position:absolute}
 #dot{top:50%;left:50%;width:4px;height:4px;border-radius:100%;background:white;box-shadow:0 0 4px black;transform:translate(-50%,-50%)}
@@ -41,7 +43,7 @@ label{justify-content:space-between;margin:1.65em 0;gap:10px;font-size:13px}inpu
 #pause{top:10%;right:3%;pointer-events:auto}#touch{display:none}
 @media(max-aspect-ratio:1/1){#cover{background-position:64% center}main{left:6%}h1{font-size:18vw}#cover:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#000c,transparent)}header,footer{font-size:10px}}
 @media(pointer:coarse){#touch{display:block;inset:0}#touch button{pointer-events:auto;position:absolute;bottom:18%;border:1px solid #fff9;background:#0005;border-radius:100%;width:66px;height:66px;font-size:30px}#move{left:8%}#fire{right:8%}#touch #reload{right:4%;bottom:39%;width:44px;height:44px;font-size:18px}small{display:none}}
-@media(max-height:550px){nav button,#start{height:36px;font-size:16px}h1{margin-bottom:.2em}#city{font-size:11px}header{top:3%}footer{bottom:1%}main{top:48%}}
+@media(max-height:550px){nav button,#start{height:36px;font-size:16px}h1{margin-bottom:.2em}#city{font-size:11px}header{top:3%}#full{top:calc(3% + 2.2em)}footer{bottom:1%}main{top:48%}}
 #pause{font: bold 16px sans-serif}
 #dot{font:20px/4px sans-serif;text-indent:-6px}
 #gamefeed{z-index:0}
