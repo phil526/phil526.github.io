@@ -1,0 +1,273 @@
+// Military troops for the tower floors: four private-military soldier looks and the white combat android.
+// Models and clips come from tools/make_troops.py (MakeHuman bodies, urban camo, plate carriers with real
+// thickness, helmets, a gas mask, NVGs, a cap, two-handed rifles held by IK in every clip; the android's white
+// plates, black joints, dome head with a red visor slit, cabling, lit chest and spine). One skinned mesh and one
+// draw call per troop, about 11.6k triangles each, all five in models/troops.glb (1.4 MB).
+//
+// trooper(i) / combatAndroid() return straight away with a simple stand-in; the skinned model swaps in as soon as
+// the file has loaded (it starts loading when this module is imported; await troopsReady to be sure).
+//   {g, p, body, head, pulse, aura}  g: feet at 0, faces +z, about 1.8 m.  pulse: muzzle (world position for
+//   shots; shows the flash and aiming glow).  aura: helmet strobe / android visor glow (MeshBasicMaterial).
+// animateTroop(e, dt, travel, t) reads e.duck e.alert e.burst e.lean e.flinch e.stun e.strike e.down e.dormant
+// e.timer and blends the clips: idle patrol aimWalk sprint aim crouchIdle crouchAim crouchWalk strafeL strafeR
+// hit stunned die1 die2 signal (+ slam and dormant for the android). Walk clips are speed-matched to travel.
+// droneDetail(group) adds panel seams, vents, fins, skids, cabling, stripes and lights to a flying drone.
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {clone as skClone} from 'three/addons/utils/SkeletonUtils.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import troopsURL from './models/troops.glb?url'
+
+const LOOKS=['rifleman','heavy','scout','officer']
+const time={value:0}
+// Vertex colours carry the paint; UV.x marks lit parts (strobes, sights, visor, chest core), UV.y hard or metal parts.
+const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:0})
+skin.onBeforeCompile=s=>{
+ s.uniforms.time=time
+ s.vertexShader='varying vec2 vFlag;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vFlag=uv;')
+ s.fragmentShader='varying vec2 vFlag;\nuniform float time;\n'+s.fragmentShader
+ .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.26,vFlag.y);')
+ .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,.5,vFlag.y);')
+ .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vFlag.x*(2.6+.5*sin(time*4.+vViewPosition.y*6.));')
+ .replace('#include <opaque_fragment>',`
+ // Hard plates and gear catch the neon along their edges; cloth stays matte.
+ float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+ outgoingLight+=mix(vec3(.03,.045,.06),vec3(.3,.42,.55),vFlag.y)*rim;
+ outgoingLight+=vFlag.y*diffuseColor.rgb*vec3(.05,.06,.08)*(.6+.4*normal.y);
+ outgoingLight+=diffuseColor.rgb*vec3(.04,.045,.06);
+ #include <opaque_fragment>`)
+}
+
+let src=null
+const pending=[],gait={}
+const bone=(root,n)=>{let f;root.traverse(o=>{if(!f&&o.isBone&&(o.name===n||new RegExp('^'+n+'_\\d+$').test(o.name)))f=o});return f}
+const node=(root,n)=>{let f;root.traverse(o=>{if(!f&&(o.name===n||new RegExp('^'+n+'_\\d+$').test(o.name)))f=o});return f}
+
+export const troopsReady=new Promise(done=>{
+ const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
+ loader.load(troopsURL,g=>{
+  src=g
+  for(const n of [...LOOKS,'android'])measure(n)
+  for(const e of pending.splice(0))attach(e)
+  done(true)
+ },undefined,err=>{console.warn('troops.glb',err);done(false)})
+})
+
+function rig(name){
+ const root=skClone(src.scene.getObjectByName(name))
+ root.traverse(o=>{if(o.isMesh){o.material=skin;o.frustumCulled=false;o.castShadow=false}})
+ const mixer=new T.AnimationMixer(root),actions={}
+ for(const c of src.animations)if(c.name.startsWith(name+'|')){
+  const a=mixer.clipAction(c),k=c.name.split('|')[1];a.w=0;actions[k]=a
+  if(/^(die1|die2|hit|slam|signal)$/.test(k)){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true}
+ }
+ return {root,mixer,actions,head:bone(root,'head'),spine:bone(root,'spine_03'),muzzle:node(root,name+'_muzzle'),glow:node(root,name+'_aura')}
+}
+// How far the planted foot travels per second in each moving clip, so feet never skate.
+function measure(name){
+ const m=rig(name),feet=[bone(m.root,'foot_l'),bone(m.root,'foot_r')],w=new T.Vector3()
+ gait[name]={}
+ for(const clip of ['patrol','aimWalk','sprint','crouchWalk','strafeL','strafeR']){
+  const a=m.actions[clip];if(!a)continue
+  a.reset().play();a.setEffectiveWeight(1);const d=a.getClip().duration,n=24
+  let prev=null,sum=0,cnt=0
+  for(let i=0;i<=n;i++){
+   m.mixer.setTime(d*i/n);m.root.updateMatrixWorld(true)
+   const ps=feet.map(f=>f.getWorldPosition(w.set(0,0,0)).clone()),low=ps[0].y<ps[1].y?0:1
+   if(prev&&prev.low===low){sum+=Math.hypot(ps[low].x-prev.ps[low].x,ps[low].z-prev.ps[low].z);cnt+=d/n}
+   prev={low,ps}
+  }
+  a.stop();gait[name][clip]=cnt?sum/cnt:1.3
+ }
+}
+
+// ---------------------------------------------------------------- muzzle flash, aiming glow, strobe
+let flashTex
+function flashTexture(){
+ if(flashTex)return flashTex
+ const c=document.createElement('canvas');c.width=c.height=64
+ const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,1,32,32,31)
+ gr.addColorStop(0,'rgba(255,250,230,1)');gr.addColorStop(.25,'rgba(255,190,90,.85)');gr.addColorStop(1,'rgba(255,90,20,0)')
+ x.fillStyle=gr;x.fillRect(0,0,64,64)
+ return flashTex=new T.CanvasTexture(c)
+}
+const glowMat=c=>new T.SpriteMaterial({map:flashTexture(),color:c,blending:T.AdditiveBlending,depthWrite:false,transparent:true})
+function muzzle(android){
+ const g=new T.Object3D()
+ const flash=new T.Sprite(glowMat(0xffffff));flash.scale.setScalar(.34);g.add(flash)
+ const dot=new T.Sprite(glowMat(android?0xff3020:0xff5a2a));dot.scale.setScalar(.09);g.add(dot)
+ g.userData={flash,dot};g.visible=false
+ return g
+}
+function auraMesh(android){
+ const m=new T.Mesh(new T.SphereGeometry(android?.02:.012,8,6),new T.MeshBasicMaterial({color:android?0xff2a1e:0xff3a2a,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false}))
+ if(android)m.scale.set(2.3,.38,.45)
+ return m
+}
+let blobTex
+function blob(){
+ if(!blobTex){
+  const c=document.createElement('canvas');c.width=c.height=64
+  const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,2,32,32,31)
+  gr.addColorStop(0,'rgba(0,0,0,.5)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64)
+  blobTex=new T.CanvasTexture(c)
+ }
+ const m=new T.Mesh(new T.PlaneGeometry(.95,.95),new T.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}))
+ m.rotation.x=-Math.PI/2;m.position.y=.012;m.renderOrder=-1
+ return m
+}
+
+// ---------------------------------------------------------------- stand-in until the file has loaded
+function standIn(android){
+ const col=android?0xd8dbe0:0x30353c,dark=0x15171a
+ const parts=[]
+ const add=(geo,x,y,z,c)=>{geo.translate(x,y,z);const n=geo.attributes.position.count,a=new Float32Array(n*3),cc=new T.Color(c)
+  for(let i=0;i<n;i++)cc.toArray(a,i*3);geo.setAttribute('color',new T.BufferAttribute(a,3));parts.push(geo.index?geo.toNonIndexed():geo)}
+ add(new T.BoxGeometry(.38,.56,.24),0,1.3,0,col)
+ add(new T.BoxGeometry(.3,.2,.2),0,.94,0,dark)
+ for(const s of [-1,1]){add(new T.BoxGeometry(.13,.84,.15),s*.1,.42,0,col);add(new T.BoxGeometry(.1,.52,.11),s*.25,1.28,.08,col)}
+ add(new T.SphereGeometry(.12,10,8),0,1.7,0,android?0xe8eaee:0x3a4048)
+ add(new T.BoxGeometry(.06,.08,.7),-.12,1.3,.35,dark)
+ for(const g of parts){g.deleteAttribute('uv')}
+ return new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.6}))
+}
+
+function wrapper(name){
+ const android=name==='android'
+ const g=new T.Group(),body=new T.Group();g.add(body);g.add(blob())
+ const head=new T.Object3D(),pulse=muzzle(android),aura=auraMesh(android),stand=standIn(android)
+ body.add(stand);head.position.set(0,1.7,0);body.add(head)
+ pulse.position.set(-.12,1.3,.72);body.add(pulse);aura.position.set(0,1.82,-.08);body.add(aura)
+ const e={g,p:g.position,body,head,pulse,aura,look:name,android,model:null,stand,
+  duck:0,alert:false,burst:0,lean:0,flinch:0,stun:0,strike:0,down:0,dormant:false,timer:3,
+  die:Math.random()<.5?'die1':'die2',lastFlinch:0,signal:0,wasAlert:false}
+ if(src)attach(e);else pending.push(e)
+ return e
+}
+function attach(e){
+ const m=rig(e.look)
+ e.body.remove(e.stand);e.stand.geometry.dispose();e.stand=null
+ e.body.add(m.root);e.model=m
+ if(m.head){m.head.add(e.head);e.head.position.set(0,.09,.02)}
+ if(m.muzzle){m.muzzle.add(e.pulse);e.pulse.position.set(0,0,0)}
+ if(m.glow){m.glow.add(e.aura);e.aura.position.set(0,0,0)}
+ m.root.updateMatrixWorld(true)
+}
+
+export function trooper(i=0){return wrapper(LOOKS[((i%LOOKS.length)+LOOKS.length)%LOOKS.length])}
+export function combatAndroid(){return wrapper('android')}
+
+// ---------------------------------------------------------------- animation
+const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt))
+const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
+const MOVING={patrol:1,aimWalk:1,sprint:1,crouchWalk:1,strafeL:1,strafeR:1}
+export function animateTroop(e,dt,travel,t){
+ time.value=t
+ const fire=e.timer>3.24?Math.min(1,(e.timer-3.24)/.21):0
+ const dead=e.down>0
+ // muzzle: aiming glow while the shot charges, a flash when it goes
+ e.pulse.visible=!dead&&!!e.alert&&!e.dormant&&(e.timer<.7||fire>0)
+ if(e.pulse.visible){
+  const {flash,dot}=e.pulse.userData
+  flash.visible=fire>0;flash.scale.setScalar(.18+.42*fire*(.7+.3*Math.random()));flash.material.rotation=Math.random()*6.3
+  dot.visible=fire<=0;dot.scale.setScalar(.05+.09*Math.max(0,1-e.timer/.7))
+ }
+ e.aura.visible=!dead
+ if(!dead){
+  if(e.android)e.aura.material.opacity=e.dormant?.25:(e.alert?.95:.7)*(e.stun>0?.4+.6*Math.random():1)
+  else e.aura.material.opacity=(Math.sin(t*5.2+(e.slot||0))>.82)?1:.12
+ }
+ const m=e.model
+ if(!m){   // stand-in: a simple bob, crouch and lean until the real model arrives
+  e.body.position.y=-.38*smooth(e.duck/.6)+(dead?-.5*Math.min(1,e.down):0)
+  e.body.rotation.z=-.12*e.lean;e.body.rotation.x=dead?-1.3*Math.min(1,e.down):.03*Math.sin(t*2)
+  return
+ }
+ e.body.rotation.set(0,0,0);e.body.position.set(0,0,0)
+ const speed=travel/Math.max(dt,1e-4),W={},A=m.actions
+ let lock=null,lockTime=0
+ if(dead){lock=e.android&&!A[e.die]?'die1':e.die;lockTime=Math.min(1,e.down)}
+ else if(e.dormant)W.dormant=1
+ else if(e.strike>0&&A.slam){lock='slam';lockTime=Math.min(1,Math.max(0,(.5-e.strike)/.5))}
+ else if(e.stun>0)W.stunned=1
+ else{
+  const c=smooth((e.duck-.12)/.45),moving=speed>.3
+  if(e.alert&&!e.wasAlert&&e.look==='officer')e.signal=1.4
+  e.wasAlert=!!e.alert
+  if(moving){
+   if(e.burst>.45&&c<.5)W.sprint=1
+   else if(Math.abs(e.lean)>.45&&c<.5)W[e.lean>0?'strafeL':'strafeR']=1
+   else{W[e.alert?'aimWalk':'patrol']=1-c;W.crouchWalk=c}
+  }else if(e.signal>0&&c<.5){W.signal=1}
+  else{W[e.alert?'aim':'idle']=1-c;W[e.alert?'crouchAim':'crouchIdle']=c}
+  e.signal=Math.max(0,e.signal-dt)
+  // a fresh hit plays the flinch over whatever they are doing
+  if(e.flinch>e.lastFlinch+.02&&A.hit){A.hit.reset().play();A.hit.w=1}
+  if(A.hit&&A.hit.w>0)W.hit=Math.max(0,Math.min(1,e.flinch/.25))*.85
+ }
+ e.lastFlinch=e.flinch
+ if(lock)W[lock]=1
+ for(const k in A){
+  const a=A[k],target=W[k]||0
+  a.w=damp(a.w,target,k===lock?14:(k==='hit'?18:9),dt)
+  if(a.w>.004){
+   if(!a.isRunning()){a.reset().play();if(MOVING[k]||k==='idle'||k==='aim')a.time=Math.random()*a.getClip().duration}
+   a.setEffectiveWeight(a.w)
+   if(k===lock){a.timeScale=0;a.time=lockTime*a.getClip().duration*.999}
+   else if(MOVING[k]){const g=gait[e.look]?.[k]||1.3;a.timeScale=Math.min(1.9,Math.max(.45,speed/g))}
+   else if(k==='signal'||k==='hit')a.timeScale=1
+   else a.timeScale=1
+  }else if(a.isRunning()){a.stop();a.w=0}
+ }
+ if(e.signal<=0&&A.signal&&A.signal.isRunning()&&!W.signal)A.signal.w=Math.min(A.signal.w,.5)
+ m.mixer.update(dt)
+ // recoil: the shoulders rock back a touch with each shot
+ if(fire>0&&m.spine){m.spine.rotation.x-=.07*fire;m.spine.rotation.z+=.025*fire}
+}
+
+// ---------------------------------------------------------------- flying drone detail
+const detailMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.55})
+const detailGlow=new T.MeshBasicMaterial({vertexColors:true})
+export function droneDetail(group){
+ const solid=[],lit=[]
+ const put=(list,geo,c,x,y,z,rx=0,ry=0,rz=0)=>{
+  geo.rotateX(rx);geo.rotateY(ry);geo.rotateZ(rz);geo.translate(x,y,z)
+  const g=geo.index?geo.toNonIndexed():geo;g.deleteAttribute('uv')
+  const n=g.attributes.position.count,a=new Float32Array(n*3),cc=new T.Color(c)
+  for(let i=0;i<n;i++)cc.toArray(a,i*3);g.setAttribute('color',new T.BufferAttribute(a,3));list.push(g)
+ }
+ const B=(w,h,d,c,x,y,z,ry=0,rz=0)=>put(solid,new T.BoxGeometry(w,h,d),c,x,y,z,0,ry,rz)
+ const L=(w,h,d,c,x,y,z,ry=0)=>put(lit,new T.BoxGeometry(w,h,d),c,x,y,z,0,ry)
+ // panel seams and access hatches on the top deck
+ for(const x of [-.105,.105])B(.006,.004,.38,0x0c0e12,x,.198,0)
+ for(const z of [-.12,.05,.16])B(.4,.004,.006,0x0c0e12,0,.198,z)
+ B(.12,.006,.1,0x5a6066,-.05,.2,-.04);for(const s of [-1,1])B(.012,.008,.012,0x22262c,-.05+s*.05,.204,-.04+s*.04)
+ // vents in front, stencils and a status strip
+ for(let k=0;k<5;k++)B(.1,.008,.008,0x07090c,.09,.2,.1+.016*k)
+ for(let k=0;k<4;k++)B(.01+.012*(k%2),.004,.006,0xd8dcdc,-.12+.02*k,.2,.14)
+ L(.16,.005,.008,0xff4818,0,.2,-.185)
+ // rear heat-sink fins and an antenna with a red tip
+ for(let k=0;k<7;k++)B(.006,.1,.06,0x3a4046,-.09+.03*k,.02,-.275)
+ put(solid,new T.CylinderGeometry(.004,.006,.26,5),0x15181c,.16,.33,-.17)
+ put(lit,new T.SphereGeometry(.012,6,4),0xff2a12,.16,.465,-.17)
+ // hazard stripes along the flanks
+ for(const s of [-1,1])for(let k=0;k<6;k++)B(.004,.03,.03,k%2?0x111111:0xe8b020,s*.293,-.06,-.12+.045*k,0,s*.1)
+ // sensor cluster under the nose
+ for(const s of [-1,0,1])put(lit,new T.SphereGeometry(.014,6,4),s?0xffb050:0x6ff6ff,s*.05,-.19,.22)
+ B(.16,.03,.05,0x1a1e24,0,-.18,.2)
+ // landing skids with struts
+ for(const s of [-1,1]){
+  put(solid,new T.CylinderGeometry(.01,.01,.5,6),0x1d2126,s*.19,-.27,0,Math.PI/2)
+  for(const z of [-.14,.14])put(solid,new T.CylinderGeometry(.008,.008,.1,5),0x2a2f35,s*.18,-.22,z,0,0,s*.25)
+ }
+ // armoured cabling to the rotor ducts
+ for(const s of [-1,1]){
+  const curve=new T.CatmullRomCurve3([new T.Vector3(.2*s,.12,-.12),new T.Vector3(.33*s,.2,-.1),new T.Vector3(.43*s,.14,-.06)])
+  put(solid,new T.TubeGeometry(curve,8,.011,5,false),0x20242a,0,0,0)
+  L(.004,.012,.06,0x6ff6ff,s*.291,.06,.14)
+ }
+ const a=new T.Mesh(mergeGeometries(solid),detailMat),b=new T.Mesh(mergeGeometries(lit),detailGlow)
+ a.name='droneDetail';b.name='droneDetailLights';group.add(a);group.add(b)
+ return group
+}
