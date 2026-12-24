@@ -6,7 +6,9 @@ function stick(x=0,y=0){
  return [x*scale,y*scale]
 }
 export const pad={x:0,z:0,turn:0,tilt:0,fire:false,focus:false,sprint:false,using:false}
-let index=null,previous=[],direction=0,repeatAt=0
+let index=null,previous=[],direction=0,repeatAt=0,swallow=false
+// Ignore buttons still held from a cutscene skip so they don't act in the game.
+export function swallowPad(){swallow=true}
 const $=id=>document.getElementById(id)
 let original
 function mode(on){
@@ -33,6 +35,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow){
  const [x,z]=stick(...(g?.axes||[]))
  const [turn,tilt]=stick(...(g?.axes.slice(2)||[]))
  const down=g?.buttons.map(b=>b.pressed||b.value>.35)||[]
+ if(swallow){swallow=false;previous=down.map(()=>true)}
  const pressed=i=>down[i]&&!previous[i]
  const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(4),bullet=pressed(5)
  const input=x||z||turn||tilt||down.some(Boolean)
