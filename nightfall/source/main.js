@@ -6,6 +6,7 @@ import {uniforms,pulseShader,resetPulse,emit,analyse} from './pulse'
 import {floors,buildFloor,sentinel,fly} from './tower'
 import {operator,rechargeTime} from './motion'
 import {district} from './district'
+import {streetPeople,alarm} from './people'
 import {rifle} from './rifle'
 import {searchlight} from './searchlight'
 import {soldier,posts,animate} from './soldier'
@@ -20,7 +21,7 @@ import * as story from './story'
 import * as S from './sound'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
-let surroundings,strike,flashV=0,lensAmt=1,pose,cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
+let surroundings,crowd,strike,flashV=0,lensAmt=1,pose,cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
 let active=false,paused=false,life,charge,loading,damage,elapsed,yaw,pitch,kick,cool,score,firing,zoom,hit
 let keys={},joy=[0,0],muted=false,audio,gain
 const enemies=[],ray=new T.Ray(),temp=new V()
@@ -149,7 +150,7 @@ function init(){
  }`})
  post.add(new T.Mesh(new T.PlaneGeometry(2,2),quad))
  post.children[0].frustumCulled=false
- surroundings=build();cityLife=district();sweep=searchlight();strike=storm(scene,manholes,thunder);resize()
+ surroundings=build();cityLife=district();crowd=streetPeople();sweep=searchlight();strike=storm(scene,manholes,thunder);resize()
  const vertices=[]
  for(let i=0;i<2300;i++){
  const x=Math.random()*22-11,y=Math.random()*14,z=Math.random()*32-16
@@ -318,7 +319,7 @@ function clear(a,b){
 function shoot(){
  if(cool>0||loading)return
  if(!charge){S.dry();reload();return}
- charge--;cool=.135;kick=1
+ charge--;cool=.135;kick=1;if(!floor)alarm(cam.position)
  if(!S.carbine(floor>0||cam.position.z<-7)){beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')}
  let target,nearest=100
  const dir=cam.getWorldDirection(new V())
@@ -402,7 +403,7 @@ function update(dt){
  if(!floor){
  worldRain.position.set(p.x,Math.floor(worldTime*1.2)*14-worldTime*16.8,Math.max(10,p.z))
  worldRain.visible=p.z>-8
- cityLife(worldTime,p.z);sweep(worldTime,p.z)
+ cityLife(worldTime,p.z);crowd(worldTime,deltaWorld,cam);sweep(worldTime,p.z)
  scene.getObjectByName("wetRoad").visible=p.z>-7||Math.cos(yaw)<.8
  scene.fog.color.set(p.z<-6?0x100f12:0x262833)
  }
