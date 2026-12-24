@@ -4,9 +4,12 @@ import {roadX,waypoint} from './route'
 import {reflex,resetReflex,engage,step,launch,incoming} from './reflex'
 import {uniforms,pulseShader,resetPulse,emit,analyse} from './pulse'
 import {floors,buildFloor,sentinel,fly} from './tower'
-import {operator,rechargeTime} from './motion'
+import {weapons,armoury,cloak,POUCH} from './arsenal'
+import {muster,battle,release,raiseAlarm,noiseAt} from './battle'
+import {setupTrails,resetTrails,tickTrails} from './machines'
+import {setupGrenades,resetGrenades,tickGrenades,toss,blast,shock,stunned,wave} from './grenades'
 import {district} from './district'
-import {rifle} from './rifle'
+import {streetPeople,alarm} from './people'
 import {searchlight} from './searchlight'
 import {soldier,posts,animate} from './soldier'
 import {pad,poll,swallowPad} from './controller'
@@ -19,11 +22,11 @@ import {manholes,burn} from './debris'
 import * as story from './story'
 import {drive,resetDrive,dash,slide,jump,advance} from './drive'
 import {shield,resetShield,absorb,tickShield,shieldShader,uniforms as shieldUniforms} from './shield'
-import {setupShots,resetShots,fireBolt,strikeAt,tickShots} from './shots'
+import {setupShots,resetShots,fireBolt,strikeAt,tickShots,burst,chip as scrap} from './shots'
 import * as S from './sound'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
-let surroundings,strike,flashV=0,lensAmt=1,pose,cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
+let surroundings,crowd,strike,flashV=0,lensAmt=1,arms,cityLife,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
 let active=false,paused=false,life,charge,loading,damage,elapsed,yaw,pitch,kick,cool,score,firing,zoom,hit
 let keys={},joy=[0,0],muted=false,audio,gain
 const enemies=[],ray=new T.Ray(),temp=new V()
@@ -75,7 +78,7 @@ function storySfx(kind){
  else if(kind==='shot'){if(!S.carbine(true))noise(1.4,5200,1.6,7);beep(150,38,.5,'sawtooth')}
  else if(kind==='boom'){thunder()}
 }
-let charging=0,trigger=false,sprintLock=false,threat=null,rush=0,trap=0,introSeen=false,menuLock=0,inStory=false
+let charging=0,trigger=false,rush=0,gun=0,swap=0,rack=0,climb=0,cocked=true,stock=[0,0],pouch=[0,0],throwing=0,trap=0,introSeen=false,menuLock=0,inStory=false
 $('sound').onclick=()=>{
  muted=!muted;soundInit()
  $('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')
@@ -83,7 +86,7 @@ $('sound').onclick=()=>{
 $('volume').oninput=soundInit;$('music').oninput=soundInit
 {const d=document,el=d.documentElement;if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled))$('full').hidden=true
 $('full').onclick=async e=>{e.stopPropagation();try{if(d.fullscreenElement||d.webkitFullscreenElement)await(d.exitFullscreen||d.webkitExitFullscreen).call(d);else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch{$('full').title='Fullscreen unavailable in this browser'}}}
-$('info').innerHTML=['Move|W A S D','Sprint|Shift','Dash|F','Jump, boost in the air|Space','Look|Mouse / arrows','Fire|Left click','Aim, hold fire to charge|Right click','Crouch, slide at a run|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Lift / chip|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag the left pad to move, all the way to sprint. Swipe to look. Hold ◎ to fire.':'')
+$('info').innerHTML=['Move|W A S D','Sprint|Shift','Dash|F','Jump, boost in the air|Space','Look|Mouse / arrows','Fire|Left click','Aim, hold fire to charge|Right click','Swap weapon|1 / 2 / wheel','Frag grenade|G','Shock grenade|H','Cloak on / off|T','Crouch, slide at a run|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Lift / chip|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag the left pad to move, all the way to sprint. Swipe to look. Hold ◎ to fire.':'')
 function panel(which){
  $('panel').hidden=!which;$('home').hidden=!!which
  $('info').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings'
@@ -97,10 +100,10 @@ function init(){
  rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  post=new T.Scene()
  quad=new T.ShaderMaterial({
- uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},rush:{value:0},aspect:{value:1},...shieldUniforms},
+ uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},rush:{value:0},aspect:{value:1},cloak:{value:0},wave,...shieldUniforms},
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
- uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect;varying vec2 v;
+ uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect,cloak;uniform vec4 wave;varying vec2 v;
  ${shieldShader}
  ${pulseShader}
  float depthM(vec2 uv){
@@ -127,6 +130,12 @@ function init(){
  float drop=L.a*lensAmt;
  vec2 ln=(L.rg*2.-1.)*drop;
  uv-=ln*vec2(.022,-.032);
+ // A blast bends the air as its pressure front passes.
+ if(wave.w>.002){
+ vec2 w=(q-wave.xy)*vec2(aspect,1.);float far=length(w)+.001;
+ uv-=w/far*exp(-pow((far-wave.z)*4.2,2.))*wave.w*.05;
+ }
+ if(cloak>.002)uv+=cloak*.0035*smoothstep(.35,1.5,r)*vec2(sin(q.y*21.+time*3.),cos(q.x*17.-time*2.6));
  float dist=depthM(uv);
  // Distance haze blur and a shallow focus when aiming; the weapon stays crisp.
  float coc=smoothstep(16.,75.,dist)*1.5+focus*smoothstep(2.5,14.,dist)*1.4;
@@ -151,6 +160,13 @@ function init(){
  float lum=dot(col,vec3(.24,.65,.11));
  col=mix(col,col*vec3(.72,1.,1.13)+vec3(.02,.07,.10)*lum+vec3(.0,.05,.079)*r,slowMo);
  }
+ if(cloak>.002){
+ float lum=dot(col,vec3(.24,.65,.11));
+ col=mix(col,vec3(lum)*vec3(.74,1.,1.12),cloak*(.34+.3*smoothstep(.2,1.4,r)));
+ vec4 cell=hexCell(vec2(q.x*aspect,q.y)*9.);vec2 g=abs(cell.xy);
+ float line=smoothstep(.4,.5,max(dot(g,vec2(.5,.8660254)),g.x)),seed=fract(sin(dot(cell.zw,vec2(12.98,78.23)))*4375.5);
+ col+=cloak*vec3(.04,.26,.33)*smoothstep(.55,1.55,r)*(line*(.35+.65*sin(time*1.7+seed*6.3)*sin(time*1.7+seed*6.3))+.12);
+ }
  if(scan>0.)col=analyse(col,uv);
  col+=shieldGlow(q,aspect,r);
  col+=vec3(.8,.018,.003)*damage*r;
@@ -161,7 +177,7 @@ function init(){
  }`})
  post.add(new T.Mesh(new T.PlaneGeometry(2,2),quad))
  post.children[0].frustumCulled=false
- surroundings=build();cityLife=district();sweep=searchlight();strike=storm(scene,manholes,thunder);resize()
+ surroundings=build();cityLife=district();crowd=streetPeople();sweep=searchlight();strike=storm(scene,manholes,thunder);resize()
  const vertices=[]
  for(let i=0;i<2300;i++){
  const x=Math.random()*22-11,y=Math.random()*14,z=Math.random()*32-16
@@ -171,9 +187,9 @@ function init(){
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  worldRain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xb3e6ff,transparent:true,opacity:.21,depthWrite:false}));scene.add(worldRain)
  rig=new T.Group();cam.add(rig);setupShots(cam)
- let gun;pose=operator(rig,cam,arm=>{gun=rifle(rig,renderer,arm)})
- displayCharge=(n,l,k,r,sl)=>gun.update(n,l,k,r,sl,elapsed)
- flash=glow(rig,gun.muzzle.x,gun.muzzle.y,gun.muzzle.z,.5,.5,0xffc27a)
+ setupTrails();setupGrenades()
+ arms=armoury(rig,cam,renderer)
+ flash=glow(rig,0,0,0,.5,.5,0xffc27a)
  const light=new T.PointLight(0xfff3dd,3.2,8);light.position.set(-.28,.34,-.3);cam.add(light)
  posts.forEach((_,i)=>guards.push(soldier(i)))
  for(let i=0;i<6;i++)bots.push(sentinel())
@@ -189,70 +205,86 @@ function enter(n){
  resetStance();resetDrive();resetPulse();resetReflex();S.resetDrones()
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
- const data=floors[n],locations=n===5?[]:n?data.guards:posts
- level.root.add(cam);resetShots(level.root);charging=0
- cam.position.set(0,1.57,n?5:118)
+ const data=floors[n],locations=posts
+ level.root.add(cam);resetShots(level.root);resetTrails(level.root);resetGrenades(level.root);charging=climb=throwing=0
+ pouch=[POUCH,POUCH]
+ cam.position.set(0,1.57,n?26:118)
  yaw=0;pitch=n?.012:.076
  chip.visible=n===5
  if(chip.visible)level.root.add(chip)
  enemies.length=0
+ if(n){
+ level.reset()
+ level.broken=pane=>{S.at('glass',cam.position,yaw,pane,.8);const c=level.cabinets.find(c=>c.box===pane.box);if(c?.unit)release(c.unit,field())}
+ muster(data,level,guards,bots,enemies)
+ life=Math.min(100,life+30);stock=weapons.map(w=>w.max);charge=stock[gun];arrival=2.7
+ }else{
+ arrival=0
  guards.forEach((e,index)=>{
- const i=(index+n)%guards.length
+ const i=index
  e.g.visible=false
  if(i>=locations.length)return
  level.root.add(e.g)
  resetGuard(e,i)
  e.down=0;e.weight=0;e.lean=0;e.duck=0;e.burst=0;e.slot=i;e.seed=i*2.17;e.alert=false;e.phase=i;e.hp=3;e.g.rotation.set(0,0,0)
  e.body.rotation.set(0,0,0);e.head.visible=true;e.aura.visible=true;e.pulse.visible=false
- e.timer=2.3+i%3*.56;e.flinch=0
+ e.timer=2.3+i%3*.56;e.flinch=0;e.stun=0;e.power=9;e.strike=0
  e.p.set(locations[i][0],0,locations[i][1])
  enemies.push(e)
  })
  bots.forEach((e,i)=>{
- if(i>=data.bots.length||n===5){e.g.visible=false;return}
- e.patrol=!n&&i>=2
+ e.patrol=i>=2;e.stun=0;e.power=6
  level.root.add(e.g)
  e.hp=2;e.down=0;e.phase=2.5*i;e.timer=e.patrol?1.8+.27*(i%3):3.35+i*.84;e.flinch=0;e.g.visible=false
  e.bank=0;e.origin=data.bots[i]
  e.p.set(e.origin[0]+roadX(e.origin[1]),2.32,e.origin[1])
  enemies.push(e)
  })
- if(n){life=Math.min(100,life+30);charge=18;arrival=2.7}
- else arrival=0
+ }
  loading=damage=kick=cool=hit=0
  take=false;trap=0;$('alarm').hidden=true
  $('take').hidden=true
 }
-function ascend(){
- ride=1.22
+let bound=1
+function ascend(to=floor+1,way='ASCENDING'){
+ ride=1.22;bound=to
  $('ride').hidden=false
- $('ride').innerHTML='<span>SANEI &nbsp; / &nbsp; ASCENDING</span><strong>0'+(floor+1)+'F</strong><span>'+floors[floor+1].name+'</span>'
+ $('ride').innerHTML='<span>SANEI &nbsp; / &nbsp; '+way+'</span><strong>0'+to+'F</strong><span>'+floors[to].name+'</span>'
  $('take').hidden=true
  firing=false;zoom=false;$('sight').setAttribute('aria-pressed',false)
  beep(230,630,.45)
 }
+// The street is set up behind the film, so the last frame gives way to it.
+function stage(){
+ if(!renderer)init()
+ life=100;resetShield();gun=swap=0;arms.show(0);stock=weapons.map(w=>w.max);charge=stock[0];cloak.on=false
+ loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
+ ride=0;$('ride').hidden=true;enter(0);rack=RACK;cocked=false;staged=true
+}
+const RACK=2.1
+let staged=false
 function deploy(controller=false,skipIntro=false){
  if(active||story.playing()||performance.now()<menuLock)return
  soundInit();beep(170,540,.32)
  if(!paused&&!skipIntro&&!introSeen){
  introSeen=true
- if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
- story.play('intro',{sfx:storySfx,done:()=>deploy(controller||pad.using,true)})
+ if(!controller&&matchMedia('(pointer:fine)').matches)document.body.requestPointerLock?.()?.catch(()=>{})
+ story.play('intro',{sfx:storySfx,volume:muted?0:$('volume').value/10,ready:()=>{try{stage();update(.001)}catch(e){console.error(e)}},done:()=>deploy(controller||pad.using,true)})
  return
  }
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
  S.restartMusic()
- life=100;resetShield();charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
- ride=0;$('ride').hidden=true;enter(0)
+ if(!staged)stage()
+ staged=false
  }
  take=false;$('take').hidden=true;active=true;paused=false;document.body.className='play';$('hud').hidden=false
- if(!controller&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()?.catch(()=>{})
+ if(!controller&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)document.body.requestPointerLock?.()?.catch(()=>{})
 }
 $('start').onclick=()=>deploy()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1)=>{for(let i=0;i<n;i++)update(dt)},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -289,8 +321,26 @@ function pulse(){
  if(active&&!ride&&emit(elapsed,cam))beep(1280,90,.52,'sine')
 }
 $('scan').onclick=pulse
-function reload(){if(active&&!loading&&charge<18){loading=rechargeTime;S.reload()||beep(220,55,.38)}}
+function reload(){if(active&&!loading&&!swap&&!rack&&charge<weapons[gun].max){loading=weapons[gun].load;S.reload()||beep(220,55,.38)}}
 $('reload').onclick=reload
+function swapGun(to=1-gun){
+ if(!active||swap||rack||to===gun)return
+ swap=.44;loading=charging=0;zoom=false;$('sight').setAttribute('aria-pressed',false);beep(300,620,.1,'triangle')
+}
+function toggleCloak(){
+ if(!active||trap)return
+ cloak.on=!cloak.on;S.cloak(cloak.on);$('cloak').setAttribute('aria-pressed',cloak.on)
+}
+const aimed=new V()
+function lob(kind){
+ if(!active||ride||trap||rack||throwing>0)return
+ if(!pouch[kind]){S.dry();return}
+ pouch[kind]--;throwing=.42;noise(.16,1800,.3,2)
+ cam.getWorldDirection(aimed)
+ toss(cam.position.clone().addScaledVector(aimed,.45).add(temp.set(-.22*Math.cos(yaw),-.12,.22*Math.sin(yaw))),aimed,temp.set(drive.vx*.5,0,drive.vz*.5),kind===1)
+}
+$('swap').onclick=()=>swapGun();$('cloak').onclick=toggleCloak;$('frag').onclick=()=>lob(0);$('shock').onclick=()=>lob(1)
+onwheel=e=>{if(active&&Math.abs(e.deltaY)>4)swapGun()}
 $('sight').onclick=()=>{if(active){zoom=!zoom;$('sight').setAttribute('aria-pressed',zoom)}}
 onkeydown=e=>{
  if(e.repeat)return
@@ -298,6 +348,11 @@ onkeydown=e=>{
  if(!active){if(e.code==='Enter'&&$('panel').hidden&&document.activeElement!==$('full')&&document.activeElement!==$('sound')&&document.activeElement!==$('settings')&&document.activeElement!==$('controls')&&document.activeElement!==$('quit')){e.preventDefault();deploy()}return}
  if(e.code==='KeyC'&&!ride)crouch(0)
  if(e.code==='KeyF')doDash()
+ if(e.code==='KeyT')toggleCloak()
+ if(e.code==='KeyG')lob(0)
+ if(e.code==='KeyH')lob(1)
+ if(e.code==='Digit1')swapGun(0)
+ if(e.code==='Digit2')swapGun(1)
  if(e.code==='Space'){e.preventDefault();doJump()}
  if(e.code==='KeyZ'||e.code==='KeyX')releaseLean()
  if(e.code==='KeyB')slow()
@@ -316,12 +371,12 @@ for(const [id,action] of [['duck',0],['leftLean',-1],['rightLean',1]]){
 }
 const touches={}
 onpointerdown=e=>{
- if(!active||['take','pause','reload','scan','slow','duck','leftLean','rightLean','sight','leap','burst'].includes(e.target.id))return
+ if(!active||['take','pause','reload','scan','slow','duck','leftLean','rightLean','sight','leap','burst','swap','cloak','frag','shock'].includes(e.target.id))return
  if(e.pointerType==='touch'){
  touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
  if(e.target.id==='fire')firing=true
  }else{
- if(!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch(()=>{})
+ if(!document.pointerLockElement)document.body.requestPointerLock?.()?.catch(()=>{})
  if(e.button===0)firing=true;if(e.button===2)zoom=true
  }
 }
@@ -341,15 +396,17 @@ onpointercancel=onpointerup=e=>{
  if(e.button===2)zoom=false
  delete touches[e.pointerId]
 }
+const struck=new V()
 function clear(a,b){
  const dist=a.distanceTo(b);ray.set(a,temp.subVectors(b,a).normalize())
- return !level.walls.some(w=>ray.intersectBox(w,new V())?.distanceTo(a)<dist)
+ return !level.walls.some(w=>!w.glass&&ray.intersectBox(w,struck)&&struck.distanceTo(a)<dist)
 }
 // Hip fire is automatic. Down the sight each pull fires one bolt, and holding
 // it charges a heavy bolt that goes through everything in line.
 function trigger_(){
- const down=pad.fire||firing,aiming=zoom||pad.focus
+ const down=(pad.fire||firing)&&!swap&&!rack&&throwing<=.12,aiming=zoom||pad.focus
  if(!down){charging=0;trigger=false;return}
+ if(gun){charging=0;if(!trigger){trigger=true;shoot()}return}
  if(!aiming){charging=0;trigger=true;shoot();return}
  if(!trigger){trigger=true;shoot();return}
  if(loading||cool>0)return
@@ -361,35 +418,88 @@ function trigger_(){
 let frameTime=0
 function hurt(e,amount){
  if(!e.hp)return
+ if(e.dormant)release(e,field())
  e.flinch=.16
- if(e.drone)S.droneHit(cam.position,yaw,e.p)
+ if(e.memory!==undefined)e.memory=Math.max(e.memory,6)
+ if(e.drone||e.turret||e.android)S.droneHit(cam.position,yaw,e.p)
  e.hp=Math.max(0,e.hp-amount)
- if(!e.hp){e.down=.001;score++;beep(850,85,.42)}
+ if(e.hp)return
+ e.down=.001;score++;beep(850,85,.42)
+ if(e.turret){e.beam.visible=e.aura.visible=e.spot.visible=e.pulse.visible=false;burst(e.p,up,34,4.4);scrap(e.p,up,12);S.droneCrash(cam.position,yaw,e.p)}
+ if(e.android){burst(temp.set(e.p.x,1.3,e.p.z).clone(),up,22,3.6,0x7fdcff);S.droneCrash(cam.position,yaw,e.p)}
 }
-const muzzleAt=new V()
+const up=new V(0,1,0),muzzleAt=new V()
+// Everything the squads, robots and grenades need to know about the scene.
+function field(){
+ return {level,enemies,clear,move,hidden:cloak.on,time:reflex.clock,floorAt,
+ reach:(from,dir)=>strikeAt(from,dir,level.walls,0).distance,
+ sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),
+ klaxon:()=>{for(let i=0;i<3;i++)setTimeout(()=>beep(760,430,.36,'sawtooth'),i*460)},
+ hum:(e,dt,on)=>S.droneNoise(e,cam.position,yaw,dt,on),
+ crash:e=>{S.droneCrash(cam.position,yaw,e.p);burst(e.p,up,20,3)},
+ fire:(e,spread)=>{launch(level.root,e,cam.position,spread);S.enemyShot(!!(e.drone||e.turret||e.android),cam.position,yaw,e.p,true)||beep(100,28,.3,'sawtooth')},
+ slam:e=>{wound(22,e.p);kick=Math.max(kick,1.2);noise(.3,700,.9,2)}}
+}
+// Damage from somewhere: the shield takes it first.
+function wound(amount,from){
+ const side=Math.atan2(from.x-cam.position.x,-(from.z-cam.position.z))+yaw
+ const [through,broke]=absorb(amount,side)
+ if(broke)S.shieldBreak()||noise(.5,4200,.7,2.4)
+ else if(!through)noise(.12,3000,.3,3)
+ if(through){life=Math.max(0,life-Math.ceil(through));damage=through>=9?.88:.63}
+}
+function detonate(g){
+ const at=g.position.clone(),far=at.distanceTo(cam.position),ctx=field()
+ if(g.shock){
+ const hit=enemies.filter(e=>e.hp&&e.g.visible&&Math.hypot(e.p.x-at.x,e.p.z-at.z)<8.5)
+ shock(at,hit);S.at('shock',cam.position,yaw,at,1.1,.03)
+ // The charge burns out every machine in reach and leaves people twitching.
+ for(const e of hit){stunned(e);if(e.drone||e.turret||e.android)hurt(e,99);else{e.stun=3.6;hurt(e,1)}}
+ }else{
+ blast(at);S.at('frag',cam.position,yaw,at,1.25,.025);level.glass?.blast(at,6.4)
+ for(const e of enemies){
+ if(!e.hp||!e.g.visible)continue
+ const c=temp.copy(e.p).clone();if(!e.drone&&!e.turret)c.y=1
+ const d=c.distanceTo(at)
+ if(d<6.6&&(d<2.2||clear(c,at.clone().setY(at.y+.5))))hurt(e,Math.ceil(7*(1-d/7.4)))
+ }
+ if(far<4)wound(Math.round(34*(1-far/4.6)),at)
+ kick=Math.max(kick,2.6*Math.max(0,1-far/22))
+ }
+ if(floor)noiseAt(at,20,ctx);else alarm(at)
+}
 function shoot(heavy=false){
  if(cool>0||loading)return
+ const w=weapons[gun]
  if(!charge){S.dry();reload();return}
- charge-=heavy?4:1;cool=heavy?.42:.135;kick=heavy?1.9:1
- if(!S.carbine(floor>0||cam.position.z<-7)){beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')}
- if(heavy){noise(.4,1500,.8,1.5);beep(210,32,.5,'sawtooth')}
- const dir=cam.getWorldDirection(new V()),wall=strikeAt(cam.position,dir,level.walls,floor?4.15:0),found=[]
+ charge-=heavy?4:1;cool=heavy?.42:w.gap;kick=heavy?1.9:w.kick
+ if(!floor)alarm(cam.position);else noiseAt(cam.position,13,field())
+ if(gun){S.cannon()||noise(.5,1400,1.2,2);beep(120,26,.4,'sawtooth');climb+=.075}
+ else if(!S.carbine(floor>0||cam.position.z<-7)){beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')}
+ if(heavy){noise(.4,1500,.8,1.5);beep(210,32,.5,'sawtooth');climb+=.03}
+ const dir=cam.getWorldDirection(new V()),wall=strikeAt(cam.position,dir,level.walls,level.ceiling||0),found=[]
+ const wide=heavy?.62:gun?.5:.4
  for(const e of enemies)if(e.hp&&e.g.visible){
- const center=e.p.clone();if(!e.drone)center.y=1.12-e.duck
+ const air=e.drone||e.turret,center=e.p.clone();if(!air)center.y=1.12-e.duck
  const dist=center.clone().sub(cam.position).dot(dir)
  if(dist<=0||dist>=100)continue
  const point=dir.clone().multiplyScalar(dist).add(cam.position)
- if(!e.drone)center.y=T.MathUtils.clamp(point.y,.25,1.72-e.duck)
- if(point.distanceTo(center)<(heavy?.62:.4)+dist*.009&&clear(cam.position,center)&&clear(cam.position,point))found.push({e,dist,point})
+ if(!air)center.y=T.MathUtils.clamp(point.y,.25,1.72-e.duck)
+ if(point.distanceTo(center)<wide+dist*.009&&clear(cam.position,center)&&clear(cam.position,point))found.push({e,dist,point})
  }
  found.sort((a,b)=>a.dist-b.dist)
- if(!heavy)found.length=Math.min(1,found.length)
- for(const f of found){hit=.13;hurt(f.e,heavy?4:1)}
- const last=heavy?null:found[0]
+ const through=heavy||gun
+ if(!through)found.length=Math.min(1,found.length)
+ const last=through?null:found[0],reach=last?last.dist:wall.distance
+ level.glass?.shoot(cam.position,dir,reach)
+ for(const f of found){
+ hit=.13;hurt(f.e,heavy?4:w.damage)
+ if(gun&&!f.e.drone&&!f.e.turret)move(f.e.p,dir.x*.7,dir.z*.7)
+ }
  const to=last?last.point:dir.clone().multiplyScalar(wall.distance).add(cam.position)
  level.root.worldToLocal(flash.getWorldPosition(muzzleAt))
- fireBolt(muzzleAt,to,last?null:wall.solid?wall.normal:null,!!last,heavy?2.6:1)
- if(heavy)for(const f of found)fireBolt(muzzleAt,f.point,null,true,1.4)
+ fireBolt(muzzleAt,to,last?null:wall.solid?wall.normal:null,!!last,gun?3:heavy?2.6:1,!!gun)
+ if(through)for(const f of found)fireBolt(muzzleAt,f.point,null,true,1.4,!!gun)
 }
 function move(p,dx,dz,flying=false){
  for(const [axis,amount] of [['x',dx],['z',dz]]){
@@ -399,22 +509,27 @@ function move(p,dx,dz,flying=false){
 }
 function canStand(p,radius){
  const x=p.x-roadX(p.z)
- const outside=floor?Math.abs(p.x)>7.56||Math.abs(p.z)>5.6:
+ const outside=floor?!level.inside(p.x,p.z):
  p.z>123.05||p.z< -41.2||x>(p.z< -6?11.36:7.33)||
  (p.z< -16?x< -11.36:x< -14.97||(x< -7.33&&!(p.z>=26&&p.z<=34||p.z>=-14&&p.z<=-10||x< -9.88&&p.z>=-15.25&&p.z<=33.62)))
  return !outside&&!level.walls.some(w=>w.distanceToPoint(p)<radius)
 }
+const floorAt=(x,z)=>level.heightAt?.(x,z)??0
+function crashThrough(at,dir,reach){if(level.glass?.crash(at,dir,reach))kick=Math.max(kick,1.1)}
 function update(dt){
  if(ride>0){
  ride=Math.max(0,ride-dt)
  if(ride>0)return
- enter(floor+1)
+ enter(bound)
  $('ride').hidden=true
  beep(850,1170,.2)
  }
  arrival=Math.max(0,arrival-dt)
  frameTime=dt;elapsed+=dt;cool-=dt;damage=Math.max(0,damage-dt*2);kick=Math.max(0,kick-dt*8);hit-=dt
- if(loading>0&&(loading-=dt)<=0){loading=0;charge=18;S.reloadDone()||beep(550,990)}
+ throwing=Math.max(0,throwing-dt)
+ if(swap){const before=swap;swap=Math.max(0,swap-dt);if(before>.22&&swap<=.22){stock[gun]=charge;gun=1-gun;charge=stock[gun];arms.show(gun)}}
+ if(rack){rack=Math.max(0,rack-dt);if(!cocked&&rack<RACK-.12){cocked=true;S.cock()}}
+ if(loading>0&&(loading-=dt)<=0){loading=0;charge=weapons[gun].max;S.reloadDone()||beep(550,990)}
  if(trap>0){
  trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=false
  damage=.45+.4*Math.sin(elapsed*9);yaw+=dt*.35*Math.sin(elapsed*1.3)
@@ -430,6 +545,11 @@ function update(dt){
  const x=k('KeyD')-k('KeyA')+joy[0]+pad.x,z=k('KeyS')-k('KeyW')+joy[1]+pad.z
  if(pad.stance!==undefined)crouch(pad.stance)
  if(pad.dash)doDash()
+ if(pad.swap)swapGun()
+ if(pad.cloak)toggleCloak()
+ if(pad.frag)lob(0)
+ if(pad.shock)lob(1)
+ const rise=climb*(1-Math.exp(-dt*22));climb-=rise;pitch=Math.min(1.25,pitch+rise)
  if(pad.jump&&$('take').hidden)doJump()
  const stanceNow=posture(keys)
  if(drive.slide>0){stanceNow.low=true;stanceNow.side=0}
@@ -438,8 +558,10 @@ function update(dt){
  const top=run?12:stanceNow.low?3:aiming||stanceNow.side?3.8:7
  const p=body(cam),shake=$('shake').value/5
  const beforeX=p.x,beforeZ=p.z
- advance(dt,p,x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),top,level.walls,canStand)
- pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading,kick,damage,shake,drive,charging})
+ advance(dt,p,x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),top,level.walls,canStand,floorAt,crashThrough)
+ const flat=1-Math.abs(swap/.22-1)
+ arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading,kick,damage,shake,drive,charging,load:weapons[gun].load,stow:Math.max(swap?flat:0,throwing>.1?.55:0),rack:rack?1-rack/RACK:0})
+ arms.tick(dt,elapsed)
  rush=T.MathUtils.damp(rush,drive.dash>0?1:drive.slide>0?.62:drive.speed>9?.34:0,drive.dash>0?26:7,dt)
  const bodyX=p.x,bodyZ=p.z
  peek(cam,yaw,dt,stanceNow,canStand)
@@ -454,29 +576,29 @@ function update(dt){
  const fs=facadeMat.userData.shader;if(fs)fs.uniforms.lightning.value=flashV
  level.update(worldTime,dt)
  flash.visible=kick>.54
- displayCharge(charge,loading>0,kick,loading/rechargeTime,reflex.mix)
+ arms.guns[gun].update(charge,loading>0,kick,loading?loading/weapons[gun].load:rack?1-T.MathUtils.clamp((RACK-rack)/RACK*2.4-.6,0,1):0,reflex.mix,elapsed)
+ flash.position.copy(arms.guns[gun].muzzle);flash.scale.setScalar(gun?1.15:.5)
  if(!floor){
  worldRain.position.set(p.x,Math.floor(worldTime*1.2)*14-worldTime*16.8,Math.max(10,p.z))
  worldRain.visible=p.z>-8
- cityLife(worldTime,p.z);sweep(worldTime,p.z)
+ cityLife(worldTime,p.z);crowd(worldTime,deltaWorld,cam);sweep(worldTime,p.z)
  scene.getObjectByName("wetRoad").visible=p.z>-7||Math.cos(yaw)<.8
  scene.fog.color.set(p.z<-6?0x100f12:0x262833)
  }
- chip.position.set(0,1.58+.066*Math.sin(worldTime*2),-4.85)
+ chip.position.set(floors[5].exit[0],1.58+.066*Math.sin(worldTime*2),floors[5].exit[1])
  chip.rotation.y=worldTime*1.6
  trigger_()
  if(!active)return
- const impact=incoming(deltaWorld,p,level.walls)
- if(impact){
- const side=Math.atan2(incoming.x,-incoming.z)+yaw // where the shot came from, relative to the view
- const [through,broke]=absorb(impact,side)
- if(broke){noise(.5,4200,.7,2.4);beep(900,70,.42,'sawtooth')}
- else if(!through){noise(.12,3000,.3,3);beep(620,340,.12,'sine')}
- if(through){life=Math.max(0,life-Math.ceil(through));damage=through>=9?.88:.63}
- }
+ const impact=incoming(deltaWorld,p,level.walls,level.glass)
+ if(impact)wound(impact,temp.set(p.x+incoming.x,0,p.z+incoming.z))
  if(tickShield(dt))beep(260,980,.55,'sine')
- tickShots(dt,cam)
- enemies.forEach((e,i)=>{
+ tickShots(dt,cam);tickTrails(deltaWorld)
+ tickGrenades(deltaWorld,cam,{walls:level.walls,height:floorAt,smash:(from,dir,len)=>level.glass?.shoot(from,dir,len),
+ touching:q=>enemies.some(e=>e.hp&&!e.dormant&&e.g.visible&&Math.hypot(e.p.x-q.x,e.p.z-q.z)<.55&&Math.abs((e.drone||e.turret?e.p.y:.95)-q.y)<(e.drone||e.turret?.6:.95)),
+ clink:g=>{if(g.v.length()>1.5)S.at('clank',cam.position,yaw,g.position,.35)},boom:detonate})
+ if(floor)battle(deltaWorld,p,worldTime,field())
+ else enemies.forEach((e,i)=>{
+ if(e.stun>0&&e.hp){e.stun-=deltaWorld;animate(e,deltaWorld,0,worldTime);return}
  if(!e.hp){
  if(e.drone){
  S.droneNoise(e,p,yaw,deltaWorld,false)
@@ -502,7 +624,7 @@ function update(dt){
  const lastX=e.p.x
  if(!e.patrol)move(e.p,(drift-e.p.x)*deltaWorld*4,(oz+.61*Math.cos(dart*.83)-e.p.z)*deltaWorld*4,true)
  if(!e.patrol)e.bank=T.MathUtils.damp(e.bank,(lastX-e.p.x)/deltaWorld*.16,9,deltaWorld)
- const inSight=d<13&&clear(e.p,p)
+ const inSight=!cloak.on&&d<13&&clear(e.p,p)
  e.alert=inSight
  fly(e,p,worldTime,deltaWorld,inSight)
  if(inSight&&e.flinch<=0){
@@ -514,14 +636,14 @@ function update(dt){
  return
  }
  const eye=e.p.clone();eye.y=1.61-e.duck
- const visible=d<16&&clear(eye,p)
+ const visible=!cloak.on&&d<16&&clear(eye,p)
  e.alert=visible
  const dx=e.p.x-p.x,dz=e.p.z-p.z,gap=Math.hypot(dx,dz)
  if(gap<1&&gap>.001)move(e.p,dx*(1-gap)/gap,dz*(1-gap)/gap)
  const oldX=e.p.x,oldZ=e.p.z
  const tactical=tactics(e,p,visible,deltaWorld,enemies,canStand,clear,move)
  const tucked=tactical&&e.hidden>0
- const free=floor||i>=3||e.p.z<posts[i][1]+3
+ const free=i>=3||e.p.z<posts[i][1]+3
  const beat=worldTime*(2.65+.14*i)+e.seed
  const rush=Math.max(0,Math.sin(beat))**3
  const feint=Math.sin(beat*.86+1.2)
@@ -537,7 +659,7 @@ function update(dt){
  const pace=deltaWorld/gap
  move(e.p,(-dx*advance+dz*lateral)*pace,(-dz*advance-dx*lateral)*pace)
  }else if(!tactical&&!visible){
- const anchor=floor?floors[floor].guards[e.slot]:posts[i]
+ const anchor=posts[i]
  move(e.p,(anchor[0]+.88*Math.sin(beat*.47)-e.p.x)*deltaWorld*.77,(anchor[1]+.5*Math.cos(beat*.63)-e.p.z)*deltaWorld*.77)
  }
  const slide=((e.p.x-oldX)*Math.cos(lookDir)-(e.p.z-oldZ)*Math.sin(lookDir))/deltaWorld
@@ -555,6 +677,7 @@ function update(dt){
  if(life<=0){stop('Signal lost');return}
  const [ex,ez]=floors[floor].exit
  const near=Math.hypot(bodyX-ex,bodyZ-ez)<(floor===0?2.35:1.98)
+ if(floor&&floor<5&&bodyZ<-38.4){ascend(Math.min(5,floor+2),'STAIRWELL');return}
  const final=floor===5
  const action=final?'Take chip':'Lift to 0'+(floor+1)+'F'
  $('take').hidden=!near||trap>0
@@ -565,27 +688,32 @@ function update(dt){
  return
  }
  take=false
- const [tx,tz,label]=floor?[ex,ez,'0'+floor+'F  /  '+(final?'Recover K-09':action)]:p.x< -7.33&&p.z>=-15.5?(p.z>25&&p.x>-10?[-12.55,30,'Turn into service alley']:p.z> -10?[-12.55,-12,'Service entrance']:[-6,-12,'Enter reception']):p.z>36?waypoint(p):p.z>-6?[0,-6,'Enter Sanei Labs']:p.z>-16?[4,-16,'Enter Research 02']:p.z>-27?[-3.5,-27,'Reach lift lobby']:p.z>-36?[-3.5,-37,'Reach the lift']:[2,-39.8,'Lift to 01F']
+ const [tx,tz,label]=floor?bodyZ<-28.5?[3.2,-39,'Stairs to 0'+Math.min(5,floor+2)+'F']:[ex,ez,'0'+floor+'F  /  '+(final?'Recover K-09':action+'   •   Stairs to 0'+Math.min(5,floor+2)+'F')]:p.x< -7.33&&p.z>=-15.5?(p.z>25&&p.x>-10?[-12.55,30,'Turn into service alley']:p.z> -10?[-12.55,-12,'Service entrance']:[-6,-12,'Enter reception']):p.z>36?waypoint(p):p.z>-6?[0,-6,'Enter Sanei Labs']:p.z>-16?[4,-16,'Enter Research 02']:p.z>-27?[-3.5,-27,'Reach lift lobby']:p.z>-36?[-3.5,-37,'Reach the lift']:[2,-39.8,'Lift to 01F']
  const angle=Math.atan2(tx-p.x,p.z-tz)+yaw
  const arrow=Math.cos(angle)>.88?'↑':Math.sin(angle)>0?'→':'←'
  $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(Math.hypot(tx-p.x,tz-p.z))+' m'
  $('hp').textContent='+ '+life;$('shield').style.setProperty('--shield',shield.value+'%');$('shield').classList.toggle('empty',shield.value<=0)
  $('dashes').dataset.n=drive.charges
- $('ammo').textContent=loading?'Recharging':charge+' / 18'
- $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor===5?(trap?'VAULT SEALED  //  INTRUSION DETECTED':'No guards. No drones. Too quiet.'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BENEFACTOR  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
+ $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name
+ $('fragN').textContent=pouch[0];$('shockN').textContent=pouch[1];$('hud').classList.toggle('cloaked',cloak.on);$('hud').classList.toggle('arriving',rack>RACK*.25)
+ $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'RESEARCH FLOOR'):floor===5?(trap?'VAULT SEALED  //  INTRUSION DETECTED':'No guards. No drones. Too quiet.'):floor?tally():elapsed<5?'BENEFACTOR  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
- quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.aspect.value=cam.aspect
+ quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.cloak.value=cloak.mix;quad.uniforms.aspect.value=cam.aspect
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad,reflex.left);renderer.setRenderTarget(null);renderer.render(post,cam)
 }
-let last=performance.now()
+function tally(){
+ const left=k=>enemies.filter(e=>e.hp&&k(e)).length
+ return 'Mercs '+left(e=>!e.drone&&!e.turret&&!e.android)+'   •   Robots '+left(e=>e.android)+'   •   Drones '+left(e=>e.drone)+'   •   Turrets '+left(e=>e.turret)
+}
+let last=performance.now(),frozen=false
 function loop(now){
  const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
  if(story.playing()){story.tick(dt);inStory=true;S.storyMix(true)}
  else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)}
- if(active)update(dt)
+ if(active){if(!frozen)update(dt)}
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)
  ctx.strokeStyle='#c8ebf526';ctx.lineWidth=.7;ctx.beginPath()

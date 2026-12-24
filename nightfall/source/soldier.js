@@ -205,6 +205,40 @@ export function soldier(i){
  b(-.089,.268,.375,.079,.188,.087,black)
  b(-.089,.359,.594,.132,.009,.099,0xff5412,0,true)
  })
+ // Field gear: chest reactor, antenna, shoulder lamp, grenades, cables and a
+ // dash pack. Each of the four outfits carries its own colour and extras.
+ const mark=[0x3fd0ff,0xffb03a,0xff3b2a,0xb98cff][type]
+ parts(body,(b,l,c)=>{
+ l(.092,.395,.188,.088,.02,black);l(.092,.395,.199,.066,.012,steel);l(.092,.395,.206,.047,.008,mark,true);l(.092,.395,.211,.018,.005,0xffffff,true)
+ for(let k=0;k<6;k++){const a=k*Math.PI/3;b(.092+Math.cos(a)*.058,.395+Math.sin(a)*.058,.207,.012,.02,.008,silver,a)}
+ for(let s of [-1,1]){
+ b(s*.115,.43,-.226,.075,.2,.075,0x20262c);l(s*.115,.335,-.262,.062,.03,black);l(s*.115,.335,-.279,.042,.008,mark,true)
+ for(let k=0;k<4;k++)b(s*.115,.4+k*.03,-.266,.058,.009,.012,steel)
+ b(s*.062,.585,.108,.028,.012,.02,mark,s*.5,true)
+ for(let k=0;k<3;k++)b(s*(.076+k*.036),.232,.158,.026,.05,.03,k%2?0x3b4031:0x2c3138)
+ c([[s*.05,.36,-.22],[s*.15,.29,-.2],[s*.2,.2,-.05],[s*.17,.12,.1]],.009,type===2?0x7d1f16:0x3a4148)
+ }
+ b(0,.52,.17,.16,.018,.02,steel);b(0,.045,.13,.09,.06,.05,steel);b(0,.045,.158,.05,.012,.006,mark,0,true)
+ c([[-.13,.57,-.19],[-.15,.78,-.22],[-.152,1.02,-.25]],.0055,black);l(-.152,1.025,-.25,.011,.011,mark,true)
+ if(type===0||type===3){b(.205,.615,.045,.05,.045,.1,black);l(.205,.615,.1,.036,.012,steel);l(.205,.615,.107,.026,.006,0xfff2d0,true)}
+ if(type===1||type===2){
+ // Folded blade across the back
+ b(.02,.46,-.29,.5,.034,.014,silver,.82);b(.02,.448,-.293,.48,.008,.012,mark,.82,true);b(-.19,.24,-.29,.14,.045,.03,black,.82)
+ }
+ for(let k=0;k<4;k++)b(-.2+.012*k,.36-k*.045,.05,.05,.03,.13,k%2?steel:0x2c343b)
+ })
+ for(const {thigh,shin,arm,s} of legs){
+ parts(thigh,(b,l)=>{
+ b(s*.112,-.16,.0,.045,.17,.1,black);b(s*.124,-.1,.02,.035,.09,.05,steel);b(s*.137,-.2,0,.01,.012,.06,mark,0,true)
+ for(let k=0;k<3;k++)b(0,-.13-k*.05,.118-k*.007,.1-k*.01,.036,.02,k===1?steel:0x39424a)
+ b(-s*.02,-.265,.1,.12,.02,.02,black)
+ })
+ parts(shin,(b,l)=>{
+ b(0,.016,.122,.05,.012,.006,mark,0,true);b(s*.074,-.2,-.01,.02,.18,.05,steel);b(s*.084,-.2,-.01,.006,.11,.012,mark,0,true)
+ b(0,-.2,-.078,.05,.2,.03,black);for(let k=0;k<3;k++)b(0,-.13-k*.05,-.097,.034,.012,.014,silver)
+ })
+ parts(arm,(b,l)=>{b(s*.094,.012,.062,.012,.05,.012,mark,0,true);b(s*.088,-.17,0,.02,.1,.07,0x2f373e);for(let k=0;k<3;k++)b(s*.1,-.14-k*.026,0,.006,.01,.05,steel)})
+ }
  const pulse=glow(body,-.089,.384,.731,.2,.2,scarlet)
  const shadow=new T.Mesh(new T.CircleGeometry(.385,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.5}))
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.036;g.add(shadow)
@@ -213,6 +247,13 @@ export function soldier(i){
 export function animate(e,dt,travel,t){
  const {damp,smoothstep}=T.MathUtils
  const {sin,cos}=Math
+ if(e.stun>0&&!e.down){
+ // Current runs through him: knees buckle, arms drop, everything twitches.
+ const k=Math.min(1,e.stun*3),j=()=>(Math.random()-.5)*.11*k
+ e.body.position.y=.94-.2*k;e.body.rotation.set(.52*k+j(),j(),j());e.head.rotation.set(.4*k+j(),j()*2,j())
+ for(const {thigh,shin,arm,s} of e.legs){thigh.rotation.x=-.85*k+j();thigh.position.y=.946-.2*k;shin.rotation.x=1.35*k;arm.rotation.x=-.43+.3*k+j();arm.rotation.z=s*.2*k+j()}
+ e.pulse.visible=false;return
+ }
  if(e.down){
  e.down=Math.min(1,e.down+dt*1.26)
  const bend=smoothstep(e.down,0,.48),fall=smoothstep(e.down,.23,.93)
@@ -258,6 +299,12 @@ export function animate(e,dt,travel,t){
  e.head.rotation.x=-e.body.rotation.x+.052+.017*sin(t*2.5)+flinch*.13
  e.pulse.visible=e.alert&&(e.timer<.7||pulse>0)
  e.pulse.scale.setScalar(pulse?1.37*pulse:.15+.5*Math.max(0,1-e.timer/.7))
+ if(e.strike>0){
+ // Overhead blow: both arms go up, then slam down.
+ const up=smoothstep(.5-e.strike,0,.24),down=smoothstep(.5-e.strike,.28,.38)
+ for(const {arm,s} of e.legs){arm.rotation.x=-.43-1.9*up+2.1*down;arm.rotation.z=.066*s+.3*s*up}
+ e.body.rotation.x+=-.3*up+.75*down;e.body.rotation.y*=.3
+ }
  e.flinch-=dt
  e.aura.scale.setScalar(e.timer<.57?.16:.069)
 }

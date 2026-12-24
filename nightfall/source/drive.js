@@ -35,13 +35,14 @@ export function jump(yaw){
  return 2
 }
 // Height of the solid surface under the feet: the floor, or the top of a crate or desk.
-function groundAt(p,walls){
- let h=0
+function groundAt(p,walls,floorAt){
+ let h=floorAt(p.x,p.z)
  for(const w of walls)if(w.max.y<=d.feet+.32&&w.max.y>h&&p.x>w.min.x-.22&&p.x<w.max.x+.22&&p.z>w.min.z-.22&&p.z<w.max.z+.22)h=w.max.y
  return h
 }
-const probe=new T.Vector3()
-export function advance(dt,p,wx,wz,top,walls,canStand){
+const probe=new T.Vector3(),ahead=new T.Vector3()
+// floorAt gives the height of ramps and stairs; crash breaks glass in the way of a fast body.
+export function advance(dt,p,wx,wz,top,walls,canStand,floorAt,crash){
  const n=Math.max(1,Math.hypot(wx,wz)),tx=wx/n*top,tz=wz/n*top
  refill=d.charges<2?refill+dt:0
  if(refill>=REFILL){refill=0;d.charges++}
@@ -56,17 +57,20 @@ export function advance(dt,p,wx,wz,top,walls,canStand){
  d.vx=damp(d.vx,tx,rate,dt);d.vz=damp(d.vz,tz,rate,dt)
  }
  // Small steps stop a dash from crossing a thin wall inside one slow frame.
+ const pace=Math.hypot(d.vx,d.vz)
+ if(pace>8.5)crash(probe.set(p.x,d.feet+1,p.z),ahead.set(d.vx/pace,0,d.vz/pace),.62+pace*dt)
  const steps=Math.max(1,Math.ceil(Math.hypot(d.vx,d.vz)*dt/.14))
  for(let i=0;i<steps;i++)for(const [axis,key] of [['x','vx'],['z','vz']]){
  const old=p[axis];p[axis]+=d[key]*dt/steps
  if(!canStand(probe.set(p.x,d.feet+.5,p.z),.38)){p[axis]=old;d[key]=0}
  }
- d.ground=groundAt(p,walls)
+ d.ground=groundAt(p,walls,floorAt)
  d.coyote=Math.max(0,d.coyote-dt);d.land=damp(d.land,0,9,dt)
- if(!d.air&&d.feet>d.ground+.02){d.air=true;d.vy=0;d.boosted=false;d.coyote=.11}
+ if(!d.air&&d.feet>d.ground+.34){d.air=true;d.vy=0;d.boosted=false;d.coyote=.11}
  if(d.air){
  d.vy-=15.5*dt;d.feet+=d.vy*dt
- if(d.feet>2.35){d.feet=2.35;d.vy=Math.min(0,d.vy)}
+ const cap=floorAt(p.x,p.z)+2.35
+ if(d.feet>cap){d.feet=cap;d.vy=Math.min(0,d.vy)}
  if(d.feet<=d.ground&&d.vy<=0){d.land=Math.min(1,-d.vy/8);d.feet=d.ground;d.vy=0;d.air=false}
  }else d.feet=d.ground
  d.speed=Math.hypot(d.vx,d.vz)

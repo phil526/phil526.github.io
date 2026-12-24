@@ -35,24 +35,28 @@ function bolt(){
  g.add(tip);glow(g,0,0,0,.54,.54,0xff4514)
  bolts.push(g);return g
 }
-export function launch(root,e,p){
+// spread is in metres at the target.
+export function launch(root,e,p,spread=0){
  const b=bolts.find(o=>!o.visible)||bolt()
  root.add(b);b.visible=true
- b.position.copy((e.drone?e.aura:e.pulse).getWorldPosition(point))
+ b.position.copy((e.drone&&!e.turret?e.aura:e.pulse).getWorldPosition(point))
  root.worldToLocal(b.position)
- b.dir=new V().subVectors(p,b.position).normalize()
+ b.dir=new V((Math.random()-.5)*spread,(Math.random()-.5)*spread*.6,(Math.random()-.5)*spread).add(p).sub(b.position).normalize()
  b.quaternion.setFromUnitVectors(axis,b.dir)
- b.damage=e.drone?6:9;b.life=1.25
+ b.damage=e.power||(e.drone?6:9);b.life=1.25
 }
 // Resolve the entire segment each tick, including shots that cross the target in one frame.
-export function incoming(dt,p,walls){
+export function incoming(dt,p,walls,glass){
  let damage=0
  for(const b of bolts){
  if(!b.visible)continue
  ray.set(b.position,b.dir)
  const step=dt*26
+ glass?.shoot(b.position,b.dir,step)
+ ray.set(b.position,b.dir)
  let stop=step
  for(const w of walls){
+ if(w.glass)continue
  if(w.containsPoint(b.position)){stop=0;break}
  if(ray.intersectBox(w,point))stop=Math.min(stop,point.distanceTo(b.position))
  }

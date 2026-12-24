@@ -94,7 +94,7 @@ function mark(t,lock,w,h){
  ctx.font='bold 12px monospace'
  ctx.fillText(t.id+' / '+t.dist.toFixed(1)+' M',x,Math.max(h*.18,y-height-9))
  }
- const hp=t.e.hp,max=t.e.drone?2:3
+ const hp=t.e.hp,max=t.e.max||(t.e.drone?2:3)
  ctx.fillStyle=color
  for(let i=0;i<max;i++){
  ctx.globalAlpha=i<hp?1:.26
@@ -141,7 +141,7 @@ function radar(targets,cam,w,h,age){
 }
 export function analyse(renderer,cam,rt,enemies,time,pad,slowLeft=0){
  const age=time-start,active=age<duration
- const key=pad.using?'LB / L1':matchMedia('(pointer:coarse)').matches?'◎':'Q'
+ const key=pad.using?'D-pad ↑':matchMedia('(pointer:coarse)').matches?'◎':'Q'
  const text=key+'  PULSE'+(age<cycle?'  '+Math.ceil(cycle-age)+'s':'')
  if($('scan').textContent!==text)$('scan').textContent=text
  $('scan').classList.toggle('charging',age<cycle)
@@ -161,7 +161,7 @@ export function analyse(renderer,cam,rt,enemies,time,pad,slowLeft=0){
  for(const [i,e] of enemies.entries()){
  if(!e.hp)continue
  const center=e.g.getWorldPosition(new T.Vector3())
- if(!e.drone)center.y+=.93
+ if(!e.drone&&!e.turret)center.y+=.93
  if(age<=range/speed+.09&&center.distanceTo(origin)<=Math.min(range,age*speed))tracked.add(e)
  if(!tracked.has(e))continue
  trace(e)
@@ -172,8 +172,8 @@ export function analyse(renderer,cam,rt,enemies,time,pad,slowLeft=0){
  const danger=e.g.visible&&e.alert
  const threat=danger?(e.timer+Math.max(0,e.flinch)<.86?'IMMINENT':'HIGH'):(dist>(e.drone?13:16)?'OUT OF RANGE':'OBSTRUCTED')
  const color=danger?'#ff5038':'#ffca60'
- const id=(e.drone?'D':'S')+String(i+1).padStart(2,'0')
- targets.push({x,y,off,e,id,dist,danger,threat,color,half:Math.max(10,size*(e.drone?.87:.43)),height:Math.max(9,size*(e.drone?.36:1.06)),rank:off?w+h+dist:Math.hypot(x-w/2,y-h/2)})
+ const id=(e.turret?'T':e.android?'R':e.drone?'D':'S')+String(i+1).padStart(2,'0')
+ targets.push({x,y,off,e,id,dist,danger,threat,color,half:Math.max(10,size*(e.drone||e.turret?.87:.43)),height:Math.max(9,size*(e.drone||e.turret?.36:1.06)),rank:off?w+h+dist:Math.hypot(x-w/2,y-h/2)})
  }
  renderer.setRenderTarget(mask);renderer.render(silhouettes,cam)
  targets.sort((a,b)=>a.rank-b.rank)
@@ -186,12 +186,12 @@ export function analyse(renderer,cam,rt,enemies,time,pad,slowLeft=0){
  const title=(sweeping?'SWEEP  '+Math.round(age*speed)+' M':'TRACKING  '+targets.length)+'   //   '+Math.ceil(duration-age)+'s'
  $('feed').textContent=title
  $('stats').hidden=!focus
- $('unit').textContent=focus?focus.id+'  '+(focus.e.drone?'SENTINEL':'CYBER GUARD'):(sweeping?'Scanning…':'No contacts')
+ $('unit').textContent=focus?focus.id+'  '+(focus.e.turret?'CAMERA TURRET':focus.e.android?'COMBAT ANDROID':focus.e.drone?'SENTINEL':'MERCENARY'):(sweeping?'Scanning…':'No contacts')
  if(!focus)return
  const {e,dist,danger,threat,color}=focus
  $('risk').style.color=color
  $('risk').textContent='THREAT  /  '+threat
- $('readings').textContent='HP '+e.hp+'/'+(e.drone?2:3)+'   DMG '+(e.drone?6:9)+'   '+dist.toFixed(1)+' M'
+ $('readings').textContent='HP '+e.hp+'/'+(e.max||(e.drone?2:3))+'   DMG '+(e.power||(e.drone?6:9))+'   '+dist.toFixed(1)+' M'
  const remaining=Math.max(0,e.timer)+Math.max(0,e.flinch)
  const seconds=remaining+3*Math.min(remaining,slowLeft*.25)
  $('status').textContent=focus.off?'TURN TO TARGET':danger?'FIRE IN  '+seconds.toFixed(1)+' s':'NO FIRING LINE'

@@ -4,7 +4,7 @@ import {V} from './city'
 // Panes that anyone can shoot out or crash through. A pane is a wall for bodies
 // until it breaks, but never blocks sight or fire.
 const SHARDS=260,GOLD=2.39996
-const zero=new T.Matrix4().makeScale(0,0,0),m4=new T.Matrix4(),q=new T.Quaternion(),one=new V(1,1,1),e3=new T.Euler()
+const zero=new T.Matrix4().makeScale(0,0,0),m4=new T.Matrix4(),q=new T.Quaternion(),one=new V(1,1,1),e3=new T.Euler(),away=new V()
 const paneMaterial=new T.ShaderMaterial({
  transparent:true,depthWrite:false,side:T.DoubleSide,
  vertexShader:`varying vec2 v;varying vec3 w,n;
@@ -84,6 +84,12 @@ export function glazing(root,walls){
  onBreak(p)
  return true
  }
+ // Everything within reach of an explosion.
+ function blast(at,reach){
+ let n=0
+ for(const g of panes)if(g.alive&&g.box.distanceToPoint(at)<reach)n+=smash(g,away.set(g.x-at.x,0,g.z-at.z).normalize(),2.1)
+ return n
+ }
  function reset(){
  for(const p of panes){
  if(!p.alive&&!walls.includes(p.box))walls.push(p.box)
@@ -121,5 +127,5 @@ export function glazing(root,walls){
  for(const g of panes)if(g.alive&&g.box.distanceToPoint(p)<reach)n+=smash(g,dir,1.5)
  return n
  }
- return {panes,pane,finish,smash,reset,update,shoot,crash,set onBreak(f){onBreak=f}}
+ return {panes,pane,finish,smash,blast,reset,update,shoot,crash,set onBreak(f){onBreak=f}}
 }

@@ -69,16 +69,9 @@ export function workstations(root,walls,n,color,block){
  block(x,3.83,z,2.46,.028,.29,0xdbefff,-1,true)
  glow(root,x,3.79,z,3.18,.79,0xc6ecff).material.opacity=.33
  }
- if(n){
- for(let s of [-1,1]){
- desk(s*5.94,2.16+s*.41*(n%3-1),s,(n+s)%3!==0)
- desk(s*5.94,-2.19+s*.55,s,n%2===0||s===1)
- }
- }else{
  desk(8.75,-10,1,true);desk(6.89,-13.54,1,false)
  for(let s of [-1,1]){
  desk(s*9.08,-20.12,s,true);desk(s*8.87,-23.35,s,false)
  desk(s*9.16,-30.46,s,true);desk(s*8.86,-36.64,s,true)
- }
  }
 }

@@ -238,7 +238,7 @@ export function rifle(rig,renderer,arm){
  reticle.position.copy(dot.position);reticle.renderOrder=5;rig.add(reticle)
  let last,lastClock
  return {muzzle:new T.Vector3(0,.06,-.63),update(n,loading,kick,remaining,slow,t){
- bolt.position.z=.08+.03*kick+.045*Math.sin(remaining*Math.PI)
+ bolt.position.z=.08+.03*kick+.045*Math.sin(Math.min(1,remaining)*Math.PI)
  dot.scale.setScalar(1+slow*.8+kick*.6)
  const id=n+100*Number(loading)
  if(id!==last){

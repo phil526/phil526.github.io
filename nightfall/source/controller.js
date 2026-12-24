@@ -17,7 +17,7 @@ function mode(on){
  pad.using=on
  document.documentElement.classList.toggle('gamepad',on)
  document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
- $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Click L3','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Aim, hold fire to charge|LT / L2','Crouch, slide at a run|B / Circle','Lean|D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
+ $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Sprint|Click L3','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Swap weapon|Y / Triangle','Frag grenade|D-pad ←','Shock grenade|D-pad →','Cloak on / off|D-pad ↓','Aim, hold fire to charge|LT / L2','Crouch, slide at a run|B / Circle','Lean|LT + D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Lift / chip|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
@@ -42,7 +42,10 @@ export function poll(now,active,pause,resume,reload,pulse,slow){
  if(pressed(10))running=true
  if(z>-.35)running=false
  const input=x||z||turn||tilt||down.some(Boolean)
- pad.stance=active?(back?0:pressed(14)?-1:pressed(15)?1:undefined):undefined
+ // Down the sight the D-pad leans; otherwise it throws.
+ const lean=!!down[6]
+ pad.stance=active?(back?0:lean&&pressed(14)?-1:lean&&pressed(15)?1:undefined):undefined
+ Object.assign(pad,{swap:active&&pressed(3),cloak:active&&pressed(13),frag:active&&!lean&&pressed(14),shock:active&&!lean&&pressed(15)})
  previous=down
  Object.assign(pad,{x,z,turn,tilt,take:select,fire:!!down[7],focus:!!down[6],jump:active&&select,dash:active&&pressed4,sprint:running})
  if(!g)return

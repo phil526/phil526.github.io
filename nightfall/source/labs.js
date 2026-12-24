@@ -56,9 +56,9 @@ function concrete(u){
  s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
  attribute float seam;uniform float base;
  varying vec3 wp,wn,lp,ln,sz;varying float sm;`).replace('#include <begin_vertex>',`#include <begin_vertex>
- mat3 im=mat3(instanceMatrix);sz=vec3(length(im[0]),length(im[1]),length(im[2]));
+ mat3 inst=mat3(instanceMatrix);sz=vec3(length(inst[0]),length(inst[1]),length(inst[2]));
  lp=position*sz;ln=normal;sm=seam;
- wn=mat3(modelMatrix)*(im*(normal/sz));
+ wn=mat3(modelMatrix)*(inst*(normal/sz));
  wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;wp.y-=base;`)
  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
  uniform sampler2D grime;uniform vec3 accent;uniform float dim,alarm,clock;
@@ -68,16 +68,16 @@ function concrete(u){
  return k*(max(0.,dot(n.xy,d/r))+.24*abs(n.z)+.1)/(r+.8);
  }
  vec3 labLight(vec3 p,vec3 n){
- float inside=1.-smoothstep(${HALL}.,${HALL+.35},abs(p.x)),s=sign(p.x);
+ float inside=1.-smoothstep(${HALL.toFixed(2)},${(HALL+.35).toFixed(2)},abs(p.x)),s=sign(p.x);
  if(p.z<-${HALF}.05)return vec3(.62,.86,.9)*(strip(p,n,3.2,7.5,2.2)+.06)+accent*.10;
- vec3 e=vec3(1.,.985,.96)*strip(p,n,0.,7.1,3.1)*inside;
+ vec3 e=vec3(.93,1.,1.02)*strip(p,n,0.,7.1,3.1)*inside;
  e+=accent*strip(p,n,s*6.1,4.65,.34)*inside;
  e+=vec3(.86,.97,1.)*strip(p,n,s*10.2,3.2,1.75)*(1.-inside);
  e+=accent*strip(p,n,s*13.6,.8,.16)*(1.-inside);
  e+=vec3(.20,.17,.34)*exp((-${HALF}.-p.z)*.22)*inside;
  // Darker where walls meet the floor and under the fascia.
  float corner=mix(.6,1.,smoothstep(0.,.7,p.y+abs(n.y)*2.));
- corner*=mix(1.,.68,(1.-smoothstep(0.,1.1,abs(abs(p.x)-${HALL}.)))*step(.5,abs(n.y)));
+ corner*=mix(1.,.68,(1.-smoothstep(0.,1.1,abs(abs(p.x)-${HALL.toFixed(2)})))*step(.5,abs(n.y)));
  vec3 lit=e*corner*dim;
  float wave=pow(max(0.,sin(clock*4.6+floor(p.z/8.)*1.4)),3.);
  lit+=vec3(.75,.035,.02)*alarm*wave*inside*(.12+.5*exp(-abs(p.y-4.9)*.5));
@@ -139,13 +139,13 @@ export function buildLabs(n,f,helpers){
  const world=new T.Scene(),root=new T.Group(),walls=[],updates=[]
  root.position.y=5*n;world.add(root)
  world.background=new T.Color(0x0c141b)
- world.fog=new T.FogExp2(vault?0x0a0f10:0x9fb0b4,vault?.022:.0085)
- world.add(new T.HemisphereLight(0xeaf6ff,0x7d8488,vault?.6:1.25))
+ world.fog=new T.FogExp2(vault?0x0a0f10:0x3d4a50,vault?.022:.011)
+ world.add(new T.HemisphereLight(0xeaf6ff,0x7d8488,vault?.5:.5))
  for(const z of [17,0,-17]){
- const l=new T.PointLight(vault?0xffc97a:0xf4fbff,vault?18:44,17,1.7);l.position.set(0,5.4,z);root.add(l)
+ const l=new T.PointLight(vault?0xffc97a:0xf4fbff,vault?16:15,17,1.7);l.position.set(0,5.4,z);root.add(l)
  }
  grime??=grimeMap();office??=officeMap();blob??=shadowBlob()
- const u={grime:{value:grime},accent:{value:new T.Color(c)},dim:{value:vault?.3:1},alarm:{value:0},clock:{value:0},base:{value:5*n}}
+ const u={grime:{value:grime},accent:{value:new T.Color(c)},dim:{value:vault?.16:.36},alarm:{value:0},clock:{value:0},base:{value:5*n}}
  const solid=[],lit=[],dummy=new T.Object3D()
  function put(list,x,y,z,w,h,d,color,o={}){
  dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(o.rx||0,o.ry||0,o.rz||0);dummy.updateMatrix()
@@ -183,7 +183,7 @@ export function buildLabs(n,f,helpers){
  dummy.position.set(s*6.7,5.87,z);dummy.rotation.set(0,-s*Math.PI/2,0);dummy.scale.set(6.9,2.35,1);dummy.updateMatrix();uppers.push(dummy.matrix.clone())
  }
  }
- lamp(0,7.12,0,.3,.05,2*HALF-1,0xf7fdff);block(0,7.22,0,2.3,.12,2*HALF,white)
+ for(let i=0;i<7;i++)lamp(0,7.12,24-i*8,.26,.05,6.6,0xf7fdff);block(0,7.24,0,1.1,.12,2*HALF,ink)
  for(let i=0;i<=7;i++){
  const z=HALF-i*8,inner=i>0&&i<7
  block(0,6.95,z,13.2,.42,.5,bone)
@@ -394,6 +394,7 @@ export function buildLabs(n,f,helpers){
  const cellOf=p=>{const i=Math.floor((p.x-X0)/CELL),j=Math.floor((p.z-Z0)/CELL);return i<0||j<0||i>=COLS||j>=ROWS?-1:j*COLS+i}
  // Distance from every open cell to the player, so a whole squad can chase cheaply.
  function flow(p){
+ fresh()
  dist.fill(65535);let head=0,tail=0
  const start=cellOf(p);if(start<0)return
  for(const o of [0,1,-1,COLS,-COLS])if(start+o>=0&&start+o<dist.length){dist[start+o]=o?1:0;queue[tail++]=start+o}
@@ -415,17 +416,45 @@ export function buildLabs(n,f,helpers){
  out.set(X0+(i+.5)*CELL-p.x,0,Z0+(j+.5)*CELL-p.z).normalize();return true
  }
  const free=p=>{const k=cellOf(p);return k>=0&&!grid[k]}
- glass.onBreak=()=>survey()
+ // Shortest way from one point to another as a list of corners, nearest first.
+ const from=new Int32Array(COLS*ROWS)
+ function route(a,b){
+ fresh()
+ const start=cellOf(a),goal=cellOf(b);if(start<0||goal<0||grid[goal])return null
+ from.fill(-1);from[start]=start;let head=0,tail=0;queue[tail++]=start
+ while(head<tail&&from[goal]<0){
+ const k=queue[head++]
+ for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+ const m=k+j*COLS+i
+ if(m<0||m>=from.length||from[m]>=0||grid[m]||(i&&j&&(grid[k+i]||grid[k+j*COLS])))continue
+ from[m]=k;queue[tail++]=m
+ }}
+ if(from[goal]<0)return null
+ const path=[]
+ for(let k=goal,step=0;k!==start;k=from[k]){const d=k-from[k];if(d!==step||path.length===0){path.push({x:X0+(k%COLS+.5)*CELL,z:Z0+(Math.floor(k/COLS)+.5)*CELL});step=d}}
+ return path.reverse()
+ }
+ // Standing room beside anything a guard could crouch or step behind.
+ const hides=[]
+ for(const w of walls){
+ if(w.glass||w.min.y>.1||w.max.y<.85||w.max.x-w.min.x>9||w.max.z-w.min.z>9)continue
+ const cx=(w.min.x+w.max.x)/2,cz=(w.min.z+w.max.z)/2,low=w.max.y<1.3
+ for(const [x,z] of [[cx,w.min.z-.55],[cx,w.max.z+.55],[w.min.x-.55,cz],[w.max.x+.55,cz],[w.min.x+.1,w.min.z-.55],[w.max.x-.1,w.min.z-.55],[w.min.x-.55,w.min.z+.2],[w.max.x+.55,w.min.z+.2]])
+ if(Math.abs(x)<SIDE-.5&&Math.abs(z)<HALF-1.5)hides.push({x,z,low})
+ }
+ let alarm=0,stale=false
+ const level={}
+ glass.onBreak=p=>{stale=true;level.broken?.(p)}
+ const fresh=()=>{if(stale){stale=false;survey()}}
  survey()
- let alarm=0
- return {world,root,walls,glass,cabinets,inside,flow,downhill,free,ceiling:TOP,stairs:open,
+ return Object.assign(level,{world,root,walls,glass,cabinets,inside,flow,downhill,free,route,spots:hides,ceiling:TOP,stairs:open,
  heightAt(x,z){return open&&z<STAIR[1]&&Math.abs(x-STAIR[0])<1.5?T.MathUtils.clamp((STAIR[1]-z)/(STAIR[1]-STAIR[2])*5,0,5):0},
- raise(){alarm=1},calm(){alarm=0;u.alarm.value=0},get alarmed(){return alarm>0},
+ raise(){alarm=1},calm(){alarm=0},alarmed:()=>alarm>0,
  reset(){glass.reset();cabinets.forEach(k=>k.aura.visible=true);survey();alarm=0;u.alarm.value=0},
  update(t,dt=0){
  rainTime.value=t;u.clock.value=t
  u.alarm.value=T.MathUtils.damp(u.alarm.value,alarm,2.5,dt)
  beaconMat.color.setRGB(.2+u.alarm.value*2.4*Math.max(0,Math.sin(t*4.6))**2,.03,.02)
  for(const fn of updates)fn(t);glass.update(dt)
- }}
+ }})
 }

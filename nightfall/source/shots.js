@@ -66,7 +66,7 @@ export function strikeAt(from,dir,walls,ceiling){
  let best=60;const normal=new V(0,0,0)
  ray.set(from,dir)
  for(const w of walls){
- if(w.containsPoint(from)||!ray.intersectBox(w,hitPoint))continue
+ if(w.glass||w.containsPoint(from)||!ray.intersectBox(w,hitPoint))continue
  const d=hitPoint.distanceTo(from)
  if(d>=best)continue
  best=d
