@@ -335,9 +335,11 @@ function shoot(){
  }
  if(target){
  hit=.13;target.flinch=.16
- if(target.drone)S.droneHit(cam.position,yaw,target.p)
- if(--target.hp===0){
- target.down=.001;score++;beep(850,85,.42)
+ const killed=--target.hp===0
+ if(target.drone)(killed?S.droneDie:S.droneHit)(cam.position,yaw,target.p)
+ else (killed?S.robotDie:S.robotHit)(cam.position,yaw,target.p)
+ if(killed){
+ target.down=.001;score++;beep(850,85,.18)
 
  }
  }
