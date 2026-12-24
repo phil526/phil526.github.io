@@ -1,0 +1,11 @@
+Nightfall audio sources (24 Dec 2026)
+
+Gunshots, room/street tails, reload, reload-done and dry click:
+  reused from The Dons of London web build (same owner). Those were
+  generated in Philip's own ElevenLabs account (Creator plan, commercial
+  use allowed). carbine* = Dons SW9 (kit0), guard* = Dons pistol (kit1),
+  drone-gun* = Dons Skorpion (kit10), carbine-street/room = Dons street0/tile0.
+
+Music, rain, thunder, drone rattle, drone clanks, drone hits, drone crashes:
+  generated 24 Dec 2026 in Philip's ElevenLabs account
+  (eleven_music_v2_5, eleven_text_to_sound_v3), flow "Nightfall sound".

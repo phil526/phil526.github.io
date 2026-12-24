@@ -17,6 +17,7 @@ import {lensMap,updateLens,wipeLens} from './lens'
 import {storm} from './storm'
 import {manholes,burn} from './debris'
 import * as story from './story'
+import * as S from './sound'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
 let surroundings,strike,flashV=0,lensAmt=1,pose,cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
@@ -35,16 +36,13 @@ onresize=resize;resize()
 function soundInit(){
  if(!audio){
  audio=new AudioContext();gain=audio.createGain();gain.connect(audio.destination)
- const src=audio.createBufferSource(),buf=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate)
- let last=0
- const channel=buf.getChannelData(0)
- for(let i=0;i<channel.length;i++)channel[i]=last=last*.89+(Math.random()-.5)*.056
- src.buffer=buf;src.loop=true;src.connect(gain);src.start()
+ S.startSound(audio,gain,$('music').value/10)
  }
  audio.resume();gain.gain.value=muted?0:$('volume').value/10
+ S.setMusic($('music').value/10);if(!active)S.menuAmbience()
 }
 function thunder(){
- if(!audio)return
+ if(!audio||S.thunder())return
  const t=audio.currentTime,len=3.2,buf=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate),data=buf.getChannelData(0)
  let last=0
  for(let i=0;i<data.length;i++){last=last*.97+(Math.random()-.5)*.3;data[i]=last*(1+Math.sin(i/audio.sampleRate*9)*.4)}
@@ -71,7 +69,7 @@ function noise(len,cut,vol,decay){
 function storySfx(kind){
  if(kind==='tick')beep(1900,1500,.035,'square')
  else if(kind==='alarm'){for(let i=0;i<4;i++)setTimeout(()=>beep(880,440,.42,'sawtooth'),i*550)}
- else if(kind==='shot'){noise(1.4,5200,1.6,7);beep(150,38,.5,'sawtooth')}
+ else if(kind==='shot'){if(!S.carbine(true))noise(1.4,5200,1.6,7);beep(150,38,.5,'sawtooth')}
  else if(kind==='boom'){thunder()}
 }
 let trap=0,introSeen=false,menuLock=0,inStory=false
@@ -79,7 +77,7 @@ $('sound').onclick=()=>{
  muted=!muted;soundInit()
  $('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')
 }
-$('volume').oninput=soundInit
+$('volume').oninput=soundInit;$('music').oninput=soundInit
 {const d=document,el=d.documentElement;if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled))$('full').hidden=true
 $('full').onclick=async e=>{e.stopPropagation();try{if(d.fullscreenElement||d.webkitFullscreenElement)await(d.exitFullscreen||d.webkitExitFullscreen).call(d);else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch{$('full').title='Fullscreen unavailable in this browser'}}}
 $('info').innerHTML=['Move|W A S D','Sprint|Shift','Look|Mouse / arrows','Fire|Left click / Space','Focus|Right click','Crouch|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Lift / chip|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag left pad to move. Swipe to look. Hold ◎ to fire.':'')
@@ -176,7 +174,7 @@ $('take').onclick=()=>{take=true}
 const levels=[],guards=[],bots=[]
 let floor=0,level,ride=0,arrival=0
 function enter(n){
- resetStance();resetPulse();resetReflex()
+ resetStance();resetPulse();resetReflex();S.resetDrones()
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
  const data=floors[n],locations=n===5?[]:n?data.guards:posts
@@ -241,10 +239,11 @@ function deploy(controller=false,skipIntro=false){
 $('start').onclick=()=>deploy()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false
+ S.quietDrones();S.menuAmbience()
  document.exitPointerLock?.();document.body.className='';$('hud').hidden=true
  $('city').innerHTML='<b></b>'+msg
  $('brief').textContent=msg==='Prelude complete'?'The chip was bait. Fifty years later, in a military lab, he wakes. To be continued.':homeBrief
@@ -261,7 +260,7 @@ function pulse(){
  if(active&&!ride&&emit(elapsed,cam))beep(1280,90,.52,'sine')
 }
 $('scan').onclick=pulse
-function reload(){if(active&&!loading&&charge<18){loading=rechargeTime;beep(220,55,.38)}}
+function reload(){if(active&&!loading&&charge<18){loading=rechargeTime;S.reload()||beep(220,55,.38)}}
 $('reload').onclick=reload
 onkeydown=e=>{
  if(e.repeat)return
@@ -316,8 +315,9 @@ function clear(a,b){
 }
 function shoot(){
  if(cool>0||loading)return
- if(!charge){reload();return}
- charge--;cool=.135;kick=1;beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')
+ if(!charge){S.dry();reload();return}
+ charge--;cool=.135;kick=1
+ if(!S.carbine(floor>0||cam.position.z<-7)){beep(390,38,.2,'triangle');beep(110,25,.22,'sawtooth')}
  let target,nearest=100
  const dir=cam.getWorldDirection(new V())
  for(const e of enemies)if(e.hp&&e.g.visible){
@@ -332,6 +332,7 @@ function shoot(){
  }
  if(target){
  hit=.13;target.flinch=.16
+ if(target.drone)S.droneHit(cam.position,yaw,target.p)
  if(--target.hp===0){
  target.down=.001;score++;beep(850,85,.42)
 
@@ -361,7 +362,7 @@ function update(dt){
  }
  arrival=Math.max(0,arrival-dt)
  elapsed+=dt;cool-=dt;damage=Math.max(0,damage-dt*2);kick=Math.max(0,kick-dt*8);hit-=dt
- if(loading>0&&(loading-=dt)<=0){loading=0;charge=18;beep(550,990)}
+ if(loading>0&&(loading-=dt)<=0){loading=0;charge=18;S.reloadDone()||beep(550,990)}
  if(trap>0){
  trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=false
  damage=.45+.4*Math.sin(elapsed*9);yaw+=dt*.35*Math.sin(elapsed*1.3)
@@ -389,6 +390,7 @@ function update(dt){
  const outdoors=!floor&&p.z>-7
  lensAmt=updateLens(dt,outdoors?1:0,Math.hypot(p.x-beforeX,p.z-beforeZ)/dt)
  flashV=floor?0:strike(worldTime,dt,p,outdoors)
+ S.ambience(outdoors,floor,reflex.mix>.5)
  if(!floor)burn(worldTime,p)
  roadTime.value=worldTime
  const fs=facadeMat.userData.shader;if(fs)fs.uniforms.lightning.value=flashV
@@ -411,8 +413,9 @@ function update(dt){
  enemies.forEach((e,i)=>{
  if(!e.hp){
  if(e.drone){
+ S.droneNoise(e,p,yaw,deltaWorld,false)
  e.p.y=Math.max(.16,e.p.y-deltaWorld*5);e.g.rotation.z+=deltaWorld*9
- if(e.p.y<=.16)e.g.visible=false
+ if(e.p.y<=.16&&e.g.visible){e.g.visible=false;S.droneCrash(p,yaw,e.p)}
  }else if(e.down<1)animate(e,deltaWorld,0,worldTime)
  return
  }
@@ -424,6 +427,7 @@ function update(dt){
  }
  const d=p.distanceTo(e.p)
  e.g.visible=d<34&&!(p.z< -17&&e.p.z> -6)&&!(p.z> -6&&e.p.z< -17)
+ if(e.drone)S.droneNoise(e,p,yaw,deltaWorld,e.g.visible)
  if(!e.g.visible)return
  if(e.drone){
  const [ox,oz]=e.origin
@@ -438,7 +442,7 @@ function update(dt){
  if(inSight&&e.flinch<=0){
  e.timer-=deltaWorld
  if(e.timer<=0){
- launch(level.root,e,p);e.timer=3.7;beep(780,110,.28,'triangle')
+ launch(level.root,e,p);e.timer=3.7;S.enemyShot(true,p,yaw,e.p,true)||beep(780,110,.28,'triangle')
  }
  }
  return
@@ -478,7 +482,7 @@ function update(dt){
  if(e.alert&&e.flinch<=0){
  e.timer-=deltaWorld
  if(e.timer<=0){
- launch(level.root,e,p);if(e.goal?.cover&&!e.goal.path.length)e.hidden=1.41;e.timer=3.45;beep(100,28,.37,'sawtooth')
+ launch(level.root,e,p);if(e.goal?.cover&&!e.goal.path.length)e.hidden=1.41;e.timer=3.45;S.enemyShot(false,p,yaw,e.p,true)||beep(100,28,.37,'sawtooth')
  }
  }
  })
