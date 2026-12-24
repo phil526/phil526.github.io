@@ -9,13 +9,14 @@ import {district} from './district'
 import {rifle} from './rifle'
 import {searchlight} from './searchlight'
 import {soldier,posts,animate} from './soldier'
-import {pad,poll} from './controller'
+import {pad,poll,swallowPad} from './controller'
 import './style.css'
 import * as T from 'three'
 import {scene,chip,build,V,box,walls,glow,facadeMat,roadTime} from './city'
 import {lensMap,updateLens,wipeLens} from './lens'
 import {storm} from './storm'
 import {manholes,burn} from './debris'
+import * as story from './story'
 const $=id=>document.getElementById(id)
 const rain=$('rain'),ctx=rain.getContext('2d')
 let surroundings,strike,flashV=0,lensAmt=1,pose,cityLife,displayCharge,sweep,renderer,cam,rt,post,quad,rig,flash,worldRain
@@ -59,6 +60,21 @@ function beep(f,end,d=.12,type='sine'){
  o.connect(g);g.connect(gain);g.gain.value=.19;g.gain.exponentialRampToValueAtTime(.001,t+d)
  o.start();o.stop(t+d)
 }
+function noise(len,cut,vol,decay){
+ if(!audio)return
+ const t=audio.currentTime,buf=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate),d=buf.getChannelData(0)
+ for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/audio.sampleRate*decay)
+ const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain()
+ src.buffer=buf;f.type='lowpass';f.frequency.value=cut;g.gain.value=vol
+ src.connect(f);f.connect(g);g.connect(gain);src.start(t)
+}
+function storySfx(kind){
+ if(kind==='tick')beep(1900,1500,.035,'square')
+ else if(kind==='alarm'){for(let i=0;i<4;i++)setTimeout(()=>beep(880,440,.42,'sawtooth'),i*550)}
+ else if(kind==='shot'){noise(1.4,5200,1.6,7);beep(150,38,.5,'sawtooth')}
+ else if(kind==='boom'){thunder()}
+}
+let trap=0,introSeen=false,menuLock=0,inStory=false
 $('sound').onclick=()=>{
  muted=!muted;soundInit()
  $('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')
@@ -163,7 +179,7 @@ function enter(n){
  resetStance();resetPulse();resetReflex()
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
- const data=floors[n],locations=n?data.guards:posts
+ const data=floors[n],locations=n===5?[]:n?data.guards:posts
  level.root.add(cam)
  cam.position.set(0,1.57,n?5:118)
  yaw=0;pitch=n?.012:.076
@@ -183,7 +199,7 @@ function enter(n){
  enemies.push(e)
  })
  bots.forEach((e,i)=>{
- if(i>=data.bots.length){e.g.visible=false;return}
+ if(i>=data.bots.length||n===5){e.g.visible=false;return}
  e.patrol=!n&&i>=2
  level.root.add(e.g)
  e.hp=2;e.down=0;e.phase=2.5*i;e.timer=e.patrol?1.8+.27*(i%3):3.35+i*.84;e.flinch=0;e.g.visible=false
@@ -194,7 +210,7 @@ function enter(n){
  if(n){life=Math.min(100,life+30);charge=18;arrival=2.7}
  else arrival=0
  loading=damage=kick=cool=hit=0
- take=false
+ take=false;trap=0;$('alarm').hidden=true
  $('take').hidden=true
 }
 function ascend(){
@@ -205,9 +221,15 @@ function ascend(){
  firing=false;zoom=false
  beep(230,630,.45)
 }
-function deploy(controller=false){
- if(active)return
+function deploy(controller=false,skipIntro=false){
+ if(active||story.playing()||performance.now()<menuLock)return
  soundInit();beep(170,540,.32)
+ if(!paused&&!skipIntro&&!introSeen){
+ introSeen=true
+ if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
+ story.play('intro',{sfx:storySfx,done:()=>deploy(controller||pad.using,true)})
+ return
+ }
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
  life=100;charge=18;loading=damage=elapsed=yaw=pitch=kick=cool=score=hit=0
@@ -225,7 +247,7 @@ function stop(msg='Paused'){
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false
  document.exitPointerLock?.();document.body.className='';$('hud').hidden=true
  $('city').innerHTML='<b></b>'+msg
- $('brief').textContent=msg==='Chip secured'?'K-09 recovered for your buyer. Contract complete.':homeBrief
+ $('brief').textContent=msg==='Prelude complete'?'The chip was bait. Fifty years later, in a military lab, he wakes. To be continued.':homeBrief
  $('start').querySelector('strong').textContent=paused?'Resume':'Redeploy';$('quit').hidden=!paused
 }
 $('quit').onclick=()=>stop('Aborted');$('pause').onclick=()=>stop()
@@ -340,6 +362,12 @@ function update(dt){
  arrival=Math.max(0,arrival-dt)
  elapsed+=dt;cool-=dt;damage=Math.max(0,damage-dt*2);kick=Math.max(0,kick-dt*8);hit-=dt
  if(loading>0&&(loading-=dt)<=0){loading=0;charge=18;beep(550,990)}
+ if(trap>0){
+ trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=false
+ damage=.45+.4*Math.sin(elapsed*9);yaw+=dt*.35*Math.sin(elapsed*1.3)
+ if(trap<=0){trap=0;active=false;releaseLean();document.exitPointerLock?.();$('hud').hidden=true
+ story.play('ending',{sfx:storySfx,done:()=>{active=true;stop('Prelude complete');$('alarm').hidden=true;menuLock=performance.now()+1500}})}
+ }
  const aiming=zoom||pad.focus
  const sensitivity=dt*.7*$('stickSpeed').value*(aiming?.47:1)
  yaw-=pad.turn*Math.abs(pad.turn)*sensitivity
@@ -459,10 +487,10 @@ function update(dt){
  const near=Math.hypot(bodyX-ex,bodyZ-ez)<(floor===0?2.35:1.98)
  const final=floor===5
  const action=final?'Take chip':'Lift to 0'+(floor+1)+'F'
- $('take').hidden=!near
+ $('take').hidden=!near||trap>0
  $('take').textContent=(pad.using?'A / ×  ':matchMedia('(pointer:coarse)').matches?'':'[E]  ')+action
- if(near&&(keys.KeyE||pad.take||take)){
- if(final){beep(340,1060,.65);stop('Chip secured')}
+ if(near&&!trap&&(keys.KeyE||pad.take||take)){
+ if(final){if(!trap){beep(340,1060,.65);trap=2.4;chip.visible=false;storySfx('alarm');$('alarm').hidden=false;$('take').hidden=true}}
  else ascend()
  return
  }
@@ -473,7 +501,7 @@ function update(dt){
  $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(Math.hypot(tx-p.x,tz-p.z))+' m'
  $('hp').textContent='+ '+life
  $('ammo').textContent=loading?'Recharging':charge+' / 18'
- $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BUYER  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
+ $('hint').textContent=arrival>0?floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'LIFT ARRIVED'):floor===5?(trap?'VAULT SEALED  //  INTRUSION DETECTED':'No guards. No drones. Too quiet.'):floor?'Guards '+enemies.filter(e=>!e.drone&&e.hp).length+'   •   Drones '+enemies.filter(e=>e.drone&&e.hp).length:elapsed<5?'BENEFACTOR  //  Recover K-09 from the 05F server vault':p.z>26&&p.z<36&&p.x>-7.33?'←  SERVICE ALLEY    /    MAIN GATE  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':''
  quad.uniforms.depthFrame.value=rt.depthTexture
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
@@ -484,7 +512,8 @@ let last=performance.now()
 function loop(now){
  const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
- poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)
+ if(story.playing()){story.tick(dt);inStory=true}
+ else{if(inStory){swallowPad();inStory=false}poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)}
  if(active)update(dt)
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)

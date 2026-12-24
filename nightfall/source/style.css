@@ -88,3 +88,5 @@ h1{margin-bottom:.22em}
 @media(pointer:coarse) and (max-height:390px){#touch #duck,#touch #leftLean,#touch #rightLean{bottom:45%}}
 @media(max-height:620px){#panel:has(#info:not([hidden])){width:min(86vw,560px);padding:12px 18px}#panel #info label{gap:4px;letter-spacing:0}#panel #info label span{margin-left:0}}
 @media(max-width:570px){#panel #info{display:block}}
+#alarm{inset:0;background:radial-gradient(ellipse at center,#ff1a0a38 25%,#ff1a0ad0);mix-blend-mode:hard-light;animation:alarm .55s infinite alternate}
+@keyframes alarm{from{opacity:.25}to{opacity:1}}
