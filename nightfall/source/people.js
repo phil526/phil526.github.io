@@ -27,6 +27,7 @@ skin.onBeforeCompile=s=>{
  float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
  outgoingLight+=mix(vec3(.035,.06,.085),vec3(.42,.6,.78),vFlag.y)*rim;
  outgoingLight+=vFlag.y*mix(vec3(.05,.035,.06),vec3(.16,.2,.26),.5+.5*normal.y);
+ outgoingLight+=diffuseColor.rgb*vec3(.045,.05,.07)*(1.-vFlag.y);   // the city's glow fills the shadows a little
  #include <opaque_fragment>`)
 }
 
@@ -45,18 +46,22 @@ const CAST={
  netrunner:{walk:['walkPhone','walk'],stand:['lean','phone']},
  executive:{walk:['walkUmbrella','walkPhone'],stand:['phone','talk'],umbrella:'neonAmber'},
 }
-const Z0=37,Z1=122,SEE=46
+const Z0=37,Z1=122,SEE=46,MAXSHOWN=13
 
 // ---------------------------------------------------------------- props
 const shaftMat=new T.MeshStandardMaterial({color:0x202226,roughness:.4,metalness:.6})
 function umbrella(kind){
  const g=new T.Group()
  const canopy=new T.Mesh(new T.SphereGeometry(.52,12,4,0,Math.PI*2,0,1.12),
- kind==='clear'?new T.MeshStandardMaterial({color:0xd8eef4,transparent:true,opacity:.3,roughness:.08,depthWrite:false,side:T.DoubleSide}):
+ kind==='clear'?new T.MeshStandardMaterial({color:0xe4f4fa,emissive:0x16262c,transparent:true,opacity:.46,roughness:.06,depthWrite:false,side:T.DoubleSide}):
  new T.MeshStandardMaterial({color:{black:0x111216,plum:0x4a1a2e,neon:0x0c1014,neonAmber:0x120e0a}[kind]||0x18191c,roughness:.3,side:T.DoubleSide}))
  canopy.scale.y=.42;canopy.position.y=.86;g.add(canopy)
  const shaft=new T.Mesh(new T.CylinderGeometry(.008,.008,.92,5),kind.startsWith('neon')?new T.MeshBasicMaterial({color:kind==='neon'?0x5ff4ff:0xffb84a}):shaftMat)
  shaft.position.y=.44;g.add(shaft)
+ if(kind==='clear'){
+ const rim=new T.Mesh(new T.TorusGeometry(.475,.006,4,24),new T.MeshStandardMaterial({color:0xf0f4f6,roughness:.3}))
+ rim.rotation.x=Math.PI/2;rim.position.y=.995;g.add(rim)
+ }
  if(kind.startsWith('neon')){
  const rim=new T.Mesh(new T.TorusGeometry(.47,.007,4,24),new T.MeshBasicMaterial({color:kind==='neon'?0x5ff4ff:0xffb84a}))
  rim.rotation.x=Math.PI/2;rim.position.y=.995;g.add(rim)
@@ -272,7 +277,7 @@ export function alarm(at){
  if(d>34||p.mode==='flee')continue
  p.flee=4+Math.random()*4;p.fleeDelay=Math.random()*.35+d*.012
  p.dir=Math.sign(p.root.position.z-at.z)||1
- if(p.mode==='stand'){p.z=p.root.position.z;p.side=Math.sign(p.root.position.x-roadX(p.z))||1;p.lane=Math.min(6.3,Math.abs(p.root.position.x-roadX(p.z)));p.lat=0;p.latGoal=0;if(p.spot)p.spot.used=false}
+ if(p.mode==='stand'){p.z=p.root.position.z;p.side=Math.sign(p.root.position.x-roadX(p.z))||1;p.lane=Math.min(6.3,Math.abs(p.root.position.x-roadX(p.z)));p.lat=0;p.latGoal=0}
  p.mode='flee'
  }
 }
@@ -290,6 +295,9 @@ function update(t,dt,cam){
  if(!ready)return
  stallObj?.update(t,cam)
  const pz=cam.position.z,px=cam.position.x
+ // only the nearest people in view are drawn and animated (iPad / Xbox budget)
+ const order=people.map(p=>[p,Math.hypot(p.root.position.x-px,p.root.position.z-pz)]).filter(([p,d])=>d<SEE&&seen(cam,p.root.position)).sort((a,b)=>a[1]-b[1])
+ const shown=new Set(order.slice(0,MAXSHOWN).map(a=>a[0]))
  for(const p of people){
  const r=p.root
  // ------------- moving people
@@ -332,6 +340,7 @@ function update(t,dt,cam){
  const other=p.dir>0?Z0+1:Z1-1
  tmp.set(roadX(other)+p.side*p.lane,1,other)
  const out=tmp2.set(lx(p.z),1,p.z)
+ if(p.spot&&p.mode==='walk'&&!seen(cam,out)&&!seen(cam,p.spot.p)){placeStander(p,p.spot);continue}
  if(!seen(cam,out)&&!seen(cam,tmp)&&p.mode==='walk'){p.z=other;if(Math.random()<.5){p.side*=-1}}
  else{p.dir*=-1;p.z=T.MathUtils.clamp(p.z,Z0,Z1)}
  }
@@ -344,7 +353,7 @@ function update(t,dt,cam){
  }
  // ------------- visibility and animation (far or behind people update less often)
  const d=Math.hypot(r.position.x-px,r.position.z-pz)
- const vis=d<SEE&&seen(cam,r.position)
+ const vis=shown.has(p)
  r.visible=vis
  const propsVis=vis&&d<30
  if(!vis){p.skip=(p.skip||0)+dt;for(const k in p.props)if(p.props[k])p.props[k].visible=false;continue}
@@ -373,4 +382,5 @@ function update(t,dt,cam){
  }
  }
 }
+// for ?debug checks
 export const crowdDebug={people,gait}
