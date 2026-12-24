@@ -178,33 +178,54 @@ class Person:
 
 # ------------------------------------------------------------------ painting
 def skin_face_colour(p, spec, C):
-    """face detail painted into the skin by position relative to the eyes"""
+    """face detail painted into the full-resolution face by position relative to the eyes: brows with hair-like
+    breaks, lash lines and lid creases, eye sockets, nostrils, lips with a lighter lower lip, cheek and nose warmth,
+    stubble, age lines, freckles, make-up; plus a faint per-face tone jitter so skin never reads as plastic"""
     skin = hexcol(C['skin']); M = p.M; ey = M.y
     lips = hexcol(C.get('lips', 0)) if C.get('lips') else mix(skin, hexcol(0x9a4a48), 0.45)
     brow = hexcol(C.get('brow', C.get('hair', 0x201812)))
+    warm = mix(skin, hexcol(0xc0504a), 0.5)
+    lash = mix(brow, hexcol(0x050505), 0.6)
+    shadow = hexcol(C['eyeshadow']) if C.get('eyeshadow') else None
+    rnd = random.Random(hash(p.name) & 0xffff)
+    def h(c): return ((int(c.x * 3000) * 73856093) ^ (int(c.y * 3000) * 19349663) ^ (int(c.z * 3000) * 83492791)) % 1000 / 1000.0
     def fn(c):
         dx, dz, dy = c.x - M.x, c.z - M.z, c.y - ey
         ax = abs(dx); front = dy < 0.035
-        col = skin; glow = 0.0; metal = 0.0
-        # eye sockets and lids a touch darker, nose bridge and cheekbones lighter
-        de = min((c - p.El).length, (c - p.Er).length)
-        if front and de < 0.022: col = scale(col, 0.86 + 0.14 * de / 0.022)
-        if front and ax < 0.009 and -0.04 < dz < 0.0: col = scale(col, 1.08)
-        
-        # brows
+        col = scale(skin, 0.97 + 0.06 * h(c)); glow = 0.0; metal = 0.0
+        E = p.El if dx > 0 else p.Er; o = c - E; de = o.length
+        if front:
+            # sockets, lid crease, lash line, lower lid
+            if de < 0.024: col = scale(col, 0.84 + 0.16 * min(1, de / 0.024))
+            if 0.0115 < de < 0.0165 and o.z > 0.002 and o.y < 0.004: col = mix(col, lash, 0.85)
+            if 0.018 < de < 0.021 and o.z > 0.006 and o.y < 0.008: col = scale(col, 0.86)
+            if 0.0115 < de < 0.0145 and o.z < -0.004 and o.y < 0.0: col = scale(col, 0.88)
+            if shadow and 0.012 < de < 0.022 and o.z > 0.004: col = mix(col, shadow, 0.45)
+            # nose: bridge and tip catch light, nostrils dark, warmth at the tip and wings
+            if ax < 0.008 and -0.042 < dz < 0.0: col = scale(col, 1.06)
+            if 0.005 < ax < 0.013 and -0.054 < dz < -0.044 and dy < -0.02: col = scale(col, 0.45)
+            if ax < 0.022 and -0.05 < dz < -0.03 and dy < -0.03: col = mix(col, warm, 0.18)
+            # cheeks
+            if 0.03 < ax < 0.06 and -0.055 < dz < -0.02: col = mix(col, warm, 0.1 + (0.12 if spec.get('gender') == 'female' else 0.0))
+        # brows with breaks so they read as hair
         arch = 0.023 + 0.006 * max(0.0, 1 - ((ax - 0.03) / 0.026) ** 2)
-        if front and 0.01 < ax < 0.056 and abs(dz - arch) < 0.0055: col = mix(col, brow, 0.85)
-        # lips
-        if front and ax < 0.024 - 6 * max(0.0, abs(dz + 0.066) - 0.003) ** 1 and -0.074 < dz < -0.058:
-            col = lips if dz < -0.062 else mix(lips, skin, 0.25)
-            if abs(dz + 0.0625) < 0.0012: col = scale(lips, 0.5)
-        # stubble / beard
-        if C.get('stubble') and front and dz < -0.058 and not (ax < 0.024 and -0.074 < dz < -0.058) and (dz < -0.08 or ax > 0.03 or dz > -0.06):
-            if dz > -0.125 and ax < 0.075: col = mix(col, hexcol(C['stubble']), 0.22)
-        # ageing: shading under the eyes and nasolabial folds
+        if front and 0.012 < ax < 0.054 and abs(dz - arch) < 0.0042 + 0.0012 * (ax < 0.026):
+            col = mix(col, brow, 0.5 + 0.3 * h(c))
+        # lips: darker upper lip, lighter lower lip, dark parting line, philtrum
+        lw = 0.024 - 6 * max(0.0, abs(dz + 0.066) - 0.003)
+        if front and ax < lw and -0.075 < dz < -0.057:
+            col = scale(lips, 0.9) if dz > -0.0625 else mix(lips, hexcol(0xffffff), 0.08)
+            if abs(dz + 0.0625) < 0.0013: col = scale(lips, 0.42)
+        if front and ax < 0.005 and -0.057 < dz < -0.048: col = scale(col, 0.93)
+        # stubble / beard shadow
+        if C.get('stubble') and front and dz < -0.052 and not (ax < lw + 0.002 and -0.076 < dz < -0.056):
+            if dz > -0.125 and ax < 0.075: col = mix(col, hexcol(C['stubble']), 0.22 + 0.1 * h(c))
+        # ageing: bags, nasolabial folds, forehead lines
         if spec.get('age') == 'old' and front:
             if 0.012 < ax < 0.05 and -0.03 < dz < -0.016: col = scale(col, 0.86)
             if abs(ax - (0.026 + (-0.03 - dz) * 0.3)) < 0.003 and -0.07 < dz < -0.03: col = scale(col, 0.84)
+            if ax < 0.045 and dz > 0.045 and (dz * 1000) % 9 < 1.2: col = scale(col, 0.9)
+        if spec.get('freckles') and front and ax < 0.06 and -0.06 < dz < 0.0 and h(c) > 0.86: col = scale(col, 0.78)
         for fx in spec.get('facefx', ()):
             r = fx(p, c, dx, dz, dy, ax, front)
             if r: col, glow, metal = r
@@ -243,7 +264,7 @@ def dress(p):
             if hairstyle and hair_mask(p, c, hairstyle):
                 p.face(f, scale(hairc, 0.85 + 0.3 * random.random()), keep=True, grp='body', push=0.007 if hairstyle == 'short' else 0.002); continue
             if r == 'neck' and L.get('collar'): continue
-            p.face(f, face_fn, keep=True); continue
+            p.face(f, face_fn, keep=not (c.y < p.M.y + 0.03 and p.M.z - 0.14 < c.z < p.M.z + 0.07 and abs(c.x) < 0.075)); continue
         if r == 'hand': part = 'hand_' + sd
         elif r in ('arm', 'forearm'): part = 'arm_' + sd
         elif r == 'calf' or r == 'foot': part = 'calf_' + sd
@@ -284,6 +305,8 @@ def dress(p):
         if r in ('arm', 'forearm'):
             if sleeves == 'none': continue
             if sleeves == 'short' and (r == 'forearm' or c.z < shoulder_z - 0.14): continue
+        if L.get('outer') in ('suit', 'coat', 'hoodie', 'jacket', 'cardigan', 'poncho') and r in ('torso', 'arm', 'forearm') and not (L.get('cropped') and c.z < pelvis_z + 0.14):
+            continue          # hidden under the outer layer
         col = hexcol(C['top'])
         top_fx = spec.get('topfx')
         if top_fx:
@@ -354,8 +377,12 @@ def dress(p):
                 col = hexcol(C.get('eyeglow', C.get('iris', 0x2a1a10))); g = 1.0 if C.get('eyeglow') and (not C.get('eyeside') or side(c) == C['eyeside']) else 0.0
                 if not g and C.get('eyeglow'): col = hexcol(C.get('iris', 0x2a1a10))
                 if fwd > 0.985 and not g: col = hexcol(0x050505)
-                p.face(f, col, glow=g, keep=True)
-            else: p.face(f, hexcol(0xd8d4cc, 0.85), keep=True)
+                p.face(f, col, glow=g, metal=0.3 if not g else 0.0)
+            else: p.face(f, hexcol(0xd8d4cc, 0.85), metal=0.3)
+    # -------- eyelashes
+    for grp in ('helper-l-eyelashes-1', 'helper-l-eyelashes-2', 'helper-r-eyelashes-1', 'helper-r-eyelashes-2'):
+        for f in OBJ_G.get(grp, []):
+            p.face(f, hexcol(0x0a0806))
     # -------- hair volume from the hair helper
     if hairstyle and hairstyle not in ('bald', 'buzz', 'short'):
         for f in OBJ_G['helper-hair']:
@@ -367,7 +394,7 @@ def dress(p):
             if hairstyle in ('bob',) and dz < -0.1: continue
             if hairstyle in ('long', 'ponytail') and dz < (-0.3 if dy > 0.06 else -0.05): continue
             if hairstyle == 'ponytail' and dz < -0.04: continue
-            p.face(f, scale(hairc, 0.9 + 0.2 * random.random()), grp='helper-hair', push=0.004 + L.get('volume', 0.0), keep=True)
+            p.face(f, scale(hairc, 0.9 + 0.2 * random.random()), grp='helper-hair', push=0.004 + L.get('volume', 0.0))
 
 def chrome_fn(p, sd, r):
     spec = p.spec; C = spec['cols']
@@ -580,33 +607,72 @@ def bake_ao(ob, strength):
     me.color_attributes.active_color = me.color_attributes['Col']
     me.materials.clear()
 
+BODY_IDX = {i for f in OBJ_G['body'] for i in f}
+EYE_IDX = {i for g in ('helper-l-eye', 'helper-r-eye') for f in OBJ_G[g] for i in f}
+
+def split_objects(p, name):
+    """two mesh objects from the person's bmesh: the protected half (face, eyes, clothes) and the half that gets
+    decimated (back of the head, hands, skin). Rig weights from the MakeHuman base vertex of each vertex.
+    The protected half also gets a 'blink' shape key that closes the upper lids over the eyeballs."""
+    bm = p.bm; bm.verts.index_update()
+    basei = {v.index: i for key, (v, i) in p.vmap.items()}
+    prot = {v.index for v in p.keep}
+    obs = []
+    for half in (True, False):
+        b2 = bm.copy(); b2.verts.index_update(); b2.verts.ensure_lookup_table()
+        lay = b2.verts.layers.int.new('base')
+        for j, v in enumerate(b2.verts): v[lay] = basei.get(j, -1)
+        kill = [f for f in b2.faces if all(v.index in prot for v in f.verts) != half]
+        bmesh.ops.delete(b2, geom=kill, context='FACES')
+        me = bpy.data.meshes.new(name + ('_a' if half else '_b')); b2.to_mesh(me); b2.free()
+        ob = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(ob)
+        base = [d.value for d in me.attributes['base'].data]
+        groups = {}
+        for vi, bi in enumerate(base):
+            for bn, w in VW.get(bi, {}).items(): groups.setdefault(bn, []).append((vi, w))
+        for bn, lst in groups.items():
+            vg = ob.vertex_groups.new(name=bn)
+            for vi, w in lst: vg.add([vi], w, 'REPLACE')
+        if half: blink_key(p, ob, base)
+        me.attributes.remove(me.attributes['base'])
+        obs.append(ob)
+    return obs
+
+def blink_key(p, ob, base):
+    ob.shape_key_add(name='Basis'); k = ob.shape_key_add(name='blink'); k.slider_max = 1.0
+    moved = 0
+    for vi, bi in enumerate(base):
+        if bi < 0 or bi in EYE_IDX: continue
+        co = ob.data.vertices[vi].co
+        for E in (p.El, p.Er):
+            o = co - E; d = o.length
+            if d > 0.022 or d < 0.009 or o.y > 0.006 or o.z < -0.0015 or abs(o.x) > 0.019: continue
+            w = 1.0 if d < 0.0155 else max(0.0, (0.022 - d) / 0.0065)
+            r = math.hypot(o.y, o.z); ph = math.atan2(o.z, -o.y)
+            ph2 = ph + w * (-0.12 - ph)
+            k.data[vi].co = E + Vector((o.x, -r * math.cos(ph2), r * math.sin(ph2)))
+            moved += 1
+    return moved
+
+def tris(ob): return sum(len(q.vertices) - 2 for q in ob.data.polygons)
+
 def build(name, spec):
     random.seed(hash(name) & 0xffff)
     p = Person(name, spec)
     dress(p)
-    me = bpy.data.meshes.new(name + '_body'); p.bm.to_mesh(me)
-    ob = bpy.data.objects.new(name + '_body', me); bpy.context.scene.collection.objects.link(ob)
-    keepidx = {v.index for v in p.keep}
-    # vertex groups from the rig weights
-    rev = {}
-    for key, (v, i) in p.vmap.items(): rev.setdefault(i, []).append(v.index)
-    for bn, lst in WTS.items():
-        vg = ob.vertex_groups.new(name=bn)
-        for i, w in lst:
-            if i in rev: vg.add(rev[i], w, 'REPLACE')
+    a, b = split_objects(p, name)
     gear(p)
-    # decimate the body (not the face and hands) to the street budget, keeping weights
-    kg = ob.vertex_groups.new(name='_keep'); kg.add(sorted(keepidx), 1.0, 'REPLACE')
-    bpy.context.view_layer.objects.active = ob
-    nf = len(me.polygons); kf = sum(1 for poly in me.polygons if all(v in keepidx for v in poly.vertices))
-    skin_ratio = spec.get('dec', 0.36)
-    md = ob.modifiers.new('dec', 'DECIMATE'); md.ratio = (kf * 0.52 + skin_ratio * (nf - kf)) / max(1, nf); md.vertex_group = '_keep'; md.invert_vertex_group = True; md.vertex_group_factor = 0.6
-    bpy.ops.object.modifier_apply(modifier='dec')
-    ob.vertex_groups.remove(ob.vertex_groups['_keep'])
+    budget = spec.get('budget', 13500)
+    fixed = tris(a) + sum(tris(o) for o in p.gear); nb = tris(b)
+    print(name, 'protected', tris(a), 'gear', sum(tris(o) for o in p.gear), 'rest', nb, flush=True)
+    if nb:
+        md = b.modifiers.new('dec', 'DECIMATE'); md.ratio = min(1.0, max(0.15, (budget - fixed) / nb))
+        bpy.context.view_layer.objects.active = b; bpy.ops.object.modifier_apply(modifier='dec')
     bpy.ops.object.select_all(action='DESELECT')
-    for o2 in p.gear: o2.select_set(True)
-    ob.select_set(True); bpy.context.view_layer.objects.active = ob
-    if p.gear: bpy.ops.object.join()
+    for o2 in [b] + p.gear: o2.select_set(True)
+    a.select_set(True); bpy.context.view_layer.objects.active = a
+    bpy.ops.object.join()
+    ob = a; ob.name = name + '_body'
     bake_ao(ob, spec.get('ao', 0.6))
     # armature
     ad = bpy.data.armatures.new(name + '_rig'); arm = bpy.data.objects.new(name, ad); bpy.context.scene.collection.objects.link(arm)
@@ -624,7 +690,7 @@ def build(name, spec):
     bpy.ops.object.mode_set(mode='OBJECT')
     ob.parent = arm; mo = ob.modifiers.new('arm', 'ARMATURE'); mo.object = arm
     for poly in ob.data.polygons: poly.use_smooth = True
-    print(name, 'tris', sum(len(q.vertices) - 2 for q in ob.data.polygons), flush=True)
+    print(name, 'tris', tris(ob), flush=True)
     return arm, ob, p
 
 # ------------------------------------------------------------------ animation
@@ -723,7 +789,24 @@ def apply_pose(arm, pose, palms):
     for sd in ('l', 'r'): curl(arm, sd, pose.grip[sd], palm=palms[sd])
     bpy.context.view_layer.update()
 
+USE = None   # clips this person needs (None = all)
+BASE_CLIPS = {'walk', 'run', 'runCover', 'cower', 'idle', 'talk', 'listen'}
+CLIPS = {
+ 'salaryman': {'walkUmbrella', 'walkCarry', 'walkPhone', 'phoneCall', 'smoke', 'watch', 'sit', 'eat'},
+ 'officeworker': {'walkUmbrella', 'walkPhone', 'phone', 'watch', 'sit', 'eat'},
+ 'student': {'walkPhone', 'lean', 'phone', 'lookUp'},
+ 'courier': {'phoneCall', 'watch'},
+ 'grandma': {'walkUmbrella', 'walkCarry', 'lookUp'},
+ 'vendor': {'cook'},
+ 'clubber': {'walkPhone', 'walkUmbrella', 'smoke', 'lean', 'phoneCall'},
+ 'chromearm': {'walkCarry', 'smoke', 'lean'},
+ 'visor': {'walkUmbrella', 'lookUp', 'phoneCall'},
+ 'bruiser': {'smoke', 'lean', 'watch'},
+ 'netrunner': {'walkPhone', 'lean', 'phone', 'lookUp'},
+ 'executive': {'walkUmbrella', 'walkPhone', 'phoneCall', 'watch'},
+}
 def bake(arm, name, poses, step, palms):
+    if USE is not None and name not in USE: return
     act = bpy.data.actions.new(name); arm.animation_data_create(); arm.animation_data.action = act
     for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
     n = len(poses)
@@ -763,6 +846,8 @@ def walk_cycle(st, kind, frames):
         for sd, sx, hh, kk, aa in (('l', 1, hipL, kL, aL), ('r', -1, hipR, kR, aR)):
             th, ca, ft = leg_dirs(hh, kk, aa, sx, spread=st.get('spread', 0.05), toe_out=st.get('toe', 0.12))
             P.d('thigh_' + sd, th); P.d('calf_' + sd, ca); P.d('foot_' + sd, ft)
+            # toe roll: the toes stay on the ground as the heel lifts at push-off
+            P.d('ball_' + sd, D(sx * st.get('toe', 0.12) * 0.6, -1, -0.08) if ft.z < -0.5 else ft)
         # pelvis: drops at double support, rises mid-stance; yaws with the stride, rolls toward the swing leg
         bob = math.cos(ph * 4 * math.pi)
         P.hip = Vector((0.012 * math.sin(ph * 2 * math.pi) * st.get('sway', 1.0), 0, (-0.018 if not run else -0.05) - (0.012 if not run else 0.025) * bob))
@@ -777,14 +862,20 @@ def walk_cycle(st, kind, frames):
         look = st.get('look', 0.0)
         hd = D(0.0, -0.04 + hunch * 0.45 - (0.55 if kind == 'walkPhone' else 0) + L0 * 0.4, 1)
         P.d('head', hd)
-        P.turns.append(('head', (0, 0, 1), yaw * 0.9 + look * math.sin(ph * 2 * math.pi * 0.5)))
+        P.turns.append(('head', (0, 0, 1), -yaw * 0.35 + look * math.sin(ph * 2 * math.pi * 0.5)))   # the head steadies against the hips
         for sd, sx in (('l', 1), ('r', -1)):
             P.d('clavicle_' + sd, D(sx, 0.06 - hunch * 0.25, -0.12))
         # arms swing against the legs
         for sd, sx, opp in (('l', 1, hipR), ('r', -1, hipL)):
-            if run: ua, la = arm_pose(sd, opp * 0.7, 80 + opp * 0.3, out=0.14)
-            else: ua, la = arm_pose(sd, opp * 0.65 * swing, 12 + max(0, opp) * 0.7 * swing, out=0.12 + st.get('out', 0.0))
-            P.d('upperarm_' + sd, ua); P.d('lowerarm_' + sd, la); P.d('hand_' + sd, la)
+            lag = interp(H, ph - 0.08 + (0.5 if sd == 'l' else 0.0)) * stride       # the forearm follows a beat behind
+            if run:
+                ua, _ = arm_pose(sd, opp * 0.7, 80 + opp * 0.3, out=0.14); _, la = arm_pose(sd, lag * 0.7, 80 + lag * 0.3, out=0.14); hd = la
+            else:
+                ua, _ = arm_pose(sd, opp * 0.65 * swing, 12, out=0.12 + st.get('out', 0.0))
+                _, la = arm_pose(sd, lag * 0.65 * swing, 12 + max(0, lag) * 0.7 * swing, out=0.12 + st.get('out', 0.0))
+                hd = (la + Vector((0, 0.2, 0))).normalized()                             # relaxed wrist trails
+            P.d('upperarm_' + sd, ua); P.d('lowerarm_' + sd, la); P.d('hand_' + sd, hd)
+            P.d('clavicle_' + sd, D(sx, 0.06 - hunch * 0.25 + 0.0022 * opp * swing, -0.12))
         P.grip = {'l': 0.35, 'r': 0.35}
         if run: P.grip = {'l': 0.8, 'r': 0.8}
         if st.get('pockets'):
@@ -879,6 +970,73 @@ def clips(arm, st, palms):
         P.grip = {'l': 0.7, 'r': 0.7}
         poses.append(P)
     bake(arm, 'lookUp', poses, 24, palms)
+    # sit: on a stool at the stall, forearms on the counter
+    def seated(P, t, lean=0.12):
+        P.d('spine_01', D(0, -0.02 - lean, 1)); P.d('spine_02', D(0, -0.05 - lean, 1)); P.d('spine_03', D(0, -0.08 - lean * 1.2 - 0.01 * math.sin(t * 6.28), 1))
+        P.d('neck_01', D(0, -0.15, 1)); P.d('head', D(0, -0.12, 1))
+        for sd, sx in (('l', 1), ('r', -1)):
+            P.d('clavicle_' + sd, D(sx, 0.02, -0.1))
+            P.d('thigh_' + sd, D(sx * 0.3, -1, -0.28)); P.d('calf_' + sd, D(sx * 0.06, 0.28, -1)); P.d('foot_' + sd, D(sx * 0.15, -1, -0.45))
+            P.d('ball_' + sd, D(sx * 0.1, -1, -0.1))
+            P.d('upperarm_' + sd, D(sx * 0.16, -0.55, -1)); P.d('lowerarm_' + sd, D(-sx * 0.3, -1, 0.08)); P.d('hand_' + sd, D(-sx * 0.35, -1, 0.0))
+        P.hip = Vector((0, 0.03, -0.26)); P.grip = {'l': 0.35, 'r': 0.35}
+    poses = []
+    for k in range(4):
+        t = k / 4; P = Pose(); seated(P, t); P.turns.append(('head', (0, 0, 1), 0.3 * math.sin(t * 6.28))); poses.append(P)
+    bake(arm, 'sit', poses, 24, palms)
+    # eat: seated, bowl in the left hand, chopsticks to the mouth, head dipping to meet them
+    poses = []
+    for k, up in enumerate((0, 0.5, 1, 1, 0.4, 0, 0, 0)):
+        t = k / 8; P = Pose(); seated(P, t, 0.2)
+        P.d('upperarm_l', D(0.2, -0.5, -1)); P.d('lowerarm_l', D(-0.45, -1, 0.35)); P.d('hand_l', D(-0.5, -0.8, 0.3)); P.grip['l'] = 0.6
+        P.d('upperarm_r', D(-0.25, -0.5 + 0.2 * up, -1 + 0.3 * up)); P.d('lowerarm_r', D(0.3 + 0.2 * up, -1 + 0.4 * up, 0.25 + 0.9 * up)); P.d('hand_r', D(0.3, -1, 0.3 + 0.5 * up)); P.grip['r'] = 0.7
+        P.d('head', D(0, -0.35 - 0.25 * up, 1)); poses.append(P)
+    bake(arm, 'eat', poses, 5, palms)
+    # cower: crouched with arms over the head (the first instant after gunfire)
+    poses = []
+    for k in range(4):
+        P = Pose(); j = 0.01 * (1 if k % 2 else -1)
+        P.d('spine_01', D(0, -0.4, 1)); P.d('spine_02', D(0, -0.7, 1)); P.d('spine_03', D(j, -0.9, 1)); P.d('neck_01', D(0, -1, 0.6)); P.d('head', D(0, -1, 0.2))
+        for sd, sx in (('l', 1), ('r', -1)):
+            P.d('clavicle_' + sd, D(sx, -0.2, 0.15))
+            P.d('upperarm_' + sd, D(sx * 0.55, -0.55, 0.65)); P.d('lowerarm_' + sd, D(-sx * 0.85, 0.1, 0.35 + j * 3)); P.d('hand_' + sd, D(-sx * 0.6, 0.3, 0.2))
+            th, ca, ft = leg_dirs(70, 125, 30, sx, spread=0.12); P.d('thigh_' + sd, th); P.d('calf_' + sd, ca); P.d('foot_' + sd, ft)
+        P.hip = Vector((0, 0.08, -0.38)); P.grip = {'l': 0.5, 'r': 0.5}; poses.append(P)
+    bake(arm, 'cower', poses, 3, palms)
+    # runCover: running with the arms over the head
+    poses = walk_cycle(dict(st, lean=st.get('lean', 0) + 0.15), 'run', 8)
+    for P in poses:
+        for sd, sx in (('l', 1), ('r', -1)):
+            P.d('upperarm_' + sd, D(sx * 0.5, -0.45, 0.72)); P.d('lowerarm_' + sd, D(-sx * 0.8, 0.05, 0.38)); P.d('hand_' + sd, D(-sx * 0.6, 0.25, 0.2))
+        P.d('head', D(0, -0.5, 1))
+    bake(arm, 'runCover', poses, 2, palms)
+    # listen: weight on one hip, arms folded, nodding now and then
+    poses = []
+    for k in range(8):
+        t = k / 8; P = Pose(); stand_base(P, st, t)
+        for sd, sx in (('l', 1), ('r', -1)):
+            P.d('upperarm_' + sd, D(sx * 0.2, -0.32, -1)); P.d('lowerarm_' + sd, D(sx * -1, -0.3, 0.12)); P.d('hand_' + sd, D(sx * -0.6, -0.1, 0.4))
+        P.turns.append(('head', (1, 0, 0), (0.12 if k in (2, 5) else 0.0) - 0.04)); P.turns.append(('head', (0, 0, 1), 0.08 * math.sin(t * 6.28)))
+        P.hip = Vector((-0.025, 0, -0.008)); P.grip = {'l': 0.4, 'r': 0.4}
+        th, ca, ft = leg_dirs(4, 12, 2, 1, spread=0.1); P.d('thigh_l', th); P.d('calf_l', ca); P.d('foot_l', ft)
+        poses.append(P)
+    bake(arm, 'listen', poses, 10, palms)
+    # phoneCall: phone at the right ear, free hand gesturing, shifting weight
+    poses = []
+    for k in range(8):
+        t = k / 8; P = Pose(); stand_base(P, st, t); g = math.sin(t * 6.28)
+        P.d('upperarm_r', D(-0.32, -0.28, -0.75)); P.d('lowerarm_r', D(0.32, -0.25, 1)); P.d('hand_r', D(0.35, -0.1, 1)); P.grip['r'] = 0.6
+        P.d('upperarm_l', D(0.22, -0.2 - 0.15 * max(0, g), -1)); P.d('lowerarm_l', D(-0.2 + 0.3 * g, -0.9, -0.2 + 0.45 * max(0, g))); P.d('hand_l', D(-0.1, -1, 0.2)); P.grip['l'] = 0.25
+        P.d('head', D(-0.12, -0.08, 1)); P.turns.append(('head', (0, 0, 1), 0.25 * math.sin(t * 3.14)))
+        P.hip = Vector((0.02 * g, 0, -0.006)); poses.append(P)
+    bake(arm, 'phoneCall', poses, 12, palms)
+    # watch: lifts the left wrist and checks the time
+    poses = []
+    for k, up in enumerate((0, 1, 1, 1, 0.3, 0)):
+        t = k / 6; P = Pose(); stand_base(P, st, t)
+        P.d('upperarm_l', D(0.25, -0.35 * up, -1 + 0.25 * up)); P.d('lowerarm_l', D(-0.75 * up, -0.6 * up - 0.1, -1 + 1.2 * up)); P.d('hand_l', D(-0.8 * up, -0.3, -1 + 1.0 * up)); P.grip['l'] = 0.5
+        P.d('head', D(0.15 * up, -0.1 - 0.45 * up, 1)); poses.append(P)
+    bake(arm, 'watch', poses, 10, palms)
 
 # ------------------------------------------------------------------ the cast
 SK = dict(light=0xd8b090, asian=0xd4a882, tan=0xb8855e, brown=0x8a5a3c, dark=0x5a3a28, pale=0xe2c0a2)
@@ -938,6 +1096,7 @@ if __name__ == '__main__':
         if only and nm not in only and only != ['all']: continue
         arm, ob, p = build(nm, sp)
         palms = {sd: rest_palm(arm, sd) for sd in ('l', 'r')}
+        USE = None if '--render' in sys.argv else (BASE_CLIPS | CLIPS.get(nm, set()))
         if '--noanim' not in sys.argv: clips(arm, sp.get('style', {}), palms)
         rigs.append(arm)
     mt = bpy.data.materials.new('people'); mt.use_nodes = True
