@@ -1,5 +1,5 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
-// a driving synth score that builds into the fight, and metal drone clanks. Files live in public/audio
+// a driving synth score that builds into the fight, metal drone clanks and metallic robot hits and failures. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
 const V='?v=1'
 const FILES={
@@ -10,7 +10,9 @@ const FILES={
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  rattle:['drone-rattle'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
  glass:['glass'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],turret:['turret'],frag:['frag'],shock:['shock'],cloak:['cloak'],
- droneHit:['drone-hit1','drone-hit2','drone-hit3'],crash:['drone-crash1','drone-crash2']
+ droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
+ droneFail:['drone-fail1','drone-fail2','drone-fail3'],
+ robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
 }
 const buf={},turn={}
 let ctx,out,fx,musicGain,rainGain,rainTone,musicTone
@@ -109,6 +111,20 @@ export function thunder(){return play('thunder',{gain:.95,rate:.94+Math.random()
 export function droneHit(p,yaw,q){
  const {d,pan}=place(p,yaw,q)
  return play('droneHit',{gain:.55/(1+d*.06),pan,rate:jitter()})
+}
+// The moment a drone is killed: short circuit, motor dying. droneCrash follows when it lands.
+export function droneDie(p,yaw,q){
+ const {d,pan}=place(p,yaw,q)
+ return play('droneFail',{gain:.6/(1+d*.06),pan,rate:jitter(),tone:16000/(1+d*.04)})
+}
+// Armoured robots (guards, androids): metal clang with sparks, then servos failing and a collapse.
+export function robotHit(p,yaw,q){
+ const {d,pan}=place(p,yaw,q)
+ return play('robotHit',{gain:.6/(1+d*.06),pan,rate:jitter()})
+}
+export function robotDie(p,yaw,q){
+ const {d,pan}=place(p,yaw,q)
+ return play('robotDie',{gain:.75/(1+d*.06),pan,rate:jitter(),tone:15000/(1+d*.04)})
 }
 export function droneCrash(p,yaw,q){
  const {d,pan}=place(p,yaw,q)
