@@ -33,10 +33,17 @@ let active=false,paused=false,life,charge,loading,damage,elapsed,yaw,pitch,kick,
 let keys={},joy=[0,0],muted=false,audio,gain
 const enemies=[],ray=new T.Ray(),temp=new V()
 const drops=Array.from({length:190},()=>[Math.random(),Math.random(),Math.random()])
+// Slower machines draw the scene at a lower resolution, so aiming stays smooth.
+let sharp=1,pace=16,settled=0,climbs=3
+function keepPace(dt){
+ pace+=(dt*1000-pace)*.04;settled+=dt
+ if(pace>25&&settled>2&&sharp>.6){sharp=Math.max(.6,sharp*.88);settled=0;resize()}
+ else if(pace<12.5&&settled>12&&sharp<1&&climbs){sharp=Math.min(1,sharp/.88);climbs--;settled=0;resize()}
+}
 function resize(){
  rain.width=innerWidth;rain.height=innerHeight
  if(!renderer)return
- const ratio=Math.min(1,1440/innerWidth)
+ const ratio=Math.min(1,1440/innerWidth)*sharp
  renderer.setSize(innerWidth,innerHeight);rt.setSize(innerWidth*ratio,innerHeight*ratio)
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
 }
@@ -288,7 +295,7 @@ function deploy(controller=false,skipIntro=false){
 $('start').onclick=()=>deploy()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -730,7 +737,7 @@ function loop(now){
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
  if(story.playing()){story.tick(dt);inStory=true;S.storyMix(true)}
  else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}poll(now,active,()=>stop(),()=>deploy(true),reload,pulse,slow)}
- if(active){if(!frozen)update(dt)}
+ if(active){if(!frozen){keepPace(dt);update(dt)}}
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)
  ctx.strokeStyle='#c8ebf526';ctx.lineWidth=.7;ctx.beginPath()

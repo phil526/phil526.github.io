@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // An energy shield over the hunter's health. Hits light up a hexagon ripple on
 // the side they came from; an empty shield cracks; a sweep shows it recharging.
-const MAX=100,WAIT=3.4,RATE=34
+const MAX=100,WAIT=2.6,RATE=42
 export const shield={value:MAX,wait:0,burst:0,sweep:0}
 const hits=[0,1,2,3].map(()=>new T.Vector4(0,0,0,0))
 let next=0
@@ -71,5 +71,5 @@ export const shieldShader=`
  float line=mix(1.25,-1.25,s);
  col+=vec3(.12,.6,1.)*exp(-pow((mid.y-line)*3.4,2.))*(.1+edge*.8)*smoothstep(.1,.95,r);
  }
- return col*(.22+.78*smoothstep(.15,1.05,r)); // the middle stays clear to aim through
+ return col*(.12+.72*smoothstep(.2,1.25,r)); // the middle stays clear to aim through
  }`
