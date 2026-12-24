@@ -31,9 +31,9 @@ export function operator(rig,cam,dress){
  cam.rotation.set(pitch+shake*(.012*kick+.0035*bob)+impact*.017,yaw,shake*(.013*sway-.023*lean)+impact*.026*sin(t*35),'YXZ')
  cam.fov=77-25*focus+4*sprint;cam.updateProjectionMatrix()
  const drift=shake*(1-.9*focus)
- rig.position.set(.15-.145*focus+drift*(.017*sway+.009*lagX)-.057*lift-.047*sprint,
- -.226+.07*focus+drift*(.011*bob+.006*lagY+.003*breath)-.046*sprint-.26*deploy+.013*lift,
- -.53+kick*.043+.048*lift+.022*sprint+.009*gait*sin(phase*2))
+ rig.position.set(.15-.153*focus+drift*(.017*sway+.009*lagX)-.057*lift-.047*sprint,
+ -.226+.073*focus+drift*(.011*bob+.006*lagY+.003*breath)-.046*sprint-.26*deploy+.013*lift,
+ -.53+.2*focus+kick*.043+.048*lift+.022*sprint+.009*gait*sin(phase*2))
  rig.rotation.set(.045+.109*kick-.34*lift-.27*sprint-.5*deploy+drift*.022*bob,
  .07-.05*focus+.42*sprint+.23*lift+drift*.016*lagX,
  -.05+.038*focus-.52*lift-.28*sprint+drift*(.036*sway-.025*lean))
