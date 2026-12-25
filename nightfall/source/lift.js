@@ -288,8 +288,6 @@ export function tickLifts(dt,p,act,ctx){
  }
  lift.stow=T.MathUtils.damp(lift.stow,away,away?5:8,dt)
 }
-// Builds the city and its shaders behind a cut, so that no doors open on a stutter.
-export function survey(renderer,cam){if(!survey.done){survey.done=true;lookOut(renderer,cam,0,0,120,0)}}
 // Draws the view from whichever car has its glass in sight, just before the frame itself.
 export function outlook(renderer,cam,p){
  const c=cars.find(c=>c.panes.length&&(Math.abs(p.x-c.x)<c.spec.w/2&&p.z<c.z+.2&&p.z>c.z-c.spec.d-.2||Math.abs(p.x-c.x)<9&&(p.z>c.z?c.ends[0].open>0&&p.z<c.z+22:c.ends[1].open>0&&p.z>c.z-c.spec.d-14)))
