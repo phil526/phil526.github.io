@@ -34,15 +34,21 @@ try{
  await tap(4);assert((await state()).drive.charges<2);await go(30)
  await tap(0);assert((await state()).drive.air);await go(40)
  await p.evaluate(()=>{__nf.teleport(0,25,0,0);g.axes=[0,-1,0,0]});await tick(10,true);await tick(10,false);await go(3)
- assert((await state()).drive.speed>10) // sprinting
+ assert((await state()).drive.speed>7.5) // sprinting
  await tap(1);assert((await state()).drive.slide>0)
  await p.evaluate(()=>g.axes=[0,0,0,0]);await go(40)
  await tap(1);assert.match(await p.innerText('#stance'),/CROUCHED/i)
  await tick(6,true);await tap(14);assert.match(await p.innerText('#stance'),/LEAN/i);await tick(6,false)
  await tap(5);assert.match(await p.innerText('#slow'),/SLOW/i)
  await tap(12);assert(await p.isVisible('#intel'))
+ await go(700);await tap(11);assert(await p.evaluate(()=>__nf.surge.left>0)) // overdrive on R3
  await tap(9);assert(await p.isVisible('#quit'))
  await tap(9);assert(await p.isVisible('#hud'))
+ // Going down offers the last checkpoint first, then the very beginning.
+ const fall=async()=>{await p.evaluate(()=>{for(let i=0;i<9;i++)__nf.do.wound(60)});await p.waitForFunction(()=>document.body.className==='over');await p.waitForTimeout(500)}
+ await p.evaluate(()=>__nf.checkpoint.save({floor:2,kind:'main',gun:0,life:90}))
+ await fall();assert.match(await p.innerText('#start'),/checkpoint/i);await tap(0);assert.equal(await p.evaluate(()=>__nf.floor),2);await p.waitForTimeout(500)
+ await fall();await tap(13);await tap(0);assert.equal(await p.evaluate(()=>__nf.floor),0);assert(await p.isVisible('#hud'))
  await p.evaluate(()=>g.connected=false)
  await p.waitForSelector('#quit',{timeout:5000})
  console.log('Controller checks passed')

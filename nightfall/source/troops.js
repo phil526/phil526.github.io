@@ -9,7 +9,7 @@
 //   {g, p, body, head, pulse, aura}  g: feet at 0, faces +z, about 1.8 m.  pulse: muzzle (world position for
 //   shots; shows the flash and aiming glow).  aura: helmet strobe / android visor glow (MeshBasicMaterial).
 // animateTroop(e, dt, travel, t) reads e.duck e.alert e.burst e.lean e.flinch e.stun e.strike e.down e.dormant
-// e.timer and blends the clips: idle patrol aimWalk sprint aim crouchIdle crouchAim crouchWalk strafeL strafeR
+// e.timer e.mood e.idle e.gait and blends the clips: idle radio rest talk patrol march search aimWalk sprint aim crouchIdle crouchAim crouchWalk strafeL strafeR
 // hit stunned die1 die2 signal (+ slam and dormant for the android). Walk clips are speed-matched to travel.
 // droneDetail(group) adds panel seams, vents, fins, skids, cabling, stripes and lights to a flying drone.
 import * as T from 'three'
@@ -17,17 +17,38 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {clone as skClone} from 'three/addons/utils/SkeletonUtils.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {detailMaps,weathered} from './kit'
 import troopsURL from './models/troops.glb?url'
 
 const LOOKS=['rifleman','heavy','scout','officer']
-const time={value:0}
+const time={value:0},restScale={value:.00012} // the file stores positions as whole numbers
 // Vertex colours carry the paint; UV.x marks lit parts (strobes, sights, visor, chest core), UV.y hard or metal parts.
 const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:0})
 skin.onBeforeCompile=s=>{
- s.uniforms.time=time
- s.vertexShader='varying vec2 vFlag;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vFlag=uv;')
- s.fragmentShader='varying vec2 vFlag;\nuniform float time;\n'+s.fragmentShader
- .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.26,vFlag.y);')
+ s.uniforms.time=time;s.uniforms.restScale=restScale;s.uniforms.relief={value:detailMaps()}
+ // Weave, scuffs and seams come from the shared detail maps, laid over the body
+ // where it stood in its rest pose so the cloth never swims.
+ s.vertexShader='varying vec2 vFlag;varying vec3 rest,restN;varying mat3 toView;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vFlag=uv;rest=position;restN=normal;').replace('#include <skinnormal_vertex>',`#include <skinnormal_vertex>
+ #ifdef USE_SKINNING
+ toView=normalMatrix*mat3(skinMatrix);
+ #else
+ toView=normalMatrix;
+ #endif`)
+ s.fragmentShader='varying vec2 vFlag;varying vec3 rest,restN;varying mat3 toView;\nuniform float time,restScale;uniform sampler2DArray relief;\nvec3 weave;float wear;\n'+s.fragmentShader
+ .replace('#include <color_fragment>',`#include <color_fragment>
+ vec3 an=abs(normalize(restN));float hard=step(.45,vFlag.y);
+ vec2 at=(an.y>.62?rest.xz:an.x>an.z?rest.zy:rest.xy)*restScale;
+ vec3 rel=texture(relief,vec3(at*(hard>.5?2.6:4.2),hard>.5?5.:4.)).rgb;
+ weave=vec3((rel.rg*2.-1.)*(hard>.5?.55:.8),0.);wear=rel.b;
+ float far=smoothstep(9.,22.,length(vViewPosition));weave*=1.-far;
+ diffuseColor.rgb*=1.+(rel.b-.5)*(hard>.5?1.5:.95)*(1.-far*.6);
+ // Bare metal where the paint has chipped off the plates, mud up from the boots.
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.52,.54),hard*smoothstep(.72,.86,rel.b)*.55);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.115,.095),(1.-smoothstep(.04,.42,rest.y*restScale))*(.25+.5*rel.r)*(1.-hard*.5));`)
+ .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ {vec3 n0=normalize(restN),tx=an.x>an.z&&an.y<=.62?vec3(0.,0.,1.):vec3(1.,0.,0.),ty=an.y>.62?vec3(0.,0.,1.):vec3(0.,1.,0.);
+ normal=normalize(normal+normalize(toView*tx+1e-5)*weave.x*.6+normalize(toView*ty+1e-5)*weave.y*.6);}`)
+ .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.26+.4*(1.-wear),vFlag.y);')
  .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,.5,vFlag.y);')
  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vFlag.x*(2.6+.5*sin(time*4.+vViewPosition.y*6.));')
  .replace('#include <opaque_fragment>',`
@@ -47,7 +68,7 @@ const node=(root,n)=>{let f;root.traverse(o=>{if(!f&&(o.name===n||new RegExp('^'
 export const troopsReady=new Promise(done=>{
  const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
  loader.load(troopsURL,g=>{
-  src=g
+  src=g;g.scene.traverse(o=>{if(o.isSkinnedMesh)restScale.value=o.scale.x})
   for(const n of [...LOOKS,'android'])measure(n)
   for(const e of pending.splice(0))attach(e)
   done(true)
@@ -68,7 +89,7 @@ function rig(name){
 function measure(name){
  const m=rig(name),feet=[bone(m.root,'foot_l'),bone(m.root,'foot_r')],w=new T.Vector3()
  gait[name]={}
- for(const clip of ['patrol','aimWalk','sprint','crouchWalk','strafeL','strafeR']){
+ for(const clip of ['patrol','march','search','aimWalk','sprint','crouchWalk','strafeL','strafeR']){
   const a=m.actions[clip];if(!a)continue
   a.reset().play();a.setEffectiveWeight(1);const d=a.getClip().duration,n=24
   let prev=null,sum=0,cnt=0
@@ -161,7 +182,7 @@ export function combatAndroid(){return wrapper('android')}
 // ---------------------------------------------------------------- animation
 const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt))
 const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
-const MOVING={patrol:1,aimWalk:1,sprint:1,crouchWalk:1,strafeL:1,strafeR:1}
+const MOVING={patrol:1,march:1,search:1,aimWalk:1,sprint:1,crouchWalk:1,strafeL:1,strafeR:1}
 export function animateTroop(e,dt,travel,t){
  time.value=t
  const fire=e.blink>0?Math.min(1,e.blink/.09):0
@@ -198,9 +219,12 @@ export function animateTroop(e,dt,travel,t){
   if(moving){
    if(e.burst>.45&&c<.5)W.sprint=1
    else if(Math.abs(e.lean)>.45&&c<.5)W[e.lean>0?'strafeL':'strafeR']=1
-   else{W[e.alert?'aimWalk':'patrol']=1-c;W.crouchWalk=c}
+   else{W[e.alert?'aimWalk':e.mood==='curious'||e.mood==='hunt'||e.mood==='fight'?'search':e.gait||'patrol']=1-c;W.crouchWalk=c}
   }else if(e.signal>0&&c<.5){W.signal=1}
-  else{W[e.alert?'aim':'idle']=1-c;W[e.alert?'crouchAim':'crouchIdle']=c}
+  else{
+   // Unaware he stands easy; once something is up the weapon comes up too.
+   const still=e.mood==='fight'||e.mood==='hunt'||e.idle==='look'?'aim':A[e.idle]?e.idle:'idle'
+   W[e.alert?'aim':still]=1-c;W[e.alert?'crouchAim':'crouchIdle']=c}
   e.signal=Math.max(0,e.signal-dt)
   // a fresh hit plays the flinch over whatever they are doing
   if(e.flinch>e.lastFlinch+.02&&A.hit){A.hit.reset().play();A.hit.w=1}
@@ -210,9 +234,9 @@ export function animateTroop(e,dt,travel,t){
  if(lock)W[lock]=1
  for(const k in A){
   const a=A[k],target=W[k]||0
-  a.w=damp(a.w,target,k===lock?14:(k==='hit'?18:9),dt)
+  a.w=damp(a.w,target,k===lock?14:k==='hit'?18:e.mood==='calm'?4.5:9,dt)
   if(a.w>.004){
-   if(!a.isRunning()){a.reset().play();if(MOVING[k]||k==='idle'||k==='aim')a.time=Math.random()*a.getClip().duration}
+   if(!a.isRunning()){a.reset().play();if(MOVING[k]||/^(idle|aim|talk|rest)$/.test(k))a.time=Math.random()*a.getClip().duration}
    a.setEffectiveWeight(a.w)
    if(k===lock){a.timeScale=0;a.time=lockTime*a.getClip().duration*.999}
    else if(MOVING[k]){const g=gait[e.look]?.[k]||1.3;a.timeScale=Math.min(1.9,Math.max(.45,speed/g))}
@@ -227,7 +251,7 @@ export function animateTroop(e,dt,travel,t){
 }
 
 // ---------------------------------------------------------------- flying drone detail
-const detailMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.55})
+const detailMat=weathered(new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.55}),3.4)
 const detailGlow=new T.MeshBasicMaterial({vertexColors:true})
 export function droneDetail(group){
  const solid=[],lit=[]

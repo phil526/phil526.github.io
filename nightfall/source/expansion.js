@@ -35,14 +35,11 @@ function screens(){
  return clock
 }
 function alley(block,solid,sign){
- // The street opens between z=26 and 34. The other end joins reception.
+ // The street opens between z=26 and 34. The other end is the goods entrance.
  solid(-16,9.6,1,50,12,grey)
  solid(-12.5,34.35,6.5,.7,10,grey)
- solid(-12.5,-15.75,6.5,.5,5,grey)
  solid(-9,-6.3,2,.6,4,grey)
- solid(-8.5,-14.95,1.1,1.9,4.5,grey)
  block(-12.1,4.44,-11.1,7.8,.7,10.3,grey,false,1)
- for(let j=0;j<3;j++)block(-12,-.09,-7.8-j*3.2,8,.18,3.6,grey,false,2)
  block(-12.2,4.75,30,9,.42,8,grey,false,1)
  for(let z of [26.6,33.4]){
  block(-7.12,2.3,z,.45,4.6,.31,grey,false,1)
@@ -52,9 +49,8 @@ function alley(block,solid,sign){
  sign(-5.25,2.94,31.9,3,1,'←  SERVICE','#8affe8',.3)
  block(-6.46,1.46,31.49,.12,2.91,.12,steel)
  sign(-12.51,2.45,33.8,5,1,'→  中央通り','#ffd9a6',Math.PI)
- sign(-12.7,2.24,-15.46,4.61,1.05,'RECEPTION   →','#83ffd7')
- sign(-12.74,3.41,-5.51,5.21,.94,'搬入口   /   01','#8affe8')
- block(-12.7,3.54,-5.75,5.7,1.33,.38,steel)
+ sign(-12.65,4.16,-5.4,5.21,.8,'搬入口  /  GOODS','#ffb24a')
+ block(-12.65,4.2,-5.72,5.7,1,.5,steel)
  for(let j=0;j<6;j++){
  const z=26-j*6
  block(-15.39,2.1,z,.16,4.2,5.8,0xccd6d0,false,j%2?4:7)
@@ -71,12 +67,12 @@ function alley(block,solid,sign){
  solid(-10.57,z,1.79,2.3,2.24,grey,7)
  block(-10.58,2.26,z,1.8,.05,2.37,cyan,true)
  }
- for(let z of [17,1,-11]){
+ for(let z of [17,1]){
  block(-12.7,3.81,z,3.1,.17,.58,steel)
  block(-12.7,3.71,z,2.83,.07,.42,cyan,true)
  glow(scene,-12.7,3.57,z,4,1,cyan)
  }
- for(let z=30;z>-12;z-=2)block(-12.7,.018,z,.086,.028,1.46,0xffc332)
+ for(let z=30;z>-6;z-=2)block(-12.7,.018,z,.086,.028,1.46,0xffc332)
 }
 function crossing(block,solid,sign){
  // A stopped maintenance hauler divides the underpass into two lanes.
@@ -99,29 +95,9 @@ function crossing(block,solid,sign){
  block(5.1*s,.91,57,1.97,.08,1.33,amber,true)
  }
 }
-function labDetails(block,solid,sign){
- for(let x of [-6.6,6.6]){
- for(let z of [-18,-25]){
- solid(x,z,1.74,1.62,3.59,grey,7)
- block(x,3.3,z,1.78,.058,1.69,red,true)
- }
- }
- for(let x of [-4,-2,0]){
- block(x,1.47,-11,.084,.74,.085,steel)
- block(x,1.77,-11,.94,.56,.077,steel)
- sign(x,1.78,-10.948,.84,.36,'▲  SANEI','#c6e9ff')
- }
- for(let x of [-3.5,1.5,6.35]){
- block(x,.009,-32.5,.06,.018,9,cyan,true)
- }
- for(let z of [-28,-32.8,-37]){
- block(0,3.42,z,15.6,.24,.31,grey,false,5)
- block(0,3.29,z,14,.028,.059,cyan,true)
- }
-}
 export function expand(block,solid,sign){
  nightMarket(block,solid,sign)
- alley(block,solid,sign);crossing(block,solid,sign);labDetails(block,solid,sign)
+ alley(block,solid,sign);crossing(block,solid,sign)
  const rooftops=skylineDetails(block)
  const clock=screens()
  const map=picture(skyline)

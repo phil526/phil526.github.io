@@ -2,16 +2,11 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {glow,V} from './city'
+import {weathered,STEEL} from './kit'
 
 // Sanei's own machines: how the combat androids kept in glass cabinets behave,
 // and the camera turrets that hang from the ceiling.
-const shell=new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.3})
-shell.onBeforeCompile=s=>{
- s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
- float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
- outgoingLight+=vec3(.20,.30,.34)*edge;
- #include <opaque_fragment>`)
-}
+const shell=weathered(new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.34}),1.5,STEEL)
 const bright=new T.MeshBasicMaterial({vertexColors:true})
 const white=0xe9edee,grey=0x9ea8ad,black=0x14171a,joint=0x2b3136,red=0xff2a12
 function sculpt(parent,draw){
@@ -85,6 +80,10 @@ export function turret(){
  rod(white,.42,.16,0,.62,0);rod(joint,.34,.1,0,.5,0);rod(grey,.09,1.0,0,1.1,0)
  for(let i=0;i<8;i++){const a=i*Math.PI/4;box(grey,.08,.07,.08,Math.cos(a)*.38,.54,Math.sin(a)*.38)}
  rod(red,.345,.02,0,.445,0,0,0,true)
+ // Feed cables, a warning band and the maker's status lamps round the mount.
+ for(let i=0;i<12;i++)box(i%2?0xe0a21c:black,.112,.05,.012,Math.sin(i*Math.PI/6)*.421,.66,Math.cos(i*Math.PI/6)*.421)
+ for(const s of [-1,1]){rod(black,.022,.62,s*.16,.98,.05,0,s*.16);rod(0x9c3a18,.014,.6,s*.2,.98,-.06,0,s*.2)}
+ for(let i=0;i<3;i++)box(i?0x58f0d0:0xffa030,.03,.016,.012,-.05+i*.05,.585,.418,0,0,true)
  })
  const yoke=new T.Group();g.add(yoke)
  sculpt(yoke,({box,rod})=>{for(const s of [-1,1]){box(white,.09,.46,.2,s*.35,.24,0);rod(joint,.09,.14,s*.35,0,0,0,Math.PI/2)}box(joint,.76,.09,.22,0,.44,0)})
@@ -92,7 +91,14 @@ export function turret(){
  sculpt(head,({ball,box,rod})=>{
  ball(white,.29,0,0,0,1,.9,1.06);rod(black,.17,.12,0,.02,.24,Math.PI/2);rod(grey,.185,.05,0,.02,.27,Math.PI/2);rod(black,.13,.03,0,.02,.31,Math.PI/2)
  for(const s of [-1,1]){rod(joint,.05,.5,s*.13,-.21,.24,Math.PI/2);rod(black,.034,.16,s*.13,-.21,.54,Math.PI/2);rod(grey,.058,.05,s*.13,-.21,.44,Math.PI/2);box(white,.12,.12,.26,s*.13,-.2,.08)}
- box(joint,.2,.08,.3,0,-.2,.05);box(grey,.05,.16,.3,.27,.04,-.05);box(grey,.05,.16,.3,-.27,.04,-.05)
+ box(joint,.2,.08,.3,0,-.2,.05);
+ // Armour seams, bolts, cooling fins and barrel jackets.
+ rod(black,.292,.008,0,0,-.03,Math.PI/2);rod(black,.262,.008,0,0,-.13,Math.PI/2)
+ for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4;ball(joint,.016,Math.cos(a)*.225,.02+Math.sin(a)*.205,.19)}
+ for(let i=0;i<5;i++)box(joint,.3,.012,.05,0,.05+i*.035,-.29+i*.012)
+ for(const s of [-1,1]){for(let i=0;i<4;i++)rod(grey,.056,.014,s*.13,-.21,.24+i*.045,Math.PI/2);box(0xffa030,.012,.012,.12,s*.196,-.2,.1,0,0,true);box(0xe0a21c,.052,.03,.06,s*.272,.06,.06)}
+ box(joint,.12,.05,.14,0,.27,-.02);rod(black,.03,.05,0,.27,.07,Math.PI/2)
+box(grey,.05,.16,.3,.27,.04,-.05);box(grey,.05,.16,.3,-.27,.04,-.05)
  })
  const lens=new T.Mesh(new T.SphereGeometry(.1,16,12),new T.MeshBasicMaterial({color:red}));lens.position.set(0,.02,.29);lens.scale.z=.6;head.add(lens)
  const aura=glow(head,0,.02,.42,.9,.9,red),pulse=new T.Group();pulse.position.set(0,-.21,.68);head.add(pulse);glow(pulse,0,0,0,.7,.7,0xffa040)

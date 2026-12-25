@@ -284,22 +284,61 @@ PORT = dict(pitch=38, yaw=62, cant=-35, drop=(0.02, -0.1, -0.3))
 
 def soldier_clips(arm, st, palms, HF, gk):
     B = lambda name, poses, step, loop=True: bake2(arm, name, poses, step, palms, HF, gk, loop)
-    # idle: low ready, breathing, looking about
+    # Standing about: weight on one hip then the other, shoulders tipped against it, eyes wandering.
+    # w is where the weight sits (-1 right leg, 1 left leg); feet stay planted while the hips travel.
+    def stand(P, w, breath, look=(0, 0), lean=0.07, twist=0.0):
+        torso(P, lean, breath=breath, head=look, twist=twist)
+        for sd, sx in (('l', 1), ('r', -1)):
+            free = max(0, -w * sx)
+            legs(P, sd, sx, 2 + 11 * free + 2 * sx, 4 + 22 * free, 2 + 4 * free, spread=0.105 + 0.04 * free, toe=0.16 + 0.2 * free, lat=-2.6 * w)
+        P.hip = Vector((0.040 * w, 0, -0.012 - 0.008 * (1 - abs(w))))
+        P.turns.append(('pelvis', (0, 1, 0), 0.075 * w)); P.turns.append(('spine_02', (0, 1, 0), -0.105 * w)); P.turns.append(('head', (0, 1, 0), 0.05 * w))
+    sway = lambda t: math.tanh(2.4 * math.sin(t * 6.28))
+    # idle: rifle low, looking about while he shifts his feet
     ps = []
-    for k in range(6):
-        t = k / 6; P = TP(); torso(P, 0.08, breath=math.sin(t * 6.28), head=(0.4 * math.sin(t * 6.28), 0))
-        for sd, sx in (('l', 1), ('r', -1)): legs(P, sd, sx, 3 + 2 * sx, 8, 2, spread=0.11)
-        P.hip = Vector((0.012 * math.sin(t * 6.28), 0, -0.02)); P.gun = dict(LOW, yaw=14 + 4 * math.sin(t * 6.28)); ps.append(P)
-    B('idle', ps, 16)
-    # patrol / aimed walk: walk legs, steady upper body
-    for name, gun, lean, stride in (('patrol', LOW, 0.1, 0.95), ('aimWalk', AIM, 0.16, 0.9)):
-        base = mp.walk_cycle(dict(st, stride=stride, sway=0.6), 'walk', 12); ps = []
-        for k, W in enumerate(base):
-            P = TP(); P.dirs = {b: v for b, v in W.dirs.items() if b.startswith(('thigh', 'calf', 'foot'))}
-            P.turns = [t for t in W.turns if t[0] == 'pelvis']; P.hip = W.hip * (0.7 if gun is AIM else 1.0)
-            ph = k / 12; yaw = math.radians(5) * math.sin(ph * 6.28)
-            torso(P, lean, twist=-yaw * 1.6, head=(-yaw if gun is AIM else 0.25 * math.sin(ph * 3.14), 0), aim=gun is AIM)
-            P.gun = dict(gun); ps.append(P)
+    for k in range(10):
+        t = k / 10; P = TP(); stand(P, sway(t), math.sin(t * 25.1), look=(0.55 * math.sin(t * 6.28 + 0.9) + 0.2 * math.sin(t * 12.56), 0.05 * math.sin(t * 12.56)), twist=0.10 * math.sin(t * 6.28 + 0.6))
+        P.gun = dict(LOW, yaw=16 + 7 * math.sin(t * 6.28 + 0.6), pitch=-40 + 4 * math.sin(t * 12.56)); ps.append(P)
+    B('idle', ps, 20)
+    # radio: head tipped into the handset on his shoulder, then he drops the hand and looks round
+    ps = []
+    for k, a in enumerate((0, 0.8, 1, 1, 1, 1, 0.9, 0.35, 0, 0)):
+        t = k / 10; P = TP(); stand(P, 0.85 - 0.35 * a, math.sin(t * 25.1), look=(0.42 * a - 0.55 * (1 - a) * math.sin(t * 6.28), 0.10 - 0.16 * a + 0.03 * math.sin(k * 2.1)), lean=0.05 + 0.06 * a)
+        P.d('upperarm_l', D(0.62 - 0.02 * a, -0.10 - 0.42 * a, -0.95 + 0.28 * a)); P.d('lowerarm_l', D(0.05 - 0.68 * a, -0.55 + 0.52 * a, -0.75 + 1.65 * a)); P.d('hand_l', D(-0.55 * a, -0.5 + 0.5 * a, -0.8 + 1.7 * a)); P.grip['l'] = 0.35 + 0.35 * a
+        P.gun = dict(LOW, left=False, pitch=-52, yaw=20); ps.append(P)
+    B('radio', ps, 14)
+    # rest: rifle hanging in one hand, the other thumb hooked in his vest, rolling a stiff neck
+    ps = []
+    for k in range(8):
+        t = k / 8; n = math.sin(t * 6.28); P = TP(); stand(P, -0.9 + 0.25 * math.sin(t * 6.28), math.sin(t * 25.1), look=(0.30 * n, 0.12 * math.cos(t * 6.28)), lean=0.02, twist=0.06 * n)
+        P.turns.append(('head', (0, 1, 0), 0.16 * math.cos(t * 6.28)))
+        P.d('upperarm_l', D(0.72, 0.18, -0.85)); P.d('lowerarm_l', D(-0.62, -0.72, 0.02 + 0.05 * n)); P.d('hand_l', D(-0.9, -0.35, -0.2)); P.grip['l'] = 0.55
+        P.gun = dict(LOW, left=False, pitch=-62, yaw=26, cant=-20, drop=(0, 0.0, -0.05)); ps.append(P)
+    B('rest', ps, 18)
+    # talk: explaining something with his free hand
+    ps = []
+    for k, (x, y, z) in enumerate(((0.1, -0.9, 0.05), (-0.25, -0.9, 0.35), (0.35, -0.85, 0.30), (0.05, -0.95, 0.10), (0.45, -0.7, 0.45), (0.0, -0.9, 0.0), (-0.2, -0.85, 0.42), (0.25, -0.95, 0.12))):
+        t = k / 8; P = TP(); stand(P, 0.75 * sway(t), math.sin(t * 25.1), look=(0.16 * math.sin(k * 1.9), 0.06 * math.sin(k * 2.7)), twist=0.07 * math.sin(k * 1.3))
+        P.d('upperarm_l', D(0.45, -0.28, -0.85)); P.d('lowerarm_l', D(x, y, z)); P.d('hand_l', D(x * 0.6, y, z + 0.25)); P.grip['l'] = 0.12 + 0.2 * (k % 3)
+        P.gun = dict(LOW, left=False, pitch=-50, yaw=18); ps.append(P)
+    B('talk', ps, 9)
+    # Walks. patrol: an easy stroll with a roll to the hips; march: rifle across the chest, scanning;
+    # search: weapon half up, sweeping from side to side; aimWalk: sights up, steady.
+    MARCH = dict(PORT, pitch=42, yaw=70, cant=-30, drop=(0.02, -0.08, -0.27)); SEARCH = dict(AIM, pitch=-15, drop=(0, -0.01, -0.02))
+    for name, gun, lean, stride in (('patrol', LOW, 0.09, 0.92), ('march', MARCH, 0.07, 0.98), ('search', SEARCH, 0.2, 0.8), ('aimWalk', AIM, 0.17, 0.9)):
+        easy = {'patrol': 1.0, 'march': 0.9, 'search': 0.45, 'aimWalk': 0.25}[name]; rounds = 2 if easy > 0.4 else 1
+        base = mp.walk_cycle(dict(st, stride=stride, sway=0.6 + 0.55 * easy), 'walk', 12); ps = []
+        for k in range(12 * rounds):
+            W = base[k % 12]; P = TP(); P.dirs = {b: v for b, v in W.dirs.items() if b.startswith(('thigh', 'calf', 'foot'))}
+            P.turns = [t for t in W.turns if t[0] == 'pelvis']; ph = k / 12; slow_ = k / (12 * rounds); st_ = math.sin(ph * 6.28)
+            P.hip = W.hip * (0.7 if gun is AIM else 1.0) + Vector((0.022 * easy * math.cos(ph * 6.28), 0, 0.004 * easy * math.cos(ph * 12.56)))
+            P.turns.append(('pelvis', (0, 1, 0), 0.055 * easy * math.cos(ph * 6.28)))
+            yaw = math.radians(5 + 5 * easy) * st_; sweep = {'patrol': 0.42, 'march': 0.6, 'search': 0.35, 'aimWalk': 0}[name] * math.sin(slow_ * 6.28)
+            torso(P, lean + 0.02 * easy * math.cos(ph * 12.56), twist=-yaw * 1.6 + (0.38 * math.sin(slow_ * 6.28) if name == 'search' else 0), head=(-yaw * 0.6 + sweep, -0.03 * easy * math.cos(ph * 12.56)), aim=name in ('search', 'aimWalk'))
+            P.turns.append(('spine_02', (0, 1, 0), -0.075 * easy * math.cos(ph * 6.28))); P.turns.append(('head', (0, 1, 0), 0.03 * easy * math.cos(ph * 6.28)))
+            P.gun = dict(gun)
+            if easy > 0.6: P.gun['pitch'] = gun['pitch'] + 3.5 * math.cos(ph * 12.56); P.gun['yaw'] = gun['yaw'] + 5 * st_
+            ps.append(P)
         B(name, ps, 2)
     # sprint: rifle at port arms across the chest
     base = mp.walk_cycle(dict(st, stride=1.15), 'run', 8); ps = []

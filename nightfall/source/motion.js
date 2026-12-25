@@ -13,14 +13,14 @@ const mix=(a,b,k)=>a+(b-a)*k
 export function operator(rig,cam){
  let weight=0,sprint=0,focus=0,phase=0,lean=0,lagX=0,lagY=0,lastYaw=0,lastPitch=0
  let burst=0,turn=0
- return ({dt,t,p,yaw,pitch,aim,run,advance,strafe,loading,kick,damage,shake,drive,charging,gun,stow,rack,toss})=>{
+ return ({dt,t,p,yaw,pitch,aim,run,advance,strafe,loading,kick,damage,shake,drive,charging,gun,stow,rack,toss,press,surge})=>{
  if(t<=dt+.00001){
  weight=sprint=focus=phase=lean=lagX=lagY=0
  lastYaw=yaw;lastPitch=pitch
  }
  const speed=advance/dt
  weight=damp(weight,clamp(speed/3,0,1),13,dt)
- sprint=damp(sprint,run&&!aim&&!loading&&!toss&&speed>8&&!drive.air&&drive.slide<=0?1:0,10,dt)
+ sprint=damp(sprint,run&&!press&&!aim&&!loading&&!toss&&speed>6.6&&!drive.air&&drive.slide<=0?1:0,10,dt)
  const sighted=aim&&!loading&&!rack&&!toss&&stow<.05
  focus=damp(focus,sighted?1:0,sighted?17:14,dt);if(sighted&&focus>.997)focus=1
  lean=damp(lean,clamp(strafe,-1,1),9,dt)
@@ -39,7 +39,7 @@ export function operator(rig,cam){
  const wide=Math.tan(cam.fov*Math.PI/360)/Math.tan(HOLD.lens*Math.PI/360);rig.parent.scale.set(wide,wide,1)
  // Everything loose fades out completely as the eye settles behind the sight.
  const free=1-focus,drift=shake*free,h=HOLD.hip[gun],r=HOLD.turn[gun]
- const tip=loading?track(gun?'tipDrum':'tipMag',loading):rack?track('tipRack',rack):track('tipToss',toss||0)
+ const tip=loading?track(gun?'tipDrum':'tipMag',loading):rack?track('tipRack',rack):press?track('tipPress',press):track('tipToss',toss||0)
  rig.position.set(
  h[0]*free+drift*(.013*sway+.008*lagX)-.030*sprint+tip[0],
  mix(h[1],-SIGHT[gun],focus)+drift*(.009*bob+.006*lagY+.003*breath)-.030*sprint-.30*deploy-.04*drive.land*free+clamp(-drive.vy*.006,-.035,.05)*free-.03*burst*free+tip[1],

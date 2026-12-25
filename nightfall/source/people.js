@@ -14,7 +14,7 @@ import {scene,walls,glow} from './city'
 
 const V=T.Vector3,time={value:0}
 // Vertex colours carry the paint. UV.x marks glowing parts (LEDs, visors, implants), UV.y chrome.
-const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:0})
+export const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:0})
 skin.onBeforeCompile=s=>{
  s.uniforms.time=time
  s.vertexShader='varying vec2 vFlag;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vFlag=uv;')

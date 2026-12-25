@@ -84,6 +84,10 @@ MAT = {
     'skin': surface('skin', (.40, .215, .145), .47, .0, grime=.28, bump=.5, bscale=620, tone=.13, radius=.002),
     'nail': surface('nail', (.47, .29, .22), .3, .0, grime=.2),
     'cloth': surface('cloth', (.020, .021, .024), .88, .0, bump=1.0, bscale=900, tone=.25),
+    'copper': surface('copper', (.42, .17, .075), .30, .95, wear=.4, wearcol=(.75, .42, .25), grime=.5),
+    'gold': surface('gold', (.62, .40, .13), .30, .95, grime=.2),
+    'board': surface('board', (.006, .040, .046), .42, .1, grime=.2, tone=.3),
+    'red_w': surface('red_w', (.30, .022, .016), .5, .0, grime=.3), 'white_w': surface('white_w', (.42, .44, .46), .5, .0, grime=.4),
     'cyan': flat('cyan', (.16, .93, 1.0)), 'red': flat('red', (1.0, .06, .02)), 'glass': flat('glass', (.1, .2, .25), 0),
 }
 GLOW = ('cyan', 'red', 'glass')
@@ -155,125 +159,180 @@ def mirror(f):
     for s in (-1, 1): f(s)
 
 # ------------------------------------------------------------------ rifle
+# Built for one person: a coil-driven weapon with its electronics on show, wired
+# into the hunter's own arm. The coils, screens and heart line that light up in
+# play are added in viewmodel.js.
+def board(part, s, x, z0, z1, y0, y1, seed, tall=1.0):
+    """a populated circuit board standing on edge, facing sideways (s = -1 left, 1 right)"""
+    rnd = random.Random(seed); w, h = z1 - z0, y1 - y0
+    add(part, cube(x, (y0 + y1) / 2, (z0 + z1) / 2, .0016, h, w), 'board'); f = x + s * .0008
+    # traces run in stepped bundles from edge to edge
+    for k in range(int(h / .0016)):
+        y = y0 + .0008 + k * .0016; z = z0 + .002
+        while z < z1 - .004:
+            l = rnd.uniform(.006, .026); e = min(z1 - .002, z + l)
+            if rnd.random() < .72: add(part, cube(f + s * .0001, y, (z + e) / 2, .0004, .0005, e - z), 'gold')
+            z = e + rnd.uniform(.0008, .004)
+    # chips, each with two rows of pins, then capacitors and resistors in the gaps
+    z = z0 + .006
+    while z < z1 - .010:
+        cw = rnd.choice((.008, .011, .015)); ch = min(h * .62, rnd.choice((.008, .010, .013))); y = rnd.uniform(y0 + ch / 2 + .002, y1 - ch / 2 - .002); d = rnd.uniform(.0016, .0030) * tall
+        if z + cw > z1 - .003: break
+        add(part, cube(f + s * d / 2, y, z + cw / 2, d, ch, cw), 'dark', mods=[bevel(.0004, 1)])
+        if rnd.random() < .5: add(part, cube(f + s * (d + .0002), y, z + cw / 2, .0004, ch * .5, cw * .55), 'edge')
+        for i in range(int(cw / .0018)):
+            for e in (-1, 1): add(part, cube(f + s * .0005, y + e * (ch / 2 + .0008), z + .0012 + i * .0018, .0009, .0018, .0008), 'gold')
+        z += cw + .0035
+        if z < z1 - .008 and rnd.random() < .8:
+            for i in range(2):
+                yy = y0 + h * (.28 + .44 * i); add(part, rod((f, yy, z), (f + s * .0034 * tall, yy, z), .0019, None, 12), 'edge' if i else 'copper')
+            z += .0052
 def rifle():
     P = 'frame'
-    up = add(P, front([(-.026, .036), (-.026, .088), (-.0165, .108), (.0165, .108), (.026, .088), (.026, .036)], -.125, .175), 'metal')
-    cut(up, oval(-.045, .078, .10, .016, .021, .04), cube(.03, .078, -.045, .014, .012, .092))
-    rear = add(P, front([(-.026, .036), (-.026, .088), (-.0165, .108), (.0165, .108), (.026, .088), (.026, .036)], .175, .212), 'metal')
-    for v in rear.data.vertices:
-        if v.co.z > .2 and v.co.y > .08: v.co.y -= .02; v.co.x *= .86
-    # raised side armour with recessed channel and slash vents
+    # ---- receiver: a narrow dark core with armour shells hung on it, open on both sides over the electronics
+    up = add(P, front([(-.0215, .036), (-.0215, .092), (-.0150, .108), (.0150, .108), (.0215, .092), (.0215, .036)], -.125, .205), 'dark')
+    cut(up, cube(.03, .078, -.045, .020, .014, .092))
     for s in (-1, 1):
-        pl = add(P, poly([(-.118, .044), (-.118, .082), (-.10, .087), (.04, .087), (.06, .080), (.165, .080), (.165, .050), (.145, .044)], .005, s * .0278), 'metal', mods=[bevel(.0012)])
-        if s < 0: cut(pl, oval(-.035, .066, .115, .013, -.04, -.0277))
-        else: cut(pl, cube(.03, .072, -.045, .02, .026, .098))
-        cut(pl, *[oval(.088 + i * .0135, .064, .026, .0052, s * .04, s * .0245, 1.05) for i in range(4)])
-        for z, y in ((-.108, .051), (.155, .056), (.155, .074), (-.108, .078)): screw(P, s * .0302, y, z, s, .0032)
-        add(P, cube(s * .0268, .066, -.035, .003, .005, .09), 'dark')
-    # ejection port: bolt inside, brass deflector
-    add(P, rod((.021, .076, -.09), (.021, .076, .01), .0085, None, 20), 'edge', True); add(P, cube(.0315, .083, .016, .012, .014, .02, (0, .5, 0)), 'metal', mods=[bevel(.002)])
-    # forward assist and bolt release
-    add(P, rod((.024, .066, .062), (.042, .066, .074), .0075, .0068, 18), 'edge'); add(P, rod((.036, .066, .070), (.044, .066, .0755), .0088, None, 18), 'dark')
-    add(P, poly([(-.004, .052), (.002, .060), (.012, .056), (.010, .034), (.018, .012), (.008, .008), (-.002, .028)], .0055, -.0305), 'edge', mods=[bevel(.0012)])
-    for i in range(3): add(P, cube(-.0338, .012 + i * .0032, .0125 - i * .001, .0015, .0014, .009), 'dark')
-    # lower receiver
-    add(P, poly([(-.088, .040), (-.088, -.012), (.0, -.016), (.012, -.010), (.095, -.010), (.118, -.018), (.165, -.010), (.196, .012), (.208, .040)], .043), 'metal', mods=[bevel(.004, 3)])
-    well = add(P, poly([(-.094, .026), (-.094, -.040), (-.088, -.048), (-.004, -.052), (.002, -.044), (.004, .026)], .0505), 'metal', mods=[bevel(.0035, 3)])
+        # lower shell with a stepped edge, upper blade with a long slant, joined by raked ribs
+        lo = add(P, poly([(-.122, .036), (-.122, .046), (-.100, .0505), (-.030, .0505), (-.022, .0465), (.058, .0465), (.068, .052), (.120, .052), (.134, .062), (.188, .062), (.205, .050), (.205, .036)], .0075, s * .0272), 'armour', mods=[bevel(.0014)])
+        hi = add(P, poly([(-.122, .092), (-.122, .0835), (-.096, .0805), (.070, .0805), (.088, .072), (.150, .072), (.172, .080), (.172, .0905), (.150, .096), (-.110, .096)], .0075, s * .0268), 'armour', mods=[bevel(.0014)])
+        cut(hi, *[oval(.100 + i * .0125, .0835, .0165, .0036, s * .04, s * .0245, 1.05) for i in range(5)])
+        cut(lo, oval(-.066, .0435, .050, .0032, s * .04, s * .0295), oval(.160, .0495, .030, .0032, s * .04, s * .0295))
+        # chamfer on top: heat sink combs either side of a light channel
+        for i in range(34):
+            z = -.112 + i * .0074
+            if -.055 < z < .068: continue
+            c = cube(0, 0, 0, .0032, .0150, .0030); c.transform(Matrix.Translation((s * .0212, .1005, z)) @ Matrix.Rotation(s * .56, 4, 'Z')); add(P, c, 'edge' if i % 6 == 0 else 'armour2')
+        c = cube(0, 0, 0, .0034, .0145, .118); c.transform(Matrix.Translation((s * .0208, .1003, .0065)) @ Matrix.Rotation(s * .56, 4, 'Z')); add(P, c, 'armour2', mods=[bevel(.001)])
+        c = cube(0, 0, 0, .0036, .0020, .100); c.transform(Matrix.Translation((s * .0215, .0995, .0065)) @ Matrix.Rotation(s * .56, 4, 'Z')); add(P, c, 'cyan')
+        for z, y in ((-.112, .0435), (-.112, .0885), (.060, .0885), (.196, .0445), (.128, .0445), (.006, .0415)): screw(P, s * .0306, y, z, s, .0030)
+    # left bay: circuit boards behind raked ribs, ribbon cable, processor under its own cooler
+    board(P, -1, -.0218, -.118, -.030, .051, .080, 11); board(P, -1, -.0218, .030, .086, .048, .080, 5)
+    core = add(P, cube(-.0245, .0650, .000, .006, .027, .050), 'copper', mods=[bevel(.0010)])
+    for i in range(9): add(P, cube(-.0290, .0650, -.0215 + i * .0054, .0040, .0265, .0018), 'edge')
+    for z in (-.088, -.058): add(P, poly([(z, .046), (z + .0055, .046), (z + .0215, .084), (z + .0160, .084)], .0040, -.0288), 'armour2', mods=[bevel(.0008)])
+    for k in range(4): add(P, tube([(-.0232, .0775 - k * .0022, .026), (-.0275, .0765 - k * .0022, .034), (-.0278, .0690 - k * .0022, .046), (-.0250, .0660 - k * .0022, .056)], .0011), ('red_w', 'rubber', 'copper', 'white_w')[k], True)
+    for i in range(4): add(P, cube(-.0232, .0520, .066 + i * .0048, .0016, .0024, .0024), 'red' if i == 3 else 'cyan')
+    # right bay: ejection port, bolt, a second board
+    board(P, 1, .0218, .016, .086, .048, .080, 23)
+    add(P, rod((.021, .076, -.09), (.021, .076, .01), .0085, None, 20), 'edge', True); add(P, cube(.0300, .083, .016, .010, .012, .014, (0, .5, 0)), 'metal', mods=[bevel(.002)])
+    add(P, poly([(-.004, .044), (.002, .050), (.012, .046), (.010, .034), (.018, .012), (.008, .008), (-.002, .028)], .0055, -.0305), 'edge', mods=[bevel(.0012)])
+    # ---- lower receiver: angular, plated, with a recess for the link display
+    lowr = add(P, poly([(-.088, .040), (-.088, -.012), (.0, -.016), (.012, -.010), (.095, -.010), (.118, -.018), (.165, -.010), (.196, .012), (.208, .040)], .043), 'metal', mods=[bevel(.004, 3)])
+    cut(lowr, cube(-.0215, .0165, .0535, .0040, .029, .066))
+    for y, h in ((.0335, .0042), (-.0005, .0042)): add(P, cube(-.0222, y, .0535, .0032, h, .074), 'armour', mods=[bevel(.001)])
+    for z in (.0175, .0895): add(P, cube(-.0222, .0165, z, .0032, .038, .0045), 'armour', mods=[bevel(.001)])
+    for z, y in ((.0175, .0335), (.0895, .0335), (.0175, -.0005), (.0895, -.0005)): screw(P, -.0236, y, z, -1, .0021)
+    well = add(P, poly([(-.098, .028), (-.102, -.030), (-.090, -.046), (-.004, -.052), (.004, -.040), (.006, .026)], .0480), 'metal', mods=[bevel(.0035, 3)])
     cut(well, cube(0, -.05, -.045, .034, .06, .076))
-    mirror(lambda s: cut(well, *[cube(s * .026, -.012 + 0 * i, -.076 + i * .0125, .003, .044, .0035) for i in range(5)]))
-    mirror(lambda s: [screw(P, s * .0215, y, z, s, .0044) for z, y in ((.020, .022), (.182, .024))])
-    # selector and safety lights
-    add(P, rod((-.0205, .016, .098), (-.027, .016, .098), .0095, None, 24), 'edge'); add(P, cube(-.0285, .018, .108, .004, .0075, .026, (.22, 0, 0)), 'dark', mods=[bevel(.0015)])
-    add(P, rod((.0205, .016, .098), (.0255, .016, .098), .0085, None, 24), 'edge')
-    for r in range(2):
-        for c in range(3): add(P, cube(-.0221, .0 + r * .0058 + .028, .060 + c * .0062, .0016, .0032, .0032), 'red')
-    # trigger guard, trigger, grip
-    guard = add(P, poly([(.004, -.012), (.010, -.050), (.022, -.058), (.082, -.058), (.108, -.030), (.112, -.012), (.100, -.012), (.096, -.028), (.078, -.0515), (.024, -.0515), (.0165, -.046), (.0125, -.012)], .013), 'metal', mods=[bevel(.0016)])
-    grip = add(P, poly([(.098, -.008), (.142, -.008), (.156, -.030), (.166, -.060), (.182, -.128), (.176, -.140), (.140, -.150), (.130, -.142), (.124, -.105), (.113, -.078), (.110, -.052), (.100, -.030)], .037), 'poly', mods=[bevel(.0115, 4)])
+    for s in (-1, 1):
+        # faceted plate on the magazine housing with a lit seam
+        add(P, poly([(-.094, .022), (-.097, -.022), (-.082, -.036), (-.050, -.036), (-.030, -.012), (-.030, .022)], .0040, s * .0252), 'armour', mods=[bevel(.0012)])
+        add(P, poly([(-.024, .022), (-.024, -.014), (-.043, -.0365), (-.006, -.0415), (-.002, -.034), (-.001, .022)], .0040, s * .0252), 'armour2', mods=[bevel(.0012)])
+        add(P, poly([(-.0282, .022), (-.0282, -.0128), (-.0475, -.0362), (-.0455, -.0362), (-.0262, -.0136), (-.0262, .022)], .0034, s * .0248), 'cyan')
+        for z, y in ((-.086, .014), (-.088, -.022), (-.010, .014), (-.012, -.032)): screw(P, s * .0272, y, z, s, .0026)
+        add(P, poly([(.104, .030), (.108, -.006), (.122, -.013), (.160, -.006), (.186, .012), (.194, .030)], .0036, s * .0222), 'armour2', mods=[bevel(.0012)])
+        screw(P, s * .0240, .022, .178, s, .0036)
+    add(P, rod((-.0225, .014, .124), (-.0290, .014, .124), .0092, None, 24), 'edge'); add(P, cube(-.0305, .016, .133, .004, .0070, .022, (.22, 0, 0)), 'dark', mods=[bevel(.0015)])
+    add(P, rod((-.0225, .014, .152), (-.0262, .014, .152), .0050, None, 20), 'armour'); add(P, rod((-.0262, .014, .152), (-.0268, .014, .152), .0032, None, 20), 'red')
+    # ---- trigger guard and a grip shaped to his hand, veins of light under the skin of it
+    add(P, poly([(.004, -.012), (.006, -.050), (.020, -.060), (.082, -.060), (.110, -.032), (.112, -.012), (.100, -.012), (.096, -.028), (.078, -.0515), (.024, -.0515), (.0165, -.046), (.0125, -.012)], .013), 'armour', mods=[bevel(.0016)])
+    add(P, poly([(.098, -.008), (.142, -.008), (.156, -.030), (.166, -.060), (.182, -.128), (.176, -.140), (.140, -.150), (.130, -.142), (.124, -.105), (.113, -.078), (.110, -.052), (.100, -.030)], .037), 'poly', mods=[bevel(.0115, 4)])
     for i in range(12):
         t = i / 11; add(P, cube(0, -.040 - t * .084, .1555 + t * .0215, .024, .0030, .012, (-.25, 0, 0)), 'dark', mods=[bevel(.0008, 1)])
     mirror(lambda s: [add(P, cube(s * .0182, -.052 - i * .0088, .139 + i * .0021, .0022, .0036, .030, (-.22, 0, 0)), 'rubber') for i in range(9)])
-    add(P, poly([(.128, -.142), (.180, -.131), (.184, -.140), (.132, -.153)], .040), 'metal', mods=[bevel(.002)])
-    # handguard: hollow octagon, oval vents, three light bars, side rails
-    sec = [(-.0155, .110), (-.0305, .090), (-.0305, .036), (-.020, .012), (.020, .012), (.0305, .036), (.0305, .090), (.0155, .110)]
-    hg = add(P, front(sec, -.418, -.122), 'metal'); inner = [(x * .80, .061 + (y - .061) * .80) for x, y in sec]
-    cut(hg, front(inner, -.44, -.10))
+    add(P, poly([(.128, -.142), (.180, -.131), (.186, -.144), (.132, -.157)], .040), 'armour', mods=[bevel(.002)]); add(P, poly([(.130, -.1395), (.181, -.1285), (.1816, -.1305), (.1305, -.1415)], .0392), 'cyan')
+    # ---- accelerator: open cage of armour round a wound barrel; the glowing coils sit between the windings
+    top = add(P, front([(-.0315, .086), (-.0315, .093), (-.0175, .112), (.0175, .112), (.0315, .093), (.0315, .086), (.0245, .086), (.0245, .0905), (.0135, .1040), (-.0135, .1040), (-.0245, .0905), (-.0245, .086)], -.418, -.120), 'armour', mods=[bevel(.0010)])
+    base = add(P, front([(-.0315, .040), (-.0315, .031), (-.0200, .011), (.0200, .011), (.0315, .031), (.0315, .040), (.0240, .040), (.0240, .034), (.0150, .0185), (-.0150, .0185), (-.0240, .034), (-.0240, .040)], -.418, -.120), 'armour', mods=[bevel(.0010)])
     for s in (-1, 1):
         cu = []
-        for i in range(7):
-            c = oval(-.155 - i * .037, 0, .027, .0105, -.02, .02); c.transform(Matrix.Translation((s * .023, .100, 0)) @ Matrix.Rotation(s * -.93, 4, 'Z')); cu.append(c)
-        cu += [oval(-.160 - i * .042, .063, .033, .0125, s * .045, s * .0265) for i in range(3)]
-        cu += [oval(-.150 - i * .03, .024, .018, .006, s * .04, s * .015) for i in range(5)]
-        cut(hg, *cu)
-        for i in range(3):
-            add(P, cube(s * .0287, .063, -.160 - i * .042, .002, .0068, .025), 'cyan'); add(P, cube(s * .0272, .063, -.160 - i * .042, .002, .0122, .032), 'dark')
-        rail = add(P, cube(s * .0325, .063, -.350, .006, .022, .094), 'metal', mods=[bevel(.0015)])
-        for i in range(8): add(P, cube(s * .0372, .063, -.312 - i * .0108, .0052, .0235, .0058), 'dark', mods=[bevel(.0009)])
-        for z in (-.300, -.402): screw(P, s * .0352, .063, z, s, .0036)
-        for z, y in ((-.133, .084), (-.133, .040), (-.285, .040), (-.285, .084)): screw(P, s * .0303, y, z, s, .003)
-        add(P, cube(s * .0312, .0905, -.270, .0016, .0022, .26), 'edge')
-    add(P, front([(x * 1.05, .061 + (y - .061) * 1.05) for x, y in sec], -.426, -.414), 'dark')
-    add(P, front([(x * 1.04, .061 + (y - .061) * 1.04) for x, y in sec], -.128, -.118), 'dark')
-    # heat shield seen through the vents, gas tube, barrel
-    add(P, rod((0, .062, -.42), (0, .062, -.12), .0145, None, 20), 'dark', True); add(P, rod((0, .092, -.44), (0, .092, -.12), .0052, None, 12), 'edge', True)
-    for i in range(12): add(P, rod((0, .062, -.14 - i * .023), (0, .062, -.146 - i * .023), .0172, None, 20), 'edge')
-    # top rail end to end
-    add(P, cube(0, .1125, -.118, .016, .008, .59), 'dark'); rail = add(P, cube(0, .118, -.118, .0215, .0055, .59), 'metal')
-    cut(rail, *[cube(0, .1205, .170 - i * .0126, .03, .0046, .0052) for i in range(46)])
-    # suppressor: threaded collar, knurled ring, ported can, crowned bore
-    add(P, rod((0, .062, -.452), (0, .062, -.418), .0125, None, 24), 'edge', True)
-    can = add(P, rod((0, .062, -.668), (0, .062, -.452), .0255, None, 40), 'dark', mods=[bevel(.003, 3)])
-    cut(can, rod((0, .062, -.70), (0, .062, -.640), .0105, None, 24), rod((0, .062, -.672), (0, .062, -.664), .0165, .013, 24))
-    for z in (-.474, -.486): add(P, rod((0, .062, z), (0, .062, z - .006), .0269, None, 40), 'metal')
-    for i in range(28):
-        a = i * math.pi / 14; add(P, cube(math.cos(a) * .0262, .062 + math.sin(a) * .0262, -.462, .0022, .0032, .015, (0, 0, a)), 'metal')
-    for i in range(8):
-        a = i * math.pi / 4 + .2; add(P, cube(math.cos(a) * .0255, .062 + math.sin(a) * .0255, -.57, .0016, .0046, .10, (0, 0, a)), 'metal', mods=[bevel(.0007, 1)])
-    add(P, rod((0, .062, -.652), (0, .062, -.659), .0264, None, 40), 'edge')
-    # stock: tube, cheek piece, skeleton frame, rubber butt
-    add(P, rod((0, .062, .205), (0, .062, .33), .0175, None, 28), 'dark', True)
-    for i in range(6): add(P, rod((0, .062, .213 + i * .006), (0, .062, .2165 + i * .006), .0192, None, 28), 'metal')
-    add(P, rod((0, .062, .205), (0, .062, .2115), .0245, None, 28), 'edge')
-    st = add(P, poly([(.258, .086), (.440, .092), (.452, .080), (.452, -.082), (.424, -.090), (.290, .018), (.258, .034)], .036), 'poly', mods=[bevel(.006, 3)])
-    cut(st, poly([(.318, .030), (.415, .030), (.418, -.050), (.410, -.054)], .08), oval(.352, .062, .10, .012, -.03, -.0145), oval(.352, .062, .10, .012, .03, .0145))
-    add(P, poly([(.262, .084), (.272, .098), (.415, .104), (.430, .090)], .0395), 'poly', mods=[bevel(.0065, 4)])
-    mirror(lambda s: [screw(P, s * .0180, y, z, s, .0042) for z, y in ((.274, .046), (.434, .066), (.434, -.066))])
-    butt = add(P, poly([(.450, .098), (.468, .094), (.474, .02), (.470, -.084), (.450, -.090)], .041), 'rubber', mods=[bevel(.005, 3)])
-    for i in range(13): add(P, cube(0, .08 - i * .0125, .4735 - abs(i - 6) * .0004, .034, .0042, .004), 'dark')
-    add(P, poly([(.300, .010), (.330, .002), (.335, -.006), (.305, .002)], .012), 'edge', mods=[bevel(.001)])
+        for i in range(5):
+            c = oval(-.160 - i * .052, 0, .040, .0070, -.02, .02); c.transform(Matrix.Translation((s * .0245, .1025, 0)) @ Matrix.Rotation(s * -.93, 4, 'Z')); cu.append(c)
+        cut(top, *cu); cut(base, *[oval(-.150 - i * .034, .0225, .022, .0060, s * .04, s * .010) for i in range(8)])
+        for i, z in enumerate((-.140, -.212, -.284, -.356)):
+            add(P, poly([(z - .0090, .036), (z + .0010, .036), (z - .0130, .090), (z - .0230, .090)], .0052, s * .0288), 'armour2', mods=[bevel(.0010)])
+            add(P, poly([(z - .0075, .056), (z - .0065, .056), (z - .0110, .076), (z - .0120, .076)], .0058, s * .0289), 'cyan')
+            screw(P, s * .0312, .0395, z - .0040, s, .0024); screw(P, s * .0312, .0865, z - .0180, s, .0024)
+        # cabling laced through the cage
+        for k, (r, mt) in enumerate(((.0022, 'rubber'), (.0015, 'copper'), (.0015, 'red_w'))):
+            add(P, tube([(s * .0235, .0430 + k * .0036, -.118), (s * .0250, .0415 + k * .0036, -.17), (s * .0236, .0440 + k * .0036, -.235), (s * .0250, .0415 + k * .0036, -.30), (s * .0220, .0450 + k * .003, -.36), (s * .0170, .050 + k * .003, -.412)], r), mt, True)
+        add(P, cube(s * .0305, .0935, -.270, .0016, .0018, .28), 'edge')
+        # sensor pod on the front of the cage
+        pod = add(P, poly([(-.412, .050), (-.412, .076), (-.400, .082), (-.378, .082), (-.366, .070), (-.366, .056), (-.378, .046), (-.402, .046)], .0105, s * .0330), 'armour2', mods=[bevel(.0016)])
+        for j in range(3): add(P, rod((s * .0380, .064, -.379 - j * .0110), (s * .0394, .064, -.379 - j * .0110), .0038, None, 18), 'edge'); add(P, rod((s * .0392, .064, -.379 - j * .0110), (s * .0398, .064, -.379 - j * .0110), .0024, None, 16), 'cyan' if j else 'red')
+    for z0, z1, k in ((-.428, -.412, 1.06), (-.130, -.116, 1.05)):
+        sec = [(-.0155, .110), (-.0305, .090), (-.0305, .036), (-.020, .012), (.020, .012), (.0305, .036), (.0305, .090), (.0155, .110)]
+        add(P, front([(x * k, .061 + (y - .061) * k) for x, y in sec], z0, z1), 'armour2', mods=[bevel(.0016)])
+    add(P, rod((0, .062, -.42), (0, .062, -.12), .0098, None, 20), 'dark', True)
+    for i in range(9):    # copper windings with a gap for each lit coil
+        z = -.142 - i * .0305
+        for k in range(5): add(P, rod((0, .062, z - k * .0032), (0, .062, z - .0026 - k * .0032), .0156, None, 28), 'copper', True)
+        for e in (0, -.0168): add(P, rod((0, .062, z + .0012 + e), (0, .062, z + e), .0172, None, 28), 'edge')
+    for y, x in ((.0925, 0), (.034, .010), (.034, -.010)): add(P, rod((x, y, -.42), (x, y, -.12), .0040, None, 12), 'edge', True)
+    # ---- spine: low scaled armour in place of a rail, with one lit line down the middle
+    add(P, cube(0, .1125, -.118, .020, .008, .59), 'dark')
+    for i in range(17):
+        z = .160 - i * .0345
+        if -.058 < z - .016 < .070: continue
+        add(P, poly([(z, .115), (z, .1215), (z - .024, .1200), (z - .031, .115)], .0235), 'armour2' if i % 3 else 'armour', mods=[bevel(.0012)])
+        add(P, cube(0, .1203, z - .0125, .0030, .0024, .013, (-.06, 0, 0)), 'cyan')
+    # ---- emitter: four fins round a bare inner barrel
+    add(P, rod((0, .062, -.668), (0, .062, -.42), .0112, None, 28), 'edge', True); m = add(P, rod((0, .062, -.672), (0, .062, -.640), .0165, .0190, 32), 'armour2', mods=[bevel(.0016)]); cut(m, rod((0, .062, -.70), (0, .062, -.640), .0092, None, 24))
+    for i in range(4):
+        M = Matrix.Translation((0, .062, 0)) @ Matrix.Rotation(math.pi / 4 + i * math.pi / 2, 4, 'Z')
+        f = poly([(-.430, .0125), (-.430, .0290), (-.470, .0300), (-.590, .0255), (-.664, .0185), (-.664, .0135)], .0110); f.transform(M); o = add(P, f, 'armour', mods=[bevel(.0018, 2)])
+        for k in range(3):
+            q = cube(0, .0285 - k * .0019, -.500 - k * .034, .0116, .0040, .018, (-.045, 0, 0)); q.transform(M); add(P, q, 'armour2')
+        q = cube(0, .0142, -.540, .0118, .0016, .200); q.transform(M); add(P, q, 'copper')
+    for z in (-.436, -.452): add(P, rod((0, .062, z), (0, .062, z - .010), .0268, None, 40), 'armour2', mods=[bevel(.0012)])
+    for i in range(6): add(P, rod((0, .062, -.474 - i * .030), (0, .062, -.480 - i * .030), .0138, None, 28), 'copper', True)
+    # ---- stock: folding arm with a recoil strut and a cell, padded for his shoulder
+    add(P, rod((0, .062, .200), (0, .062, .33), .0155, None, 28), 'dark', True)
+    for i in range(6): add(P, rod((0, .062, .213 + i * .008), (0, .062, .2165 + i * .008), .0186, None, 28), 'copper' if i % 2 else 'edge')
+    add(P, rod((0, .062, .200), (0, .062, .2115), .0235, None, 28), 'armour2')
+    st = add(P, poly([(.258, .090), (.440, .098), (.452, .080), (.452, -.082), (.424, -.090), (.376, -.040), (.392, -.020), (.408, .010), (.396, .030), (.290, .030), (.258, .040)], .034), 'armour', mods=[bevel(.004, 3)])
+    cut(st, oval(.340, .064, .120, .014, -.03, -.0125), oval(.340, .064, .120, .014, .03, .0125))
+    mirror(lambda s: [add(P, cube(s * .0130, .064, .300 + i * .020, .0024, .0075, .013), 'cyan') for i in range(4)])
+    add(P, poly([(.262, .088), (.272, .100), (.415, .106), (.430, .096)], .0360), 'poly', mods=[bevel(.0065, 4)])
+    add(P, rod((0, .036, .268), (0, -.050, .392), .0058, None, 18), 'edge', True); add(P, rod((0, .036, .268), (0, -.012, .337), .0090, None, 20), 'armour2', True)
+    mirror(lambda s: [screw(P, s * .0170, y, z, s, .0042) for z, y in ((.274, .050), (.434, .070), (.434, -.066))])
+    add(P, poly([(.450, .100), (.468, .096), (.474, .02), (.470, -.084), (.450, -.090)], .041), 'rubber', mods=[bevel(.005, 3)])
     # rear corner housing for the round counter, facing the shooter's eye
-    h = add(P, cube(-.0215, .083, .184, .030, .044, .036, (-.30, -.62, 0)), 'metal', mods=[bevel(.004, 3)])
-    # foregrip with ribs and clamp
-    add(P, cube(0, .006, -.226, .030, .016, .058), 'metal', mods=[bevel(.003)]); add(P, rod((0, .006, -.226), (0, -.104, -.214), .0172, .0190, 28), 'poly', True)
+    add(P, cube(-.0215, .083, .184, .030, .044, .036, (-.30, -.62, 0)), 'armour2', mods=[bevel(.004, 3)])
+    # ---- foregrip: ribbed column in a clamp, a contact ring where his palm closes
+    add(P, cube(0, .006, -.226, .034, .016, .062), 'armour', mods=[bevel(.003)]); add(P, rod((0, .006, -.226), (0, -.104, -.214), .0172, .0190, 28), 'poly', True)
     for i in range(7): add(P, rod((0, -.018 - i * .0125, -.2234 + i * .00136), (0, -.0215 - i * .0125, -.223 + i * .00136), .0192, None, 28), 'rubber', True)
-    add(P, rod((0, -.101, -.2143), (0, -.109, -.2135), .0212, .0195, 28), 'metal')
-    mirror(lambda s: screw(P, s * .0148, .006, -.226, s, .004))
-    # folded iron sights, light module and its cable, sling plate
-    add(P, cube(0, .1225, -.395, .020, .006, .026), 'dark', mods=[bevel(.0015)])
-    add(P, cube(0, .126, .148, .020, .011, .026), 'dark', mods=[bevel(.002)])
-    add(P, rod((.021, .104, -.404), (.021, .104, -.350), .0085, .0085, 20), 'dark'); add(P, rod((.021, .104, -.410), (.021, .104, -.404), .0098, None, 20), 'edge'); add(P, rod((.021, .104, -.4115), (.021, .104, -.4105), .0072, None, 20), 'cyan')
-    add(P, tube([(.021, .104, -.350), (.026, .110, -.33), (.017, .1135, -.29), (.0165, .1125, -.18), (.019, .110, -.135), (.024, .098, -.112)], .0022), 'rubber', True)
-    add(P, rod((-.0225, .022, .196), (-.034, .022, .196), .006, None, 16), 'edge')
-    # holo sight: base clamp, body, hood with a clean window centred on y = .164, knobs
+    add(P, rod((0, -.101, -.2143), (0, -.109, -.2135), .0212, .0195, 28), 'armour2'); add(P, rod((0, -.0985, -.2145), (0, -.1010, -.2143), .0205, None, 28), 'cyan')
+    mirror(lambda s: screw(P, s * .0168, .006, -.226, s, .004))
+    # targeting laser and its lead on the right shoulder of the cage
+    add(P, rod((.024, .106, -.404), (.024, .106, -.340), .0085, .0085, 20), 'armour2'); add(P, rod((.024, .106, -.410), (.024, .106, -.404), .0098, None, 20), 'edge'); add(P, rod((.024, .106, -.4115), (.024, .106, -.4105), .0072, None, 20), 'cyan')
+    add(P, tube([(.024, .106, -.340), (.030, .108, -.32), (.021, .1150, -.28), (.0190, .1160, -.18), (.022, .112, -.135), (.026, .099, -.112)], .0022), 'rubber', True)
+    # aerials behind the sight
+    for x, h in ((.010, .034), (.0145, .022)): add(P, rod((x, .118, .118), (x, .118 + h, .124), .0011, None, 10), 'edge'); add(P, rod((x, .118, .118), (x, .124, .119), .0030, None, 14), 'dark')
+    # ---- holo sight: clamp, body, hood with a clean window centred on y = .164
     O = 'frame'
-    add(O, poly([(-.052, .1205), (-.050, .134), (.062, .134), (.066, .1205)], .034), 'metal', mods=[bevel(.0025)])
-    add(O, poly([(.010, .132), (.010, .143), (.052, .143), (.064, .136), (.064, .132)], .040), 'metal', mods=[bevel(.004, 3)])
-    hood = add(O, front([(-.030, .134), (-.033, .142), (-.033, .180), (-.0245, .1915), (.0245, .1915), (.033, .180), (.033, .142), (.030, .134)], -.046, .012), 'metal', mods=[bevel(.0028, 3)])
+    add(O, poly([(-.056, .1165), (-.050, .134), (.062, .134), (.072, .1165)], .034), 'armour2', mods=[bevel(.0025)])
+    add(O, poly([(.010, .132), (.010, .143), (.046, .143), (.064, .1350), (.064, .132)], .038), 'armour', mods=[bevel(.004, 3)])
+    for i in range(4): add(O, cube(0, .1432 - i * .0006 * (i > 1), .0195 + i * .0066, .024, .0014, .0026), 'dark')
+    hood = add(O, front([(-.029, .134), (-.0335, .143), (-.0335, .178), (-.0240, .1915), (.0240, .1915), (.0335, .178), (.0335, .143), (.029, .134)], -.046, .012), 'armour2', mods=[bevel(.0028, 3)])
     bpy.context.view_layer.objects.active = hood; bpy.ops.object.modifier_apply(modifier='BEVEL')
+    for v in hood.data.vertices:
+        if v.co.y > .185: v.co.z = v.co.z * .72 - .008
     cut(hood, front([(-.0255, .147), (-.0275, .150), (-.0275, .177), (-.0205, .1855), (.0205, .1855), (.0275, .177), (.0275, .150), (.0255, .147)], -.08, .04))
-    for i in range(4): add(O, cube(0, .1925, -.036 + i * .010, .034, .0022, .0048), 'dark')
-    mirror(lambda s: cut(hood, *[oval(-.018, .154 + i * .008, .026, .0032, s * .04, s * .0315) for i in range(3)]))
+    mirror(lambda s: add(O, poly([(-.040, .146), (-.040, .176), (-.028, .1845), (.000, .1845), (-.012, .176), (-.012, .160), (.004, .146)], .0034, s * .0342), 'armour', mods=[bevel(.0010)]))
+    mirror(lambda s: add(O, poly([(-.0095, .1605), (-.0095, .1755), (-.0070, .1775), (-.0070, .1600)], .0034, s * .0337), 'cyan'))
     add(O, rod((.032, .150, .002), (.043, .150, .002), .0078, None, 22), 'edge'); add(O, rod((.043, .150, .002), (.0445, .150, .002), .006, None, 22), 'dark')
     for i in range(14):
         a = i * math.pi / 7; add(O, cube(.0375, .150 + math.sin(a) * .0078, .002 + math.cos(a) * .0078, .009, .0016, .0016, (-a, 0, 0)), 'dark')
-    add(O, cube(-.0188, .1385, .045, .0026, .006, .014), 'dark'); add(O, cube(-.0203, .1385, .045, .001, .003, .003), 'cyan')
+    add(O, cube(-.0188, .1385, .040, .0026, .006, .014), 'dark'); add(O, cube(-.0203, .1385, .040, .001, .003, .003), 'cyan')
+    add(O, tube([(-.0185, .137, .050), (-.0245, .131, .064), (-.0225, .121, .084), (-.0215, .110, .098)], .0017), 'copper', True)
     mirror(lambda s: [screw(O, s * .0168, .1275, z, s, .0036) for z in (-.036, .048)])
-    add(O, cube(-.0205, .126, .006, .009, .009, .032), 'edge', mods=[bevel(.002)])
     gl = bmesh.new(); vs = [gl.verts.new(p) for p in ((-.0276, .1465, -.030), (.0276, .1465, -.030), (.0276, .1858, -.030), (-.0276, .1858, -.030))]; gl.faces.new(vs); add('glass', gl, 'glass')
 
     # moving parts
-    tr = add('trigger', poly([(.066, -.008), (.074, -.010), (.072, -.028), (.064, -.042), (.059, -.043), (.062, -.026)], .0065), 'edge', mods=[bevel(.0012)])
-    add('bolt', cube(-.036, .078, -.072, .020, .009, .012), 'edge', mods=[bevel(.002)]); add('bolt', rod((-.046, .078, -.072), (-.056, .078, -.072), .0065, .0055, 18), 'dark', mods=[bevel(.001)]); add('bolt', cube(-.0275, .078, -.055, .003, .008, .05), 'edge')
+    add('trigger', poly([(.066, -.008), (.074, -.010), (.072, -.028), (.064, -.042), (.059, -.043), (.062, -.026)], .0065), 'edge', mods=[bevel(.0012)])
+    add('bolt', cube(-.036, .078, -.072, .020, .009, .012), 'edge', mods=[bevel(.002)]); add('bolt', rod((-.046, .078, -.072), (-.056, .078, -.072), .0065, .0055, 18), 'dark', mods=[bevel(.001)]); add('bolt', cube(-.0325, .078, -.055, .003, .008, .05), 'edge')
     # magazine: curved body, waffle ribs, window, feed lips, base plate
     M = 'mag'
     F = lambda t: -.080 - .030 * t * t; B = lambda t: -.010 - .034 * t * t; Y = lambda t: -.006 - .190 * t
@@ -580,6 +639,12 @@ def forearm(part, wrist, elbow, back, side):
     for k in range(4): pl(.545 + k * .017, .553 + k * .017, .86, 1.28, off=.0052, thick=.002, mat='dark', nt=1, na=6)
     return pt, W, ax, L
 
+def umbilical(w):
+    """the data lead between the weapon and the port on his right wrist"""
+    w = V(w)
+    add('frame', cube(-.0190, .000, .186, .016, .018, .022, (.5, 0, 0)), 'armour2', mods=[bevel(.002)]); add('frame', rod((-.0190, -.004, .194), (-.0190, -.014, .202), .0070, None, 20), 'edge')
+    for k, (r, mt) in enumerate(((.0040, 'rubber'), (.0018, 'copper'), (.0018, 'red_w'))):
+        o = V((0, .004 - k * .0052, .003 * k)); add('frame', tube([V((-.0190, -.012, .200)) + o * .3, V((-.030, -.040, .222)) + o, V((-.030, -.074, .232)) + o, w + V((-.026, .030, .030)) + o, w + V((-.004, .034, .046)) + o * .4], r, sub=8), mt, True)
 def arms():
     H = Hand(); H.fwd = H.fwd
     # Left: fist round the foregrip, thumb up the side of the handguard; "open" for the reload
@@ -591,7 +656,7 @@ def arms():
     # Right: round the pistol grip, first finger on the trigger, thumb across the left side
     curl = fingers(.93, 1.04, .60); posed, X = H.pose(curl, THUMB); put = seat(H, posed, X, (.0, -.070, .1395), (0, 1, -.24), V((.16, .10, -1)), True)
     curl, thumb = H.reach(put, curl, THUMB, index=(.0, -.030, .055)); posed, X = H.pose(*H.reach(put, curl, thumb, tip=(-.0300, -.026, .098), mid=(-.0300, -.018, .128)))
-    hand_mesh('armR', H, posed, put); w = put(H.J['hand_l']); armour_hand('armR', H, X, put)
+    hand_mesh('armR', H, posed, put); w = put(H.J['hand_l']); armour_hand('armR', H, X, put); umbilical(w)
     forearm('armR', w, w + V((.50, -.34, .72)).normalized() * .39, V((-.10, .90, .25)), -1)
 
 def armour_hand(part, H, X, put):

@@ -1,30 +1,22 @@
-// Prelude cutscenes. The intro is one film that ends on the opening view of the
-// street; the ending is painted stills with a slow push-in and subtitles.
+// Prelude cutscenes. The intro is played live by prologue.js and hands over to
+// the street; the ending is painted stills with a slow push-in and subtitles.
 // A / Enter / Space / click shows the next line; B / Esc / Start skips the whole scene.
-import film from './story/intro.mp4'
 import s06 from './story/s06.webp'
 import s07 from './story/s07.webp'
 import s08 from './story/s08.webp'
 import s09 from './story/s09.webp'
 import s10 from './story/s10.webp'
 
-const CALLER='Unknown caller',HUNTER='The Hunter',BOSS='The Benefactor'
+const HUNTER='The Hunter',BOSS='The Benefactor'
 export const SCENES={
- // Subtitles are [from, to, speaker, text] in seconds of film time.
- intro:{film,subs:[
-  [.5,2.5,CALLER,'Sanei Labs. Fifth floor vault.'],
-  [2.9,4.3,CALLER,'One microchip.'],
-  [4.5,7.4,CALLER,'Bring it to me, and name your price.'],
-  [8.1,10.3,'','NEO TOKYO  //  2099'],
-  [11,13.8,HUNTER,'One street. Five floors.'],
-  [14.1,16,HUNTER,'Then I get paid.']]},
  ending:[
   {img:s06,from:'50% 50%',fx:'alarm',lines:[
    ['SANEI SECURITY','Vault sealed. Target contained. Drop the weapon.'],
    [HUNTER,'No guards on the top floor. No alarms. It was a setup.']]},
   {img:s07,from:'40% 45%',lines:[
-   [BOSS,'You really are the best. That is exactly why I chose you.'],
-   [HUNTER,'You. You hired me.'],
+   [BOSS,'You really are the best. That is exactly why I had you called.'],
+   [HUNTER,'So you are the one who does not give names.'],
+   [BOSS,'I own Sanei Labs. Every floor you just fought through.'],
    [BOSS,'I never wanted the chip, hunter.']]},
   {img:s08,from:'50% 40%',lines:[
    [BOSS,'Goodnight.']],after:'shot'},
@@ -46,7 +38,9 @@ const css=`
 #story .img.on{opacity:1;transform:scale(1.09)}
 #story{transition:opacity .45s}
 #story.leaving{opacity:0;pointer-events:none}
-#story video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#story.film{background:none}
+#story .veil{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+body.filming main,body.filming header,body.filming footer,body.filming #cover,body.filming #rain,body.filming #full{visibility:hidden}
 #story.film .bar{transition:height 1.1s ease}
 #story.film.open .bar{height:0}
 #story .bar{position:absolute;left:0;right:0;height:11vh;background:#000;z-index:2}
@@ -70,8 +64,7 @@ function el(tag,cls,parent){const e=document.createElement(tag);if(cls)e.classNa
 function build(){
  const style=document.createElement('style');style.textContent=css;document.head.appendChild(style)
  root=el('div','',document.body);root.id='story';root.hidden=true
- root.film=el('video','',root);root.film.playsInline=true;root.film.preload='auto';root.film.hidden=true
- root.film.setAttribute('playsinline','')
+ root.veil=el('div','veil',root)
  root.imgs=[el('div','img',root),el('div','img',root)]
  root.alarm=el('div','alarm',root)
  el('div','bar t',root);el('div','bar b',root)
@@ -93,8 +86,7 @@ function build(){
 export function play(name,hooks){
  if(!root)build()
  const shots=SCENES[name]
- root.classList.remove('leaving','open');root.classList.toggle('film',!!shots.film)
- if(shots.film){playFilm(shots,hooks);return}
+ root.classList.remove('leaving','open','film');root.veil.style.opacity=0
  state={shots,hooks,shot:-1,line:0,t:0,lineT:0,flip:0,padPrev:[true,true,true,true]}
  root.hidden=false
  root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  NEXT     B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'CLICK / ENTER  NEXT     ESC  SKIP'
@@ -104,30 +96,31 @@ export function play(name,hooks){
 }
 export const playing=()=>!!state
 
-// Fetch the film while the menu is up, so it starts at once.
-export function preload(){if(!root)build();if(!root.film.src){root.film.src=film;root.film.load()}}
-// hooks.ready() runs once the film is on screen, to set up the street behind it.
-function playFilm(scene,hooks){
- state={film:scene,hooks,sub:null,stall:0,padPrev:[true,true,true,true],armed:0}
+// Plays a live scene over the game's own picture. scene: {length, subs, tick(t,dt)};
+// subtitles are [from, to, speaker, text] in seconds. hooks.ready() sets it all
+// up behind black, hooks.done() runs at the end or when it is skipped.
+export function playLive(scene,hooks){
+ if(!root)build()
+ state={film:scene,hooks,sub:null,t:0,padPrev:[true,true,true,true]}
  root.hidden=false;root.who.textContent=root.line.textContent=''
+ root.classList.remove('leaving','open');root.classList.add('film')
  root.card.classList.remove('on');root.alarm.classList.remove('on')
- root.imgs.forEach(i=>i.classList.remove('on'))
+ root.imgs.forEach(i=>i.classList.remove('on'));root.veil.style.opacity=1
  root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  /  B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'ENTER  /  ESC  SKIP'
- const v=root.film
- preload();v.hidden=false;v.currentTime=0;v.muted=!hooks.volume;v.volume=hooks.volume||0
- v.onended=finish;v.onerror=finish
- // A controller press does not count as a tap in every browser: play silently then.
- v.play().catch(()=>{v.muted=true;v.play().catch(finish)})
- setTimeout(()=>{if(state?.film)hooks.ready?.()},450)
+ document.body.classList.add('filming')
+ // Let the black reach the screen before the heavy work starts.
+ setTimeout(()=>{if(!state?.film)return;try{hooks.ready();state.go=true}catch(e){console.error(e);finish()}},60)
 }
+export const veil=k=>{root.veil.style.opacity=Math.max(0,Math.min(1,k))}
 function tickFilm(dt){
- const v=root.film,t=v.currentTime,s=state.film.subs.find(q=>t>=q[0]&&t<q[1])||null
+ if(!state.go)return
+ state.t+=dt
+ const t=state.t,s=state.film.subs.find(q=>t>=q[0]&&t<q[1])||null
  if(s!==state.sub){state.sub=s;root.who.textContent=s?s[2]:'';root.line.textContent=s?s[3]:''}
- // The black bars open as he stands up in the street.
- root.classList.toggle('open',v.duration-t<1.5)
- // Give up on a film that cannot load rather than leave a black screen.
- state.stall=t===state.last&&!v.ended?state.stall+dt:0;state.last=t
- if(state.stall>9)finish()
+ // The black bars open as he stands in the street.
+ root.classList.toggle('open',state.film.length-t<1.3)
+ if(t>=state.film.length){finish();return}
+ state.film.tick(t,dt)
 }
 
 function shot(i){
@@ -174,9 +167,8 @@ function finish(){
  if(!state)return
  const done=state.hooks.done
  if(state.film){
-  const v=root.film
-  v.onended=v.onerror=null;v.pause()
-  root.classList.add('leaving');setTimeout(()=>{if(!state){root.hidden=true;v.hidden=true}},460)
+  document.body.classList.remove('filming');veil(0)
+  root.classList.add('leaving');setTimeout(()=>{if(!state)root.hidden=true},460)
  }else root.hidden=true
  state=null;root.alarm.classList.remove('on')
  done?.()

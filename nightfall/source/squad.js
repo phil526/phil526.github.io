@@ -6,16 +6,98 @@ import {trail} from './machines'
 // there to be spent: they are sent in first and the men stay behind them.
 const ROLES=['pin','flank','flank','rush','pin','flank','rush','pin']
 const eye=new Vector3(),crouch=new Vector3(),step=new Vector3(),old=new Vector3(),A=new Vector3(),B=new Vector3()
-export function recruit(e,i){
- Object.assign(e,{role:ROLES[i%ROLES.length],side:i%2?1:-1,memory:0,path:null,spot:null,hold:0,shots:0,think:.15*i,stun:0,seen:false,anchorX:e.p.x,anchorZ:e.p.z,searched:0})
- e.lastSeen=new Vector3()
+// What a guard does until something happens. Posts are [x, z, duty, beat]:
+//   walk: round his beat, stopping to look about    talk: with the man beside him
+//   radio: reporting in now and then                rest: leaning on one leg, weapon low
+//   stand: on guard. A walker with no beat of his own makes one up nearby.
+const DUTIES=['walk','radio','walk','rest','stand','walk']
+export function recruit(e,i,post=[]){
+ Object.assign(e,{role:ROLES[i%ROLES.length],side:i%2?1:-1,memory:0,path:null,spot:null,hold:0,shots:0,think:.15*i,stun:0,seen:false,anchorX:e.p.x,anchorZ:e.p.z,searched:0,
+ duty:post[2]||DUTIES[i%DUTIES.length],beat:post[3]?[[e.p.x,e.p.z],...post[3]]:null,leg:0,pause:1+i%3,way:null,heat:0,mood:'calm',heard:null,idle:'idle',gait:i%3===1?'march':'patrol',mate:null,home:post[4]??null})
+ e.lastSeen=new Vector3();e.g.rotation.y=e.gaze=post[4]??(i*2.4)%6.28
 }
-// Everyone near a sighting, a shot or an alarm turns to where it came from.
+// Men set to talk pair off with whoever stands nearest.
+export function pairUp(men){
+ for(const e of men)if(e.duty==='talk'&&!e.mate){
+ const m=men.filter(o=>o!==e&&o.duty==='talk'&&!o.mate).sort((a,b)=>a.p.distanceTo(e.p)-b.p.distanceTo(e.p))[0]
+ if(m){e.mate=m;m.mate=e}
+ }
+}
+// Everyone near a sighting or an alarm knows where he is.
 export function alert(enemies,at,reach,p){
  for(const e of enemies){
  if(!e.hp||e.drone||e.turret||e.p.distanceTo(at)>reach)continue
- e.memory=Math.max(e.memory||0,7);e.lastSeen?.copy(p)
+ e.memory=Math.max(e.memory||0,7);e.lastSeen?.copy(p);e.heat=1
  }
+}
+// A noise is only a noise: close by they know at once, further off they go and look.
+export function hear(enemies,at,reach){
+ for(const e of enemies){
+ if(!e.hp||e.drone||e.turret||e.android||e.memory>0)continue
+ const d=Math.hypot(e.p.x-at.x,e.p.z-at.z);if(d>reach)continue
+ if(d<reach*.4){e.memory=5;e.lastSeen.copy(at);e.heat=1}
+ else{e.heard={x:at.x,z:at.z,left:9,wait:.25+.5*Math.random()};e.way=null;e.heat=Math.max(e.heat,.45)}
+ }
+}
+// How quickly an unsuspecting man takes in what he sees: a glance up close, a
+// second or more across the hall, longer still if the hunter keeps low.
+export function notice(e,seen,d,dt,p){
+ if(!seen){e.heat=Math.max(0,e.heat-dt*(e.heard?.05:.22));return false}
+ e.heat+=dt*(d<4?6:d<9?2.6:d<16?1.35:.8)*(p.y<1.2?.55:1)
+ if(e.heat<1){e.heard={x:p.x,z:p.z,left:5,wait:.7};e.way=null;return false}
+ e.heat=1;return true
+}
+// Walk a planned way at a given pace; true once he is there.
+function follow(e,target,pace,dt,ctx){
+ if(!e.way){e.way=ctx.level.route(e.p,target);if(!e.way)return true}
+ while(e.way.length&&Math.hypot(e.way[0].x-e.p.x,e.way[0].z-e.p.z)<.3)e.way.shift()
+ const n=e.way[0];if(!n){e.way=null;return true}
+ const dx=n.x-e.p.x,dz=n.z-e.p.z,d=Math.hypot(dx,dz),l=Math.min(d,pace*dt),x=e.p.x,z=e.p.z
+ ctx.move(e.p,dx/d*l,dz/d*l);e.gaze=Math.atan2(dx,dz)
+ e.jam=Math.hypot(e.p.x-x,e.p.z-z)<l*.3?(e.jam||0)+dt:0
+ if(e.jam>.6){e.jam=0;e.way=null;return true}
+ return false
+}
+function makeBeat(e,ctx){
+ const beat=[[e.p.x,e.p.z]],{level}=ctx
+ for(let k=0;k<14&&beat.length<4;k++){
+ const a=e.seed*3+k*2.4,r=4+((k*.618+e.seed)%1)*6,t={x:e.p.x+Math.cos(a)*r*.7,z:e.p.z+Math.sin(a)*r}
+ if(!level.free(t)||beat.some(b=>Math.hypot(b[0]-t.x,b[1]-t.z)<3))continue
+ const way=level.route(e.p,t);if(way&&way.length<14)beat.push([t.x,t.z])
+ }
+ e.beat=beat
+}
+function routine(e,dt,ctx){
+ const t=ctx.time+e.seed*3
+ e.spot=e.path=null;e.idle='idle'
+ if(e.heard){
+ // Something is there. Stop, turn, then go and see with the weapon up.
+ const h=e.heard;e.mood='curious';h.left-=dt
+ if((h.wait-=dt)>0||Math.hypot(h.x-e.p.x,h.z-e.p.z)<1.5){e.gaze=Math.atan2(h.x-e.p.x,h.z-e.p.z)+(h.wait>0?0:.8*Math.sin(t*1.3));e.idle='look'}
+ else if(follow(e,h,1.7,dt,ctx)){h.wait=Math.min(h.left,2.4);h.x=e.p.x+Math.sin(e.gaze);h.z=e.p.z+Math.cos(e.gaze)}
+ if(h.left<=0){e.heard=null;e.way=null}
+ return
+ }
+ e.mood='calm'
+ if(e.duty==='walk'){
+ if(!e.beat)makeBeat(e,ctx)
+ if(e.pause>0){
+ e.pause-=dt;e.idle=e.pauseClip||'idle'
+ if(!e.pauseClip)e.gaze=e.restGaze+.9*Math.sin((t%6)*1.05)
+ return
+ }
+ const b=e.beat[(e.leg+1)%e.beat.length]
+ if(e.beat.length<2)e.pause=4
+ else if(follow(e,{x:b[0],z:b[1]},1.25,dt,ctx)){e.leg++;e.pause=1.6+2.6*Math.abs(Math.sin(e.leg*5.1+e.seed));e.restGaze=e.gaze;e.pauseClip=(e.leg+e.side)%3===0?'radio':null}
+ return
+ }
+ // Back to his post first, if he was drawn away.
+ if(Math.hypot(e.anchorX-e.p.x,e.anchorZ-e.p.z)>.6){follow(e,{x:e.anchorX,z:e.anchorZ},1.3,dt,ctx);return}
+ e.way=null
+ if(e.duty==='talk'&&e.mate?.hp&&!e.mate.memory){e.gaze=Math.atan2(e.mate.p.x-e.p.x,e.mate.p.z-e.p.z);e.idle=((ctx.time*.23+(e.side>0?.5:0)*1)%1)<.5?'talk':'rest';return}
+ const own=e.home??e.seed*2.4
+ e.gaze=own+.42*Math.sin(t*.37)+.2*Math.sin(t*.91)
+ e.idle=e.duty==='rest'?'rest':e.duty==='radio'&&t%15<6?'radio':'idle'
 }
 function choose(e,p,ctx){
  const taken=ctx.enemies.filter(o=>o!==e&&o.hp&&o.spot)
@@ -30,7 +112,7 @@ function choose(e,p,ctx){
  const turn=Math.atan2(s.x-p.x,s.z-p.z)-bearing,angle=Math.atan2(Math.sin(turn),Math.cos(turn))
  const want=(e.role==='pin'?11:e.role==='flank'?8.5:6)+(e.role==='flank'?back*.4:back)
  let rank=-Math.abs(d-want)*.5-go*.16
- if(e.role==='flank')rank+=Math.min(1.3,Math.abs(angle))*5+(angle*e.side>0?1.6:0)+(Math.abs(s.x)>6.6?1.2:0)
+ if(e.role==='flank')rank+=Math.min(1.3,Math.abs(angle))*5+(angle*e.side>0?1.6:0)+(Math.abs(s.x)>(ctx.level.hall||6.6)?1.2:0)
  if(e.role!=='flank')for(const r of front)if(screened(r.p,s,p)){rank+=2.6;break}
  if(rank<=score)continue
  // Worth taking only if it hides a crouching man and opens a line when he stands.
@@ -59,18 +141,15 @@ export function squad(e,p,visible,dt,ctx){
  const {level,move,time}=ctx
  if(e.stun>0){e.stun-=dt;e.path=null;e.travel=0;return null}
  e.memory=Math.max(0,e.memory-dt);e.think-=dt
- if(visible){order(e,ctx);if(e.memory<7)alert(ctx.enemies,e.p,15,p);e.memory=8;e.lastSeen.copy(p);e.searched=0}
+ if(visible){order(e,ctx);if(e.memory<7)alert(ctx.enemies,e.p,ctx.level.hall>6?11:14,p);e.memory=8;e.lastSeen.copy(p);e.searched=0}
  old.copy(e.p)
  let pace=0,shot=null,down=0
  const gap=Math.hypot(p.x-e.p.x,p.z-e.p.z)
  if(!e.memory){
- // Slow patrol near his post
- e.spot=e.path=null
- const x=e.anchorX+1.1*Math.sin(time*.33+e.seed),z=e.anchorZ+1.5*Math.cos(time*.27+e.seed*2),d=Math.hypot(x-e.p.x,z-e.p.z)
- if(d>.12)move(e.p,(x-e.p.x)/d*Math.min(d,1.15*dt),(z-e.p.z)/d*Math.min(d,1.15*dt))
- e.gaze=Math.atan2(e.p.x-old.x,e.p.z-old.z)
- if(Math.hypot(e.p.x-old.x,e.p.z-old.z)<.002)e.gaze=e.g.rotation.y+.4*dt*Math.sin(time*.5+e.seed)
+ if(e.wary){e.wary=false;e.heard={x:e.lastSeen.x,z:e.lastSeen.z,left:8,wait:.4};e.heat=.5}
+ routine(e,dt,ctx)
  }else{
+ e.wary=true;e.heard=e.way=null;e.mood=visible?'fight':'hunt'
  e.gaze=Math.atan2(e.lastSeen.x-e.p.x,e.lastSeen.z-e.p.z)
  if(!e.path&&!e.spot&&e.think<=0){
  e.think=.5+Math.random()*.4
