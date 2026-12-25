@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {kit,white,bone,steel,ink,STEEL,PAINT,RAW} from './kit'
 import {glow} from './city'
+import {edge} from './labs'
 
 // The power grid of a research floor. The hall is cut by sealed bulkheads, so the way
 // on runs through a laboratory: a relay on its end wall lifts the shutter beside it.
@@ -151,14 +152,14 @@ function sideDoor(k,sign,x,z,w,label,accent){
 export function powerGrid(k,sign,{gates,last,lift,stair,accent,n,hall,top}){
  const total=gates.length+1,relays=[],doors=[],cables=[],{root}=k
  gates.forEach(([i,s],j)=>{
- const pz=20-i*8,rx=s*9.5,sx=s*12.45
+ const pz=edge(i+1),rx=s*9.5,sx=s*12.45
  bulkhead(k,sign,pz,top,hall,s,n,j+1,accent)
  relays.push(relay(k,sign,rx,pz+.09,j,total,accent));doors.push(shutter(k,sx,pz,2.1,accent))
  cables.push(cable(root,[[rx+s*.4,.02,pz+.32],[rx+s*.4,.02,pz+.62],[sx-s*1.2,.02,pz+.62],[sx-s*1.2,.02,pz+.24],[sx-s*1.2,2.9,pz+.2]],accent))
  })
- const [i,s]=last,pz=20-i*8,rx=s*9.5;relays.push(relay(k,sign,rx,pz+.09,total-1,total,accent))
+ const [i,s]=last,pz=edge(i+1),rx=s*9.5;relays.push(relay(k,sign,rx,pz+.09,total-1,total,accent))
  const vault=vaultDoor(k,sign,lift[0],lift[1]+.62,accent,n+1),stairs=stair&&sideDoor(k,sign,stair.x,stair.z,stair.w,stair.label,accent)
- const zd=20-i*8+5.3 // out by the laboratory door, down the hall to the lift
+ const zd=edge(i+1)+7.3 // out by the laboratory door, down the hall to the lift
  cables.push(cable(root,[[rx-s*.4,.02,pz+.32],[rx-s*.4,.02,pz+.7],[s*7.3,.02,pz+.7],[s*7.3,.02,zd+1.3],[s*5.9,.02,zd+1.3],[s*5.9,.02,lift[1]+2.4],[lift[0]+s*4,.02,lift[1]+2.4],[lift[0]+s*4,.02,lift[1]+1.1],[lift[0]+s*4,3.3,lift[1]+1.1]],accent))
  if(stair)cables.push(cable(root,[[s*5.9,.02,lift[1]+2.4],[stair.x-.7,.02,lift[1]+2.4],[stair.x-.7,.02,stair.z-stair.w/2-.3],[stair.x-.3,.02,stair.z-stair.w/2-.3],[stair.x-.3,2.6,stair.z-stair.w/2-.3]],accent))
  doors.push(vault);if(stairs)doors.push(stairs)

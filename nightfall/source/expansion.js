@@ -1,4 +1,4 @@
-import {roadX} from './route'
+import {roadX,hold} from './route'
 import {skylineDetails} from './skyline'
 import * as T from 'three'
 import skyline from '../assets/skyline-DIMqY45I.webp'
@@ -76,6 +76,7 @@ function alley(block,solid,sign){
 }
 function crossing(block,solid,sign){
  // A stopped maintenance hauler divides the underpass into two lanes.
+ hold(scene,.4,()=>{
  solid(.4,64,2.86,6.52,2.64,grey,1)
  block(.4,1.59,67.28,2.64,1.87,.11,grey,false,7)
  block(.4,.44,67.36,3,.24,.25,steel)
@@ -90,6 +91,7 @@ function crossing(block,solid,sign){
  block(.4+s*1.44,1.37,64,.056,.16,6.47,amber,true)
  }
  sign(.4,1.95,67.36,1.85,.51,'三栄   CARGO','#e6e2ca')
+ })
  for(let s of [-1,1]){
  solid(5.1*s,57,1.94,1.3,1.08,grey,1)
  block(5.1*s,.91,57,1.97,.08,1.33,amber,true)

@@ -34,22 +34,28 @@ function skinOf(name){
 }
 // Kurogane (tools/make_boss.py) is painted the way the hunter's gun is: his own full set of maps for skin and for
 // metal, a room to reflect in his armour, hair cards, and red lamps that burn as hard as he is fighting.
-const PAINTED=['kurogane'],coats={}
+const PAINTED=['kurogane','owner'],coats={}
+// red: the edge light from the alarm; cold: the one from above; fill: what the room gives back; own: how much of the
+// red light on them is taken back out so their own colours show.
+const LIT={kurogane:{body:['.36,.04,.05','.10,.15,.20','.16,.17,.19',.72],gear:['.40,.04,.05','.20,.28,.36','.62,.64,.68',.6],hair:['.30,.03,.04','.12,.15,.18','.15,.16,.18',.6],env:1.7},
+ owner:{body:['.16,.03,.03','.05,.07,.09','.12,.13,.14',.70],gear:['.14,.02,.02','.05,.06,.08','.10,.11,.12',.70],hair:['.12,.03,.03','.08,.10,.12','.10,.11,.12',.70],env:1.15}}
 function coat(name){
  if(coats[name])return coats[name]
  const load=(k,srgb)=>{const t=paint.load(file(`${name}_${k}.webp`));t.flipY=false;t.anisotropy=8;if(srgb)t.colorSpace=T.SRGBColorSpace;return t}
- const rim=(m,red,cold,fill='.15,.16,.18')=>{m.transparent=true;m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);vec3 upw=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+ const lit=LIT[name],rim=(m,[red,cold,fill,own])=>{m.transparent=true;m.customProgramCacheKey=()=>'boss'+red+fill;m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+  // The room is lit red for the fight; most of that is taken back out so his own colours show
+  outgoingLight=mix(outgoingLight,diffuseColor.rgb*dot(outgoingLight,vec3(.42,.42,.16))/(dot(diffuseColor.rgb,vec3(.34,.50,.16))+.035),${own.toFixed(2)});float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);vec3 upw=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
   outgoingLight+=(vec3(${red})*(.45+.55*max(0.,-normal.x))+vec3(${cold})*(.5+.5*dot(normal,upw)))*rim+diffuseColor.rgb*vec3(${fill})*(.55+.6*dot(normal,upw));
   #include <opaque_fragment>`)};return m}
  const full=(part,o)=>{const orm=load(part+'_orm');return new T.MeshStandardMaterial({map:load(part+'_base',true),roughnessMap:orm,metalnessMap:orm,aoMap:orm,normalMap:load(part+'_normal'),roughness:1,metalness:1,...o})}
- const hair=load('hair',true),c={p_body:rim(full('body',{normalScale:new T.Vector2(1.5,1.5),aoMapIntensity:1.3}),'.36,.04,.05','.10,.15,.20','.04,.04,.045'),p_gear:rim(full('gear',{envMapIntensity:1.25}),'.46,.04,.05','.20,.28,.36'),p_hair:rim(new T.MeshStandardMaterial({map:hair,alphaTest:.42,side:T.DoubleSide,roughness:.46}),'.30,.03,.04','.12,.15,.18'),
+ const hair=load('hair',true),c={p_body:rim(full('body',{normalScale:new T.Vector2(1.05,1.05),aoMapIntensity:1.3}),lit.body),p_gear:rim(full('gear',{envMapIntensity:lit.env}),lit.gear),p_hair:rim(new T.MeshStandardMaterial({map:hair,alphaTest:.42,side:T.DoubleSide,roughness:.46}),lit.hair),
   led:new T.MeshBasicMaterial({color:0xff2418,transparent:true}),p_eyes:new T.MeshBasicMaterial({color:0xff3020,transparent:true})}
  c.all=Object.values(c);return coats[name]=c
 }
 // The room they stand in, for anything polished to reflect.
 export function reflect(map){for(const n of PAINTED)for(const m of coat(n).all)if(m.isMeshStandardMaterial)m.envMap=map}
 // edge: a rim light of a person's own (colour), and how much of the usual one they catch (w).
-const EDGE={owner:[.05,.06,.08,.12],chemist:[0,0,0,.25],analyst:[0,0,0,.25]}
+const EDGE={chemist:[0,0,0,.25],analyst:[0,0,0,.25]}
 const dress=(rest,edge)=>s=>{
  s.uniforms.time=time;s.uniforms.edge=edge;s.uniforms.restScale=rest;s.uniforms.relief={value:detailMaps()}
  // A close weave from the shared detail maps, laid over the body where it stood in its rest

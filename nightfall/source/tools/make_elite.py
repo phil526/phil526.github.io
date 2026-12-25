@@ -1,10 +1,10 @@
-"""The people of the upper floors, built with the parts in make_people.py and make_troops.py: the owner of
-Sanei and the laboratory staff. Each gets painted maps like the troops.
+"""The people of the upper floors, built with the parts in make_people.py and make_troops.py: the
+laboratory staff. Each gets painted maps like the troops. (The owner of Sanei is built in make_owner.py.)
 Clips: legs, backs and heads from the recordings (human_clips.py); gestures are keyed here, and so is the
-sword work of the man on the top floor (merc_clips), who is built in make_boss.py.
+sword work of the man on the top floor (merc_clips), who is built in make_boss.py, and the owner's talk and pistol.
 
 /tmp/bvenv/bin/python tools/make_elite.py --only NAME [--render NAME clip frames [--q] [--face] [--strip]]
-pack_troops.sh packs them with the soldiers (names: owner chemist analyst)."""
+pack_troops.sh packs them with the soldiers (names: chemist analyst)."""
 import sys, os, math, random, textwrap
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import bpy, bmesh
@@ -14,16 +14,13 @@ from human_clips import Bench, turn, frame, window, ease, W2, ID
 from mathutils import Vector, Matrix, Quaternion
 
 SK = mp.SK
-OWNER = dict(gender='male', age='old', race={'caucasian': 1.0}, weight='min', muscle='average', height='max', hw=0.6, tall=1.86, seed=4, budget=22000, kind='coat', gun='none',
-    cols=dict(skin=0xf0dac8, hair=0xd5d8dc, brow=0xa5a7aa, top=0xe9e9e6, legs=0xdcdcd8, shoes=0xc4c2bc, outer=0xe6e6e2, skirt=0xe6e6e2, shirt=0xf2f2ef, tie=0xb9bcc0, eyeglow=0xff2a1e, eyeside='l', iris=0x4a5a66),
-    look=dict(outer='suit', skirt='coat', flare=.020, closed=1, hair='short'), style=dict(stride=0.95))
 CHEMIST = dict(gender='female', race={'asian': 0.7, 'caucasian': 0.3}, weight='min', height='max', hw=0.4, tall=1.68, seed=7, budget=15000, kind='coat', gun='none',
     cols=dict(skin=SK['asian'], hair=0x17120f, top=0x6f8a94, legs=0x23262c, shoes=0x17181a, outer=0xe4e7e8, skirt=0xe4e7e8, lips=0x9a5048, badge=0x2ad4ff),
     look=dict(outer='coat', skirt='coat', flare=.020, closed=1, hair='bob', volume=0.004), gear=('glasses', 'bun', 'collar_up'), style=dict(stride=0.92, spread=0.02))
 ANALYST = dict(gender='male', race={'african': 0.6, 'caucasian': 0.4}, weight='average', height='max', hw=0.3, tall=1.79, seed=9, budget=15000, kind='coat', gun='none',
     cols=dict(skin=SK['brown'], hair=0x120e0c, top=0x8a8f7c, legs=0x33363d, shoes=0x1a1613, outer=0xdfe3e4, skirt=0xdfe3e4, shirt=0x9fb4c4, tie=0x27324a, stubble=0x1a1414, badge=0xffb03a),
     look=dict(outer='suit', skirt='coat', flare=.020, closed=1, hair='buzz'), gear=('glasses',), style=dict(stride=1.0))
-PEOPLE = {'owner': OWNER, 'chemist': CHEMIST, 'analyst': ANALYST}
+PEOPLE = {'chemist': CHEMIST, 'analyst': ANALYST}
 mt.GUNS['none'] = dict(butt=(0, 0, 0), fore=(0, 0, 0), muzzle=(0, 0, 0), parts=[])
 
 # ------------------------------------------------------------------ materials
@@ -97,34 +94,23 @@ def eyes(p, iris, glow=0.0):
             if fwd > .93: p.face(f, hexcol(0x050505) if fwd > .985 and not glow else hexcol(iris), keep=True, glow=glow if fwd > .945 else 0)
             else: p.face(f, hexcol(0xd8d4cc, .8), keep=True)
 
-
-
-
-def pistol(p, arm, palms, into):
-    hf = mt.hand_frames(arm, palms)['r']; R = hf['R0'] @ hf['G']; at = lambda q: hf['ML'] @ (hf['o'] + hf['G'] @ Vector(q)); S9 = hexcol(0xb4bac0); K = hexcol(0x15161a)
-    for s, c, col, tilt in (((.026, .215, .034), (0, .065, .062), S9, 0), ((.024, .16, .022), (0, .045, .035), hexcol(0x8b9198), 0), ((.028, .046, .115), (0, -.012, -.018), K, -.3), ((.006, .05, .004), (0, .045, .004), K, 0), ((.010, .010, .012), (0, -.03, .084), K, 0), ((.006, .010, .010), (0, .16, .083), K, 0)):
-        mpiece(p, chamfered(s, .003), col, TRS(at(c), R @ Matrix.Rotation(tilt, 3, 'X')), 'hand_r', metal=.8 if col != K else .3, into=into)
-    mpiece(p, cyl(12, .5, .5, 1.0), K, TRS(at((0, .175, .064)), R @ Matrix.Rotation(math.pi / 2, 3, 'X'), (.014, .014, .006)), 'hand_r', metal=.6, into=into); return at((0, .18, .064))
-
 def coat_gear(p, arm):
     """shirt, tie, lapels, collar, pockets and buttons over the plain coat; a badge and pens for the staff"""
-    C = p.spec['cols']; mp.gear(p); O = hexcol(C['outer']); neck = p.cube('joint-neck'); pel = p.cube('joint-pelvis').z; sheet, lay = panels(p); top = neck.z - .040; deep = p.cube('joint-spine-2').z + (.05 if p.name == 'owner' else .09); base = {'suit': .024, 'coat': .032}[p.spec['look']['outer']]
+    C = p.spec['cols']; mp.gear(p); O = hexcol(C['outer']); neck = p.cube('joint-neck'); pel = p.cube('joint-pelvis').z; sheet, lay = panels(p); top = neck.z - .040; deep = p.cube('joint-spine-2').z + .09; base = {'suit': .024, 'coat': .032}[p.spec['look']['outer']]
     v = lambda t: .050 * (1 - t) ** .85; under = hexcol(C.get('shirt', C['top'])); vee = lambda t: v(t) + .002
     sheet(under, lambda t: -vee(t), vee, top + .012, deep, base + .002, rows=20)
     if 'tie' in C: sheet(hexcol(C['tie']), lambda t: -.010 - .010 * t, lambda t: .010 + .010 * t, top - .004, deep + .02, base + .006, rows=16, cols=2); p.piece(chamfered((.026, .014, .024), .004), scale(hexcol(C['tie']), .85), (0, lay(0, top) - base - .008, top + .002), bone='spine_03')
     for sx in (-1, 1):                                                              # lapels fold back from the opening
         notch = lambda t: .030 + .034 * min(1, t * 5) if t < .2 else .064 * (1 - t) ** .7 + .012
         sheet(scale(O, .94), lambda t: sx * v(t), lambda t: sx * (v(t) + notch(t)), top + .014, deep - .004, base + .004, thick=.005, rows=24)
-        sheet(scale(O, .95), lambda t: sx * .070, lambda t: sx * .135, pel + .055, pel + .035 if p.name == 'owner' else pel - .06, base + .004, rows=5)
+        sheet(scale(O, .95), lambda t: sx * .070, lambda t: sx * .135, pel + .055, pel - .06, base + .004, rows=5)
     sheet(scale(O, .55), lambda t: -.0025, lambda t: .0025, deep - .004, pel + .02, base + .0015, thick=.002, cols=1)
     sk = p.cube('joint-l-knee').z                                                      # the front edge of the coat below the waist
     from mathutils.bvhtree import BVHTree
     hem = BVHTree.FromPolygons([tuple(v) for v in p.P], [tuple(f) for f in OBJ_G['helper-skirt']]); front = lambda z: (hem.ray_cast(Vector((.004, -1, z)), Vector((0, 1, 0)))[0] or Vector((0, -.15, 0))).y
     pts = [(.004, front(pel + .05 - k * .04) - .034, pel + .05 - k * .04) for k in range(int((pel + .05 - sk + .06) / .04))]; p.tube(pts, .0032, scale(O, .5), 'pelvis', seg=5)
-    for k in range(3): z = deep - .035 - .075 * k; p.piece(cyl(12, .0085, .0085, .004), hexcol(0x8f9296 if p.name == 'owner' else 0xb9bcbc), (.014, lay(.014, z) - base - .004, z), rot=(math.pi / 2, 0, 0), bone='spine_02' if k < 2 else 'spine_01', metal=.3)
+    for k in range(3): z = deep - .035 - .075 * k; p.piece(cyl(12, .0085, .0085, .004), hexcol(0xb9bcbc), (.014, lay(.014, z) - base - .004, z), rot=(math.pi / 2, 0, 0), bone='spine_02' if k < 2 else 'spine_01', metal=.3)
     p.piece(cyl(28, .094, .079, .052, caps=False), scale(O, .97), (0, neck.y + .016, neck.z - .004), (1.0, .98, 1), rot=(-.24, 0, 0), bone='neck_01', weights={'neck_01': .5, 'spine_03': .5}); p.piece(cyl(28, .078, .070, .044, caps=False), under, (0, neck.y + .010, neck.z + .008), rot=(-.20, 0, 0), bone='neck_01')
-    if p.name == 'owner':
-        tufts(p, C['hair'], 2900, long=.050, short=.020, lift=-.02, width=.0064, part=-.2); p.piece(chamfered((.016, .016, .022), .002), hexcol(0x2a0c0c), (p.El.x + .021, p.El.y + .012, p.El.z + .002), metal=.6); return
     if p.name == 'analyst': tufts(p, C['hair'], 700, long=.010, short=.008, lift=.3, style='buzz')
     else: tufts(p, C['hair'], 1500, long=.050, short=.030, lift=.0, width=.0095, part=.2)
     x, z = .092, p.cube('joint-spine-1').z - .075; y = lay(x, z) - base; p.piece(chamfered((.060, .004, .085), .001), hexcol(0xdfe3e6), (x, y - .008, z), rot=(-.10, 0, .22), bone='spine_03'); p.piece(box, hexcol(C['badge']), (x, y - .0105, z + .028), (.054, .002, .014), rot=(-.10, 0, .22), bone='spine_03', glow=.7)
@@ -136,18 +122,16 @@ def make(name, spec):
     random.seed(spec['seed']); p = mp.Person(name, spec); arm = mt.make_rig(p, name)
     mp.dress(p); a, b = mt.to_object(p, name, None); spec = dict(spec, name=name); mats = materials(name, spec); pick = chooser(spec)
     for o in (a, b): o['rig'] = arm.name; sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, True))
-    if not merc:
-        for o in (a, b):                                                            # tailored cloth hangs clear of the body
-            me = o.data; cloth = [i for i, m in enumerate(me.materials) if m == mats['cloth']]; mine = {v for f in me.polygons if f.material_index in cloth for v in f.vertices}; ns = [v.normal.copy() for v in me.vertices]
-            for v in mine:
-                q = me.vertices[v]; z = q.co.z; q.co += ns[v] * ((.012 if z < .55 else .004) + .006 * sd_.noise.noise(Vector((q.co.x * 14, q.co.y * 14, z * 3))))
-    p.gear = []; coat_gear(p, arm); palms = {sd: mt.rest_palm(arm, sd) for sd in 'lr'}; held = []; marks = {}
-    if name == 'owner': marks['muzzle'] = pistol(p, arm, palms, held)
-    for o in p.gear + held: sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, False))
-    fixed = sum(tris(o) for o in p.gear + held); room = spec['budget'] - min(fixed, spec['budget'] * .6); print(name, 'clothes', tris(a), 'skin', tris(b), 'gear', fixed)
+    for o in (a, b):                                                            # tailored cloth hangs clear of the body
+        me = o.data; cloth = [i for i, m in enumerate(me.materials) if m == mats['cloth']]; mine = {v for f in me.polygons if f.material_index in cloth for v in f.vertices}; ns = [v.normal.copy() for v in me.vertices]
+        for v in mine:
+            q = me.vertices[v]; z = q.co.z; q.co += ns[v] * ((.012 if z < .55 else .004) + .006 * sd_.noise.noise(Vector((q.co.x * 14, q.co.y * 14, z * 3))))
+    p.gear = []; coat_gear(p, arm); palms = {sd: mt.rest_palm(arm, sd) for sd in 'lr'}; marks = {}
+    for o in p.gear: sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, False))
+    fixed = sum(tris(o) for o in p.gear); room = spec['budget'] - min(fixed, spec['budget'] * .6); print(name, 'clothes', tris(a), 'skin', tris(b), 'gear', fixed)
     for o, share in ((a, .62), (b, .38)):
         if tris(o) > room * share: md = o.modifiers.new('dec', 'DECIMATE'); md.ratio = room * share / tris(o); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='dec')
-    ob = mt.join([b] + p.gear + held, a); ob.name = name + '_body'; ob.parent = arm; ob.modifiers.new('arm', 'ARMATURE').object = arm
+    ob = mt.join([b] + p.gear, a); ob.name = name + '_body'; ob.parent = arm; ob.modifiers.new('arm', 'ARMATURE').object = arm
     for f in ob.data.polygons: f.use_smooth = True
     mt.sharpen(ob); marks['aura'] = Vector((0, p.M.y - .02, p.M.z)); marks.setdefault('muzzle', Vector((0, -.3, 1.2)))
     for k, at in marks.items():

@@ -1,3 +1,4 @@
+import {securityLights,SIRENS,sirenUniforms} from './security'
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import {V,glow} from './city'
@@ -135,6 +136,7 @@ export function surface(u,recipe){
  varying vec3 wp,wn,lp,sz,ln;varying vec2 sm;
  vec3 tilted;float shine;
  ${LIGHTS}
+ ${SIRENS}
  ${recipe}`).replace('#include <color_fragment>',`#include <color_fragment>
  vec3 flatN=normalize(wn),an=abs(flatN);
  vec2 guv=an.y>.5?wp.xz:an.x>.5?wp.zy:wp.xy;
@@ -167,7 +169,7 @@ export function surface(u,recipe){
  .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(tilted,0.)).xyz)*(dot(normal,normalize((viewMatrix*vec4(flatN,0.)).xyz))<0.?-1.:1.);')
  .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  vec3 glance=reflect(normalize(wp+origin-cameraPosition),tilted);
- float gloss;vec3 lit_=roomLight(wp,tilted,glance,gloss);
+ float gloss;vec3 lit_=roomLight(wp,tilted,glance,gloss)+sirens(wp,tilted);
  float fres=.35+.65*pow(1.-abs(dot(glance,tilted)),3.);
  totalEmissiveRadiance+=diffuseColor.rgb*lit_+vec3(.9,.97,1.)*gloss*fres*shine;`)
  }
@@ -197,7 +199,7 @@ export function polish(root,w,d,strength,x=0,z=0,skip){
 // coat: the usual surface layer for a colour, unless the piece names its own.
 export function kit(root,{recipe,accent=0xffffff,dim=.36,origin=[0,0,0],room=[1,1,1],coat,walls=[],material}={}){
  grime??=grimeMap();blob??=shadowBlob()
- const u=material?.u??{grime:{value:grime},relief:{value:detailMaps()},accent:{value:new T.Color(accent)},dim:{value:dim},alarm:{value:0},clock:{value:0},origin:{value:new V(...origin)},room:{value:new V(...room)}}
+ const u=material?.u??{grime:{value:grime},relief:{value:detailMaps()},accent:{value:new T.Color(accent)},dim:{value:dim},alarm:{value:0},clock:{value:0},origin:{value:new V(...origin)},room:{value:new V(...room)},...sirenUniforms()}
  const m=material??surface(u,recipe);m.u=u
  const solid=[],lit=[],shades=[],screens=[[],[]],stickers=[],updates=[],dummy=new T.Object3D(),tint=new T.Color()
  const layerOf=c=>{if(coat!==undefined)return coat;tint.set(c);return tint.r+tint.g+tint.b<.42?STEEL:PAINT}
@@ -327,13 +329,11 @@ export function room({world,root,k,glass,nav,cabinets=[],beacons,...rest}){
  const level={}
  nav.hides()
  if(glass)glass.onBreak=p=>{nav.changed();level.broken?.(p)}
- const beaconMat=new T.MeshBasicMaterial({color:0x3a0805})
- if(beacons?.length){
- k.batch(beacons.map(([x,y,z])=>{const d=k.dummy;d.position.set(x,y,z);d.rotation.set(0,0,0);d.scale.set(.13,.2,.13);d.updateMatrix();return d.matrix.clone()}),plain,beaconMat,false)
- }
- function tick(t,dt=0){
+ // Red lights on the walls, dark until someone gives the alarm.
+ const lights=beacons?.length?securityLights(root,k.u,beacons):null
+ function tick(t,dt=0,at){
  k.u.clock.value=t;k.u.alarm.value=T.MathUtils.damp(k.u.alarm.value,alarm,2.5,dt)
- beaconMat.color.setRGB(.2+k.u.alarm.value*2.4*Math.max(0,Math.sin(t*4.6))**2,.03,.02)
+ lights?.(t,dt,k.u.alarm.value,at)
  for(const fn of k.updates)fn(t);glass?.update(dt)
  }
  return Object.assign(level,{world,root,walls:k.walls,glass,cabinets,flow:nav.flow,downhill:nav.downhill,free:nav.free,route:nav.route,spots:nav.spots,changed:nav.changed,

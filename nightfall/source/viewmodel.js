@@ -71,7 +71,7 @@ export function hunter(rig,renderer,ready){
  const env=neonEnvironment(renderer),tl=new T.TextureLoader()
  const surface=(base,orm,normal)=>{
  const tex=(u,c)=>{const t=tl.load(u);t.flipY=false;t.anisotropy=8;if(c)t.colorSpace=T.SRGBColorSpace;return t},o=tex(orm)
- return new T.MeshStandardMaterial({map:tex(base,true),normalMap:tex(normal),aoMap:o,roughnessMap:o,metalnessMap:o,metalness:1,roughness:1,envMap:env,envMapIntensity:1.5})
+ return new T.MeshStandardMaterial({map:tex(base,true),normalMap:tex(normal),aoMap:o,roughnessMap:o,metalnessMap:o,metalness:1,roughness:1,envMap:env,envMapIntensity:2.1})
  }
  const skins={gun:surface(gunBase,gunOrm,gunNormal),pistol:surface(pistolBase,pistolOrm,pistolNormal),arms:surface(armsBase,armsOrm,armsNormal)}
  const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)

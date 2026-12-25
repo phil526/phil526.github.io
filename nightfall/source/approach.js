@@ -1,41 +1,41 @@
 import * as T from 'three'
 import {V,glow} from './city'
-import {roadX} from './route'
+import {roadX,EXTRA} from './route'
 import {kit,pathing,room,white,steel,ink,STONE,STEEL,RAW,PAINT} from './kit'
 import {burst} from './sparks'
 
 // The last stretch of street, where the road forks. Straight on is the front
 // entrance under its lit canopy. Left, down the alley, are the blast doors of
 // the goods entrance, and they only open one way.
-const DOOR=[-12.65,-5.72],OPEN=2.05,HIGH=2.8
+const DOOR=[-14.48,-5.72],OPEN=2.05,HIGH=2.8
 export function approach(scene,walls){
  const root=new T.Group();scene.add(root)
  const k=kit(root,{walls,accent:0xff4a36,dim:.5,recipe:`
  vec3 roomLight(vec3 p,vec3 n,vec3 r,out float gloss){
  // Warm tubes under the canopy, an amber work light in the alley.
- float front=smoothstep(-6.8,-6.,p.z)*(1.-smoothstep(-1.6,3.4,p.z))*step(-9.,p.x);
+ float front=smoothstep(-6.8,-6.,p.z)*(1.-smoothstep(-1.6,3.4,p.z))*step(-10.8,p.x);
  vec3 e=vec3(1.,.9,.74)*(strip(p,n,-2.1,4.25,2.1)+strip(p,n,2.1,4.25,2.1))*front;
- e+=vec3(1.,.62,.24)*strip(p,n,-12.65,3.6,2.2)*step(p.x,-9.)*smoothstep(4.,-3.,p.z);
+ e+=vec3(1.,.62,.24)*strip(p,n,-14.48,3.6,2.2)*step(p.x,-10.8)*smoothstep(4.,-3.,p.z);
  e+=vec3(.10,.12,.17)*(.5+.5*n.y)+accent*.05;
  gloss=(sheen(p,r,-2.1,4.25,.12)+sheen(p,r,2.1,4.25,.12))*front*dim*2.;
  return e*mix(.6,1.,smoothstep(0.,.8,p.y+n.y))*dim;
  }`}),{block,lamp,wall,cover,sticker,shade}=k,marble=0xe2dfd8,bronze=0xb08a52
  // Front: stone wall with the 5.4 m opening the glass lobby stands in
  for(const s of [-1,1]){
- block(s*5.05,1.85,-6,4.7,3.7,.3,marble,{seam:true});wall(s*2.7,s*8.2,0,4.6,-6.15,-5.85)
- block(s*8.1,2.25,-6,1.4,4.5,.5,0x2b2f33)
+ block(s*5.965,1.85,-6,6.53,3.7,.3,marble,{seam:true});wall(s*2.7,s*10,0,4.6,-6.15,-5.85)
+ block(s*9.93,2.25,-6,1.4,4.5,.5,0x2b2f33)
  // Lit windows into the hall, with the shapes of columns behind
- block(s*5.1,1.95,-5.84,3.5,2.7,.04,ink);for(let i=0;i<7;i++)lamp(s*5.1-1.5+i*.5,1.95,-5.815,[.32,.18,.36,.1,.34,.22,.3][i],2.4,.01,[0x8a6a40,0x4a3a28,0xa07a48,0x3a3026,0x94703f,0x574531,0x7f6238][i])
- for(let i=0;i<=3;i++)block(s*5.1-1.72+i*1.147,1.95,-5.79,.07,2.7,.07,steel);block(s*5.1,3.32,-5.79,3.6,.08,.1,bronze,{coat:STEEL});block(s*5.1,.58,-5.79,3.6,.08,.1,bronze,{coat:STEEL})
+ block(s*5.9,1.95,-5.84,5.1,2.7,.04,ink);for(let i=0;i<7;i++)lamp(s*5.9-2.2+i*.735,1.95,-5.815,[.32,.18,.36,.1,.34,.22,.3][i],2.4,.01,[0x8a6a40,0x4a3a28,0xa07a48,0x3a3026,0x94703f,0x574531,0x7f6238][i])
+ for(let i=0;i<=4;i++)block(s*5.9-2.52+i*1.26,1.95,-5.79,.07,2.7,.07,steel);block(s*5.9,3.32,-5.79,5.2,.08,.1,bronze,{coat:STEEL});block(s*5.9,.58,-5.79,5.2,.08,.1,bronze,{coat:STEEL})
  // Canopy columns, planters and bollards
  block(s*3.7,2.1,-2.3,.6,4.2,.6,marble,{seam:true});wall(s*3.7-.3,s*3.7+.3,0,4.2,-2.6,-2);block(s*3.7,.16,-2.3,.7,.32,.7,bronze,{coat:STEEL});for(const a of [-1,1])lamp(s*3.7+a*.305,2.1,-2.3,.012,3.4,.05,0xffdfae);shade(s*3.7,-2.3,.9,.9,.02)
- cover(s*5.9,-1.6,2.2,.9,.9,marble);block(s*5.9,.89,-1.6,2.04,.05,.74,0x241d16,{coat:RAW});for(let i=0;i<26;i++){const u=((i*.618)%1-.5)*1.9,v=((i*.382)%1-.5)*.6,h=.3+((i*.73)%1)*.5;block(s*5.9+u,.9+h/2,-1.6+v,.04,h,.016,[0x35603a,0x274a2c,0x4c7a42][i%3],{rx:Math.sin(i*2.1)*.5,rz:Math.cos(i*1.7)*.5,coat:RAW})}
- lamp(s*5.9,.05,-1.6,2.24,.03,.94,0xffdfae)
- for(let i=0;i<3;i++){block(s*(2.9+i*1.7),.42,2.4,.2,.84,.2,steel);lamp(s*(2.9+i*1.7),.74,2.4,.21,.05,.21,0xff4a36);wall(s*(2.9+i*1.7)-.1,s*(2.9+i*1.7)+.1,0,.84,2.3,2.5)}
+ cover(s*7.3,-1.6,2.2,.9,.9,marble);block(s*7.3,.89,-1.6,2.04,.05,.74,0x241d16,{coat:RAW});for(let i=0;i<26;i++){const u=((i*.618)%1-.5)*1.9,v=((i*.382)%1-.5)*.6,h=.3+((i*.73)%1)*.5;block(s*7.3+u,.9+h/2,-1.6+v,.04,h,.016,[0x35603a,0x274a2c,0x4c7a42][i%3],{rx:Math.sin(i*2.1)*.5,rz:Math.cos(i*1.7)*.5,coat:RAW})}
+ lamp(s*7.3,.05,-1.6,2.24,.03,.94,0xffdfae)
+ for(let i=0;i<3;i++){block(s*(2.9+i*2.3),.42,2.4,.2,.84,.2,steel);lamp(s*(2.9+i*2.3),.74,2.4,.21,.05,.21,0xff4a36);wall(s*(2.9+i*2.3)-.1,s*(2.9+i*2.3)+.1,0,.84,2.3,2.5)}
  lamp(s*2.2,.02,-1,.05,.02,9.4,0xffdfae)
  }
  block(0,4.44,-4,9.4,.36,4.4,white);block(0,4.44,-1.78,9.5,.42,.1,bronze,{coat:STEEL});for(const s of [-1,1])lamp(s*2.1,4.24,-4,.16,.04,3.9,0xffeccb)
- lamp(0,4.44,-1.71,8.6,.05,.03,0xff4a36);block(0,4.1,-6,18,.9,.32,0x2b2f33)
+ lamp(0,4.44,-1.71,8.6,.05,.03,0xff4a36);block(0,4.1,-6,21.6,.9,.32,0x2b2f33)
  block(0,.012,-1,4.2,.012,9.6,0x3a3d3f,{coat:STONE,seam:true});for(let i=0;i<4;i++)sticker('arrow',0,.024,2.4-i*2,.9,1.1,0,true,0xffb8a0)
  glow(root,0,3.6,-4.6,7,2.6,0xffd9a0).material.opacity=.3
  // Goods entrance: concrete frame, striped jambs, work light
@@ -45,8 +45,8 @@ export function approach(scene,walls){
  sticker('grille',DOOR[0],.02,-4.3,1.4,1.4,0,true)
  k.finish({n:0})
  const doors=blastDoors(root,walls,k)
- const area=(x,z,e=0)=>z>-5.85+e&&(Math.abs(x-roadX(z))<7.33-e&&z<123.05||x>-14.97+e&&x<-9.88-e&&z<33.62-e||x>-14.97+e&&x<0&&z>26+e&&z<34-e)
- const nav=pathing(walls,{x0:-15.5,x1:8,z0:-6.5,z1:46,region:(x,z)=>z<45&&area(x,z,.4)})
+ const area=(x,z,e=0)=>z>-5.85+e&&(Math.abs(x-roadX(z))<7.33+EXTRA-e&&z<123.05||x>-14.97-EXTRA+e&&x<-9.88-EXTRA-e&&z<33.62-e||x>-14.97-EXTRA+e&&x<0&&z>26+e&&z<34-e)
+ const nav=pathing(walls,{x0:-17.5,x1:10,z0:-6.5,z1:46,region:(x,z)=>z<45&&area(x,z,.4)})
  return room({world:scene,root:scene,k,glass:null,nav,ceiling:0,half:0,hall:7,sight:23,inside:area,doors,
  exits:[{x:0,z:-6,kind:'scan',to:6},{x:DOOR[0],z:-6.1,kind:'tunnel',to:7}],
  update(t,dt){this.tick(t,dt);doors.tick(dt)},

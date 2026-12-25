@@ -12,7 +12,7 @@ def bulk(v):
     """a barrel of a chest: wider and deeper from the waist up, arms carried out with it, head and hips left alone (tenths of a metre, y up)"""
     step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(_np.clip((x - a) / (b - a), 0, 1)); x = _np.abs(v[:, 0]); t = step(1.2, 3.4, v[:, 1]) * (1 - step(5.35, 6.1, v[:, 1]) * (x < 1.3)); t = _np.maximum(t, step(1.75, 2.3, x) * (v[:, 1] > -.8))
     v[:, 0] += _np.sign(v[:, 0]) * _np.minimum(x, 1.9) * .17 * t; v[:, 2] *= 1 + .13 * t * (x < 2.4)
-mh.PERSON = (dict(gender='male', race={'caucasian': 1.0}, muscle='max', weight='average', height='max', hw=.62, tall=2.08), {
+mh.PERSON = getattr(mh, 'PERSON', None) or (dict(gender='male', race={'caucasian': 1.0}, muscle='max', weight='average', height='max', hw=.62, tall=2.08), {
     'head/head-rectangular': .5, 'head/head-square': .55, 'head/head-age-incr': .7, 'head/head-fat-decr': .8, 'cheek/l-cheek-bones-incr': .9, 'cheek/l-cheek-volume-decr': .8, 'cheek/l-cheek-inner-decr': .4,
     'chin/chin-width-incr': .6, 'chin/chin-bones-incr': .5, 'eyebrows/eyebrows-trans-forward': .9, 'eyebrows/eyebrows-trans-down': .7, 'eyebrows/eyebrows-angle-down': .9, 'forehead/forehead-temple-decr': .5, 'forehead/forehead-trans-backward': .3,
     'nose/nose-hump-incr': .5, 'nose/nose-greek-incr': .3, 'eyes/l-eye-height2-decr': .7, 'eyes/l-eye-height1-decr': .3, 'eyes/l-eye-bag-incr': .6, 'neck/neck-scale-horiz-incr': .9, 'neck/neck-scale-depth-incr': .7, 'neck/neck-back-scale-depth-incr': .6,
@@ -32,7 +32,19 @@ vm.MAT.update({
     'bonew': vm.surface('bonew', (.34, .31, .26), .42, .1, wear=.4, wearcol=(.5, .48, .42), radius=.0016, grime=.85),
     'hose': vm.surface('hose', (.010, .010, .011), .48, .0, wear=.2, wearcol=(.06, .06, .06), bump=.5, bscale=700),
     'ragged': vm.surface('ragged', (.060, .0045, .006), .9, .0, bump=1.0, bscale=520, tone=.45, grime=.6),
-    'dish': vm.surface('dish', (.30, .30, .31), .18, 1.0, wear=.3, grime=.5)})
+    'dish': vm.surface('dish', (.30, .30, .31), .18, 1.0, wear=.3, grime=.5),
+    'gilt': vm.surface('gilt', (.40, .245, .085), .30, .95, wear=.6, wearcol=(.66, .47, .22), radius=.0014, grime=.7),
+    'lace': vm.surface('lace', (.190, .0085, .011), .72, .0, wear=.15, wearcol=(.05, .005, .006), bump=1.0, bscale=1400, tone=.4, grime=.7),
+    'strap': vm.surface('strap', (.020, .0135, .0105), .55, .0, wear=.5, wearcol=(.09, .06, .045), bump=.8, bscale=420, tone=.4, grime=.5)})
+def mokume(name, of, col, freq=7.0, scale=11.0, wide=.10):
+    """a copy of a metal with flowing lines of another beaten into it, like the grain of a forged blade"""
+    m = vm.MAT[of].copy(); m.name = name; t = m.node_tree; N = t.nodes; link = t.links.new; b = N['Principled BSDF']; geo = N.new('ShaderNodeNewGeometry'); no = N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = scale; no.inputs['Detail'].default_value = 1.4; link(geo.outputs['Position'], no.inputs['Vector']); x = no.outputs[0]
+    for op, k in (('MULTIPLY', freq), ('FRACT', None), ('SUBTRACT', .5), ('ABSOLUTE', None)):
+        q = N.new('ShaderNodeMath'); q.operation = op; link(x, q.inputs[0]); x = q.outputs[0]
+        if k is not None: q.inputs[1].default_value = k
+    q = N.new('ShaderNodeMapRange'); q.interpolation_type = 'SMOOTHSTEP'; link(x, q.inputs[0]); q.inputs[1].default_value = wide; q.inputs[2].default_value = wide * .45; e = N.new('ShaderNodeMix'); e.data_type = 'RGBA'; link(q.outputs[0], e.inputs['Factor']); link(b.inputs['Base Color'].links[0].from_socket, e.inputs[6]); e.inputs[7].default_value = (*col, 1); link(e.outputs[2], b.inputs['Base Color'])
+    vm.MAT[name] = m
+mokume('kuroin', 'kuro', (.30, .19, .070)); mokume('bloodin', 'blood', (.36, .22, .075), 6, 13)
 faces = [list(dict.fromkeys(f)) for f in FV.tolist() if max(f) < 13380]; TREE = BVHTree.FromPolygons([tuple(p) for p in P], faces)
 AT = P[:13380]
 
@@ -100,6 +112,13 @@ def disc(c, n, r, h, mat, bone=None, seg=32, inner=0, w=None):
     c, n = V(c), V(n).normalized()
     bm = vm.rod(c, c + n * h, r, r * .95, seg)
     return piece(bm, mat, bone, w)
+def cord(points, r=.0026, mat='lace', bone=None, w=None): return piece(vm.tube(points, r, 5, 2), mat, bone, w, smooth=True)
+def glyph(words, c, n, up, size, mat, bone=None, w=None, bare=False):
+    """a character cut out of flat metal, facing n"""
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body = words; cu.size = size; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 2; cu.offset = .012 * size; cu.font = bpy.data.fonts.load(vm.FONT, check_existing=True)
+    ob = bpy.data.objects.new('t', cu); bpy.context.scene.collection.objects.link(ob); me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=size * .004)
+    n = V(n).normalized(); up = V(up); up = (up - n * up.dot(n)).normalized(); x = up.cross(n); bm.transform(Matrix.Translation(V(c)) @ Matrix((x, up, n)).transposed().to_4x4()); bm.normal_update(); bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.dot(n) < 0]); bm.normal_update()
+    return bm if bare else piece(bm, mat, bone, w)
 def lay(x, z, front=True):
     """a point on the chest or back"""
     h = TREE.ray_cast(V((x, -1 if front else 1, z)), V((0, 1 if front else -1, 0)))
@@ -154,6 +173,7 @@ def arms():
             for a in (-.9, -.45, 0, .45, .9): c = u.pt(.72, a, 0); n = u.way(a); disc(c - n * .004, n, .011, .009, 'steel', 'upperarm_r', 18); disc(c + n * .004, n, .0058, .003, 'red' if abs(a) < .2 else 'dark', 'upperarm_r', 14); hose([c + n * .004, u.pt(.76, a * .96, .016), u.pt(.81, a * .93, .010)], .0036, 'upperarm_r')
         # shoulders: lapped plates standing well off the arm, the left ones huge
         n = 5 if sd == 'l' else 3; top = V((sx * .30, 0, .95)).normalized(); fwd = V((0, -1, 0)); C = V(Sx) + V((sx * .012, 0, .010))
+        before = None
         for k in range(n):
             R0 = (.128 if sd == 'l' else .112) - .003 * k; tilt = -.25 + .36 * k; rows = []
             for i in range(8):
@@ -162,10 +182,17 @@ def arms():
                     g = (j / 18 - .5) * (2.75 - .12 * k); lift = 1 + .10 * (i / 7) ** 2 + .05 * math.exp(-((j - 9) / 3.) ** 2); d = V((sx * math.sin(e) * math.cos(g), -math.sin(g), math.cos(e) * math.cos(g * .72)))
                     row.append(C + V((d.x * R0 * 1.06, d.y * R0 * 1.12, d.z * R0)) * lift + V((sx * .006 * k, 0, -.012 * k)))
                 rows.append(row)
-            sheet(rows, .011, ('kuro', 'kuro', 'blood', 'kuro', 'kuro2')[k], (sx, 0, .6), w={'upperarm_' + sd: .35 + .13 * k, 'clavicle_' + sd: .65 - .13 * k}, bev=.0018)
+            w = {'upperarm_' + sd: .35 + .13 * k, 'clavicle_' + sd: .65 - .13 * k}; sheet(rows, .011, ('kuroin', 'kuro', 'bloodin', 'kuroin', 'bloodin')[k], (sx, 0, .6), w=w, bev=.0018); lift_ = lambda p, h: C + (p - C) * (1 + h / (p - C).length)
+            piece(vm.tube([lift_(p, .001) for p in rows[-1][::2]], .0042, 8, 3), 'gilt', w=w, smooth=True); piece(vm.tube([lift_(p, .0005) for p in rows[0][::2]], .0026, 6, 2), 'steel', w=w, smooth=True)
+            for j in range(1, 18, 2): p = lift_(rows[6][j].lerp(rows[5][j], .4), .0); d = (p - C).normalized(); piece(vm.rod(p - d * .002, p + d * .0030, .0046, .0030, 10), 'gilt', w=w)
+            if before:
+                for j in range(1, 18, 2):
+                    for e in (-.0042, .0042): a, b_, g_ = before[7][j], before[6][j], rows[4][j]; t_ = (rows[4][min(18, j + 1)] - rows[4][max(0, j - 1)]).normalized() * e; cord([lift_(b_, .003) + t_, lift_(a, .0065) + t_, lift_(a.lerp(g_, .55), .0050) + t_, lift_(g_, .0035) + t_], .0024, w=w)
+            if sd == 'l' and k == 1: p = lift_(rows[4][9].lerp(rows[3][9], .5), .0046); glyph('鬼', p, p - C, rows[1][9] - rows[6][9], .062, 'gilt', w=w)
+            before = rows
         w = {'upperarm_' + sd: .35, 'clavicle_' + sd: .65}
         for g in ((-.55, 0, .55) if sd == 'l' else (0,)):
-            d = V((sx * .22 * math.cos(g), -math.sin(g), math.cos(g))).normalized(); b = C + V((d.x * .13, d.y * .145, d.z * .13)); piece(vm.rod(b, b + (d + V((sx * .5, .15, .15))).normalized() * (.085 if g == 0 else .060), .015, .0015, 10), 'steel', w=w); piece(vm.rod(b - d * .004, b + d * .012, .021, .016, 14), 'kuro2', w=w)
+            d = V((sx * .22 * math.cos(g), -math.sin(g), math.cos(g))).normalized(); b = C + V((d.x * .13, d.y * .145, d.z * .13)); piece(vm.rod(b, b + (d + V((sx * .5, .15, .15))).normalized() * (.085 if g == 0 else .060), .015, .0015, 10), 'steel', w=w); piece(vm.rod(b - d * .004, b + d * .012, .021, .016, 14), 'kuro2', w=w); z_ = (d + V((sx * .5, .15, .15))).normalized(); [piece(vm.rod(b + z_ * q, b + z_ * (q + .004), .0165 * (1 - q / .10) + .0015, None, 14), 'gilt' if q < .03 else 'kuro', w=w) for q in (.014, .024, .034)]
         # hand: plates over every finger bone, talons on the left
         for fn in ('thumb', 'index', 'middle', 'ring', 'pinky'):
             js = [V(mt_joint('%s_0%d_%s' % (fn, k, sd))) for k in (1, 2, 3)]; js.append(js[2] + (js[2] - js[1]) * .9)
@@ -221,6 +248,8 @@ def torso():
     c, n = lay(0, z0); n = V((0, -1, .12)).normalized(); c = V((0, c.y - .006, z0))
     for r, h, o, m in ((.066, .014, -.004, 'kuro'), (.056, .008, .010, 'steel'), (.046, .003, .0145, 'dark'), (.030, .006, .0145, 'steel'), (.022, .004, .0190, 'red')): disc(c + n * o, n, r, h, m, B, 40)
     u = V((1, 0, 0)); v = n.cross(u)
+    for k in range(8): a = (k + .5) * pi / 4; d = u * math.cos(a) + v * math.sin(a); q = d.cross(n); sheet([[c + n * (.0175 - .010 * e) + d * (.055 + .026 * e) + q * w_ * (.016 - .007 * e) for w_ in (-1, 0, 1)] for e in (0, .5, 1)], .006, 'kuroin', n, B, bev=.0012); piece(vm.rod(c + n * .0185 + d * .060, c + n * .0135 + d * .074, .0022, None, 8), 'red', B)
+    disc(c + n * .0150, n, .0585, .0040, 'gilt', B, 48); disc(c + n * .0152, n, .0535, .0045, 'dark', B, 48)
     for k in range(12):
         a = k * pi / 6; d = u * math.cos(a) + v * math.sin(a); piece(vm.rod(c + n * .0165 + d * .033, c + n * .0165 + d * .044, .0034, None, 8), 'red' if k % 3 else 'copper', B)
         if k % 2: piece(vm.rod(c + n * .012 + d * .052, c + n * .020 + d * .052, .0042, None, 6), 'steel', B)
@@ -237,10 +266,28 @@ def torso():
         return sheet(rows, thick, mat, (0, -1 if f[0] else 1, 0), bone, bev=bev)
     zs = sL[2]; T = Limb((0, sp1[1] - .02, pel[2] + .05), (0, sp1[1] - .02, neck[2]), B, cap=.21)
     # his left breast armoured, plates running up over the shoulder; the right one is skin
-    over([(.050, z0 + .010), (.115, z0 + .022), (.170, z0 + .035)], lambda t: .062 - .014 * t, .016, 'kuro', .024, ridge=.010); over([(.060, z0 + .098), (.120, z0 + .100), (.168, zs - .012)], lambda t: .030, .013, 'kuro2', .020); over([(.058, z0 - .070), (.105, z0 - .062), (.150, z0 - .045)], .024, .011, 'blood', .016)
-    for sx in (1, -1): over([(sx * .022, z0 + .070), (sx * .050, zs - .030), (sx * .085, zs + .004)], .017, .016, 'kuro2', .012, ridge=.006); over([(sx * .020, z0 - .062), (sx * .024, z0 - .115)], .011, .014, 'kuro2', .011, ridge=.004)
-    for x, z in ((.085, z0 + .05), (.15, z0 + .06), (.085, z0 - .03), (.15, z0 - .01), (.09, z0 + .1), (.15, z0 + .108)):
-        h, _ = lay(x, z); disc(h + V((0, -.030, 0)), (0, -1, 0), .0060, .006, 'steel', B, 12)
+    lame = lambda x, z, off: (lambda h, m: (h or V((x, 0, z))) + V((m.x * .55 if m else 0, -1, .0)).normalized() * off)(*lay(x, z)); drop = lambda x: .034 * ((x - .02) / .155) ** 1.3; last = None
+    for k in range(7):
+        zc = z0 + .124 - .035 * k; x0 = max(.024, math.sqrt(max(0, .080 ** 2 - (zc - z0) ** 2))); x1 = (.128, .166, .172, .174, .172, .166, .156)[k]; xs = [x0 + (x1 - x0) * i / 32 for i in range(33)]
+        rows = [[lame(x, zc + drop(x) + .020 - .0135 * j, .017 + .0048 * j + .0020 * abs(math.sin((x - .024) / .0135 * pi))) for x in xs] for j in range(4)]; sheet(rows, .008, 'bloodin' if k in (2, 5) else 'kuroin' if k == 0 else 'kuro', (0, -1, 0), B, bev=.0010); piece(vm.tube([p + V((0, -.0006, 0)) for p in rows[-1][::3]], .0026, 7, 3), 'gilt', B, smooth=True)
+        if last:
+            for x in [.040 + .0200 * i for i in range(8)]:
+                if x < max(x0, last[0]) + .004 or x > min(x1, last[1]) - .004: continue
+                zt = zc + .035 + drop(x)
+                for e in (-.0030, .0030): cord([lame(x + e, zt - .0110, .0345), lame(x + e, zt - .0215, .0365), lame(x + e, zt - .0300, .0265)], .0021, bone=B)
+        last = (x0, x1)
+        for x in (x0 + .010, x1 - .010): p = lame(x, zc + drop(x) + .006, .0255); disc(p, (0, -1, 0), .0048, .0044, 'gilt', B, 12)
+    for sx in (1, -1):                                                              # a harness from the heart up over the shoulders and round the ribs
+        
+        for wide, pts in ((.0125, ((.034, z0 + .060), (.050, z0 + .105), (.066, zs - .040), (.080, zs - .005), (.090, zs + .022))), (.0105, ((.044, z0 - .050), (.080, z0 - .080), (.115, z0 - .092), (.150, z0 - .088)))):
+            rows = []; m_ = 6 * (len(pts) - 1)
+            for i in range(m_ + 1):
+                k = min(i // 6, len(pts) - 2); e = i / 6 - k; a, b_ = V(pts[k]), V(pts[k + 1]); at_ = a.lerp(b_, e); d = (b_ - a).normalized(); row = []
+                for j in (-1, 0, 1): h, m = lay(sx * (at_.x - d.y * j * wide), at_.y + d.x * j * wide); h, m = (h, m) if h else (V((sx * at_.x, 0, at_.y)), V((0, -1, 0))); row.append(h + V(m) * (.0085 + .0015 * (j == 0)))
+                rows.append(row)
+            sheet(rows, .006, 'strap', (0, -1, .2), B, bev=.0010); [piece(vm.rod(q[1] - V((0, .002, 0)), q[1] - V((0, .0045, 0)), .0032, .0022, 8), 'gilt', B) for q in rows[2::5]]
+        for x, z, a in ((.055, zs - .050, .35), (.090, z0 - .088, 1.25)):
+            h, _ = lay(sx * x, z); c_ = h + V((0, -.0205, 0)); bm = vm.cube(0, 0, 0, .034, .006, .017); bm.transform(Matrix.Translation(c_) @ Matrix.Rotation(sx * a, 4, 'Y')); piece(bm, 'steel', B, bev=.0025); bm = vm.cube(0, 0, 0, .022, .004, .008); bm.transform(Matrix.Translation(c_ + V((0, -.0035, 0))) @ Matrix.Rotation(sx * a, 4, 'Y')); piece(bm, 'dark', B); bm = vm.cube(0, 0, 0, .004, .007, .020); bm.transform(Matrix.Translation(c_ + V((0, -.002, 0))) @ Matrix.Rotation(sx * a, 4, 'Y')); piece(bm, 'gilt', B, bev=.0010)
     # ribs: metal let into the flesh on both sides, wires running to the heart
     for sx in (1, -1):
         for k in range(3): z = z0 - .115 - .042 * k; over([(sx * (.050 + .004 * k), z), (sx * .095, z + .010), (sx * .135, z + .028)], .0095, .014, 'kuro2', .010, bone='spine_02', ridge=.004); [disc(lay(sx * q, z + e)[0] + V((0, -.011, 0)), (0, -1, 0), .0048, .005, 'steel', 'spine_02', 10) for q, e in ((.058, .002), (.128, .025))]
@@ -274,7 +321,12 @@ def torso():
     q = Bt.pt(.26, 0, .024); disc(q, (0, -1, 0), .046, .012, 'steel', 'pelvis', 6); disc(q + V((0, -.011, 0)), (0, -1, 0), .034, .005, 'blood', 'pelvis', 6); disc(q + V((0, -.016, 0)), (0, -1, 0), .012, .004, 'red', 'pelvis', 6)
     for sx, sd in ((1, 'l'), (-1, 'r')):
         w = {'pelvis': .45, 'thigh_' + sd: .55}
-        for k in range(3): Bt.plate(.46 + .30 * k, .82 + .30 * k, sx * 1.05 - .62 + .03 * k, sx * 1.05 + .62 - .03 * k, off=.034 + .006 * (2 - k), thick=.012, mat=('kuro', 'blood', 'kuro')[k], flare=.010, nt=5, na=12, w=w)
+        for k in range(3): Bt.plate(.46 + .30 * k, .82 + .30 * k, sx * 1.05 - .62 + .03 * k, sx * 1.05 + .62 - .03 * k, off=.034 + .006 * (2 - k), thick=.012, mat=('kuroin', 'bloodin', 'kuro')[k], flare=.010, nt=5, na=12, w=w)
+        for k in range(3):
+            t1 = .82 + .30 * k; o_ = .034 + .006 * (2 - k) + .010; a0, a1 = sx * 1.05 - .60 + .03 * k, sx * 1.05 + .60 - .03 * k; piece(vm.tube([Bt.pt(t1 - .012, a0 + (a1 - a0) * i / 10, o_ + .0006) for i in range(11)], .0030, 7, 3), 'gilt', w=w, smooth=True)
+            if k < 2:
+                for i in range(8):
+                    for e in (-.013, .013): a = a0 + (a1 - a0) * (i + .5) / 8 + e; cord([Bt.pt(t1 - .07, a, o_ + .0015), Bt.pt(t1 - .005, a, o_ + .0050), Bt.pt(t1 + .055, a, o_ - .0005)], .0023, w=w)
         for back in (0, 1):
             rows = []; r_ = random.Random(3 + back + sx)
             for k in range(11):
@@ -287,7 +339,7 @@ def torso():
 def head():
     """an iron jaw with fangs, a plate over half the skull, a lens for the left eye and swept horns"""
     B = 'head'; d = lambda p: p - M; mouth = np.array((0, J('mouth')[1] - M[1], -.0705)); hface = lambda f: all(REG[i] in ('head', 'neck') for i in f)
-    def low(f): q = P[f].mean(0) - M; return hface(f) and q[2] < -.030 - .35 * max(0, q[1] - .02) + .0 and q[2] > -.128 + .35 * max(0, q[1]) and q[1] < .072 and np.linalg.norm(q - mouth) > .012
+    def low(f): q = P[f].mean(0) - M; return hface(f) and q[2] < -.030 - .35 * max(0, q[1] - .02) + .0 and q[2] > -.128 + .35 * max(0, q[1]) and q[1] < .072 and np.linalg.norm(q - mouth) > .012 and not (abs(q[0]) < .0215 and q[2] > -.0585)
     keel = lambda p: (lambda q: .006 * math.exp(-(q[0] / .012) ** 2) + .006 * math.exp(-((abs(q[0]) - .045) / .010) ** 2) * (q[2] < -.05) - .0035 * math.exp(-((q[2] - mouth[2]) / .004) ** 2))(p - M)
     shell('jaw', low, .0075, -.006, 'kuro', B, relief=keel)
     tree = BVHTree.FromPolygons([tuple(p) for p in P], [f for f in faces if hface(f)])
@@ -300,12 +352,21 @@ def head():
         for k in range(4): p, n = on(s * (.030 + .008 * k), mouth[2] - .026 + .002 * k, .010); q = p + n * .002; piece(vm.rod(q + V((s * -.004, 0, .010)), q + V((s * .004, 0, -.010)), .0022, None, 8), 'dark', B)
         e = V((s * .066, M[1] + .030, M[2] - .072)); disc(e, (s, -.45, -.1), .023, .012, 'kuro2', B, 24); disc(e + V((s, -.45, -.1)).normalized() * .011, (s, -.45, -.1), .017, .005, 'steel', B, 24); disc(e + V((s, -.45, -.1)).normalized() * .0155, (s, -.45, -.1), .0085, .003, 'red', B, 18)
         hose([e + V((0, .012, -.012)), V((s * .080, M[1] + .075, M[2] - .115)), V((s * .070, neck[1] + .055, neck[2] + .045)), V((s * .085, neck[1] + .075, neck[2] - .02))], .0085, w={'head': .5, 'neck_01': .3, 'spine_03': .2}, rings=1, mat='hose')
-        # horns: a socket at the temple and three tapering segments
-        b = V((s * .066, hd[1] - .030, M[2] + .052)); pts = [b, b + V((s * .030, -.012, .030)), b + V((s * .046, .004, .072)), b + V((s * .044, .034, .118))]; r = (.0150, .0120, .0080, .0010); disc(b - V((s * .010, 0, .008)), (s, -.2, .5), .021, .016, 'kuro2', B, 20)
-        for k in range(3): piece(vm.rod(pts[k], pts[k + 1], r[k], r[k + 1], 14), 'kuro' if k != 1 else 'blood', B); piece(vm.rod(pts[k] - (pts[k + 1] - pts[k]).normalized() * .002, pts[k] + (pts[k + 1] - pts[k]).normalized() * .004, r[k] * 1.16, None, 14), 'steel', B)
+        # horns: a banded socket at the temple, a ribbed sweep back over the skull and a bare tip
+        b = V((s * .064, hd[1] - .030, M[2] + .050)); way = [b, b + V((s * .030, -.020, .028)), b + V((s * .058, -.018, .076)), b + V((s * .066, .022, .134)), b + V((s * .050, .076, .176)), b + V((s * .030, .128, .186))]; disc(b - V((s * .010, 0, .008)), (s, -.2, .5), .0245, .016, 'kuro2', B, 20); disc(b - V((s * .002, 0, .001)), (s, -.2, .5), .0215, .008, 'gilt', B, 20)
+        def curve(t): t *= len(way) - 1; i = min(int(t), len(way) - 2); q = t - i; p0, p1, p2, p3 = way[max(0, i - 1)], way[i], way[i + 1], way[min(len(way) - 1, i + 2)]; return .5 * ((2 * p1) + (p2 - p0) * q + (2 * p0 - 5 * p1 + 4 * p2 - p3) * q * q + (-p0 + 3 * p1 - 3 * p2 + p3) * q ** 3)
+        for k in range(26):
+            t0, t1 = k / 26, (k + 1) / 26; g = lambda t: .0010 + .0190 * (1 - t) ** .72; m = 'bonew' if k > 20 else 'gilt' if k in (5, 13, 20) else 'red' if k in (6, 14) else 'kuro' if k % 2 else 'kuro2'; a_, b_ = curve(t0), curve(t1); z_ = (b_ - a_).normalized(); piece(vm.rod(a_ - z_ * .001, b_ + z_ * .001, g(t0) * (1.10 if m == 'gilt' else .93 if m == 'red' else 1.05 if k < 21 else 1), g(t1) * (1.10 if m == 'gilt' else .93 if m == 'red' else .96), 16), m, B, smooth=k > 20)
+        # the snarl beaten into the mask: ridges from the nose out round the fangs, and a cheek plate swept back
+        for rr, m, pts in ((.0050, 'kuro', ((.013, -.030), (.030, -.036), (.047, -.050), (.056, -.074), (.050, -.100))), (.0024, 'gilt', ((.012, -.0225), (.031, -.0285), (.051, -.044), (.0625, -.070), (.056, -.104))), (.0040, 'kuro2', ((.016, -.044), (.030, -.049), (.040, -.060)))):
+            q = [on(s * x, z, .0135 if m != 'gilt' else .0120)[0] for x, z in pts]; piece(vm.tube([tuple(v) for v in q], rr, 9, 5), m, B, smooth=True)
+        p = [on(s * x, z, .0115)[0] for x, z in ((.052, -.020), (.060, -.052))]; sheet([[p[0], p[1]], [p[0] + V((s * .016, .045, .006)), p[1] + V((s * .018, .048, -.004))], [p[0] + V((s * .030, .092, .020)), p[0] + V((s * .032, .094, .004))]], .006, 'bloodin', (s, -.2, 0), B, bev=.0012)
+    # a steel brow band with his mark burning in it
+    band = [[on(x, z, .0060 + .004 * math.exp(-(x / .018) ** 2))[0] for x in np.linspace(-.066, .066, 17)] for z in (.034, .046, .058)]; sheet(band, .005, 'kuroin', (0, -1, 0), B, bev=.0010); [piece(vm.tube([tuple(p + V((0, -.0006, 0))) for p in q[::2]], .0019, 7, 3), 'gilt', B, smooth=True) for q in (band[0], band[2])]
+    p, n = on(0, .046, .0125); disc(p - V(n) * .003, n, .0150, .0050, 'gilt', B, 6); disc(p - V(n) * .001, n, .0125, .0040, 'dark', B, 6); glyph('鬼', p + V(n) * .0036, n, (0, 0, 1), .0185, 'red', B)
     # half a skull: left temple and brow down to the cheekbone
     def left(f): q = P[f].mean(0) - M; return hface(f) and q[0] > .012 + .10 * max(0, .03 - q[2]) and q[2] > -.026 and q[1] < .115 and q[2] < .080 - .1 * max(0, q[1]) and np.linalg.norm(q - (EL - M)) > .0225 and not (q[1] > .055 and q[2] < .012)
-    shell('skull', left, .0045, -.004, 'steel', B, relief=lambda p: .004 * math.exp(-((p[2] - M[2] - .020) / .006) ** 2) * (p[1] < M[1] + .04))
+    shell('skull', left, .0045, -.004, 'kuroin', B, relief=lambda p: .004 * math.exp(-((p[2] - M[2] - .020) / .006) ** 2) * (p[1] < M[1] + .04))
     for q in ((.030, .040), (.055, .050), (.030, .062), (.062, .022), (.058, -.012)): p, n = on(*q, .0045); disc(p, n, .0036, .0028, 'dark', B, 8)
     for k in range(3): p0, _ = on(.026 + .016 * k, .046 + .002 * k, .0062); p1, _ = on(.030 + .016 * k, .066, .0062); piece(vm.rod(p0, p1, .0014, None, 6), 'red', B)
     e = V(EL) + V((.001, -.0085, 0)); n = V((.10, -1, .02)).normalized()
@@ -330,6 +391,9 @@ def sword(arm, palms):
         bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); return bm
     put(blade(-.026, .014, .0050, 1.18), 'kuro2'); put(blade(.0135, .0225, .0026, 1.165, edge=1), 'steel'); put(blade(.0085, .0140, .0056, 1.12), 'red')
     for k in range(5): put(box((0, -.0145 - .075 * ((k * .17 + .12)) ** 2 * .9, .26 + .15 * k), (.0106, .012, .070)), 'dark', .001)
+    for z, q in ((.335, '黒'), (.485, '鉄'), (.635, '鬼')):
+        for sx in (-1, 1): put(glyph(q, (sx * .0058, -.0055 - .075 * ((z - .13) / 1.05) ** 2, z), (sx, 0, 0), (0, 0, 1), .027, 'red', bare=True), 'red')
+    put(vm.rod((0, 0, .1055), (0, 0, .1085), .0545, None, 6), 'gilt', .001); put(vm.rod((0, 0, .1215), (0, 0, .1235), .0520, None, 6), 'gilt'); put(box((0, 0, -.2235), (.036, .048, .004)), 'gilt', .001); put(box((0, -.004, .1935), (.0235, .0615, .005)), 'gilt', .001)
     return at((0, 0, .13)), at((0, -.055, 1.17))
 
 # ------------------------------------------------------------------ flesh and muscle
@@ -359,17 +423,30 @@ def flesh(photo):
     ridge = lambda sc, w: step(f('ABSOLUTE', f('SUBTRACT', noise(sc, 3), .5)), w, .0); vein = f('MULTIPLY', f('MAXIMUM', ridge(8, .030), f('MULTIPLY', ridge(17, .030), .6)), step(noise(5, 2), .40, .62)); c = mix(f('MULTIPLY', vein, .34), c, (.115, .10, .165, 1))
     ao = N.new('ShaderNodeAmbientOcclusion'); ao.samples = 10; ao.inputs['Distance'].default_value = .03; near = f('SUBTRACT', 1, ao.outputs['AO']); c = mix(f('MULTIPLY', step(near, .12, .60), .75), c, (.075, .018, .018, 1)); c = mix(f('MULTIPLY', step(near, .55, .95), .8), c, (.006, .003, .003, 1))
     at = N.new('ShaderNodeAttribute'); at.attribute_name = 'marks'; sp = N.new('ShaderNodeSeparateColor'); link(at.outputs['Color'], sp.inputs[0]); c = mix(f('MULTIPLY', sp.outputs[0], .90), c, (.0035, .003, .0035, 1)); scar = sp.outputs[1]; c = mix(f('MULTIPLY', scar, .7), c, (.42, .24, .22, 1))
+    ink = N.new('ShaderNodeTexImage'); ink.image = irezumi(); ink.projection = 'BOX'; ink.projection_blend = .25; q = N.new('ShaderNodeVectorMath'); q.operation = 'SCALE'; q.inputs['Scale'].default_value = 1 / .17; link(geo.outputs['Position'], q.inputs[0]); link(q.outputs[0], ink.inputs[0]); si = N.new('ShaderNodeSeparateColor'); link(ink.outputs[0], si.inputs[0])
+    held = step(f('ADD', sp.outputs[2], f('MULTIPLY', f('SUBTRACT', noise(15, 3), .5), .55)), .44, .52); c = mix(f('MULTIPLY', f('MULTIPLY', held, si.outputs[1]), .90), c, (.150, .0125, .0125, 1)); c = mix(f('MULTIPLY', f('MULTIPLY', held, si.outputs[0]), .90), c, (.0075, .0095, .0135, 1))
     bw = N.new('ShaderNodeRGBToBW'); link(pic.outputs[0], bw.inputs[0])
     def bump(h, dist, prev=None): q = N.new('ShaderNodeBump'); q.inputs['Distance'].default_value = dist; link(h, q.inputs['Height']); (link(prev, q.inputs['Normal']) if prev else None); return q.outputs[0]
     n = bump(bw.outputs[0], .0035); n = bump(vein, .0011, n); n = bump(noise(900, 3), .0004, n); n = bump(scar, .002, n)
     link(c, b.inputs['Base Color']); link(n, b.inputs['Normal']); link(f('SUBTRACT', .54, f('MULTIPLY', step(noise(40, 4), .4, .7), .20)), b.inputs['Roughness']); b.inputs['Metallic'].default_value = 0
     for l in list(b.inputs['Metallic'].links): t.links.remove(l)
     return m
+def irezumi(size=1024):
+    """a tile of waves and scales for the ink on his sword arm: black in red, crimson in green"""
+    if bpy.data.images.get('irezumi'): return bpy.data.images['irezumi']
+    y, x = np.mgrid[0:size, 0:size] / size; n, rows = 5, 10; ink, red, done = np.zeros((size, size)), np.zeros((size, size)), np.zeros((size, size), bool); R = 1 / n * .5 * 1.02; rnd = np.random.RandomState(9).rand(rows, n)
+    for k in range(-1, rows + 3):                                                   # nearest row first: each fan hides the one behind it
+        cy = k / rows
+        for i in range(-1, n + 1):
+            cx = (i + .5 * (k % 2) + .25) / n; d = np.hypot(x - cx, y - cy) / R; on = (d < 1) & ~done & (y >= cy - .002); tone = rnd[k % rows, i % n]
+            line = lambda at, w: np.clip(1.4 - np.abs(d - at) / w, 0, 1); q = np.maximum.reduce([line(a, w) for a, w in ((.97, .045), (.76, .030), (.55, .030), (.34, .030), (.12, .06))]); shade = np.clip((d - .28) * 1.7, 0, 1) * (tone < .72)
+            ink[on] = np.maximum(q, shade)[on]; red[on] = ((tone > .72) * .9 * np.ones_like(d))[on]; done |= on
+    im = bpy.data.images.new('irezumi', size, size, alpha=False); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.stack([ink, red, 0 * ink, 0 * ink + 1], 2).astype('f4').ravel()); im.pack(); return im
 def sinew():
     """twisted synthetic muscle, dark red over black"""
-    m = bpy.data.materials.new('sinew'); m.use_nodes = True; t = m.node_tree; N = t.nodes; b = N['Principled BSDF']; link = t.links.new; u = N.new('ShaderNodeUVMap'); u.uv_map = 'flow'; w = N.new('ShaderNodeTexWave'); w.bands_direction = 'X'; w.inputs['Scale'].default_value = 1; w.inputs['Distortion'].default_value = 1.6; w.inputs['Detail'].default_value = 2; w.inputs['Detail Scale'].default_value = .6; link(u.outputs[0], w.inputs['Vector'])
-    geo = N.new('ShaderNodeNewGeometry'); no = N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 16; link(geo.outputs['Position'], no.inputs['Vector']); r = N.new('ShaderNodeMix'); r.data_type = 'RGBA'; link(w.outputs['Fac'], r.inputs['Factor']); r.inputs[6].default_value = (.0035, .0030, .0032, 1); r.inputs[7].default_value = (.060, .0065, .0080, 1); q = N.new('ShaderNodeMix'); q.data_type = 'RGBA'; q.blend_type = 'MULTIPLY'; q.inputs['Factor'].default_value = .6; link(r.outputs[2], q.inputs[6]); link(no.outputs[0], q.inputs[7]); link(q.outputs[2], b.inputs['Base Color'])
-    bp = N.new('ShaderNodeBump'); bp.inputs['Distance'].default_value = .006; link(w.outputs['Fac'], bp.inputs['Height']); link(bp.outputs[0], b.inputs['Normal']); b.inputs['Roughness'].default_value = .36; b.inputs['Metallic'].default_value = .15; return m
+    m = bpy.data.materials.new('sinew'); m.use_nodes = True; t = m.node_tree; N = t.nodes; b = N['Principled BSDF']; link = t.links.new; u = N.new('ShaderNodeUVMap'); u.uv_map = 'flow'; w = N.new('ShaderNodeTexWave'); w.bands_direction = 'X'; w.inputs['Scale'].default_value = .62; w.inputs['Distortion'].default_value = 1.6; w.inputs['Detail'].default_value = 2; w.inputs['Detail Scale'].default_value = .6; link(u.outputs[0], w.inputs['Vector'])
+    geo = N.new('ShaderNodeNewGeometry'); no = N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 16; link(geo.outputs['Position'], no.inputs['Vector']); r = N.new('ShaderNodeMix'); r.data_type = 'RGBA'; link(w.outputs['Fac'], r.inputs['Factor']); r.inputs[6].default_value = (.0035, .0030, .0032, 1); r.inputs[7].default_value = (.046, .0055, .0070, 1); q = N.new('ShaderNodeMix'); q.data_type = 'RGBA'; q.blend_type = 'MULTIPLY'; q.inputs['Factor'].default_value = .6; link(r.outputs[2], q.inputs[6]); link(no.outputs[0], q.inputs[7]); link(q.outputs[2], b.inputs['Base Color'])
+    bp = N.new('ShaderNodeBump'); bp.inputs['Distance'].default_value = .0038; link(w.outputs['Fac'], bp.inputs['Height']); link(bp.outputs[0], b.inputs['Normal']); b.inputs['Roughness'].default_value = .36; b.inputs['Metallic'].default_value = .15; return m
 def body():
     """the man himself: skin where he is still skin, muscle where he is not"""
     boot = lambda f: all(REG[i] in ('foot',) for i in f) and P[f].mean(0)[2] < .05
@@ -400,10 +477,11 @@ def body():
         c = Vector(P[f].mean(0)); best = min(segs, key=lambda s: (c - s[0] - (s[1] - s[0]) * min(1, max(0, (c - s[0]).dot(s[1] - s[0]) / (s[1] - s[0]).length_squared))).length); a, b = best; ax = (b - a).normalized(); u = ax.orthogonal().normalized(); v = ax.cross(u); q = [Vector(P[i]) - a for i in f]; an = [math.atan2(x.dot(v), x.dot(u)) for x in q]; an = [x + 2 * pi * round((an[0] - x) / (2 * pi)) for x in an]; flow[id(f)] = [((x + .9 * y.dot(ax) / (b - a).length) * 4.2, y.dot(ax) * 1.2) for x, y in zip(an, q)]
     o = p.object(mats[0]); me = o.data; me.uv_layers[0].name = 'old'; fl = me.uv_layers.new(name='flow'); fl.data.foreach_set('uv', [c for f in p.faces for q in flow[id(f)] for c in q]); me.uv_layers.new(name='UVMap'); me.uv_layers.active = me.uv_layers['UVMap']; me.uv_layers['UVMap'].active_render = True
     # black paint across the eyes and old scars
-    at = me.attributes.new('marks', 'FLOAT_COLOR', 'POINT'); d = np.array([v.co for v in me.vertices]) - M; eye = np.exp(-((d[:, 2] - .000 + .10 * np.abs(d[:, 0])) / .0135) ** 4) * (d[:, 1] < .055) * (np.abs(d[:, 0]) < .075); low = up.step(-.024, -.036, d[:, 2]) * (d[:, 1] < .09) * (d[:, 2] > -.14) * .8
+    at = me.attributes.new('marks', 'FLOAT_COLOR', 'POINT'); d = np.array([v.co for v in me.vertices]) - M; eye = np.exp(-((d[:, 2] - .000 + .10 * np.abs(d[:, 0])) / .0135) ** 4) * (d[:, 1] < .055) * (np.abs(d[:, 0]) < .075); low = up.step(-.024, -.036, d[:, 2]) * (d[:, 1] < .09) * (d[:, 2] > -.14) * .8 * (1 - .75 * (np.abs(d[:, 0]) < .0225) * (d[:, 2] > -.0565))
     scar = np.zeros(len(d))
     for a, b, w in (((-.030, -.02, .070), (-.048, .0, -.020), .0035), ((-.02, -.10, -.02), (0, 0, -.09), .004)): a, b = np.array(a), np.array(b); t = np.clip(((d - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); scar = np.maximum(scar, np.exp(-(np.linalg.norm(d - (a + (b - a) * t[:, None]), axis=1) / w) ** 2))
-    at.data.foreach_set('color', np.stack([np.clip(eye + low, 0, 1), scar, 0 * scar, 0 * scar + 1], 1).ravel())
+    co = d + M; arm_ = (np.linalg.norm(co - np.array(tuple(sR)), axis=1)); held = np.clip(1.62 - arm_ / .175, 0, 1); held = np.where(co[:, 0] < sR[0] + .01, np.maximum(held, .9 * (co[:, 0] < sR[0] - .01)), held)
+    at.data.foreach_set('color', np.stack([np.clip(eye + low, 0, 1), scar, held, 0 * scar + 1], 1).ravel())
     photo = load(mh.texture('skin_middleage_caucasian_male.jpg')); me.materials.clear(); me.materials.append(flesh(photo)); me.materials.append(sinew()); me.polygons.foreach_set('material_index', [0 if q else 1 for q in own])
     # give the face four times the room on the sheet
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; old = np.empty(len(me.loops) * 2); me.uv_layers['old'].data.foreach_get('uv', old); old = old.reshape(-1, 2); isface = np.zeros(len(me.loops), bool)

@@ -102,16 +102,17 @@ h1{margin-bottom:.22em}
 #touch #leap{right:8%;bottom:calc(18% + 80px)}#touch #burst{right:calc(8% + 80px);bottom:calc(18% + 74px)}
 @media(max-width:570px){#shield{bottom:11.6%}#dashes{bottom:10.6%}}
 /* Abilities: cloak and grenades sit over the ammo count. */
-#cloak,#frag,#shock{pointer-events:auto;right:4%;width:auto;height:2.1em;padding:0 .8em;gap:.6em;font:500 clamp(10px,.92vw,15px) 'IBM Plex Mono';letter-spacing:.08em;border:1px solid #82cbd9a0;background:#06161bb0;color:#dffcff;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
+#cloak,#frag,#shock,#mode{pointer-events:auto;right:4%;width:auto;height:2.1em;padding:0 .8em;gap:.6em;font:500 clamp(10px,.92vw,15px) 'IBM Plex Mono';letter-spacing:.08em;border:1px solid #82cbd9a0;background:#06161bb0;color:#dffcff;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
 #frag b,#shock b{all:unset;color:#ffb45a}#shock b{color:#7ff0ff}
-#frag{bottom:12.6%}#shock{bottom:calc(12.6% + 2.5em)}#cloak{bottom:calc(12.6% + 5em)}
+#frag{bottom:12.6%}#shock{bottom:calc(12.6% + 2.5em)}#cloak{bottom:calc(12.6% + 5em)}#mode{bottom:calc(12.6% + 7.5em);white-space:pre}
+#mode:before{content:'';width:5px;height:1.1em;background:repeating-linear-gradient(0deg,#7ff0ff 0 3px,#0000 3px 5px)}#mode[data-single=true]{border-color:#ffb45aa0;color:#ffe2bd}#mode[data-single=true]:before{background:linear-gradient(0deg,#ffb45a 0 3px,#0000 3px)}
 #cloak[aria-pressed=true]{background:#0f5b6ee0;border-color:#9ff6ff;box-shadow:inset 0 0 14px #54daff99}
 #ammo:before{content:attr(data-gun);display:block;font-size:.55em;color:#9fdfe8;text-align:right}
 .arriving>*{opacity:0!important}#hud>*{transition:opacity .5s}
-@media(pointer:coarse){#cloak,#frag,#shock{height:44px;right:4%}#cloak{top:26%;bottom:auto}#shock{top:calc(26% + 50px);bottom:auto}#frag{top:calc(26% + 100px);bottom:auto}
+@media(pointer:coarse){#cloak,#frag,#shock,#mode{height:44px;right:4%}#mode{top:calc(26% + 150px);bottom:auto}#cloak{top:26%;bottom:auto}#shock{top:calc(26% + 50px);bottom:auto}#frag{top:calc(26% + 100px);bottom:auto}
 #touch #swap{right:calc(8% + 160px);bottom:18%;width:54px;height:54px;font-size:24px}}
 /* A phone on its side: abilities in a row along the top, clear of the thumb. */
-@media(pointer:coarse) and (max-height:560px){#cloak,#shock,#frag{top:24%}#cloak{right:4%}#shock{right:calc(4% + 78px)}#frag{right:calc(4% + 166px)}#touch #reload{right:calc(8% + 165px);bottom:calc(18% + 74px)}}
+@media(pointer:coarse) and (max-height:560px){#cloak,#shock,#frag{top:24%}#mode{top:24%;right:calc(4% + 254px)}#cloak{right:4%}#shock{right:calc(4% + 78px)}#frag{right:calc(4% + 166px)}#touch #reload{right:calc(8% + 165px);bottom:calc(18% + 74px)}}
 
 /* Overdrive cell: fills from the left, glows when it can be used. */
 #surge{pointer-events:auto;bottom:calc(5.3% + 2.9em);left:50%;transform:translateX(-50%);width:auto;min-width:17em;justify-content:center;height:2.35em;padding:0 1em;white-space:pre;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';letter-spacing:.08em;border:1px solid #ffb35a80;color:#ffe2bd;background:linear-gradient(90deg,#ff9a2a66 var(--meter,0%),transparent 0),#1a0e04c4;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}

@@ -17,7 +17,7 @@ function mode(on){
  pad.using=on
  document.documentElement.classList.toggle('gamepad',on)
  document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
- $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Run|Click L3','Overdrive, when charged|Click R3','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Swap weapon|Y / Triangle','Frag grenade|D-pad ←','Shock grenade|D-pad →','Cloak on / off|D-pad ↓','Aim, hold fire to charge|LT / L2','Crouch, slide at a run|B / Circle','Lean|LT + D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Use, lift button|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
+ $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Run|Click L3','Overdrive, when charged|Click R3','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Swap weapon|Y / Triangle','Frag grenade|D-pad ←','Shock grenade|D-pad →','Cloak on / off|D-pad ↓','Aim|LT / L2','Rapid fire / single shots|LT + D-pad ↑','Charged shot, on single|Hold RT','Crouch, slide at a run|B / Circle','Lean|LT + D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Use, lift button|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
@@ -42,10 +42,10 @@ export function poll(now,active,pause,resume,reload,pulse,slow){
  if(pressed(10))running=true
  if(z>-.35)running=false
  const input=x||z||turn||tilt||down.some(Boolean)
- // Down the sight the D-pad leans; otherwise it throws.
+ // Down the sight the D-pad leans and sets rapid fire or single shots; otherwise it throws and scans.
  const lean=!!down[6]
  pad.stance=active?(back?0:lean&&pressed(14)?-1:lean&&pressed(15)?1:undefined):undefined
- Object.assign(pad,{swap:active&&pressed(3),cloak:active&&pressed(13),frag:active&&!lean&&pressed(14),shock:active&&!lean&&pressed(15),surge:active&&pressed(11)})
+ Object.assign(pad,{swap:active&&pressed(3),cloak:active&&pressed(13),frag:active&&!lean&&pressed(14),shock:active&&!lean&&pressed(15),surge:active&&pressed(11),mode:active&&lean&&scan})
  previous=down
  Object.assign(pad,{x,z,turn,tilt,take:select,fire:!!down[7],focus:!!down[6],jump:active&&select,dash:active&&pressed4,sprint:running})
  if(!g)return
@@ -56,7 +56,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow){
  direction=0
  if(start)pause()
  else if(bullet)slow()
- else if(scan)pulse()
+ else if(scan&&!lean)pulse()
  else if(refill)reload()
  return
  }

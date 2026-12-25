@@ -46,8 +46,8 @@ export function searchlight(){
  const up=new V(0,1,0),axis=new V()
  return (t,z)=>{
  const a=source.position,b=light.target.position
- a.set(5.65*Math.cos(t*.46),16+Math.sin(t*.83),5.6+3*Math.sin(t*.37))
- b.set(5.32*Math.sin(t*.73-.35),.01,10+7.1*Math.sin(t*.42+.23))
+ a.set(7*Math.cos(t*.46),16+Math.sin(t*.83),5.6+3*Math.sin(t*.37))
+ b.set(6.6*Math.sin(t*.73-.35),.01,10+7.1*Math.sin(t*.42+.23))
  const offset=Math.max(0,z-22)
  a.z+=offset;b.z+=offset
  a.x+=roadX(a.z);b.x+=roadX(b.z)

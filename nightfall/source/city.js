@@ -1,4 +1,4 @@
-import {roadX,roadMatrix,sections,placeStreet} from './route'
+import {roadX,roadMatrix,sections,placeStreet,wide,hold} from './route'
 import {expand} from './expansion'
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -33,6 +33,8 @@ export function box(parent,x,y,z,w,h,d,c,lit=false,tex=-1){
 function block(x,y,z,w,h,d,c=0x253440,lit=false,tex=-1){
  const key=c+':'+lit+':'+tex
  if(!batches.has(key))batches.set(key,[])
+ if(!x&&w>=9&&z>-5)w*=1.25
+ x=wide(x)
  sections(z,d,(cz,depth)=>batches.get(key).push([x,y,cz,w,h,depth,c,lit,tex]))
 }
 export function texture(w,h,draw){
@@ -72,6 +74,7 @@ function lamp(x,y,z,c,intensity=40){
 }
 function solid(x,z,w,d,h,c,tex=0){
  block(x,h/2,z,w,h,d,c,false,tex)
+ x=wide(x)
  sections(z,d,(cz,depth)=>{
  const count=Math.max(1,Math.ceil(Math.abs(roadX(cz+depth/2)-roadX(cz-depth/2))/.55))
  for(let i=0;i<count;i++){
@@ -253,12 +256,14 @@ function street(){
  for(let z of [1,19,42,76,109])for(let x=-5;x<=5;x++)block(x,.012,z,.53,.017,3,grey,false,0)
  solid(0,124,17,1,6,grey,1)
  for(let [x,z] of [[-4,14],[3.9,6],[-3,-1],[4.3,21]]){
+ hold(scene,x,()=>{
  solid(x,z,2.85,1.08,1.18,grey,1)
  for(let i of [-1,1]){
  block(x+1.15*i,.61,z,.18,1.27,1.14,steel)
  block(x+.84*i,.89,z,.38,.095,1.11,warm,true)
  }
  for(let k=0;k<5;k++)block(x,.26+k*.066,z,1.33,.033,1.1,steel)
+ })
  }
  lamp(-5,3,12,red,72);lamp(5,3,5,ice,48);lamp(5,3,19,red,70)
 }
@@ -275,8 +280,8 @@ function tower(){
  block(x,h+4.6,-6.45,.18,.32,.18,red,true)
  glow(scene,x,h+4.7,-6,2,2,red)
  }
- block(0,7.36,-6.14,16,4,.68,steel)
- for(const s of [-1,1])glow(scene,s*6.9,6.4,-5.44,2.5,7,red)
+ block(0,7.36,-6.14,19.8,4,.68,steel)
+ for(const s of [-1,1])glow(scene,s*8.6,6.4,-5.44,2.5,7,red)
  sign(0,7.35,-5.78,14.7,3.34,'▲  SANEI   LABS','#c8ffff')
 }
 // Picture signs in bent tube: noodle bowl, eye, cat, koi, sake bottle, arrows.
@@ -308,7 +313,7 @@ export function build(){
  scene.background=new T.Color(0x1d2029);scene.fog=new T.FogExp2(0x262833,.017)
  scene.add(new T.HemisphereLight(0xc8d4ff,0x6a5048,.62))
  const sun=new T.DirectionalLight(0xb4d4e9,1.05);sun.position.set(8,25,10);scene.add(sun)
- ground();street();tower()
+ ground();street();hold(scene,0,tower)
  lamp(0,3.6,-2.6,warm,46);lamp(-12.6,3,-3.4,0xffb24a,34)
  const surroundings=expand(block,solid,sign)
  dressStreet(block,solid)

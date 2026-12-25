@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {glow} from './city'
+import {glow,texture} from './city'
 import {skyline} from './tower'
 import {burst,resetSparks,tickSparks} from './sparks'
 import {flyingCar,carReady} from './car'
@@ -11,19 +11,21 @@ import {loadHome,home as furnished,lamps} from './home'
 // holodeck that switches itself on, the go-between nobody can make out, the
 // flight into Neo Tokyo, and the car setting him down in the street.
 const CALLER='Unknown caller',HUNTER='The Hunter',{lerp,clamp,smoothstep}=T.MathUtils
-const FLIGHT=30.4,LANDING=39,END=48.4
-export const film={length:END,subs:[
- [1,4.2,'','SHINJUKU  //  02:14'],
- [8,10.4,CALLER,'Do not get up, hunter.'],
- [10.8,14.2,CALLER,'I speak for someone who does not give names.'],
- [14.8,17,HUNTER,'I told you people. I am done.'],
- [17.7,19.9,CALLER,'Sanei Labs. Fifth floor vault.'],
- [20.2,21.6,CALLER,'One microchip.'],
- [21.8,24.8,CALLER,'Bring it to me, and name your price.'],
- [26,28.9,HUNTER,'One job. Then you lose this number.'],
- [FLIGHT+1,FLIGHT+4.4,'','NEO TOKYO  //  2099'],
- [LANDING+4.4,LANDING+7,HUNTER,'One street. Five floors.'],
- [LANDING+7.3,LANDING+9,HUNTER,'Then I get paid.']]}
+// Seconds: OPEN is the city before the room; the rest count from the cut to the room.
+const OPEN=6.4,FLIGHT=30.4,LANDING=41.6,END=51,on=(a,b,...q)=>[OPEN+a,OPEN+b,...q]
+export const film={length:OPEN+END,subs:[
+ [1,4.4,'','NEO TOKYO  //  2099'],
+ on(1,4.2,'','SHINJUKU  //  02:14'),
+ on(8,10.4,CALLER,'Do not get up, hunter.'),
+ on(10.8,14.2,CALLER,'I speak for someone who does not give names.'),
+ on(14.8,17,HUNTER,'I told you people. I am done.'),
+ on(17.7,19.9,CALLER,'Sanei Labs. Fifth floor vault.'),
+ on(20.2,21.6,CALLER,'One microchip.'),
+ on(21.8,24.8,CALLER,'Bring it to me, and name your price.'),
+ on(26,28.9,HUNTER,'One job. Then you lose this number.'),
+ on(FLIGHT+1,FLIGHT+4.4,'','SANEI LABS  //  2 KM'),
+ on(LANDING+4.4,LANDING+7,HUNTER,'One street. Five floors.'),
+ on(LANDING+7.3,LANDING+9,HUNTER,'Then I get paid.')]}
 // Where the car stands in the street, and where he starts beside it.
 export const PARKED=[2.15,115.6],START=[.45,115.4]
 const beam={value:0},clock={value:0}
@@ -105,6 +107,21 @@ function apartment(api){
  fragmentShader:'varying vec2 v;varying vec3 n,e;uniform float beam,clock;void main(){float f=pow(abs(dot(normalize(n),normalize(e))),1.6),s=.65+.35*sin(v.y*150.-clock*14.),d=.7+.3*sin(v.x*90.+clock*3.);gl_FragColor=vec4(vec3(.16,.62,.85)*f*s*d*beam*(1.-v.y)*(1.-v.y)*.34,1.);}'}))
  cone.position.set(1.55,1.2,.35);world.add(cone)
  const core=glow(world,1.55,.16,.35,1.5,.7,0x6fe4ff);core.material.opacity=0
+ // Light through the blinds: the sign over the way and whatever is flying past, hanging in the dust
+ const shaft={clock,sign_:{value:0},pass:{value:0},at:{value:0}},rays=new T.InstancedMesh(new T.PlaneGeometry(6.4,2.9),new T.ShaderMaterial({uniforms:shaft,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+ vertexShader:'varying vec3 p;void main(){vec4 q=modelMatrix*instanceMatrix*vec4(position,1.);p=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
+ fragmentShader:`varying vec3 p;uniform float clock,sign_,pass,at;
+ float h(vec3 q){return fract(sin(dot(q,vec3(12.99,78.23,37.7)))*4375.5);}float ns(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+ // Where this speck's light came through the window, for a lamp off to one side
+ float through(vec3 q,vec2 lean){float far=q.z+2.9;vec2 w=q.xy-vec2(0.,1.55)-lean*far;float soft=.05+.06*far,open=smoothstep(2.08+soft,2.08-soft,abs(w.x))*smoothstep(.96+soft,.96-soft,abs(w.y));open*=smoothstep(.0,.05+soft,abs(abs(w.x)-.70)-.02);float slat=.5+.5*sin(w.y*52.);return open*mix(slat*slat*1.5,.55,min(1.,soft*3.2));}
+ void main(){float dust=.45+.9*ns(p*vec3(2.3,2.3,2.3)+vec3(clock*.09,-clock*.05,clock*.04))*ns(p*6.-clock*.07),fade=smoothstep(4.6,.2,p.z+2.9)*smoothstep(0.,.25,p.y);
+ vec3 c=vec3(1.,.13,.12)*through(p,vec2(-.34,-.36))*sign_+vec3(.62,.82,1.)*through(p,vec2(at,-.42))*pass+vec3(.20,.36,.46)*through(p,vec2(.12,-.30))*.55;gl_FragColor=vec4(c*dust*fade*.026,1.);}`}),20)
+ {const o=new T.Object3D();for(let i=0;i<20;i++){o.position.set(0,1.45,-2.8+i*.20);o.updateMatrix();rays.setMatrixAt(i,o.matrix)}rays.frustumCulled=false;rays.renderOrder=3;world.add(rays)}
+ // Code pouring down the inside of the beam while the deck holds the picture
+ const code=texture(1024,1024,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);const set='アイウエオカキクケコサシスセソ0123456789ABCDEF三栄零';let n=7;const q=()=>(n=(n*16807)%2147483647)/2147483647;g.textAlign='center';g.font='22px "IBM Plex Mono","IPAGothic",monospace';for(let i=0;i<34;i++){const run=6+q()*22,y0=q()*40;for(let j=0;j<40;j++){const d=(j-y0+80)%40;if(d>run)continue;const k=1-d/run;g.fillStyle=`rgba(${120+100*k|0},${220+30*k|0},255,${(k*k).toFixed(2)})`;g.fillText(set[Math.floor(q()*set.length)],15+i*30,((40-j)*25.6)%1024)}}})
+ code.wrapS=code.wrapT=T.RepeatWrapping;const pour=new T.Mesh(new T.CylinderGeometry(.60,.46,2.1,48,1,true),new T.ShaderMaterial({uniforms:{map:{value:code},clock,beam},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform sampler2D map;uniform float clock,beam;varying vec2 v;void main(){vec2 q=vec2(v.x*2.,v.y*1.35+clock*.11);float ends=smoothstep(0.,.12,v.y)*smoothstep(1.,.55,v.y);gl_FragColor=vec4(texture2D(map,q).rgb*vec3(.35,.85,1.)*ends*beam*(gl_FrontFacing?.75:1.15),1.);}'}));pour.position.set(1.55,1.18,.35);pour.renderOrder=2;world.add(pour)
+ const hoops=[0,1,2].map(i=>{const m=new T.Mesh(new T.TorusGeometry(.66+.05*i,.0035,6,96,Math.PI*(1.1+.3*i)),new T.MeshBasicMaterial({color:i===1?0xff4a3a:0x7fe8ff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));m.position.set(1.55,.4+i*.62,.35);world.add(m);return m})
  // What he is sent to fetch, turning in the light beside the caller
  const chip=new T.Group(),lines=new T.ShaderMaterial({uniforms:{clock,on:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
  vertexShader:'varying vec3 p,n,e;void main(){p=position;n=normalMatrix*normal;vec4 q=modelViewMatrix*vec4(position,1.);e=-q.xyz;gl_Position=projectionMatrix*q;}',
@@ -126,13 +143,14 @@ function apartment(api){
  set('city',3.0);set('sign',1.9*(.35+.65*blinkOff));set('deck',lit*2.4);set('warm',2.6);set('fill',.6)
  const pass=((t+2.2)%7.4)/2.1,sweep=pass<1?Math.sin(pass*Math.PI):0;set('traffic',sweep*sweep*2.2)
  if(flat){flat.clock.value=t;flat.beam.value=v}
- red.intensity=46*(.35+.65*blinkOff);holo.intensity=lit*13;cold.intensity=16;core.material.opacity=v*.5;cone.visible=v>.01;const shown=smoothstep(t,20.0,20.5)*(1-smoothstep(t,24.7,25.2));chip.visible=shown>0;lines.uniforms.on.value=shown*(flick(t*.7)>.25?.4:1);chip.scale.setScalar(.38+.28*shown);chip.rotation.set(.95,.55+.35*Math.sin(t*.9),.42+.2*Math.sin(t*.7),'ZXY');motes.position.y=.05*Math.sin(t*.2);motes.material.opacity=.18+.2*v
+ shaft.sign_.value=.55+.75*blinkOff;shaft.pass.value=sweep*1.9;shaft.at.value=lerp(.7,-.7,clamp(pass,0,1));pour.visible=v>.3&&t>7.4;pour.rotation.y=t*.12;hoops.forEach((m,i)=>{m.visible=v>.3&&t>7.4&&!(t>10.6&&t<14.5)&&!(t>20.1&&t<24.9);m.rotation.set(Math.PI/2+.05*Math.sin(t*.8+i),0,(i%2?-1:1)*t*(.5+.2*i));m.position.y=.4+i*.62+.10*Math.sin(t*.7+i*2);m.material.opacity=.55*v})
+ red.intensity=46*(.35+.65*blinkOff);holo.intensity=lit*13;cold.intensity=16;core.material.opacity=v*.5;cone.visible=v>.01;rays.visible=true;const shown=smoothstep(t,20.0,20.5)*(1-smoothstep(t,24.7,25.2));chip.visible=shown>0;lines.uniforms.on.value=shown*(flick(t*.7)>.25?.4:1);chip.scale.setScalar(.38+.28*shown);chip.rotation.set(.95,.55+.35*Math.sin(t*.9),.42+.2*Math.sin(t*.7),'ZXY');motes.position.y=.05*Math.sin(t*.2);motes.material.opacity=.18+.2*v
  heroLight.side.set(.35,.35,-1);heroLight.edge.setRGB(.30,.52,.70);heroLight.fill.setRGB(.036+.055*lit,.040+.075*lit,.050+.10*lit)
  },
  // Photographs the room for everything polished to reflect, with the holodeck off and on.
  reflections(renderer,hide){
  const pm=new T.PMREMGenerator(renderer),at={size:256,position:new T.Vector3(.3,1.15,.9)},was=hide.map(o=>o?.visible);hide.forEach(o=>{if(o)o.visible=false})
- flat?.reflect(api.env);const maps=[0,1].map(v=>{out.light(v,3);cone.visible=false;return pm.fromScene(world,.012,.05,30,at).texture});hide.forEach((o,i)=>{if(o)o.visible=was[i]});pm.dispose();out.maps=maps;out.shine(0);return maps
+ flat?.reflect(api.env);const maps=[0,1].map(v=>{out.light(v,3);cone.visible=rays.visible=pour.visible=false;return pm.fromScene(world,.012,.05,30,at).texture});hide.forEach((o,i)=>{if(o)o.visible=was[i]});pm.dispose();out.maps=maps;out.shine(0);return maps
  },
  shine(on){if(!out.maps||out.shown===on)return;out.shown=on;flat?.reflect(out.maps[on]);out.people?.(out.maps[on])}}
  return out
@@ -149,9 +167,9 @@ export function prologue(api){
  // What can be seen from his window, taken once from between the towers.
  function photograph(){
  const r=api.renderer,rt=new T.WebGLRenderTarget(2048,1024,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,type:T.HalfFloatType}),eye=new T.PerspectiveCamera(78,2,.1,900)
- eye.position.set(-5,4,-18);eye.lookAt(4,-3,-120);eye.updateMatrixWorld();clock.value=3;sky.tick(3,eye.position);
+ eye.position.set(-5,4,-18);eye.lookAt(4,-3,-120);eye.updateMatrixWorld();clock.value=3;sky.tick(3,eye.position);sky.helix.visible=false;
  // The air over the canyon first, for the wet walls and the car to reflect
- const pm=new T.PMREMGenerator(r),air=pm.fromScene(sky.world,.01,.1,500,{size:256,position:new T.Vector3(0,2,-70)}).texture;pm.dispose();sky.shine(air);sky.air=air;sky.rain.visible=false;const old=r.getRenderTarget();r.setRenderTarget(rt);r.render(sky.world,eye);r.setRenderTarget(old);sky.rain.visible=true;outsideView.value=rt.texture
+ const pm=new T.PMREMGenerator(r),air=pm.fromScene(sky.world,.01,.1,500,{size:256,position:new T.Vector3(0,2,-70)}).texture;pm.dispose();sky.shine(air);sky.air=air;sky.rain.visible=false;const old=r.getRenderTarget();r.setRenderTarget(rt);r.render(sky.world,eye);r.setRenderTarget(old);sky.rain.visible=true;outsideView.value=rt.texture;sky.helix.visible=true
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;home.people=m=>hero?.env(m);home.reflections(r,[hero?.root,caller?.root])
  }
  // The car waits in the street with its doors up from then on.
@@ -166,9 +184,18 @@ export function prologue(api){
  if(hero&&caller){home.world.add(hero.root,caller.root);hero.root.position.set(-1.28,0,.42);hero.root.rotation.set(0,Math.PI/2,0);hero.play('slump',0);caller.root.position.set(1.55,.1,.35);caller.root.scale.set(1.04,.98,1.04);caller.root.rotation.set(0,-Math.PI/2+.15,0)}
  }
  function tick(time,dt){
- t=time;clock.value=t;car.time(t);cam.aspect=api.aspect();cam.near=.025
- if(t<FLIGHT)room(dt);else if(t<LANDING)flight(dt);else street(dt)
+ t=time-OPEN;clock.value=time;car.time(time);cam.aspect=api.aspect();cam.near=.025
+ if(t<0)city(dt);else if(t<FLIGHT)room(dt);else if(t<LANDING)flight(dt);else street(dt)
  }
+ // Down out of the rain between the towers, past the hologram, to one lit window.
+ function city(dt){
+ const u=t+OPEN,w=sky.home;lit([-.4,.5,.6],[.16,.22,.30],[.05,.05,.06]);once(-OPEN,()=>api.sfx('fly',5.6))
+ if(u<3.9){const k=u/3.9,e=k*k*(3-2*k);from([5.4,31,-6],[-1.5,16.5,-27],.55*k+.45*e);to([-1.5,13,-92],[.4,5,-92],e);aim(lerp(50,46,k),.5,.004)}
+ else{const k=smoothstep(u,3.7,7);from([w.x+15,w.y+3.4,w.z+9],[w.x+4.3,w.y+.35,w.z+1.3],k);look.set(w.x,lerp(w.y-.3,w.y,k),w.z);aim(lerp(44,36,k),.5)}
+ sky.tick(time_(),eye);sky.rain.position.set(eye.x,eye.y+((-u*13)%5),eye.z);sky.rain.rotation.set(0,u<3.9?0:Math.PI/2,0)
+ api.show(sky.world,cam,{...lens,time:time_(),black:Math.max(1-u/1.2,u<3.9?smoothstep(u,3.72,3.88)*.85:1-smoothstep(u,3.9,4.2)-.15,smoothstep(u,5.9,6.35)),lens:.5})
+ }
+ const time_=()=>t+OPEN
  function room(dt){
  const off=t>29?0:1,on=t<5.6?0:t<7.3?.75*(flick(t)>.12?1:.12)*smoothstep(t,5.6,5.8):off*Math.min(1,.55+(t-7.3)*.6),v=t>28.6&&t<29?(flick(t*1.3)>.15?.8:.1):on
  const spot=new T.Vector3(1.55,.16,.35)
@@ -195,17 +222,20 @@ export function prologue(api){
  // The light that outlines him, for each place he is seen in
  const lit=(side,edge,fill)=>{heroLight.side.set(...side);heroLight.edge.setRGB(...edge);heroLight.fill.setRGB(...fill)}
  function flight(dt){
- const u=t-FLIGHT;lit([-.4,.5,.6],[.16,.22,.30],[.05,.05,.06]);if(car.parent!==sky.world){sky.world.add(car);car.pose(0,1,1);car.shine(sky.air);hero?.env(sky.air)}
+ const u=t-FLIGHT,inside=u>5.9&&u<8.5;lit([-.4,.5,.6],[.16,.22,.30],[.05,.05,.06]);if(car.parent!==sky.world){sky.world.add(car);car.pose(0,1,1);car.shine(sky.air);hero?.env(sky.air)}
  once(FLIGHT,()=>api.sfx('fly',LANDING-FLIGHT))
  // Along the canyon, past the window side, then a dive for the lanterns
- const dive=smoothstep(u,5.7,9.2),z=-14-u*27+dive*20,x=1.6*Math.sin(u*.62+.4),y=6-u*.55-dive*26,bank=-.62*Math.cos(u*.62+.4)*.42
- car.position.set(x,y+.06*Math.sin(u*2.3),z);car.rotation.set(-.03-.42*smoothstep(u,5.6,7.2)*(1-.6*smoothstep(u,7.8,8.8)),-.10*Math.cos(u*.62+.4),bank,'YXZ')
+ const dive=smoothstep(u,8.3,11.8),z=-14-u*24+dive*20,x=1.6*Math.sin(u*.62+.4),y=6-u*.55-dive*26,bank=-.62*Math.cos(u*.62+.4)*.42
+ car.position.set(x,y+.06*Math.sin(u*2.3),z);car.rotation.set(-.03-.42*smoothstep(u,8.2,9.8)*(1-.6*smoothstep(u,10.4,11.4)),-.10*Math.cos(u*.62+.4),bank,'YXZ')
  if(hero){hero.face('hard');hero.play('drive',0);car.add(hero.root);hero.root.position.set(-.40,-.02,.18);hero.root.rotation.set(0,Math.PI,0);hero.root.scale.setScalar(.92);hero.tick(dt)}
  if(u<3.6){const k=smoothstep(u,0,3.6);eye.set(x*.5+lerp(5.2,2.4,k),y+lerp(6.4,3.0,k),z+lerp(12.5,7.6,k));look.set(x*.8-lerp(.5,0,k),y+lerp(-.6,.1,k),z-lerp(7,8,k));aim(52,1.2,.006)}
  else if(u<5.9){const k=(u-3.6)/2.3;eye.set(x-3.1+k*.5,y+.55,z-4.7+k*.9);look.set(x+.1,y+.62,z+.1);aim(36,1.8)}
- else{const k=smoothstep(u,5.9,8.6);eye.set(x*.6-2.1+k*1.2,y+2.4+k*2.6,z+6.6);look.set(x*.7,y-1.2-k*3.2,z-7);aim(56,1.6,.006)}
+ else if(inside){
+ // Over his shoulder, the canyon coming at the glass
+ const k=smoothstep(u,5.9,8.5);car.updateMatrixWorld();eye.set(lerp(.16,.09,k),lerp(1.08,1.03,k),lerp(.58,.46,k)).applyMatrix4(car.matrixWorld);look.set(-.30,.86,-1.6).applyMatrix4(car.matrixWorld);aim(58,1.4,.004,9)}
+ else{const k=smoothstep(u,8.5,11.2);eye.set(x*.6-2.1+k*1.2,y+2.4+k*2.6,z+6.6);look.set(x*.7,y-1.2-k*3.2,z-7);aim(56,1.6,.006)}
  sky.tick(t,eye);sky.rain.position.set(eye.x,eye.y+((-u*13)%5),eye.z);sky.rain.rotation.set(0,u>3.6&&u<5.9?Math.PI+.6:0,0)
- api.show(sky.world,cam,{...lens,time:t,black:Math.max(1-u/.5,smoothstep(u,8.2,8.6)),lens:.55,rush:.09+.10*dive})
+ api.show(sky.world,cam,{...lens,time:t,black:Math.max(1-u/.5,smoothstep(u,10.8,11.2)),lens:inside?.15:.55,rush:.09+.10*dive})
  }
  function street(dt){
  const u=t-LANDING;lit(u<5.9?[-.9,.55,-.5]:[.2,.5,-1],[.70,.42,.32],[.075,.066,.070]);if(car.parent!==api.scene){api.scene.add(car);car.rotation.set(0,0,0);car.shine(api.env);hero?.env(api.env);if(hero){hero.root.scale.setScalar(.95)}}
@@ -239,6 +269,6 @@ export function prologue(api){
  for(const o of [home?.world,sky?.world,hero?.root,caller?.root])if(o)free(o)
  }
  // Draw one frame of each place ahead of time so the cuts do not stutter.
- function warm(){for(const at of [2,FLIGHT+2]){t=at;tick(at,.01)}t=0}
- return {get debug(){return {home,sky,hero}},start(){start();warm();done=new Set();start()},tick,park,length:END,car,stop(){api.sfx('hum',false);resetSparks(api.scene);api.hands(true);api.finer?.(false);park();release()}}
+ function warm(){for(const at of [1,OPEN-1,OPEN+2,OPEN+FLIGHT+2])tick(at,.01);t=0}
+ return {get debug(){return {home,sky,hero}},start(){start();warm();done=new Set();start()},tick,park,length:OPEN+END,car,stop(){api.sfx('hum',false);resetSparks(api.scene);api.hands(true);api.finer?.(false);park();release()}}
 }

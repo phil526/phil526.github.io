@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {roadX} from './route'
+import {roadX,wide} from './route'
 
 function soft(size,draw){
  const c=document.createElement('canvas');c.width=c.height=size
@@ -73,7 +73,7 @@ export function storm(scene,manholes,onStrike){
  next-=dt
  if(next<0&&outdoors){
  next=7+Math.random()*12;life=.5;bolt(strike,halo)
- const z=p.z-55-Math.random()*25,x=roadX(Math.max(-6,z))+(Math.random()-.5)*5
+ const z=p.z-55-Math.random()*25,x=roadX(Math.max(-6,z))+(Math.random()-.5)*6.5
  strike.position.set(x,34,z);strike.scale.setScalar(1.4);sheet.position.set(x,30,z-20)
  pending=.6+Math.random()*1.8
  }
@@ -88,7 +88,7 @@ export function storm(scene,manholes,onStrike){
  scene.background.copy(sky).lerp(bright,flash*.8)
  for(const s of steam){
  const {x,z,phase,spin}=s.userData,k=(t*.22+phase)%1
- s.position.set(x+roadX(z)+Math.sin(t*.7+spin)*.6*k+k*.5,.1+k*2.2,z+Math.cos(t*.5+spin)*.2*k)
+ s.position.set(wide(x)+roadX(z)+Math.sin(t*.7+spin)*.6*k+k*.5,.1+k*2.2,z+Math.cos(t*.5+spin)*.2*k)
  const size=.5+k*1.8;s.scale.set(size,size,1)
  s.material.opacity=Math.sin(k*Math.PI)*.11*(outdoors?1:0);s.material.rotation=spin+k*.8
  s.visible=Math.abs(z-p.z)<46

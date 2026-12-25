@@ -10,6 +10,18 @@ export function roadX(z){
  }
  return 0
 }
+// The street was laid out 14.7 m wide and is now a quarter wider. Every x written in the
+// street files is an old one: the carriageway stretches, and everything from the kerb out
+// moves aside whole. hold() keeps the parts of one object together.
+const KERB=4.9
+export const EXTRA=1.83
+let held=null
+export const wide=x=>held!==null?x+held:Math.abs(x)<KERB?x*(1+EXTRA/KERB):x+Math.sign(x)*EXTRA
+export function hold(scene,x,build){
+ const from=scene.children.length;held=wide(x)-x
+ build();for(const o of scene.children.slice(from))o.userData.shift=held
+ held=null
+}
 export function roadMatrix(x,y,z,w,h,d){
  const a=roadX(z-d/2),b=roadX(z+d/2)
  return new T.Matrix4().set(w,0,b-a,x+(a+b)*.5,0,h,0,y,0,0,d,z,0,0,0,1)
@@ -24,19 +36,21 @@ export function sections(z,d,add){
 export function placeStreet(scene){
  for(const o of scene.children){
  if(o.name==='wetRoad'||o.isGroup||o.isCamera)continue
+ const aside=x=>o.userData.shift===undefined?wide(x):x+o.userData.shift
  if(o.isInstancedMesh){
  const m=new T.Matrix4()
  for(let i=0;i<o.count;i++){
- o.getMatrixAt(i,m);m.elements[12]+=roadX(m.elements[14]);o.setMatrixAt(i,m)
+ o.getMatrixAt(i,m);m.elements[12]=aside(m.elements[12])+roadX(m.elements[14]);o.setMatrixAt(i,m)
  }
  continue
  }
  const z=o.position.z
  if(!z&&o.geometry?.type==='TubeGeometry'){
  const pos=o.geometry.attributes.position
- for(let i=0;i<pos.count;i++)pos.setX(i,pos.getX(i)+roadX(pos.getZ(i)))
+ for(let i=0;i<pos.count;i++)pos.setX(i,aside(pos.getX(i))+roadX(pos.getZ(i)))
  continue
  }
+ o.position.x=aside(o.position.x)
  if(z<34||z>106)continue
  if(o.geometry?.type==='PlaneGeometry'){
  o.updateMatrix()
@@ -56,6 +70,6 @@ export function waypoint(p){
  const z=p.z
  const next=Math.max(30,z-10)
  if(z>79)return [roadX(next),next,'Follow the market bend']
- if(z>56)return [roadX(next)-3.2,next,'Pass the cargo truck']
+ if(z>56)return [roadX(next)-4.4,next,'Pass the cargo truck']
  return [roadX(next),next,'Follow the bend to Sanei']
 }

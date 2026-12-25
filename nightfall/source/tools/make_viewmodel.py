@@ -71,13 +71,17 @@ def surface(name, base, rough, metal, wear=0.0, wearcol=(.42, .44, .46), grime=.
 def flat(name, col, strength=1.0):
     m, t, N, L = nodes(name); b = N['Principled BSDF']; b.inputs['Base Color'].default_value = col + (1,); b.inputs['Emission Color'].default_value = col + (1,); b.inputs['Emission Strength'].default_value = strength; return m
 MAT = {
-    'metal': surface('metal', (.062, .068, .075), .40, .75, wear=1.0),
+    'metal': surface('metal', (.082, .090, .100), .38, .80, wear=1.0),
     'dark': surface('dark', (.017, .018, .020), .52, .45, wear=.55, wearcol=(.2, .21, .22)),
     'poly': surface('poly', (.022, .023, .025), .62, .0, wear=.12, bump=.55, bscale=420),
     'edge': surface('edge', (.30, .32, .34), .28, .95, wear=.6, wearcol=(.6, .62, .64)),
     'rubber': surface('rubber', (.012, .012, .013), .8, .0, bump=.7, bscale=500),
-    'armour': surface('armour', (.105, .115, .13), .30, .92, wear=1.0, wearcol=(.62, .64, .67), radius=.0014, scratch=.8),
+    'armour': surface('armour', (.135, .150, .172), .30, .92, wear=1.0, wearcol=(.62, .64, .67), radius=.0014, scratch=.8),
     'armour2': surface('armour2', (.034, .038, .044), .33, .85, wear=.9, wearcol=(.45, .47, .5), radius=.0014, scratch=.7),
+    'titan': surface('titan', (.36, .38, .41), .33, .95, wear=.7, wearcol=(.74, .76, .79), radius=.0014, scratch=.9, grime=.55, tone=.12),
+    'bronze': surface('bronze', (.29, .165, .085), .31, .95, wear=.7, wearcol=(.72, .50, .28), radius=.0012, grime=.6),
+    'lacquer': surface('lacquer', (.235, .012, .010), .24, .0, wear=.45, wearcol=(.5, .32, .16), grime=.3, tone=.1),
+    'amber': surface('amber', (.52, .29, .018), .48, .0, wear=.5, grime=.4),
     'fibre': surface('fibre', (.016, .018, .022), .46, .25, wear=.25, wearcol=(.10, .115, .13), bump=.3, bscale=900),
     'glove': surface('glove', (.017, .0175, .0185), .66, .0, bump=1.0, bscale=260, tone=.3, radius=.002),
     'seam': surface('seam', (.034, .035, .037), .72, .0, bump=.4, bscale=700),
@@ -155,6 +159,21 @@ def cut(ob, *cutters):
 def screw(part, x, y, z, s=1, r=.0042):
     """a hex socket screw head on a side face; s = +1 right side, -1 left"""
     o = add(part, rod((x, y, z), (x + s * .0022, y, z), r, r * .86, 18), 'edge'); cut(o, rod((x + s * .0006, y, z), (x + s * .004, y, z), r * .5, None, 6))
+FONT = next((p for p in ('/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf', '/usr/share/fonts/truetype/fonts-japanese-gothic.ttf') if os.path.exists(p)), None)
+def text(part, words, x, y, z, size, mat, s=-1, turn=0.0, bold=.0, about=None, spin=0.0):
+    """inlaid lettering on a side face, centred on (y, z); s = -1 left, 1 right. about + spin swing it round an axis along z"""
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body = words; cu.size = size; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 2; cu.offset = bold * size
+    if FONT: cu.font = bpy.data.fonts.load(FONT, check_existing=True)
+    ob = bpy.data.objects.new('t', cu); SC.collection.objects.link(ob); me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob)
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=size * .004); c, w = math.cos(turn), math.sin(turn)
+    for v in bm.verts: a, b = v.co.x * c - v.co.y * w, v.co.x * w + v.co.y * c; v.co = V((x, y + b, z - s * a))
+    if about: bm.transform(Matrix.Translation((*about, 0)) @ Matrix.Rotation(spin, 4, 'Z') @ Matrix.Translation((-about[0], -about[1], 0)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); out = V((s, 0, 0)) if not about else V((math.cos(spin) * s, math.sin(spin) * s, 0))
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.dot(out) < 0]); return add(part, bm, mat)
+def stripes(part, s, x, z0, z1, y0, y1, n, mat='amber', lean=.8):
+    """painted hazard bars across a side face"""
+    w = (z1 - z0) / (2 * n - 1); k = (y1 - y0) * lean
+    for i in range(n): a = z0 + i * 2 * w; add(part, poly([(a, y0), (a + w, y0), (a + w + k, y1), (a + k, y1)], .0008, x), mat)
 def mirror(f):
     for s in (-1, 1): f(s)
 
@@ -194,8 +213,8 @@ def rifle():
     cut(up, cube(.03, .078, -.045, .020, .014, .092))
     for s in (-1, 1):
         # lower shell with a stepped edge, upper blade with a long slant, joined by raked ribs
-        lo = add(P, poly([(-.122, .036), (-.122, .046), (-.100, .0505), (-.030, .0505), (-.022, .0465), (.058, .0465), (.068, .052), (.120, .052), (.134, .062), (.188, .062), (.205, .050), (.205, .036)], .0075, s * .0272), 'armour', mods=[bevel(.0014)])
-        hi = add(P, poly([(-.122, .092), (-.122, .0835), (-.096, .0805), (.070, .0805), (.088, .072), (.150, .072), (.172, .080), (.172, .0905), (.150, .096), (-.110, .096)], .0075, s * .0268), 'armour', mods=[bevel(.0014)])
+        lo = add(P, poly([(-.122, .036), (-.122, .046), (-.100, .0505), (-.030, .0505), (-.022, .0465), (.058, .0465), (.068, .052), (.120, .052), (.134, .062), (.188, .062), (.205, .050), (.205, .036)], .0075, s * .0272), 'titan', mods=[bevel(.0014)])
+        hi = add(P, poly([(-.122, .092), (-.122, .0835), (-.096, .0805), (.070, .0805), (.088, .072), (.150, .072), (.172, .080), (.172, .0905), (.150, .096), (-.110, .096)], .0075, s * .0268), 'titan', mods=[bevel(.0014)])
         cut(hi, *[oval(.100 + i * .0125, .0835, .0165, .0036, s * .04, s * .0245, 1.05) for i in range(5)])
         cut(lo, oval(-.066, .0435, .050, .0032, s * .04, s * .0295), oval(.160, .0495, .030, .0032, s * .04, s * .0295))
         # chamfer on top: heat sink combs either side of a light channel
@@ -220,14 +239,14 @@ def rifle():
     # ---- lower receiver: angular, plated, with a recess for the link display
     lowr = add(P, poly([(-.088, .040), (-.088, -.012), (.0, -.016), (.012, -.010), (.095, -.010), (.118, -.018), (.165, -.010), (.196, .012), (.208, .040)], .043), 'metal', mods=[bevel(.004, 3)])
     cut(lowr, cube(-.0215, .0165, .0535, .0040, .029, .066))
-    for y, h in ((.0335, .0042), (-.0005, .0042)): add(P, cube(-.0222, y, .0535, .0032, h, .074), 'armour', mods=[bevel(.001)])
-    for z in (.0175, .0895): add(P, cube(-.0222, .0165, z, .0032, .038, .0045), 'armour', mods=[bevel(.001)])
+    for y, h in ((.0335, .0042), (-.0005, .0042)): add(P, cube(-.0222, y, .0535, .0032, h, .074), 'bronze', mods=[bevel(.001)])
+    for z in (.0175, .0895): add(P, cube(-.0222, .0165, z, .0032, .038, .0045), 'bronze', mods=[bevel(.001)])
     for z, y in ((.0175, .0335), (.0895, .0335), (.0175, -.0005), (.0895, -.0005)): screw(P, -.0236, y, z, -1, .0021)
     well = add(P, poly([(-.098, .028), (-.102, -.030), (-.090, -.046), (-.004, -.052), (.004, -.040), (.006, .026)], .0480), 'metal', mods=[bevel(.0035, 3)])
     cut(well, cube(0, -.05, -.045, .034, .06, .076))
     for s in (-1, 1):
         # faceted plate on the magazine housing with a lit seam
-        add(P, poly([(-.094, .022), (-.097, -.022), (-.082, -.036), (-.050, -.036), (-.030, -.012), (-.030, .022)], .0040, s * .0252), 'armour', mods=[bevel(.0012)])
+        add(P, poly([(-.094, .022), (-.097, -.022), (-.082, -.036), (-.050, -.036), (-.030, -.012), (-.030, .022)], .0040, s * .0252), 'titan', mods=[bevel(.0012)])
         add(P, poly([(-.024, .022), (-.024, -.014), (-.043, -.0365), (-.006, -.0415), (-.002, -.034), (-.001, .022)], .0040, s * .0252), 'armour2', mods=[bevel(.0012)])
         add(P, poly([(-.0282, .022), (-.0282, -.0128), (-.0475, -.0362), (-.0455, -.0362), (-.0262, -.0136), (-.0262, .022)], .0034, s * .0248), 'cyan')
         for z, y in ((-.086, .014), (-.088, -.022), (-.010, .014), (-.012, -.032)): screw(P, s * .0272, y, z, s, .0026)
@@ -263,7 +282,7 @@ def rifle():
         for j in range(3): add(P, rod((s * .0380, .064, -.379 - j * .0110), (s * .0394, .064, -.379 - j * .0110), .0038, None, 18), 'edge'); add(P, rod((s * .0392, .064, -.379 - j * .0110), (s * .0398, .064, -.379 - j * .0110), .0024, None, 16), 'cyan' if j else 'red')
     for z0, z1, k in ((-.428, -.412, 1.06), (-.130, -.116, 1.05)):
         sec = [(-.0155, .110), (-.0305, .090), (-.0305, .036), (-.020, .012), (.020, .012), (.0305, .036), (.0305, .090), (.0155, .110)]
-        add(P, front([(x * k, .061 + (y - .061) * k) for x, y in sec], z0, z1), 'armour2', mods=[bevel(.0016)])
+        add(P, front([(x * k, .061 + (y - .061) * k) for x, y in sec], z0, z1), 'bronze', mods=[bevel(.0016)])
     add(P, rod((0, .062, -.42), (0, .062, -.12), .0098, None, 20), 'dark', True)
     for i in range(9):    # copper windings with a gap for each lit coil
         z = -.142 - i * .0305
@@ -275,13 +294,13 @@ def rifle():
     for i in range(17):
         z = .160 - i * .0345
         if -.058 < z - .016 < .070: continue
-        add(P, poly([(z, .115), (z, .1215), (z - .024, .1200), (z - .031, .115)], .0235), 'armour2' if i % 3 else 'armour', mods=[bevel(.0012)])
+        add(P, poly([(z, .115), (z, .1215), (z - .024, .1200), (z - .031, .115)], .0235), 'armour2' if i % 3 else 'titan', mods=[bevel(.0012)])
         add(P, cube(0, .1203, z - .0125, .0030, .0024, .013, (-.06, 0, 0)), 'cyan')
     # ---- emitter: four fins round a bare inner barrel
     add(P, rod((0, .062, -.668), (0, .062, -.42), .0112, None, 28), 'edge', True); m = add(P, rod((0, .062, -.672), (0, .062, -.640), .0165, .0190, 32), 'armour2', mods=[bevel(.0016)]); cut(m, rod((0, .062, -.70), (0, .062, -.640), .0092, None, 24))
     for i in range(4):
         M = Matrix.Translation((0, .062, 0)) @ Matrix.Rotation(math.pi / 4 + i * math.pi / 2, 4, 'Z')
-        f = poly([(-.430, .0125), (-.430, .0290), (-.470, .0300), (-.590, .0255), (-.664, .0185), (-.664, .0135)], .0110); f.transform(M); o = add(P, f, 'armour', mods=[bevel(.0018, 2)])
+        f = poly([(-.430, .0125), (-.430, .0290), (-.470, .0300), (-.590, .0255), (-.664, .0185), (-.664, .0135)], .0110); f.transform(M); o = add(P, f, 'titan', mods=[bevel(.0018, 2)])
         for k in range(3):
             q = cube(0, .0285 - k * .0019, -.500 - k * .034, .0116, .0040, .018, (-.045, 0, 0)); q.transform(M); add(P, q, 'armour2')
         q = cube(0, .0142, -.540, .0118, .0016, .200); q.transform(M); add(P, q, 'copper')
@@ -330,6 +349,35 @@ def rifle():
     mirror(lambda s: [screw(O, s * .0168, .1275, z, s, .0036) for z in (-.036, .048)])
     gl = bmesh.new(); vs = [gl.verts.new(p) for p in ((-.0276, .1465, -.030), (.0276, .1465, -.030), (.0276, .1858, -.030), (-.0276, .1858, -.030))]; gl.faces.new(vs); add('glass', gl, 'glass')
 
+    # ---- marks, plumbing and hardware laid over the armour
+    for s in (-1, 1):
+        text(P, '霧', s * .03075, .0882, -.088, .0118, 'lacquer', s, bold=.012); text(P, 'KIRI-09', s * .03075, .0882, -.054, .0092, 'dark', s, bold=.014)
+        text(P, 'NEO-TOKYO 2099', s * .03115, .0437, -.020, .0042, 'dark', s, bold=.01)
+        stripes(P, s, s * .0273, -.090, -.062, -.0335, -.0265, 4)
+        # a second skin of plate over the breech, with a bronze latch and pressure pins
+        pl = add(P, poly([(.092, .0875), (.092, .0945), (.146, .0945), (.166, .0890), (.166, .0830), (.150, .0765), (.142, .0765), (.134, .0875)], .0030, s * .0318), 'armour2', mods=[bevel(.0010)])
+        for i in range(3): add(P, rod((s * .0330, .0912, .101 + i * .013), (s * .0342, .0912, .101 + i * .013), .0026, None, 14), 'bronze')
+        add(P, cube(s * .0318, .0570, .176, .0040, .0060, .026), 'bronze', mods=[bevel(.0012)]); add(P, rod((s * .0325, .0570, .184), (s * .0352, .0570, .184), .0034, None, 16), 'edge')
+        # hinge knuckles between the receiver and the cage
+        for y in (.044, .0865): add(P, rod((s * .0295, y, -.133), (s * .0295, y, -.112), .0052, None, 18), 'bronze', True); [add(P, rod((s * .0295, y, z), (s * .0295, y, z - .0016), .0060, None, 18), 'edge') for z in (-.1115, -.1215, -.1320)]
+        # coolant hoses from the magazine housing up into the cage
+        for k in (0, 1):
+            y = .0135 - k * .0115; hose = [(s * .0225, y, -.092), (s * .0300, y - .001, -.108), (s * .0315, y + .003, -.128), (s * .0275, .0225 - k * .003, -.150)]
+            add(P, tube(hose, .0040, 10), 'rubber', True)
+            for a, b in ((0, 1), (3, 2)):
+                p, q = V(hose[a]), V(hose[b]); d = (q - p).normalized(); add(P, rod(p, p + d * .0075, .0054, None, 14), 'bronze')
+        # rails of cooling fins down the flank of the stock, and his mark
+        text(P, '霧', s * .0174, .0545, .418, .024, 'lacquer', s, bold=.012)
+        for i in range(7): add(P, cube(s * .0176, .0405, .300 + i * .0105, .0034, .0100, .0042), 'bronze' if i % 3 == 0 else 'armour2', mods=[bevel(.0008, 1)])
+        add(P, poly([(.424, .030), (.446, .040), (.446, -.050), (.428, -.056)], .0035, s * .0180), 'titan', mods=[bevel(.0012)])
+    # radiator behind the breech and heat pipes that feed the round counter
+    for i in range(7): add(P, cube(.0020, .1130, .1655 + i * .0058, .0300, .0105, .0022), 'bronze' if i in (0, 6) else 'edge', mods=[bevel(.0006, 1)])
+    for k in range(3): add(P, tube([(.0135 - k * .0055, .1150, .200), (.0130 - k * .0055, .1120, .2140), (.0100 - k * .0040, .0980, .2160), (.0080 - k * .0030, .0860, .2080)], .0021, 8), 'copper', True)
+    add(P, cube(-.0215, .1065, .1790, .034, .0034, .030, (-.30, -.62, 0)), 'titan', mods=[bevel(.001)])
+    for i in range(5): add(P, cube(-.0375 + i * .0012, .0720 + i * .0058, .1750, .0040, .0026, .022, (-.30, -.62, 0)), 'bronze', mods=[bevel(.0007, 1)])
+    # gauge on the left of the sight clamp
+    add(O, rod((-.0165, .1262, .020), (-.0225, .1262, .020), .0070, None, 24), 'bronze'); add(O, rod((-.0222, .1262, .020), (-.0230, .1262, .020), .0054, None, 20), 'cyan')
+
     # moving parts
     add('trigger', poly([(.066, -.008), (.074, -.010), (.072, -.028), (.064, -.042), (.059, -.043), (.062, -.026)], .0065), 'edge', mods=[bevel(.0012)])
     add('bolt', cube(-.036, .078, -.072, .020, .009, .012), 'edge', mods=[bevel(.002)]); add('bolt', rod((-.046, .078, -.072), (-.056, .078, -.072), .0065, .0055, 18), 'dark', mods=[bevel(.001)]); add('bolt', cube(-.0325, .078, -.055, .003, .008, .05), 'edge')
@@ -355,10 +403,23 @@ def pistol():
     """shares the rifle's grip position, so the same right arm holds it. The coil and its glow are built in the game."""
     P = 'pframe'
     # rear housing with slashes and the round counter's bezel
-    rear = add(P, poly([(.062, .118), (.150, .112), (.176, .086), (.176, .030), (.160, .006), (.062, .002)], .050), 'metal', mods=[bevel(.0045, 3)])
+    rear = add(P, poly([(.062, .118), (.150, .112), (.176, .086), (.176, .030), (.160, .006), (.062, .002)], .050), 'armour2', mods=[bevel(.0045, 3)])
     bpy.context.view_layer.objects.active = rear; bpy.ops.object.modifier_apply(modifier='BEVEL')
     cut(rear, front([(math.cos(a) * .0475, .058 + math.sin(a) * .0475) for a in [i * math.pi / 20 for i in range(40)]], -.10, .066))
     mirror(lambda s: cut(rear, *[oval(.092 + i * .0125, .088, .030, .0050, s * .04, s * .0215, 1.10) for i in range(4)]))
+    for s in (-1, 1):
+        # cut plate over the upper half, slashed through with the housing; a lit seam under it
+        o = add(P, poly([(.067, .058), (.067, .108), (.138, .1035), (.168, .0835), (.168, .0600), (.150, .0580), (.142, .0660), (.084, .0660), (.076, .058)], .0042, s * .0262), 'titan', mods=[bevel(.0014)])
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='BEVEL'); cut(o, *[oval(.092 + i * .0125, .088, .030, .0050, s * .04, s * .0215, 1.10) for i in range(4)])
+        for i in range(4): add(P, cube(s * .0224, .088, .092 + i * .0125, .0016, .021, .0026, (-(math.pi / 2 - 1.10), 0, 0)), 'red')
+        add(P, poly([(.084, .0632), (.142, .0632), (.150, .0553), (.166, .0553), (.166, .0540), (.1494, .0540), (.1414, .0619), (.084, .0619)], .0020, s * .0254), 'cyan')
+        # his seal: a lacquer medallion set in bronze
+        add(P, rod((s * .0245, .0290, .1375), (s * .0275, .0290, .1375), .0132, .0124, 36), 'bronze'); add(P, rod((s * .0272, .0290, .1375), (s * .0280, .0290, .1375), .0104, None, 36), 'lacquer'); text(P, '鬼', s * .0284, .0290, .1375, .0145, 'gold', s, bold=.02)
+        # bolts and a stepped lower plate
+        add(P, poly([(.068, .0085), (.068, .0150), (.118, .0150), (.126, .0085)], .0030, s * .0258), 'bronze', mods=[bevel(.0010)])
+        for z in (.074, .096, .117): add(P, rod((s * .0268, .0117, z), (s * .0284, .0117, z), .0022, None, 6), 'edge')
+    # radiator on the crown, between the sight and the hammer
+    for i in range(7): add(P, poly([(.0690 + i * .0078, .108), (.0690 + i * .0078, .1255 - i * .0010), (.0716 + i * .0078, .1262 - i * .0010), (.0730 + i * .0078, .108)], .0340), 'bronze' if i in (0, 6) else 'edge', mods=[bevel(.0006, 1)])
     add(P, cube(0, .062, .1765, .038, .040, .008), 'dark', mods=[bevel(.003, 3)])
     for s in (-1, 1):
         for z, y in ((.156, .044), (.074, .016), (.156, .098)): screw(P, s * .0250, y, z, s, .0044)
@@ -367,20 +428,33 @@ def pistol():
         for r in range(2):
             for c in range(3): add(P, cube(s * .0255, .026 - r * .0068, .100 + c * .0074 - r * .002, .0016, .0036, .0036), 'red')
     # top strap, rail, bottom bridge; the drum shows between them
-    add(P, poly([(-.075, .102), (-.075, .122), (.068, .122), (.068, .102)], .040), 'metal', mods=[bevel(.0035, 3)])
-    add(P, poly([(-.075, .018), (.066, .018), (.068, -.004), (.060, -.012), (-.050, -.012), (-.075, -.004)], .038), 'metal', mods=[bevel(.003, 3)])
+    mirror(lambda s: (text(P, 'ONI-6', s * .0204, .1118, -.044, .0125, 'white_w', s, bold=.012), stripes(P, s, s * .0202, .004, .044, .1055, .1180, 5)))
+    add(P, poly([(-.075, .102), (-.075, .122), (.068, .122), (.068, .102)], .040), 'armour2', mods=[bevel(.0035, 3)])
+    add(P, poly([(-.075, .018), (.066, .018), (.068, -.004), (.060, -.012), (-.050, -.012), (-.075, -.004)], .038), 'armour2', mods=[bevel(.003, 3)])
     add(P, cube(0, .124, -.130, .017, .006, .33), 'dark'); rl = add(P, cube(0, .1285, -.130, .0215, .0055, .33), 'metal')
     cut(rl, *[cube(0, .131, .028 - i * .0126, .03, .0046, .0052) for i in range(26)])
     # barrel block: chamfered shroud, long window for the coil on both sides, heat slots, screws
     sec = [(-.014, .121), (-.027, .106), (-.027, .034), (.027, .034), (.027, .106), (.014, .121)]
-    sh = add(P, front(sec, -.310, -.072), 'metal'); cut(sh, rod((0, .064, -.40), (0, .064, 0), .0165, None, 24))
+    sh = add(P, front(sec, -.310, -.072), 'titan'); cut(sh, rod((0, .064, -.40), (0, .064, 0), .0165, None, 24))
     mirror(lambda s: cut(sh, oval(-.196, .064, .176, .026, s * .04, s * .010), *[oval(-.112 - i * .044, .097, .030, .0072, s * .04, s * .0225) for i in range(4)]))
     for s in (-1, 1):
         add(P, poly([(-.076, .080), (-.076, .110), (-.098, .110), (-.106, .096), (-.098, .080)], .004, s * .0278), 'metal', mods=[bevel(.0012)])
         for z, y in ((-.300, .046), (-.300, .084), (-.090, .042), (-.300, .104)): screw(P, s * .0270, y, z, s, .0038)
         for z in (-.112, -.280): add(P, cube(s * .0225, .064, z, .006, .026, .008), 'edge', mods=[bevel(.0015)])
+    for s in (-1, 1):
+        # bronze frame and three braces round the coil window, a light and a comb of fins along the shoulder
+        fr = add(P, oval(-.196, .064, .188, .038, s * .0258, s * .0296), 'bronze'); cut(fr, oval(-.196, .064, .174, .024, s * .02, s * .04))
+        for z in (-.152, -.196, -.240): add(P, poly([(z - .0030, .050), (z + .0010, .050), (z + .0070, .078), (z + .0030, .078)], .0026, s * .0270), 'armour2', mods=[bevel(.0006, 1)])
+        for z in (-.108, -.284): [screw(P, s * .0292, y, z, s, .0021) for y in (.0535, .0745)]
+        for i in range(24):
+            c = cube(0, 0, 0, .0046, .0165, .0034); c.transform(Matrix.Translation((s * .0208, .1138, -.108 - i * .0082)) @ Matrix.Rotation(s * .714, 4, 'Z')); add(P, c, 'bronze' if i % 8 == 0 else 'armour2')
+        add(P, cube(s * .0272, .0455, -.196, .0014, .0018, .150), 'cyan')
+        # ribbed feed from the frame to the muzzle
+        feed = [(s * .0235, .0060, -.292), (s * .0300, .0055, -.306), (s * .0350, .0100, -.318), (s * .0368, .0200, -.334)]; add(P, tube(feed, .0036, 10), 'rubber', True)
+        for a, b in ((0, 1), (3, 2)): p, q = V(feed[a]), V(feed[b]); add(P, rod(p, p + (q - p).normalized() * .0070, .0050, None, 14), 'bronze')
+        for k, mt in enumerate(('red_w', 'copper', 'rubber')): add(P, tube([(s * .0205, .1010 - k * .0030, .064), (s * .0235, .1000 - k * .0030, .030), (s * .0225, .1012 - k * .0030, -.020), (s * .0240, .1000 - k * .0030, -.070), (s * .0268, .0990 - k * .0030, -.084)], .0015, 8), mt, True)
     # under-lug with slashes, vent rail and ejector rod
-    lug = add(P, poly([(-.072, .036), (-.310, .036), (-.310, -.010), (-.300, -.020), (-.110, -.020), (-.086, -.012), (-.072, .0)], .046), 'metal', mods=[bevel(.004, 3)])
+    lug = add(P, poly([(-.072, .036), (-.310, .036), (-.310, -.010), (-.300, -.020), (-.110, -.020), (-.086, -.012), (-.072, .0)], .046), 'armour', mods=[bevel(.004, 3)])
     bpy.context.view_layer.objects.active = lug; bpy.ops.object.modifier_apply(modifier='BEVEL')
     mirror(lambda s: cut(lug, *[oval(-.222 - i * .0150, .008, .030, .0055, s * .04, s * .0190, 1.05) for i in range(5)], oval(-.138, .018, .080, .0050, s * .04, s * .0195)))
     for i in range(13): add(P, cube(0, -.0215, -.112 - i * .0148, .026, .0070, .0070), 'dark', mods=[bevel(.001, 1)])
@@ -390,8 +464,11 @@ def pistol():
         add(P, rod((s * .018, -.004, -.060), (s * .0262, -.004, -.060), .0115, None, 24), 'edge'); add(P, rod((s * .02, -.004, -.060), (s * .0275, -.004, -.060), .0062, None, 6), 'dark')
     # compensator: heavy block with three open ports and a crowned bore
     cs = [(-.026, .012), (-.036, .028), (-.036, .092), (-.024, .108), (.024, .108), (.036, .092), (.036, .028), (.026, .012)]
-    cp = add(P, front(cs, -.432, -.322), 'metal'); cut(cp, rod((0, .062, -.5), (0, .062, -.3), .0185, None, 28), rod((0, .062, -.436), (0, .062, -.424), .0270, .0190, 28), *[cube(0, .098, -.352 - i * .0215, .09, .046, .0092) for i in range(3)])
-    add(P, front([(x * .82, .060 + (y - .060) * .82) for x, y in cs], -.324, -.308), 'dark')
+    cp = add(P, front(cs, -.432, -.322), 'titan'); cut(cp, rod((0, .062, -.5), (0, .062, -.3), .0185, None, 28), rod((0, .062, -.436), (0, .062, -.424), .0270, .0190, 28), *[cube(0, .098, -.352 - i * .0215, .09, .046, .0092) for i in range(3)])
+    add(P, front([(x * .82, .060 + (y - .060) * .82) for x, y in cs], -.324, -.308), 'bronze')
+    li = add(P, rod((0, .062, -.428), (0, .062, -.318), .0183, None, 32), 'bronze', True); cut(li, rod((0, .062, -.5), (0, .062, -.3), .0150, None, 28), *[cube(0, .080, -.352 - i * .0215, .09, .018, .0060) for i in range(3)])
+    add(P, front([(x * 1.03, .060 + (y - .060) * 1.03) for x, y in cs], -.4285, -.4215), 'bronze', mods=[bevel(.0008, 1)]) and cut(PARTS[P][-1], rod((0, .062, -.5), (0, .062, -.3), .0268, None, 28))
+    mirror(lambda s: (add(P, poly([(-.330, .043), (-.330, .050), (-.416, .050), (-.416, .043)], .0016, s * .0362), 'lacquer'), text(P, '六連・鬼', s * .0366, .0345, -.379, .0110, 'dark', s, bold=.012), [add(P, cube(s * .0350, .098, -.3405 - i * .0215, .0050, .0016, .0070), 'red') for i in range(4)]))
     for s in (-1, 1):
         for z, y in ((-.338, .034), (-.420, .034)): screw(P, s * .0360, y, z, s, .0044)
     # guard, trigger, grip (same place as the rifle's), base plate with a light
@@ -401,8 +478,8 @@ def pistol():
         t = i / 11; add(P, cube(0, -.040 - t * .090, .1585 + t * .0260, .026, .0030, .012, (-.27, 0, 0)), 'dark', mods=[bevel(.0008, 1)])
     mirror(lambda s: [add(P, cube(s * .0192, -.052 - i * .0088, .139 + i * .0021, .0022, .0036, .030, (-.22, 0, 0)), 'rubber') for i in range(9)])
     mirror(lambda s: [screw(P, s * .0192, y, z, s, .0044) for z, y in ((.146, -.132), (.126, -.020))])
-    add(P, poly([(.124, -.148), (.188, -.134), (.193, -.146), (.130, -.161)], .044), 'metal', mods=[bevel(.003)]); add(P, cube(0, -.1375, .1905, .026, .0030, .004, (-.25, 0, 0)), 'cyan')
-    add(P, poly([(.128, .112), (.150, .124), (.160, .122), (.150, .106)], .014), 'edge', mods=[bevel(.002)])
+    add(P, poly([(.124, -.148), (.188, -.134), (.193, -.146), (.130, -.161)], .044), 'titan', mods=[bevel(.003)]); add(P, cube(0, -.1375, .1905, .026, .0030, .004, (-.25, 0, 0)), 'cyan')
+    add(P, poly([(.128, .108), (.134, .118), (.150, .130), (.166, .131), (.168, .126), (.156, .121), (.150, .104)], .012), 'bronze', mods=[bevel(.002)])
     # open reflex sight, window centred on y = .166
     add(P, poly([(-.030, .1305), (-.026, .142), (.048, .142), (.056, .1305)], .032), 'metal', mods=[bevel(.0025)]); add(P, poly([(.012, .140), (.016, .152), (.046, .152), (.054, .141)], .030), 'metal', mods=[bevel(.003)])
     h = add(P, front([(-.025, .140), (-.029, .148), (-.029, .180), (-.021, .1905), (.021, .1905), (.029, .180), (.029, .148), (.025, .140)], -.026, .006), 'metal', mods=[bevel(.0024, 3)])
@@ -411,7 +488,7 @@ def pistol():
     gl = bmesh.new(); vs = [gl.verts.new(p) for p in ((-.0246, .147, -.012), (.0246, .147, -.012), (.0246, .187, -.012), (-.0246, .187, -.012))]; gl.faces.new(vs); add('pglass', gl, 'glass')
     add('ptrigger', poly([(.058, -.008), (.068, -.010), (.066, -.028), (.057, -.043), (.051, -.044), (.055, -.026)], .0080), 'edge', mods=[bevel(.0014)])
     # drum: six deep flutes and six chambers, turning about (0, .058)
-    D = 'drum'; dr = add(D, rod((0, .058, .060), (0, .058, -.066), .0440, None, 48), 'metal', mods=[bevel(.003, 2)])
+    D = 'drum'; dr = add(D, rod((0, .058, .060), (0, .058, -.066), .0440, None, 48), 'bronze', mods=[bevel(.003, 2)])
     bpy.context.view_layer.objects.active = dr; bpy.ops.object.modifier_apply(modifier='BEVEL')
     for i in range(6):
         a = i * math.pi / 3; b = a + math.pi / 6; c = (math.cos(b) * .0490, .058 + math.sin(b) * .0490)
@@ -419,7 +496,8 @@ def pistol():
         cut(dr, rod((q[0], q[1], .070), (q[0], q[1], .046), .0125, None, 18), rod((q[0], q[1], -.05), (q[0], q[1], -.08), .0100, None, 18))
         cut(dr, cube(math.cos(a) * .0440, .058 + math.sin(a) * .0440, -.004, .006, .0085, .062, (0, 0, a)))
         add(D, rod((q[0], q[1], .056), (q[0], q[1], .044), .0118, None, 18), 'edge')
-        add(D, rod((q[0], q[1], .0575), (q[0], q[1], .0555), .0050, None, 14), 'dark')
+        add(D, rod((q[0], q[1], .0575), (q[0], q[1], .0555), .0050, None, 14), 'dark'); add(D, rod((math.cos(b) * .0368, .058 + math.sin(b) * .0368, -.0560), (math.cos(b) * .0368, .058 + math.sin(b) * .0368, .0180), .0030, None, 12), 'copper', True)
+        text(D, '一二三四五六'[i], .04425, .058, .0385, .0105, 'gold', 1, turn=math.pi / 2, bold=.02, about=(0, .058), spin=a)
     for z in (.050, -.058): add(D, rod((0, .058, z), (0, .058, z - .004), .0449, None, 48), 'edge')
 
 # ------------------------------------------------------------------ hands
@@ -719,7 +797,7 @@ ATLAS = dict(gun=('frame', 'trigger', 'bolt', 'mag'), pistol=('pframe', 'ptrigge
 def bake(name, obs, keep=False):
     """base colour, occlusion/roughness/metal and normals for one group of parts, on one shared layout"""
     import time
-    size = SIZE // 2 if name == 'pistol' else SIZE; t0 = time.time()
+    size = SIZE; t0 = time.time()
     for o in bpy.data.objects: o.hide_render = o not in obs; o.select_set(o in obs)
     bpy.context.view_layer.objects.active = obs[0]
     for o in obs if not keep else ():

@@ -175,6 +175,42 @@ function koi(){
  for(const s of [-1,1]){fin([[.85,-.22,.24*s],[.62,-.30,.22*s]],[[.62,-.66,.78*s],[.10,-.62,.62*s]],.1);fin([[.0,-.40,.12*s],[-.2,-.36,.10*s]],[[-.15,-.80,.32*s],[-.52,-.66,.26*s]],.1);fin([[1.46,-.07,.06*s],[1.42,-.09,.06*s]],[[1.50,-.32,.18*s],[1.44,-.34,.18*s]],0)}
  return school
 }
+// Sanei's own advertisement: a strand of DNA thirty storeys tall turning in the middle of the
+// canyon, with a ring of words round it. It is only light, and the traffic flies through it.
+const HELIX=[0,0,-92]
+function strand(){
+ const g=new T.Group(),R=5.2,H=58,TURN=.21,u={clock:share.clock}
+ const light=(extra='')=>new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+ vertexShader:`varying vec3 p,n,e;varying vec2 v;void main(){v=uv;vec4 q=vec4(position,1.);vec3 m=normal;
+ #ifdef USE_INSTANCING
+ q=instanceMatrix*q;m=mat3(instanceMatrix)*m;
+ #endif
+ p=q.xyz;n=normalMatrix*m;vec4 w=modelViewMatrix*q;e=-w.xyz;gl_Position=projectionMatrix*w;}`,
+ fragmentShader:`varying vec3 p,n,e;varying vec2 v;uniform float clock;float h(float x){return fract(sin(x*12.99)*4375.5);}
+ void main(){float rim=pow(1.-abs(dot(normalize(n),normalize(e))),1.4),line=.72+.28*sin(p.y*22.-clock*6.),ends=smoothstep(${(H/2).toFixed(1)},${(H/2-9).toFixed(1)},abs(p.y)),band=pow(.5+.5*sin(p.y*.34-clock*1.7),8.),tear=step(.985,h(floor(p.y*1.3)+floor(clock*9.)*3.1));
+ vec3 c=vec3(.07,.42,.70)*(.14+rim*.72)+vec3(.35,.85,1.)*band*.55;${extra}gl_FragColor=vec4(c*line*ends*(1.+tear*1.8)*(.94+.06*sin(clock*29.)),1.);}`})
+ const body=light(),rung=light('float mid=abs(v.y-.5);c=mix(vec3(1.,.16,.12),vec3(.16,.75,1.),step(.5,h(floor(p.y*1.05+.5)+3.)+(v.y>.5?.3:-.3)))*(.45+.6*rim)*step(.012,mid);')
+ for(const s of [0,Math.PI]){const pts=[];for(let i=0;i<=120;i++){const y=-H/2+H*i/120;pts.push(new T.Vector3(Math.cos(y*TURN+s)*R,y,Math.sin(y*TURN+s)*R))}g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),260,.62,12),body))}
+ // Beads up the two rails, and the pairs between them
+ const o=new T.Object3D(),n=56,pairs=new T.InstancedMesh(new T.CylinderGeometry(.21,.21,R*2,10,1,true),rung,n),beads=new T.InstancedMesh(new T.SphereGeometry(.98,18,12),body,n*2)
+ for(let i=0;i<n;i++){const y=-H/2+H*(i+.5)/n,a=y*TURN;o.position.set(0,y,0);o.rotation.set(0,-a,Math.PI/2);o.updateMatrix();pairs.setMatrixAt(i,o.matrix);for(const s of [0,1]){o.position.set(Math.cos(a+s*Math.PI)*R,y,Math.sin(a+s*Math.PI)*R);o.rotation.set(0,0,0);o.updateMatrix();beads.setMatrixAt(i*2+s,o.matrix)}}
+ g.add(pairs,beads)
+ const words=texture(4096,256,(c,w,h)=>{c.fillStyle='#000';c.fillRect(0,0,w,h);c.textBaseline='middle';c.font='900 168px "Noto Sans CJK JP","Hiragino Sans","Yu Gothic","IPAGothic",sans-serif';c.fillStyle='#9fefff';c.fillText('三栄バイオ',60,136);c.fillText('進化は所有できる',2120,136);c.font='600 128px "Barlow Condensed",sans-serif';c.fillStyle='#ff5a48';c.fillText('SANEI LABS',1010,138);c.fillText('EVOLUTION, OWNED.',3480-20,138,600);c.fillStyle='#2aa8c8';c.fillRect(0,16,w,8);c.fillRect(0,232,w,8)})
+ words.wrapS=T.RepeatWrapping;const ring=new T.Mesh(new T.CylinderGeometry(9.4,9.4,3.9,96,1,true),new T.ShaderMaterial({uniforms:{...u,map:{value:words}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,vertexShader:'varying vec2 v;varying float y;void main(){v=uv;y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform sampler2D map;uniform float clock;varying vec2 v;varying float y;void main(){vec2 q=vec2(gl_FrontFacing?v.x:1.-v.x,v.y);vec3 c=texture2D(map,q).rgb;gl_FragColor=vec4(c*(gl_FrontFacing?1.35:.28)*(.78+.22*sin(y*26.-clock*8.)),1.);}'}))
+ g.add(ring);g.turn=t=>{pairs.parent.rotation.y=t*.22;ring.rotation.y=-t*.42;ring.position.y=5.5+Math.sin(t*.6)*.8};return g
+}
+// His own window, seen from the street side: blinds, a red sign over the way, and a man sitting still.
+function lodger(){
+ const face=texture(512,512,(g,w,h)=>{
+ const f=g.createLinearGradient(0,0,w,h);f.addColorStop(0,'#5a1210');f.addColorStop(.45,'#c0582a');f.addColorStop(1,'#e8a860');g.fillStyle=f;g.fillRect(0,0,w,h)
+ const q=g.createRadialGradient(330,150,10,330,150,250);q.addColorStop(0,'rgba(255,230,170,.95)');q.addColorStop(1,'rgba(255,200,120,0)');g.fillStyle=q;g.fillRect(0,0,w,h)
+ // Shelves behind him, then the man, head down, elbows on his knees
+ g.fillStyle='rgba(30,10,8,.62)';for(let i=0;i<4;i++){g.fillRect(360,190+i*62,152,8);for(let j=0;j<7;j++)g.fillRect(366+j*21,160+i*62+((j*17)%20),15,34)}
+ g.filter='blur(3px)';g.fillStyle='#0a0505';g.beginPath();g.ellipse(196,318,41,52,.16,0,7);g.fill();g.beginPath();g.moveTo(34,512);g.bezierCurveTo(38,436,70,404,150,384);g.lineTo(166,340);g.lineTo(224,344);g.lineTo(232,386);g.bezierCurveTo(300,402,330,440,338,512);g.fill();g.beginPath();g.ellipse(200,296,45,40,.2,0,7);g.fill();g.filter='none'
+ g.fillStyle='rgba(8,4,4,.55)';for(let y=0;y<h*.62;y+=17)g.fillRect(0,y,w,8);g.fillStyle='#070606';g.fillRect(w/2-7,0,14,h);g.fillRect(0,0,w,10);g.fillRect(0,h-10,w,10);g.fillRect(0,0,10,h);g.fillRect(w-10,0,10,h)})
+ return new T.Mesh(new T.PlaneGeometry(2.5,1.92),shining(face,'outgoingLight*=1.55*(.86+.14*step(-.2,sin(clock*17.)*sin(clock*5.3)));'))
+}
 export function skyway(env){
  const world=new T.Scene(),o=new T.Object3D(),plans=[],spots=[],signs=[],roofs=[],rails=[],bridges=[],screens=[]
  world.background=new T.Color(.020,.036,.048)
@@ -259,20 +295,24 @@ export function skyway(env){
  const search=[beamer(-CANYON-3,33,-118),beamer(CANYON+4,24,-222)]
  const back=new T.Mesh(new T.PlaneGeometry(420,210),new T.MeshBasicMaterial({map:skyline,color:0x6f8a98}));back.position.set(0,38,-395);world.add(back);const behind=back.clone();behind.rotation.y=Math.PI;behind.position.z=150;world.add(behind)
  const fish=koi();fish.scale.setScalar(4.6);world.add(fish);const halo=glow(world,0,0,0,30,17,0xff5a1c);halo.material.opacity=.20;const fishSpot={p:fish.position,c:new T.Color(1,.40,.12),k:420};spots.push(fishSpot)
+ const helix=strand();helix.position.set(...HELIX);world.add(helix);for(const y of [-14,4,20])spots.push({p:new T.Vector3(HELIX[0],y,HELIX[2]),c:new T.Color(.16,.62,1),k:330})
+ // The flat on the canyon wall he looks out of
+ const own=plans.find(b=>b.front&&b.s<0&&b.z0<-20&&b.floors>24)||plans.find(b=>b.front&&b.s<0),flat=lodger(),home={x:own.x-.10,y:STREET+SHOP+FLOOR*13+1.72,z:own.z0+BAY*(Math.floor(own.n/2)+.5)};flat.position.set(home.x+.62,home.y,home.z);flat.rotation.y=Math.PI/2;world.add(flat)
  const drops=new Float32Array(2200*6);for(let i=0;i<2200;i++){const x=(r()-.5)*28,y=(r()-.5)*22,z=-r()*38;drops.set([x,y,z,x+.02,y+.30,z+.05],i*6)}
  const rain=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(drops,3)),new T.LineBasicMaterial({color:0xa8d4ec,transparent:true,opacity:.17,depthWrite:false}));rain.frustumCulled=false
  world.add(rain,new T.HemisphereLight(0x6f9cb8,0x4a2c22,1.05));const key=new T.DirectionalLight(0xa8d0ec,1.0);key.position.set(-5,10,6);world.add(key)
  const glossy=[...kinds,steel,plain,cloth,hull],q=new T.Vector3()
- return {world,rain,plans,
+ return {world,rain,plans,home,helix,
  shine(map){for(const m of glossy)m.envMap=map},
  // eye: where it is seen from, so that only what is near is built out
  tick(t,eye){
  share.clock.value=t
- lanes.forEach((l,i)=>{const z=-(((-l.z-l.v*t*-1)%330+330)%330)+10,y=l.y+.15*Math.sin(t*1.3+i);o.position.set(l.x,y,z);o.scale.setScalar(1);o.rotation.set(0,l.away?0:Math.PI,0);o.updateMatrix();hulls.setMatrixAt(i,o.matrix);const d=l.away?1:-1;for(let k=0;k<4;k++){const f=k<2?1:-1;beads.set([l.x+(k%2?-.62:.62),y,z+d*f*(k<2?2.0:2.2)],(i*4+k)*3)}})
+ lanes.forEach((l,i)=>{const z=-(((-l.z-l.v*t*-1)%330+330)%330)+10,y=l.y+.15*Math.sin(t*1.3+i);o.position.set(l.x,y,z);o.scale.setScalar(eye&&Math.hypot(l.x-eye.x,y-eye.y,z-eye.z)<11?1e-4:1);o.rotation.set(0,l.away?0:Math.PI,0);o.updateMatrix();hulls.setMatrixAt(i,o.matrix);const d=l.away?1:-1;for(let k=0;k<4;k++){const f=k<2?1:-1;beads.set([l.x+(k%2?-.62:.62),o.scale.x<.5?-900:y,z+d*f*(k<2?2.0:2.2)],(i*4+k)*3)}})
  hulls.instanceMatrix.needsUpdate=true;lampG.attributes.position.needsUpdate=true
  crowd.forEach((c,i)=>{const z=c.z+Math.sin(t*.05*c.v+i)*8;o.rotation.set(0,0,0);o.scale.setScalar(1);o.position.set(c.x,STREET+c.h+.18,z);o.updateMatrix();tops.setMatrixAt(i,o.matrix);o.position.y=STREET+.72;o.updateMatrix();coats.setMatrixAt(i,o.matrix)});tops.instanceMatrix.needsUpdate=coats.instanceMatrix.needsUpdate=true
  for(const p of steam){const k=(p.k+t*.11)%1;p.s.position.set(p.x+k*3.2,p.y+k*11,p.z+k*2);p.s.scale.setScalar(2.4+k*10);p.s.material.opacity=.36*Math.sin(Math.PI*Math.min(1,k*1.05))*(1-k*.4);p.s.material.rotation=p.k*9+k}
  search[0].rotation.set(-.5+.2*Math.sin(t*.5),0,.5+.25*Math.sin(t*.37));search[1].rotation.set(-.2,0,-.8+.3*Math.sin(t*.43+2))
+ helix.turn(t)
  fish.position.set(1.5+1.2*Math.sin(t*.4),12.5+.9*Math.sin(t*.7),-152+3*Math.cos(t*.31));fish.rotation.set(0,Math.PI-.55+.18*Math.sin(t*.45),.06*Math.sin(t*.8));halo.position.copy(fish.position)
  if(eye){for(const b of plans)if(b.bays)b.bays.visible=b.z0-DETAIL<eye.z&&b.z1+DETAIL>eye.z
  // The strongest lamps round about light the walls

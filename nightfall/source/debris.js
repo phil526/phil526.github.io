@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {roadX} from './route'
+import {roadX,wide} from './route'
 import {scene,walls,glow} from './city'
 
 // Storm-damaged street dressing: rubble, paper, cones, tape, barriers,
@@ -11,7 +11,7 @@ function canvasTex(w,h,draw,srgb=true){
  const t=new T.CanvasTexture(c);if(srgb)t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
 }
 const rand=(()=>{let s=9;return()=>(s=(s*16807)%2147483647)/2147483647})()
-function at(group,x,z,y=0){group.position.set(x+roadX(z),y,z);scene.add(group);return group}
+function at(group,x,z,y=0){group.position.set(wide(x)+roadX(z),y,z);scene.add(group);return group}
 
 const paper=canvasTex(256,320,(g,w,h)=>{
  g.fillStyle='#d9d2c0';g.fillRect(0,0,w,h)
@@ -86,7 +86,7 @@ function cone(x,z,tilt=0){
  return at(g,x,z,tilt?.17:0)
 }
 function caution(x1,z1,x2,z2,y=.95){
- const a=new T.Vector3(x1+roadX(z1),y,z1),b=new T.Vector3(x2+roadX(z2),y,z2)
+ const a=new T.Vector3(wide(x1)+roadX(z1),y,z1),b=new T.Vector3(wide(x2)+roadX(z2),y,z2)
  const mid=a.clone().lerp(b,.5);mid.y-=.18
  const curve=new T.QuadraticBezierCurve3(a,mid,b),pts=curve.getPoints(20)
  const pos=[],uv=[],idx=[],len=a.distanceTo(b)
@@ -108,7 +108,7 @@ function barrier(x,z,angle=0){
  const m=new T.Mesh(geo,new T.MeshStandardMaterial({map:hazard,roughness:.8}))
  const g=new T.Group();g.add(m);g.rotation.y=Math.PI/2+angle
  at(g,x,z)
- const wx=x+roadX(z),half=new T.Vector3(Math.abs(Math.cos(angle))+.3,.8,Math.abs(Math.sin(angle))+.3)
+ const wx=wide(x)+roadX(z),half=new T.Vector3(Math.abs(Math.cos(angle))+.3,.8,Math.abs(Math.sin(angle))+.3)
  walls.push(new T.Box3(new T.Vector3(wx-half.x,0,z-half.z),new T.Vector3(wx+half.x,.8,z+half.z)))
 }
 function wreck(x,z,angle){
@@ -138,7 +138,7 @@ function wreck(x,z,angle){
  head.position.set(1.85,.66,-.55);g.add(head);glow(g,1.95,.66,-.55,1.4,.8,0xfff0cc).material.opacity=.55
  g.rotation.y=angle;g.position.y=-.04;g.rotation.z=.03
  at(g,x,z)
- const wx=x+roadX(z),c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle))
+ const wx=wide(x)+roadX(z),c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle))
  const hx=2.3*c+.9*s,hz=2.3*s+.9*c
  walls.push(new T.Box3(new T.Vector3(wx-hx,0,z-hz),new T.Vector3(wx+hx,1.4,z+hz)))
 }

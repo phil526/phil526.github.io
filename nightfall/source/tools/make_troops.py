@@ -6,9 +6,8 @@
 # headsets, a gas mask for the heavy, a cap for the officer and a two-handed rifle on the right hand.
 # Both arms reach the rifle with two-bone IK in every frame, so the support hand stays on the
 # handguard whether they patrol, aim, sprint, kneel or strafe.
-# Android: white armour plates with seams and grooves over a black undersuit, exposed joints, a black
-# face plate with a red visor band, neck and side cabling, a lit chest core and spine, decals and an
-# arm cannon on the right forearm.
+# Android: see droid.py. White armour plates standing off a black frame, disc joints, pistons, cables, a row of
+# red lamps for a visor, a caged core and a lit spine.
 # Clips (soldier): idle patrol aimWalk sprint aim crouchIdle crouchAim crouchWalk strafeL strafeR hit
 # stunned die1 die2 signal.  (android): idle walk run aim slam hit stunned die1 die2 dormant.
 # Output: tools/raw/troops/NAME.glb and its paint; tools/pack_troops.sh builds everyone and packs them into models/.
@@ -163,7 +162,17 @@ def _recolour(parts, body, accent):
         elif prt[3] in (0x262a30, 0x1d1f24, 0x2a2e34): prt[3] = body
         out.append(tuple(prt))
     return out
-GUNS['acarbine'] = dict(GUNS['carbine'], parts=_recolour(GUNS['carbine']['parts'], 0xd6d9dd, 0xff2a1e))
+# The androids' own rifle: a heavy energy gun with a coil barrel, a slung power cell and a shielded nose
+GUNS['acarbine'] = dict(butt=(0, -0.31, 0.05), fore=(0, 0.3, 0.05), muzzle=(0, 0.70, 0.078), parts=[
+    ('box', (0, 0.05, 0.072), (0.056, 0.36, 0.082), 0xd6d9dd, 0, .35, 0), ('box', (0, 0.07, 0.12), (0.026, 0.32, 0.014), 0x2c3036, 0, .5, 0),
+    ('box', (0, 0.02, 0.028), (0.050, 0.22, 0.026), 0x2a2e34, 0, .7, 0), ('box', (0, 0.32, 0.036), (0.054, 0.22, 0.034), 0xd6d9dd, 0, .35, 0), ('box', (0, 0.32, 0.108), (0.046, 0.24, 0.020), 0xd6d9dd, 0, .35, 0),
+    ('cyl', (0, 0.42, 0.076), (0.026, 0.46, 0.026), 0x15171a, 0, .8, 0)] + [('cyl', (0, 0.25 + k * .032, 0.076), (0.046, 0.013, 0.046), 0x8a5a34 if k % 2 else 0x3a3f45, 0, .8, 0) for k in range(7)] +
+    [('cyl', (0, 0.49, 0.076), (0.044, 0.030, 0.044), 0x2a2e34, 0, .8, 0), ('cyl', (0, 0.515, 0.076), (0.036, 0.010, 0.036), 0xff2a1e, 1, 0, 0), ('cyl', (0, 0.54, 0.076), (0.044, 0.030, 0.044), 0x2a2e34, 0, .8, 0),
+    ('box', (0, 0.655, 0.100), (0.030, 0.070, 0.012), 0xd6d9dd, 0, .35, 0), ('box', (0, 0.655, 0.052), (0.030, 0.070, 0.012), 0xd6d9dd, 0, .35, 0), ('cyl', (0, 0.665, 0.076), (0.034, 0.030, 0.034), 0x2a2e34, 0, .8, 0),
+    ('cyl', (0.0, 0.10, -0.035), (0.062, 0.115, 0.062), 0x2a2e34, 0, .7, 0), ('cyl', (0.0, 0.10, -0.035), (0.064, 0.020, 0.064), 0xff2a1e, 1, 0, 0), ('box', (0, 0.10, 0.004), (0.034, 0.080, 0.030), 0x15171a, 0, .6, 0), ('box', (0, 0.10, -0.05), (0.028, 0.06, 0.06), 0x22252a, 0, .3, 0),
+    ('box', (0, -0.005, -0.005), (0.03, 0.045, 0.1), 0x16171a, 0, .1, -0.32), ('box', (0, -0.20, 0.082), (0.034, 0.20, 0.030), 0xd6d9dd, 0, .35, 0), ('box', (0, -0.20, 0.030), (0.022, 0.20, 0.016), 0x3a3f45, 0, .7, 0),
+    ('box', (0, -0.3, 0.05), (0.046, 0.034, 0.12), 0x121315, 0, .1, 0), ('box', (0, 0.05, 0.150), (0.036, 0.13, 0.036), 0x2a2e34, 0, .6, 0), ('box', (0, 0.117, 0.150), (0.024, 0.004, 0.022), 0xff2a1e, 1, 0, 0),
+    ('box', (0.0288, 0.04, 0.086), (0.003, 0.20, 0.007), 0xff2a1e, 1, 0, 0), ('box', (-0.0288, 0.04, 0.086), (0.003, 0.20, 0.007), 0xff2a1e, 1, 0, 0), ('cyl', (-0.034, 0.20, 0.03), (0.014, 0.26, 0.014), 0xc8641a, 0, .3, 0)])
 GRIP_TILT = math.radians(24)
 
 def hand_frames(arm, palms):
@@ -718,114 +727,10 @@ SOLDIERS = {
 }
 
 # ------------------------------------------------------------------ the combat android
-def android_dress(p):
-    """white plates over a black ribbed undersuit, after the storyboard: white chest, shoulders, limbs and hip
-    plates; black midriff, neck, joints and hands. The head is a separate dome (android_gear)."""
-    spec = p.spec; C = spec['cols']
-    W = hexcol(C['white']); Wg = hexcol(C['white'], 0.6); K = hexcol(0x0f1114); Kd = hexcol(0x1e2126)
-    pelvis_z = p.cube('joint-pelvis').z; sp1 = p.cube('joint-spine-1'); sp2 = p.cube('joint-spine-2'); sp3 = p.cube('joint-spine-3')
-    sh_z = p.cube('joint-l-shoulder').z
-    J = {n: p.cube('joint-' + n) for n in ('l-shoulder', 'r-shoulder', 'l-elbow', 'r-elbow', 'l-hand', 'r-hand', 'l-knee', 'r-knee', 'l-ankle', 'r-ankle')}
-    rib = lambda c, w=0.016: (Kd if int(c.z / w) % 2 else K)
-    for f in OBJ_G['body']:
-        r, rs = freg(f); c = p.centroid(f)
-        if r == 'hand':
-            sd = 'l' if c.x > 0 else 'r'
-            back = (c - J[sd + '-hand']).length < 0.06 and c.y < J[sd + '-hand'].y + 0.005
-            p.face(f, W if back else Kd, keep=True, metal=0.3 if back else 0.55)
-    chest_z = sp1.z - 0.14
-    layer = {}
-    for fi, f in enumerate(TF):
-        r, rs = freg(f); c = p.centroid(f); ax = abs(c.x); sd = 'l' if c.x > 0 else 'r'
-        if r in ('head', 'hand'): continue
-        black = (K, 0.004, 0, 0.6)
-        if r == 'neck': layer[fi] = (rib(c, 0.012), 0.004, 0, 0.6); continue
-        if r == 'foot': layer[fi] = (K, 0.03, 0, 0.5) if c.z < 0.03 else (W, 0.022, 0, 0.3); continue
-        if r in ('arm', 'forearm'):
-            S, E, H = J[sd + '-shoulder'], J[sd + '-elbow'], J[sd + '-hand']
-            if (c - E).length < 0.048 or (c - H).length < 0.04: layer[fi] = black; continue
-            axv = (H - S).normalized(); t = (c - S).dot(axv); L = (H - S).length
-            groove = abs(t - L * 0.26) < 0.007 or abs(t - L * 0.83) < 0.006
-            layer[fi] = (Wg if groove else W, 0.011 if groove else 0.018, 0, 0.3); continue
-        if r in ('leg', 'calf'):
-            Kn, A = J[sd + '-knee'], J[sd + '-ankle']
-            if (c - Kn).length < 0.06 or (c - A).length < 0.045: layer[fi] = black; continue
-            if r == 'leg' and pelvis_z - 0.075 < c.z < pelvis_z - 0.02: layer[fi] = black; continue     # hip crease
-            if r == 'calf' and c.y > Kn.y + 0.025: layer[fi] = (rib(c, 0.02), 0.006, 0, 0.5); continue   # exposed calf actuator
-            if r == 'leg' and c.y > Kn.y + 0.05 and c.z > Kn.z + 0.12: layer[fi] = (rib(c, 0.024), 0.008, 0, 0.5); continue
-            groove = r == 'leg' and abs(c.z - (Kn.z + 0.16)) < 0.007
-            layer[fi] = (Wg if groove else W, 0.013 if groove else 0.021, 0, 0.3); continue
-        front = c.y < sp2.y - 0.03; back = c.y > sp2.y + 0.05
-        armpit = ax > 0.14 and c.z < sh_z - 0.03
-        if c.z > chest_z and not armpit:
-            groove = (front and ax < 0.005) or (back and abs(c.z - (chest_z + 0.12)) < 0.006)
-            if back and ax < 0.03: layer[fi] = black; continue                                   # spine channel
-            layer[fi] = (Wg if groove else W, 0.02 if groove else 0.032, 0, 0.3); continue       # chest and back plates
-        if c.z < pelvis_z + 0.06 and ax > 0.06:
-            layer[fi] = (W, 0.022, 0, 0.3); continue                                             # hip plates
-        layer[fi] = (rib(c), 0.006, 0, 0.6)                                                      # ribbed midriff
-    shell(p, layer, wallk=0.5)
-
-def android_gear(p, arm):
-    C = p.spec['cols']; M = p.M; hc = p.cube('joint-head')
-    W = hexcol(C['white']); K = hexcol(0x0f1114); R = hexcol(C['led']); pc = p.piece
-    sp1 = p.cube('joint-spine-1'); sp2 = p.cube('joint-spine-2'); neck = p.cube('joint-neck'); pel = p.cube('joint-pelvis')
-    # dome head: white shell, black glass face shield, red visor slit
-    Hc = Vector((0, hc.y + 0.005, M.z + 0.012)); rx, ry, rz = 0.082, 0.104, 0.116
-    def dome(b):
-        bmesh.ops.create_uvsphere(b, u_segments=28, v_segments=18, radius=1.0)
-        bmesh.ops.delete(b, geom=[v for v in b.verts if (v.co.y < -0.6 and -0.3 < v.co.z < 0.22 and abs(v.co.x) < 0.72) or v.co.z < -0.84], context='VERTS')
-    pc(dome, W, Hc, (rx, ry, rz), metal=0.3)
-    def shield(b):
-        bmesh.ops.create_uvsphere(b, u_segments=28, v_segments=18, radius=1.0)
-        bmesh.ops.delete(b, geom=[v for v in b.verts if not (v.co.y < -0.5 and -0.38 < v.co.z < 0.3 and abs(v.co.x) < 0.8)], context='VERTS')
-    pc(shield, K, Hc + Vector((0, 0.002, 0)), (rx * 0.985, ry * 0.985, rz * 0.985), metal=0.95)
-    def slit(b):
-        bmesh.ops.create_uvsphere(b, u_segments=32, v_segments=24, radius=1.0)
-        bmesh.ops.delete(b, geom=[v for v in b.verts if not (v.co.y < -0.5 and -0.1 < v.co.z < 0.1 and abs(v.co.x) < 0.78)], context='VERTS')
-    pc(slit, R, Hc + Vector((0, -0.002, 0.008)), (rx * 1.02, ry * 1.02, rz * 1.02), glow=1.0)
-    for sx in (-1, 1):
-        pc(cyl(16, 0.5, 0.5, 1.0), W, (sx * (rx + 0.004), Hc.y + 0.01, Hc.z - 0.01), (0.05, 0.05, 0.016), rot=(0, math.pi / 2, 0), metal=0.3)
-        pc(cyl(12, 0.5, 0.5, 1.0), K, (sx * (rx + 0.012), Hc.y + 0.01, Hc.z - 0.01), (0.03, 0.03, 0.006), rot=(0, math.pi / 2, 0), metal=0.8)
-        pc(cyl(10, 0.5, 0.5, 1.0), R, (sx * (rx + 0.0155), Hc.y + 0.01, Hc.z - 0.01), (0.01, 0.01, 0.003), rot=(0, math.pi / 2, 0), glow=1.0)
-    # neck cabling
-    for sx in (-1, 1):
-        for k in (0, 1):
-            x = sx * (0.02 + 0.022 * k)
-            p.tube([(x, neck.y - 0.015 + 0.035 * k, neck.z + 0.08), (x * 1.25, neck.y - 0.025 + 0.035 * k, neck.z), (x * 2.0, neck.y - 0.02 + 0.035 * k, neck.z - 0.08)],
-                   0.0065, K, 'neck_01', seg=6, metal=0.7)
-    # lit chest core, unit marks
-    zc = sp1.z - 0.09; yc = surface(p, 0, zc) - 0.032
-    pc(cyl(20, 0.5, 0.5, 1.0), hexcol(C['white'], 0.8), (0, yc - 0.004, zc), (0.064, 0.064, 0.012), rot=(math.pi / 2, 0, 0), bone='spine_03', metal=0.3)
-    pc(cyl(20, 0.5, 0.5, 1.0), K, (0, yc - 0.009, zc), (0.048, 0.048, 0.008), rot=(math.pi / 2, 0, 0), bone='spine_03', metal=0.8)
-    pc(cyl(16, 0.5, 0.5, 1.0), R, (0, yc - 0.013, zc), (0.03, 0.03, 0.006), rot=(math.pi / 2, 0, 0), bone='spine_03', glow=1.0)
-    xb = 0.045
-    for w in (0.004, 0.002, 0.006, 0.002, 0.003, 0.005, 0.002):
-        xb += w + 0.004
-        pc(box, K, (xb, surface(p, 0.07, zc + 0.06) - 0.033, zc + 0.06), (w, 0.003, 0.024), bone='spine_03')                  # barcode
-    pc(box, R, (-0.075, surface(p, -0.075, zc + 0.065) - 0.033, zc + 0.065), (0.045, 0.003, 0.007), bone='spine_03', glow=0.5)
-    pc(box, K, (-0.075, surface(p, -0.075, zc + 0.045) - 0.033, zc + 0.045), (0.045, 0.003, 0.004), bone='spine_03')
-    # lit spine
-    for k, (bn, z) in enumerate((('spine_03', sp1.z - 0.02), ('spine_03', sp1.z - 0.1), ('spine_02', sp2.z + 0.03), ('spine_02', sp2.z - 0.05), ('spine_01', sp2.z - 0.13))):
-        yb = surface(p, 0, z, 'back')
-        pc(box, K, (0, yb + 0.012, z), (0.04, 0.016, 0.05), bone=bn, metal=0.7)
-        pc(box, R, (0, yb + 0.021, z), (0.02, 0.004, 0.03), bone=bn, glow=1.0)
-    # flank cables
-    for sx in (-1, 1):
-        p.tube([(sx * 0.13, sp1.y + 0.0, sp1.z - 0.12), (sx * 0.135, sp2.y + 0.01, sp2.z - 0.05), (sx * 0.115, pel.y + 0.0, pel.z + 0.1)], 0.0075, K, 'spine_02', seg=6, metal=0.7)
-    # pauldrons with a red stripe, knee caps, calf pistons, elbow actuators
-    for sd, sx in (('l', 1), ('r', -1)):
-        S = p.cube(f'joint-{sd}-shoulder')
-        pc(cap(0.5, -0.12, 16, 10), W, (S.x + sx * 0.02, S.y, S.z + 0.01), (0.15, 0.14, 0.095), rot=(0, sx * 0.42, 0), bone='upperarm_' + sd, metal=0.3)
-        pc(box, R if sd == 'l' else K, (S.x + sx * 0.074, S.y - 0.01, S.z - 0.012), (0.006, 0.07, 0.012), rot=(0, sx * 0.42, 0), bone='upperarm_' + sd, glow=0.6 if sd == 'l' else 0.0)
-        Kn = p.cube(f'joint-{sd}-knee')
-        pc(cap(0.5, -0.05, 14, 8), W, (Kn.x, Kn.y - 0.05, Kn.z), (0.085, 0.1, 0.05), rot=(math.pi / 2, 0, 0), bone='calf_' + sd, metal=0.3)
-        pc(cyl(10, 0.5, 0.5, 1.0), hexcol(0x2a2d33), (Kn.x, Kn.y + 0.05, Kn.z - 0.12), (0.022, 0.022, 0.2), bone='calf_' + sd, metal=0.9)
-        E = p.cube(f'joint-{sd}-elbow')
-        pc(cyl(10, 0.5, 0.5, 1.0), K, (E.x, E.y, E.z), (0.05, 0.05, 0.05), rot=(0, math.pi / 2, 0), bone='lowerarm_' + sd, metal=0.8)
+import droid
 
 ANDROIDS = {
- 'android': dict(gender='male', race={'caucasian': 0.5, 'asian': 0.5}, weight='min', muscle='max', height='max', hw=0.5, tall=1.86, gun='acarbine',
+ 'android': dict(gender='male', race={'caucasian': 0.5, 'asian': 0.5}, weight='min', muscle='max', height='max', hw=0.5, tall=1.86, gun='acarbine', map=1536,
     cols=dict(skin=0xe9ebee, white=0xe4e6e9, led=0xff2a1e), style=dict(stride=1.02, swing=0.4, spread=0.07, sway=0.3)),
 }
 
@@ -931,18 +836,17 @@ def build_troop(name, spec, kind):
     p = Person(name, spec)
     arm = make_rig(p, name)
     if kind == 'soldier': soldier_dress(p)
-    else: android_dress(p)
+    else: p.gear = []; droid.droid(p, arm, (hexcol, mpiece, cyl, TRS, OBJ_G, freg))
     a, b = to_object(p, name, None)
     spec = dict(spec, name=name); mats = sd_.palette(spec, kind != 'soldier'); pick = picker(spec, kind)
     for o in (a, b): o['rig'] = arm.name; sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, True))
     if kind == 'soldier':
         md = a.modifiers.new('fine', 'SUBSURF'); md.levels = md.render_levels = 1; md.subdivision_type = 'SIMPLE'; bpy.context.view_layer.objects.active = a; bpy.ops.object.modifier_apply(modifier='fine')
         for o in (a, b): sd_.loosen(o, mats, lambda c: 0.006 if c.z > 1.0 else 0.013)
-    gear = []
+    gear = [] if kind == 'soldier' else p.gear
     p.gear = gear
     if kind == 'soldier': soldier_gear(p, arm)
-    else: android_gear(p, arm)
-    budget = spec.get('budget', 21000 if kind == 'soldier' else 15000)
+    budget = spec.get('budget', 21000 if kind == 'soldier' else 60000)
     palms = {sd: rest_palm(arm, sd) for sd in ('l', 'r')}
     gun = []
     muzzle_at = build_gun(p, arm, palms, spec['gun'], gun, name)
@@ -951,6 +855,10 @@ def build_troop(name, spec, kind):
     if kind == 'soldier':
         md = a.modifiers.new('dec', 'DECIMATE'); md.ratio = min(1.0, spec.get('cloth', 9500) / tris(a)); bpy.context.view_layer.objects.active = a; bpy.ops.object.modifier_apply(modifier='dec')
         print(name, 'clothes', tris(a), 'gear', sum(tris(o) for o in gear), 'gun', sum(tris(o) for o in gun), 'skin', tris(b))
+    if kind != 'soldier':                              # the frame hides under the plates and the hands are gloves of rubber: both can be plain
+        for o, k in ((a, .3), (b, .45)):
+            md = o.modifiers.new('dec', 'DECIMATE'); md.ratio = k; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='dec')
+        print(name, 'frame', tris(a), 'hands', tris(b), 'plates', sum(tris(o) for o in gear), len(gear), 'gun', sum(tris(o) for o in gun), sorted((tris(o) for o in gear), reverse=True)[:12])
     fixed = tris(a) + sum(tris(o) for o in gear + gun)
     nb = tris(b)
     if nb:

@@ -4,14 +4,14 @@ Gunshots, room/street tails, reload, reload-done and dry click:
   reused from The Dons of London web build (same owner). Those were
   generated in Philip's own ElevenLabs account (Creator plan, commercial
   use allowed). carbine* = Dons SW9 (kit0), guard* = Dons pistol (kit1),
-  drone-gun* = Dons Skorpion (kit10), carbine-street/room = Dons street0/tile0.
+  carbine-street/room = Dons street0/tile0.
 
-Music (music-build + music loop, replaced 24 Dec with an energetic build-up), rain, thunder, drone rattle, drone clanks, drone crashes,
+Music (music-build + music loop, replaced 24 Dec with an energetic build-up), rain, thunder, drone clanks, drone crashes,
 and (replaced 24 Dec) metallic drone hits, drone-fail short circuits, robot hits and robot-die failures:
   generated 24 Dec 2026 in Philip's ElevenLabs account
   (eleven_music_v2_5, eleven_text_to_sound_v3), flow "Nightfall sound".
 
-Glass, weapon cocking, android wake-up, hand cannon, dash, shield break, turret,
+Glass, weapon cocking, android wake-up, hand cannon, dash, shield break,
 frag, shock and cloak: generated 24 Dec 2026 in the same account (eleven_text_to_sound_v3).
 Intro film voices: ElevenLabs library voices, same account.
 
@@ -19,3 +19,8 @@ Lift doors, lift rides, lift button, blast doors, overdrive on and off: generate
 25 Dec 2026 in the same account (eleven_text_to_sound_v3), flow "Nightfall sound".
 Opening scene: rendered by the game; voice-caller and voice-hunter reuse the 24 Dec
 film recordings, the other caller lines and effects are synthesised in sound.js.
+
+Machines, remade 25 Dec 2026: droid-gun, droid-gun-far, droid-charge, droid-alert, droid-scan,
+droid-step, droid-swing, drone-gun, drone-gun-far, drone-alert, drone-hover, sentry-lock,
+sentry-gun and klaxon. Takes from eleven_text_to_sound_v3 in the same account and flow, then
+trimmed, levelled and layered (a struck-metal ring and an electric zap under each shot).

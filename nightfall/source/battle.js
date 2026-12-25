@@ -52,10 +52,14 @@ function vaults(dt,p,time,ctx){
  if(!v.out&&v.t>2.2&&(!e.hp||Math.hypot(e.p.x-v.x,e.p.z-v.z)>1.12)&&Math.hypot(p.x-v.x,p.z-v.z)>1.1&&v.clear())ctx.level.changed()
  }
 }
+// The red lights turn and the klaxon sounds on every floor that has them.
+function redLights(ctx,hold=12){
+ calmIn=Math.max(calmIn,hold)
+ if(!ctx.level.alarmed())ctx.level.raise()
+}
 export function raiseAlarm(at,p,ctx){
- const {level,enemies}=ctx
- calmIn=14
- if(!level.alarmed()){level.raise();ctx.klaxon()}
+ const {enemies}=ctx
+ redLights(ctx,14)
  alert(enemies,at,24,p)
  for(const e of enemies)if(e.android&&e.dormant&&Math.hypot(e.p.x-at.x,e.p.z-at.z)<19&&!e.cabinet.called&&!e.wakeIn)e.wakeIn=.5+Math.random()*2.6
 }
@@ -89,18 +93,19 @@ export function battle(dt,p,time,ctx){
  const d=p.distanceTo(e.p);e.settle=0;e.blink=Math.max(0,(e.blink||0)-dt)
  if(e.turret){
  const event=watch(e,p,time,dt,hidden,clear,floorAt,ctx.reach)
- if(event==='lock'){ctx.sound('turret',e.p,.75);raiseAlarm(e.p,p,ctx)}
+ if(event==='lock'){ctx.sound('sentryLock',e.p,1);raiseAlarm(e.p,p,ctx)}
  if(event==='fire')ctx.fire(e,.5)
  if(e.lock)calmIn=Math.max(calmIn,8)
  continue
  }
  if(e.drone){
  const seen=!hidden&&d<22&&clear(e.p,p)
+ if(seen&&!e.memory){ctx.spotted?.(e);redLights(ctx);e.timer=Math.max(e.timer,.9)}
  e.memory=seen?6:Math.max(0,e.memory-dt)
  // Drones close in along the hall, then dart about in front of him.
  if(e.patrol){
  // Street drones fly up and down the road over the crowd.
- const [side,center]=e.origin,phase=time*.54+e.phase+2.4,z=center+7*Math.sin(phase),x=roadX(z)+side*(2.98+.58*Math.sin(phase*2.3))
+ const [side,center]=e.origin,phase=time*.54+e.phase+2.4,z=center+7*Math.sin(phase),x=roadX(z)+side*(3.8+.72*Math.sin(phase*2.3))
  e.bank=T.MathUtils.damp(e.bank,T.MathUtils.clamp((e.p.x-x)*.17,-.37,.37),8,dt);e.p.set(x,3.07+.21*Math.cos(phase*3),z);e.g.visible=d<40
  }
  else if(e.memory&&d>8.5){const k=dt*3.4/d;e.origin[0]+=T.MathUtils.clamp(p.x-e.origin[0],-1,1)*k*2;e.origin[1]+=(p.z-e.p.z)*k}
@@ -125,7 +130,7 @@ export function battle(dt,p,time,ctx){
  // He has not been made out yet. It takes a moment, and that moment is his.
  const before=e.heat;visible=notice(e,visible,d,dt,p)
  if(before<.02&&e.heat>.02)ctx.curious?.(e)
- if(visible)ctx.spotted?.(e)
+ if(visible){ctx.spotted?.(e);redLights(ctx)}
  }
  if(e.android){
  if(e.dormant){
@@ -133,8 +138,12 @@ export function battle(dt,p,time,ctx){
  else if(e.g.visible)animate(e,dt,0,time)
  continue
  }
+ if(visible&&!e.memory||e.wake>0&&!e.called){e.called=true;ctx.spotted?.(e);if(visible)redLights(ctx)}
  e.memory=visible?9:Math.max(0,e.memory-dt)
- const travel=think(e,p,visible,dt,level,move,hooks),fast=travel/dt>5
+ const swing=e.strike>0,travel=think(e,p,visible,dt,level,move,hooks),fast=travel/dt>5
+ if(!swing&&e.strike>0)ctx.sound('droidSwing',e.p,.9)
+ // Steel feet, one stride at a time
+ if((e.stride=(e.stride||0)+travel)>(fast?1.25:.78)){e.stride=0;if(d<19)ctx.sound('droidStep',e.p,fast?.62:.42)}
  if(fast){
  trail(a.set(was.x,1.72,was.z),b.set(e.p.x,1.72,e.p.z),0xff2412,.05,.035,.34)
  trail(a.setY(1.1),b.setY(1.1),0xff5a2a,.03,.03,.26)
@@ -142,7 +151,10 @@ export function battle(dt,p,time,ctx){
  face(e,!hidden&&e.memory?Math.atan2(p.x-e.p.x,p.z-e.p.z):e.g.rotation.y+.6*dt*Math.sin(time*.7+e.seed),dt,11)
  e.burst=T.MathUtils.damp(e.burst,fast?1:0,9,dt);e.alert=visible
  animate(e,dt,travel,time)
- if(!e.rusher&&visible&&!(e.wake>0)&&e.flinch<=0&&(e.timer-=dt)<=0){
+ if(!e.rusher&&visible&&!(e.wake>0)&&e.flinch<=0){
+ // Its rifle can be heard charging just before the first shot of a pair.
+ if(e.timer>.42&&e.timer-dt<=.42)ctx.sound('droidCharge',e.p,.5)
+ if((e.timer-=dt)>0)continue
  e.salvo=(e.salvo||0)+1;e.timer=e.salvo%2?.16:1.7+Math.random()*.6;ctx.fire(e,.5);e.blink=.1
  }
  continue

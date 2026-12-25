@@ -2,6 +2,7 @@ import * as T from 'three'
 import {glow} from './city'
 import {white,bone,steel,ink,STEEL,PAINT,RAW} from './kit'
 import {arm,cryo,ring} from './exhibits'
+import {HALF,edge} from './labs'
 import {sculpt} from './machines'
 import {burst,fork} from './sparks'
 
@@ -29,13 +30,13 @@ const CARGO={
 }
 const LINE=3.35,RAIL=6.52
 function carriers(k,root,n){
- const {block,lamp}=k,N=9,GAP=6.4
- block(LINE,RAIL,0,.16,.14,56,0x3a4248,{coat:STEEL});block(LINE,RAIL+.1,0,.3,.04,56,steel);lamp(LINE+.09,RAIL,0,.012,.03,56,0xffa030)
+ const {block,lamp}=k,N=11,GAP=6.6
+ block(LINE,RAIL,0,.16,.14,2*HALF,0x3a4248,{coat:STEEL});block(LINE,RAIL+.1,0,.3,.04,2*HALF,steel);lamp(LINE+.09,RAIL,0,.012,.03,2*HALF,0xffa030)
  const a=many(root,p=>{const {box,rod}=p;box(dark,.34,.18,.46,0,-.06,0);for(const s of [-1,1])rod(grey,.05,.05,s*.12,.03,.14,0,Math.PI/2);rod(grey,.03,.32,0,-.2,0);box(0xffa030,.08,.03,.02,0,-.06,.24,0,0,true);box(0xe0a21c,.36,.05,.3,0,-.13,0)
  CARGO[n]({...p,cap:(c,r,l,x,y,z,...o)=>p.cap(c,r,l,x,y-.06,z,...o)})},N)
  return t=>{for(let i=0;i<N;i++){
  // They move on together, stop, and move on again.
- const beat=t*.42,step=Math.floor(beat)+Math.min(1,(beat%1)*1.7)**2*(3-2*Math.min(1,(beat%1)*1.7)),z=28.8-((i+step*.5)*GAP)%(N*GAP),jerk=Math.sin(beat%1*20)*Math.exp(-(beat%1)*5)
+ const beat=t*.42,step=Math.floor(beat)+Math.min(1,(beat%1)*1.7)**2*(3-2*Math.min(1,(beat%1)*1.7)),z=HALF+.8-((i+step*.5)*GAP)%(N*GAP),jerk=Math.sin(beat%1*20)*Math.exp(-(beat%1)*5)
  a.set(i,LINE,RAIL-.1,z,n===3?Math.PI:.35*Math.sin(i*2.1),jerk*.05)}a.done()}
 }
 // Low round machines that keep the stone shining. They wait for anyone in the way.
@@ -50,12 +51,12 @@ function cleaners(root,lanes,fog){
 }
 // ---------------------------------------------------------------- floor 1: the assembly line
 function assembly(k,{root,updates,color}){
- const {block,lamp,cover,sticker,screen}=k,z0=-1.6,z1=6.8,mid=(z0+z1)/2,long=z1-z0
+ const {block,lamp,cover,sticker,screen}=k,z0=-1.8,z1=8.3,mid=(z0+z1)/2,long=z1-z0
  cover(0,mid,1.5,long,.86,0x4b555b,{coat:STEEL});block(0,.88,mid,1.24,.05,long-.1,0x15181b,{coat:RAW});for(const s of [-1,1]){block(s*.7,.93,mid,.12,.12,long+.1,0xc3cacd,{coat:STEEL});lamp(s*.765,.93,mid,.012,.04,long-.2,color);for(let i=0;i<7;i++)block(s*.76,.4,z0+.6+i*1.2,.06,.7,.12,0x2c343a,{coat:STEEL});sticker('stripes',s*.765,.24,z0+1,1.6,.24,s*Math.PI/2);sticker('stripes',s*.765,.24,z1-1,1.6,.24,s*Math.PI/2)}
  // Gate the parts pass through to be scanned
  for(const s of [-1,1]){block(s*1.02,1.45,mid,.3,2.9,.6,white);k.wall(s*.87,s*1.17,0,2.9,mid-.3,mid+.3);lamp(s*.86,1.7,mid,.02,1.3,.08,color)}block(0,2.86,mid,2.34,.3,.66,white);lamp(0,2.7,mid,1.7,.02,.1,color);screen(0,3.2,mid+.35,1.7,.55,0,1);screen(0,3.2,mid-.35,1.7,.55,Math.PI,0)
  const sheet=new T.Mesh(new T.PlaneGeometry(1.7,1.7),new T.MeshBasicMaterial({color,transparent:true,opacity:.16,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));sheet.position.set(0,1.8,mid);root.add(sheet)
- const arms=[[-1.75,5.4],[1.75,4.6],[-1.75,.2],[1.75,-.6]]
+ const arms=[[-1.75,6.6],[1.75,5.6],[-1.75,.4],[1.75,-.6]]
  for(const [x,z] of arms){cover(x,z,.9,.9,.5,0x59646b,{coat:STEEL});lamp(x,.3,z,.92,.03,.92,color);arm(root,x,.5,z,0xff8022,updates)}
  const N=6,a=many(root,({cap,ball,box,rod})=>{ // an android on its back
  cap(pale,.16,.3,0,.16,0,1.2,.8,Math.PI/2);ball(pale,.1,0,.16,.46,.95,1,1.15);box(0xff3a1c,.11,.02,.02,0,.25,.5,0,0,true);box(dark,.3,.14,.18,0,.14,-.34);for(const s of [-1,1]){ball(grey,.08,s*.24,.17,.18);cap(pale,.045,.26,s*.27,.12,-.02,1,1,Math.PI/2);cap(dark,.036,.24,s*.27,.1,-.34,1,1,Math.PI/2);cap(pale,.066,.32,s*.1,.12,-.62,1,1,Math.PI/2);cap(dark,.05,.32,s*.1,.11,-1.02,1,1,Math.PI/2)}box(0x3a4248,.6,.04,1.9,0,-.02,-.22)},N)
@@ -69,7 +70,7 @@ function assembly(k,{root,updates,color}){
 }
 // ---------------------------------------------------------------- floor 2: the great tank
 function reservoir(k,{root,updates,color,fog}){
- const {block,lamp,cover,sticker,screen,wall}=k,z=-4
+ const {block,lamp,cover,sticker,screen,wall}=k,z=-5
  wall(-1.5,1.5,0,7,z-1.9,z+1.9);wall(-1.9,1.9,0,7,z-1.5,z+1.5);cryo(root,0,z,3.7,3.7,6.7,color,updates)
  for(let i=0;i<8;i++){const a=i*Math.PI/4;block(Math.sin(a)*1.98,.2,z+Math.cos(a)*1.98,1.66,.4,.3,0x59646b,{ry:a,coat:STEEL});lamp(Math.sin(a)*2.14,.2,z+Math.cos(a)*2.14,1.5,.04,.012,color,{ry:a});if(i%2)for(const y of [1.2,5.2])block(Math.sin(a)*1.86,y,z+Math.cos(a)*1.86,.16,.9,.16,0x8b969c,{ry:a,coat:STEEL})}
  for(const s of [-1,1]){cover(s*2.75,z,.7,1.5,1.02,white);block(s*2.75,1.04,z,.78,.05,1.6,0xb4babb);screen(s*2.72,1.5,z,1.2,.6,s*Math.PI/2,1);for(let j=0;j<3;j++)block(s*2.05,.7+j*.5,z+.5*(j-1),.9,.09,.09,[0x9a3324,0xb9c0c2,0xc8a03a][j],{coat:STEEL})}
@@ -87,7 +88,7 @@ function reservoir(k,{root,updates,color,fog}){
 }
 // ---------------------------------------------------------------- floor 3: the walker
 function hangar(k,{root,updates,color}){
- const {block,lamp,cover,sticker,screen,wall}=k,z=11.6
+ const {block,lamp,cover,sticker,screen,wall}=k,z=14.5
  const m=new T.Group();m.position.set(0,0,z);root.add(m)
  sculpt(m,({cap,ball,box,rod})=>{
  for(const s of [-1,1]){ // legs, feet and the long shins of a war machine
@@ -108,7 +109,7 @@ function hangar(k,{root,updates,color}){
  for(const f of [-1.6,1.5])block(0,5.7,z+f,5.2,.24,.24,0xc9a227);for(const s of [-1,1]){block(s*.9,5.15,z-.2,.05,1.1,.05,0x15181b,{coat:STEEL})}
  for(const f of [-1,1]){sticker('stripes',0,.014,z+f*2.4,5.6,.4,0,true)}screen(-2.5,1.9,z+1.68,1.2,.8,0,0)
  // What drives it: a cell on the test bench, held in a cage of magnets, that will not sit still.
- const c=-4,core=new T.Group();core.position.set(0,1.95,c);root.add(core);const hot=new T.MeshBasicMaterial({color:0xffd9c8}),ball=new T.Mesh(new T.IcosahedronGeometry(.3,3),hot);core.add(ball)
+ const c=-5,core=new T.Group();core.position.set(0,1.95,c);root.add(core);const hot=new T.MeshBasicMaterial({color:0xffd9c8}),ball=new T.Mesh(new T.IcosahedronGeometry(.3,3),hot);core.add(ball)
  block(0,.34,c,2.3,.68,2.3,0x424b51,{coat:STEEL});wall(-1.15,1.15,0,1.3,c-1.15,c+1.15);k.shade(0,c,2.9,2.9);block(0,.7,c,2.4,.06,2.4,0xb4babb,{coat:STEEL});lamp(0,.42,c,2.32,.04,2.32,color)
  for(const s of [-1,1])for(const f of [-1,1]){block(s*.98,1.95,c+f*.98,.2,2.5,.2,0x59646b,{coat:STEEL});wall(s*.86,s*1.1,0,3.2,c+f*.98-.12,c+f*.98+.12);block(s*.72,1.95,c+f*.72,.4,.3,.4,dark,{coat:STEEL,ry:Math.PI/4});lamp(s*.52,1.95,c+f*.52,.05,.16,.05,color)}
  for(const y of [3.2,.95])block(0,y,c,2.2,.14,2.2,dark,{coat:STEEL});for(const s of [-1,1]){screen(s*1.17,1.04,c,.9,.42,s*Math.PI/2,1);sticker('stripes',0,.014,c+s*1.7,2.6,.34,0,true)}
@@ -123,7 +124,7 @@ function hangar(k,{root,updates,color}){
 }
 // ---------------------------------------------------------------- floor 4: the mind
 function mind(k,{root,color}){
- const {block,lamp,cover,sticker,wall}=k,z=-4,g=new T.Group();g.position.set(0,3.35,z);root.add(g)
+ const {block,lamp,cover,sticker,wall}=k,z=-5,g=new T.Group();g.position.set(0,3.35,z);root.add(g)
  wall(-1.25,1.25,0,1.1,z-1.25,z+1.25);for(let i=0;i<4;i++)block(0,.28,z,1.24,.56,3,0x59646b,{ry:i*Math.PI/4,coat:STEEL});for(let i=0;i<4;i++){block(0,.72,z,.98,.36,2.36,white,{ry:i*Math.PI/4});lamp(0,.93,z,.9,.03,2.2,color,{ry:i*Math.PI/4})}
  const pts=[],lines=[],R=1.15,N=230
  for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.39996,f=1-.16*Math.exp(-Math.pow((r*Math.sin(a))/.12,2))*(y>-.2?1:0)+.06*Math.sin(a*5+y*9);pts.push(new T.Vector3(r*Math.sin(a)*R*.9*f,y*R*.85*f,r*Math.cos(a)*R*1.12*f))}
@@ -149,11 +150,11 @@ const SHOW={1:assembly,2:reservoir,3:hangar,4:mind}
 // Returns {tick(t, dt, alarmed), here(p)}: here() tells the scenery where he is.
 export function life(k,{n,f,root,fog,gates,updates,rand}){
  let at=null
- const {block,sticker}=k,cuts=[27,...gates.map(g=>20-g[0]*8),-25.4],lanes=[]
+ const {block,sticker}=k,cuts=[HALF-1,...gates.map(g=>edge(g[0]+1)),2.6-HALF],lanes=[]
  for(let i=0;i+1<cuts.length;i++){const a=cuts[i],b=cuts[i+1];if(a-b>7)lanes.push([-3.35,b+1.4,a-1.4]);if(a-b>13)lanes.push([3.25,b+1.4,a-1.4])}
  const jobs=[carriers(k,root,n),cleaners(root,lanes,fog)]
  // The carriers pass through ports in the bulkheads.
- for(const [i] of gates){const z=20-i*8;for(const s of [-1,1]){block(LINE,5.75,z+s*.22,1.25,2.2,.02,black);for(const a of [-1,1]){block(LINE+a*.68,5.75,z+s*.25,.12,2.3,.1,0x59646b,{coat:STEEL})}block(LINE,4.56,z+s*.25,1.5,.12,.1,0x59646b,{coat:STEEL});sticker('stripes',LINE,4.72,z+s*.245,1.2,.16,s>0?0:Math.PI)}}
+ for(const [i] of gates){const z=edge(i+1);for(const s of [-1,1]){block(LINE,5.75,z+s*.22,1.25,2.2,.02,black);for(const a of [-1,1]){block(LINE+a*.68,5.75,z+s*.25,.12,2.3,.1,0x59646b,{coat:STEEL})}block(LINE,4.56,z+s*.25,1.5,.12,.1,0x59646b,{coat:STEEL});sticker('stripes',LINE,4.72,z+s*.245,1.2,.16,s>0?0:Math.PI)}}
  if(SHOW[n])jobs.push(SHOW[n](k,{root,updates,color:f.color,fog}))
  // Pipes that leak
  const leaks=[];for(let i=0;i<7;i++)leaks.push({x:(i%2?1:-1)*5.5,z:22-i*7.4+2*rand(i),y:3.0,next:rand(i*3)*4,on:0})
