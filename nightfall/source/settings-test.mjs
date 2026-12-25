@@ -1,0 +1,48 @@
+// Mouse settings and keys: set in the menu, kept over a reload, and obeyed in play.
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+const url=process.env.URL_||'http://127.0.0.1:3000/?debug'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader']})
+try{
+ const p=await browser.newPage({viewport:{width:640,height:400}}),errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ await p.goto(url);await p.waitForSelector('#start')
+ const slide=(id,v)=>p.evaluate(([id,v])=>{const i=document.getElementById(id);i.value=v;i.dispatchEvent(new Event('input'))},[id,v])
+ const key=a=>p.innerText(`[data-act=${a}]`),note=()=>p.innerText('#keyNote'),pick=a=>p.click(`[data-act=${a}]`)
+ await p.click('#settings');await slide('speed',2.4);await slide('aimSpeed',100);await p.check('#invert');await slide('music',2)
+ await p.click('#keys')
+ await pick('dash');await p.keyboard.press('v');assert.equal(await key('dash'),'V');assert.equal(await key('punch'),'F') // they change places
+ await pick('dash');await p.keyboard.press('Control');assert.match(await note(),/browser keeps/);await p.keyboard.press('Escape');assert.equal(await key('dash'),'V');assert(await p.isVisible('#info'))
+ await pick('forward');await p.mouse.wheel(0,120);assert.match(await note(),/held down/);await p.keyboard.press('ArrowUp');assert.equal(await key('forward'),'↑')
+ await pick('swap');await p.keyboard.press('a');assert.match(await note(),/cannot move to the wheel/);await p.keyboard.press('Escape')
+ await pick('crouch');await p.mouse.click(300,200,{button:'middle'});assert.equal(await key('crouch'),'MIDDLE CLICK')
+ await pick('fire');await p.keyboard.press('Enter');assert.equal(await key('fire'),'ENTER')
+ await pick('surge');await p.mouse.wheel(0,120);assert.equal(await key('surge'),'MOUSE WHEEL');assert.equal(await key('swap'),'TAB')
+ await pick('use');await p.mouse.click(300,200);assert.equal(await key('use'),'LEFT CLICK')
+ await p.reload();await p.waitForSelector('#start')
+ assert.equal(await p.inputValue('#speed'),'2.4');assert(await p.isChecked('#invert'));assert.equal(await p.inputValue('#music'),'2')
+ const play=async()=>{await p.click('#start',{noWaitAfter:true,timeout:60000});await p.waitForTimeout(1500);await p.keyboard.press('Escape');await p.waitForFunction(()=>window.__nf?.cam&&__nf.state.active,null,{timeout:90000})
+ await p.evaluate(()=>{__nf.freeze(true);__nf.enter(1);for(const e of __nf.enemies){e.hp=0;e.g.visible=false}__nf.teleport(0,25,0,0);__nf.tick(.04,60,false)})}
+ const go=(n=1)=>p.evaluate(n=>__nf.tick(.04,n,false),n),state=()=>p.evaluate(()=>{const {gun,charge,drive}=__nf.state;return {gun,charge,drive,x:__nf.cam.position.x,z:__nf.cam.position.z,pitch:__nf.cam.rotation.x}})
+ const move=(x,y)=>p.evaluate(([x,y])=>onpointermove({pointerId:1,pointerType:'mouse',movementX:x,movementY:y}),[x,y]),view=()=>p.evaluate(()=>{const m=__nf.cam.matrixWorld.elements;return [Math.atan2(m[8],m[10]),Math.asin(-m[9])]})
+ const swing=async(x,y)=>{await go(2);const a=await view();await move(x,y);await go(2);const b=await view();return [b[0]-a[0],b[1]-a[1]]}
+ const near=(a,b,what)=>assert(Math.abs(a-b)<.012,`${what}: ${a} for ${b}`)
+ await play()
+ near((await swing(100,0))[0],-100*.00043*2.4,'turn');near((await swing(0,60))[1],60*.00043*2.4,'inverted tilt')
+ await p.mouse.move(300,200);let a=await state()
+ await p.keyboard.down('ArrowUp');await go(12);await p.keyboard.up('ArrowUp');let b=await state();assert(Math.hypot(a.x-b.x,a.z-b.z)>.8,'walks on the new key')
+ a=await state();await p.keyboard.down('w');await go(6);await p.keyboard.up('w');b=await state();assert(Math.hypot(a.x-b.x,a.z-b.z)<.5,'the old key is let go')
+ await p.keyboard.press('v');assert((await state()).drive.charges<2,'dash');await go(30)
+ a=await state();await p.keyboard.down('Enter');await go(8);await p.keyboard.up('Enter');assert((await state()).charge<a.charge,'fires on Enter')
+ await p.mouse.down({button:'middle'});await p.mouse.up({button:'middle'});await go(2);assert.match(await p.innerText('#stance'),/crouched/i)
+ await p.keyboard.press('Tab');await go(20);assert.equal((await state()).gun,1);assert.match(await p.innerText('#surge'),/^MOUSE WHEEL/)
+ await p.evaluate(()=>{__nf.surge.charge=1});await p.mouse.wheel(0,120);await p.waitForTimeout(80);assert(await p.evaluate(()=>__nf.surge.left>0),'overdrive on the wheel')
+ await p.keyboard.press('Escape');assert(await p.isVisible('#quit'))
+ await p.click('#controls');await p.click('#freshKeys');assert.equal(await key('dash'),'F');assert.equal(await key('fire'),'LEFT CLICK')
+ await p.click('#back');await p.click('#settings');await p.click('#plain');assert.equal(await p.inputValue('#speed'),'5');assert(!await p.isChecked('#invert'))
+ // Aiming with one button held, the other still fires.
+ await p.evaluate(()=>localStorage.setItem('nightfall.settings','{"v":1,"prefs":7,"keys":{"dash":"KeyW","fire":3}}'));await p.reload();await p.waitForSelector('#start');await p.click('#controls');assert.equal(await key('dash'),'F');await p.click('#back')
+ await play();await p.mouse.move(300,200);await p.mouse.down({button:'right'});await go(8);a=await state();await p.mouse.down();await go(12);b=await state();assert(a.charge-b.charge>=3,'rapid fire while aiming: '+(a.charge-b.charge));await p.mouse.up();await go(4);a=await state();await go(8);assert.equal((await state()).charge,a.charge);await p.mouse.up({button:'right'})
+ near((await swing(100,0))[0],-100*.00043*5,'turn')
+ assert.deepEqual(errors,[]);console.log('Settings checks passed')
+}finally{await browser.close()}

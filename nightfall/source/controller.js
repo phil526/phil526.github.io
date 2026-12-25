@@ -1,3 +1,4 @@
+import {listKeys,leaveKeys} from './keybinds'
 // Standard Gamepad API layout. Keep analog values independent of other inputs.
 function stick(x=0,y=0){
  const radius=Math.hypot(x,y)
@@ -10,14 +11,14 @@ let running=false,index=null,previous=[],direction=0,repeatAt=0,swallow=false
 // Ignore buttons still held from a cutscene skip so they don't act in the game.
 export function swallowPad(){swallow=true}
 const $=id=>document.getElementById(id)
-let original
 function mode(on){
  if(pad.using===on)return
- if(on)original=$('info').innerHTML
+ leaveKeys()
  pad.using=on
  document.documentElement.classList.toggle('gamepad',on)
  document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
- $('info').innerHTML=on?['Move|Left stick','Look|Right stick','Run|Click L3','Overdrive, when charged|Click R3','Charged punch, when close|X / Square','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Swap weapon|Y / Triangle','Frag grenade|D-pad ←','Shock grenade|D-pad →','Cloak on / off|D-pad ↓','Aim|LT / L2','Rapid fire / single shots|LT + D-pad ↑','Charged shot, on single|Hold RT','Crouch, slide at a run|B / Circle','Lean|LT + D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Use, lift button|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join(''):original
+ if(!on){listKeys();return}
+ $('info').innerHTML=['Move|Left stick','Look|Right stick','Run|Click L3','Overdrive, when charged|Click R3','Charged punch, when close|X / Square','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Swap weapon|Y / Triangle','Frag grenade|D-pad ←','Shock grenade|D-pad →','Cloak on / off|D-pad ↓','Aim|LT / L2','Rapid fire / single shots|LT + D-pad ↑','Charged shot, on single|Hold RT','Crouch, slide at a run|B / Circle','Lean|LT + D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Use, lift button|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join('')
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
@@ -68,7 +69,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow,punch){
  if(dir&&(dir!==direction||now>=repeatAt)){
  repeatAt=now+(dir===direction?140:380)
  if(Math.abs(dir)===2&&item.type==='range'){
- item.value=Number(item.value)+Math.sign(dir)
+ item.value=Number(item.value)+Math.sign(dir)*(item.dataset.step||1)
  item.dispatchEvent(new Event('input'))
  }else{
  item=menu[(menu.indexOf(item)+Math.sign(dir)+menu.length)%menu.length]

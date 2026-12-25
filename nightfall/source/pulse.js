@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {tag} from './keybinds'
 
 const range=28,speed=22,duration=7,cycle=11
 const $=id=>document.getElementById(id)
@@ -142,7 +143,7 @@ function radar(targets,cam,w,h,age){
 }
 export function analyse(renderer,cam,rt,enemies,time,pad,slowLeft=0){
  const age=time-start,active=age<duration
- const key=pad.using?'D-pad ↑':matchMedia('(pointer:coarse)').matches?'◎':'Q'
+ const key=pad.using?'D-pad ↑':matchMedia('(pointer:coarse)').matches?'◎':tag('pulse')
  const text=key+'  PULSE'+(age<cycle?'  '+Math.ceil(cycle-age)+'s':'')
  if($('scan').textContent!==text)$('scan').textContent=text
  $('scan').classList.toggle('charging',age<cycle)
