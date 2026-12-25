@@ -20,8 +20,9 @@ Intro film voices: ElevenLabs library voices, same account.
 
 Lift doors, lift rides, lift button, blast doors, overdrive on and off: generated
 25 Dec 2026 in the same account (eleven_text_to_sound_v3), flow "Nightfall sound".
-Opening scene: rendered by the game; voice-caller and voice-hunter reuse the 24 Dec
-film recordings, the other caller lines and effects are synthesised in sound.js.
+Opening scene: rendered by the game. caller-1 to caller-6 and hunter-1 to hunter-4: ElevenLabs
+library voices "Blackwood" and "Caelan" (eleven_v4), 25 Dec 2026, same account. The caller's
+hologram edge (a second voice just behind, a trace of ring, a short tail) was added with ffmpeg.
 
 Machines, remade 25 Dec 2026: droid-gun, droid-gun-far, droid-charge, droid-alert, droid-scan,
 droid-step, droid-swing, drone-gun, drone-gun-far, drone-alert, drone-hover, sentry-lock,

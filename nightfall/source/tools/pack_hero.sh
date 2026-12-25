@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"; mkdir -p raw/hero ../models/hero
 [ -n "$KEEP" ] || "${PY:-python3}" make_hero.py > raw/hero/log 2>&1 || { tail -5 raw/hero/log; exit 1; }
-"${GLTFPACK:-gltfpack}" -i raw/hero/hero.glb -o ../models/hero/hunter.glb -cc -kn -km -kv -vtf -vt 14 -af 24 -at 13 -ar 11
+"${GLTFPACK:-gltfpack}" -i raw/hero/hero.glb -o ../models/hero/hunter.glb -cc -kn -km -kv -vtf -vc 10 -af 24 -at 13 -ar 11
 "${PIL:-python3}" - <<'P'
 from PIL import Image
 R, O = 'raw/hero/', '../models/hero/'

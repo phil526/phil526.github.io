@@ -23,7 +23,8 @@ mv.MAT.update({
     'frame': ((.030, .032, .034), .48, .7, 0), 'enamel': ((.42, .42, .38), .32, .05, 0), 'stained': ((.26, .25, .21), .5, .05, 0), 'card': ((.30, .19, .10), .85, 0, 0), 'paper': ((.62, .59, .50), .8, 0, 0), 'paper2': ((.40, .42, .42), .8, 0, 0),
     'wood': ((.13, .070, .036), .55, 0, 0), 'plastic': ((.10, .105, .11), .42, .1, 0), 'olive': ((.085, .095, .055), .6, .1, 0), 'rust': ((.21, .085, .038), .8, .3, 0), 'teal': ((.03, .13, .14), .5, .1, 0), 'cream': ((.55, .50, .40), .45, 0, 0),
     'cloth': ((.055, .058, .066), .9, 0, 0), 'canvas': ((.12, .11, .085), .9, 0, 0), 'green': ((.015, .06, .03), .08, .1, 0), 'whisky': ((.30, .10, .015), .06, .1, 0), 'clear': ((.20, .23, .24), .05, .2, 0), 'label': ((.60, .52, .36), .7, 0, 0), 'redcup': ((.42, .022, .014), .42, 0, 0), 'blind': ((.19, .19, .18), .62, .1, 0), 'galv': ((.30, .315, .32), .42, .85, 0),
-    'holo': ((.25, .92, 1.0), .5, 0, 1), 'bulb': ((1.0, .62, .30), .5, 0, 3), 'neon': ((1.0, .10, .12), .5, 0, 4), 'crt': ((.20, .75, .95), .3, 0, 6), 'crtg': ((.25, 1.0, .45), .3, 0, 6)})
+    'holo': ((.25, .92, 1.0), .5, 0, 1), 'bulb': ((1.0, .62, .30), .5, 0, 3), 'neon': ((1.0, .10, .12), .5, 0, 4), 'crt': ((.20, .75, .95), .3, 0, 6), 'crtg': ((.25, 1.0, .45), .3, 0, 6)})  # cyan here is a lamp that never goes out
+mv.MAT['cyan'] = ((.25, .92, 1.0), .5, 0, 3)
 mv.NAMES[:] = list(mv.MAT)
 B = lambda x, y, z: (x, -z, y)                                    # game -> Blender
 
@@ -78,7 +79,7 @@ def window(p):
         for s in (-1, 1): [p.bolt(-1.385 + i * 1.385 + s * .60, y, z + .045, .008, 'galv', 'z') for y in (.655, 2.445)]
     p.box(0, .600, -2.60, 4.36, .04, .30, 'stained', .010, .15); p.box(0, .56, -2.50, 4.36, .05, .03, 'stained', .006, .3)
     p.box(.62, 1.1, z + .06, .03, .12, .03, 'galv', .006); p.box(.62, 1.05, z + .09, .02, .03, .09, 'galv', .005)
-    # Blinds: the left one down, the middle one up, the right one half down with its end hanging
+    # Blinds: pulled up out of the way of the city, the right one part of the way down with its end hanging
     def blind(x, w, n, loose=0, gap=.0255, tilt=.62):
         p.box(x, 2.42, -2.66, w, .045, .05, 'blind', .006, .3)
         for i in range(n):
@@ -91,7 +92,7 @@ def window(p):
         for s in (-.36, .36): p.tube([(x + s * w, 2.40, -2.645), (x + s * w, 2.38 - n * gap, -2.645)], .0012, 'cream', 4)
         with p.at(x, 2.38 - n * gap - loose * n * .0042 * w * .2, -2.66, rz=-loose * n * .55 * .0042): p.box(0, 0, 0, w, .018, .028, 'blind', .004, .3)
         p.tube([(x + w * .44, 2.40, -2.63), (x + w * .445, 1.7, -2.625), (x + w * .44, 1.12, -2.63)], .002, 'cream', 5); p.lathe([(0, 1.06), (.007, 1.07), (.004, 1.12), (0, 1.12)], 'cream', 8, x=x + w * .44, z=-2.63)
-    blind(-1.385, 1.30, 58); blind(0, 1.32, 11); blind(1.385, 1.30, 37, 1)
+    blind(-1.385, 1.30, 13); blind(0, 1.32, 7); blind(1.385, 1.30, 25, 1)
     # Radiator under the window, painted too many times
     for i in range(17): p.box(-1.62 + i * .062, .31, -2.585, .048, .40, .075, 'stained', .020, .12)
     p.box(-1.12, .15, -2.585, 1.08, .035, .04, 'stained', .012, .2); p.box(-1.12, .47, -2.585, 1.08, .035, .04, 'stained', .012, .2); p.tube([(-1.68, .15, -2.585), (-1.75, .15, -2.585), (-1.75, 0, -2.585)], .013, 'rust', 8); p.cyl(-1.75, .10, -2.585, .022, .05, 'brass', 10)
@@ -211,7 +212,7 @@ def shelves(p):
         z = z0 + .12
         while z < z1 - .35:
             w = rnd.uniform(.24, .46); h = rnd.uniform(.13, .33); k = rnd.random()
-            if k < .62: deckunit(X - .02 + rnd.uniform(-.02, .02), y, z + w / 2, w, h, rnd.choice(('dark', 'plastic', 'galv', 'olive', 'cream')), rnd.randrange(3))
+            if k < .62: deckunit(X - .02 + rnd.uniform(-.02, .02), y, z + w / 2, w, h, rnd.choice(('dark', 'plastic', 'galv', 'olive', 'cream')), rnd.choice((0, 0, 1, 1, 1, 2)))
             elif k < .82:
                 n = rnd.randint(4, 8); q = z
                 for i in range(n): t = rnd.uniform(.022, .05); hh = rnd.uniform(.18, .27); p.box(X + .02, y + hh / 2, q + t / 2, .17, hh, t * .94, rnd.choice(('red', 'teal', 'cream', 'dark', 'olive', 'card', 'blue')), .003); p.box(X - .066, y + hh * .7, q + t / 2, .002, hh * .16, t * .6, 'label', 0); q += t
@@ -246,8 +247,9 @@ def floor(p):
     for s, r in ((0, .1), (1, -.25)):
         with p.at(-.62 + s * .16, 0, -.70 - s * .05, ry=2.6 + r):
             p.box(0, .016, .01, .098, .032, .285, 'rubber', .012, .05); p.box(0, .060, .055, .088, .065, .17, 'black', .030, .03); p.box(0, .150, -.075, .092, .23, .115, 'black', .034, .03); p.box(0, .268, -.075, .098, .02, .12, 'cloth', .009, .04); [p.tube([(-.034, .085 + i * .030, .055 - i * .016), (.034, .092 + i * .030, .055 - i * .016)], .0026, 'canvas', 5) for i in range(6)]
-    with p.at(1.95, 0, 1.65, ry=.5):
-        n = 20; p.lathe([(0, 0), (.16, .01), (.21, .08), (.20, .20), (.15, .29), (.06, .33), (0, .33)], 'canvas', 30); p.tube([(-.12, .27, .05), (-.05, .42, .08), (.06, .42, .08), (.12, .27, .05)], .012, 'cloth', 8); p.box(.0, .16, .205, .16, .11, .03, 'canvas', .012)
+    with p.at(2.05, 0, 1.55, ry=.35):                                     # a holdall, half zipped
+        with p.at(0, .15, 0, rz=pi / 2): p.lathe([(0, -.31), (.09, -.31), (.135, -.285), (.150, -.22), (.152, 0), (.150, .22), (.135, .285), (.09, .31), (0, .31)], 'cloth', 36)
+        p.box(0, .297, 0, .44, .010, .020, 'galv', .003); [p.tube([(x, .10, -.150), (x, .26, -.115), (x * .6, .40, -.03), (0, .42, 0)], .011, 'canvas', 8) for x in (-.13, .13)]; [p.tube([(x, .10, .150), (x, .26, .115), (x * .7, .33, .10), (0, .34, .10)], .011, 'canvas', 8) for x in (-.13, .13)]; p.box(0, .13, .150, .20, .12, .02, 'cloth', .008)
     for i in range(9): sheet(p, rnd.uniform(-.4, 2.4), .002 + i * .0004, rnd.uniform(-1.9, -.7), .15, .21, rnd.uniform(0, 6), rnd.choice(('paper', 'paper2')))
     can(p, .45, 0, -1.35, 'red', .4); can(p, 1.05, 0, -1.62, 'galv', 2.4); bottle(p, .30, 0, -2.22, 'green', .29, .036); bottle(p, .20, 0, -2.18, 'whisky', .27, .040); bottle(p, .40, 0, -2.28, 'green', .29, .036)
     p.box(.35, .022, -2.42, .34, .040, .06, 'cream', .008); [p.box(.23 + i * .055, .045, -2.42, .034, .010, .034, 'black', .002) for i in range(5)]; p.box(.50, .046, -2.42, .014, .006, .014, 'ledr', 0)
@@ -257,7 +259,78 @@ def floor(p):
     with p.at(-3.10, 1.70, .84):
         for k in range(9): a = (k - 4) / 4; p.tube([(.0, -.02, a * .05), (.02 + .01 * cos(k), -.22, a * .13), (.03 + .02 * cos(k * 2), -.55, a * .16), (.025, -.86, a * .17 + .01 * sin(k))], [.022, .032, .034, .026], 'cloth', 8)
     p.hose((-3.09, 1.71, 1.20), (-3.09, 1.71, 1.02), .010, 'wood', .36, (.02, 0, 0), 6, 14); p.box(-3.10, 1.36, 1.10, .045, .20, .10, 'wood', .014, .05)
-PLAIN = [window, pipes, deck, table, kitchen, shelves, corner, floor]
+def droid_head(p, x, y, z, ry=0, rz=0, s=1.0, eye='ledr'):
+    """a security android's head, taken off at the neck: shell, black visor with one lens still lit, torn cables"""
+    with p.at(x, y, z, ry=ry, rz=rz, s=s):
+        for sx in (-1, 1): p.box(sx * .062, .125, -.010, .030, .110, .150, 'enamel', .013, .03); p.cyl(sx * .080, .125, -.005, .028, .016, 'gun', 22, 'x', .004); p.cyl(sx * .090, .125, -.005, .014, .006, 'galv', 16, 'x')
+        p.box(0, .175, -.012, .130, .085, .175, 'enamel', .038, .03); p.box(0, .222, -.03, .022, .012, .130, 'dark', .004); p.box(0, .125, .010, .118, .110, .140, 'black', .024, .03); p.box(0, .138, .078, .112, .034, .016, 'lens', .007); p.box(.028, .138, .087, .020, .010, .004, eye, 0)
+        p.box(0, .072, .040, .078, .050, .095, 'enamel', .016, .03); [p.box(-.024 + i * .012, .072, .089, .005, .026, .004, 'black', 0) for i in range(5)]; p.box(.030, .205, .050, .042, .004, .030, 'dark', 0)
+        p.lathe([(0, .02), (.040, .02), (.046, .03), (.046, .042), (.040, .050), (.040, .060), (0, .060)], 'galv', 24, z=-.018)
+        for i in range(7): a = i * .9; p.hose((.022 * cos(a), .03, -.018 + .022 * sin(a)), (.075 * cos(a), .006, -.018 + .085 * sin(a)), .0036, ('rubber', 'red', 'blue', 'yellow', 'rubber', 'copper', 'grey')[i], -.02, None, 5, 7)
+def spare_arm(p, x, y, z, ry=0):
+    """another forearm like the one he wears, standing on its charger"""
+    with p.at(x, y, z, ry=ry):
+        p.lathe([(0, 0), (.085, 0), (.090, .008), (.088, .030), (.070, .040), (0, .040)], 'dark', 40); p.lathe([(.0885, .012), (.0905, .012), (.0905, .020), (.0885, .020)], 'cyan', 40); p.lathe([(.040, .040), (.060, .040), (.060, .046), (.040, .046)], 'cyan', 36)
+        p.lathe([(0, .045), (.044, .045), (.050, .060), (.054, .12), (.047, .20), (.036, .275), (.033, .30), (0, .30)], 'gun', 36)
+        for i in spin(p, 5): p.box(0, .135, .049, .048, .135, .012, 'bright', .006, .04); p.box(0, .135, .056, .004, .100, .003, 'cyan', 0); p.bolt(0, .225, .046, .005, 'steel', 'z')
+        for h in (.215, .285): p.lathe([(.043 - (h - .2) * .1, h), (.047 - (h - .2) * .1, h + .004), (.047 - (h - .2) * .1, h + .012), (.043 - (h - .2) * .1, h + .016)], 'steel', 36)
+        p.box(0, .350, 0, .082, .095, .032, 'gun', .012, .03); p.box(0, .352, .018, .066, .070, .008, 'bright', .004, .03); p.box(0, .352, .023, .030, .030, .003, 'cyan', 0)
+        for i in range(4):
+            a = -.032 + i * .0213; q = [(a, .395, 0), (a * 1.08, .436, .008), (a * 1.10, .466, .024), (a * 1.08, .484, .044)]; p.tube(q, [.0095, .0088, .0080, .0062], 'steel', 10); [p.cyl(*c, .0112, .015, 'gun', 12, 'x', .002) for c in q[:3]]
+        p.tube([(-.040, .335, .006), (-.066, .362, .022), (-.072, .392, .036)], [.011, .010, .007], 'steel', 10); p.cyl(-.066, .362, .022, .013, .014, 'gun', 12, 'z', .002); p.hose((.05, .02, -.07), (.24, .0, -.03), .005, 'rubber', 0, (0, 0, -.05), 6, 12)
+def katana(p, x, y, z, ry=0):
+    """a long sword in a black scabbard on its stand"""
+    with p.at(x, y, z, ry=ry):
+        for sx in (-.26, .26): p.box(sx, .012, 0, .035, .024, .15, 'wood', .006, .1); p.box(sx, .075, 0, .024, .12, .030, 'wood', .006, .1); [p.box(sx, .100 + k * .05, .028, .022, .012, .05, 'wood', .004) for k in (0, 1)]
+        for h, l0, l1, m in ((.120, -.52, .34, 'black'), (.170, -.36, .24, 'red')):
+            X = np.linspace(l0, l1, 22); c = lambda q: h + .030 * ((q - l0) / (l1 - l0) - .45) ** 2 * 2.2; p.tube([(q, c(q), .034) for q in X], .0125, m, 12); p.cyl(l0, c(l0), .034, .0140, .020, 'gold', 14, 'x', .003); p.cyl(l1 + .010, c(l1), .034, .034, .006, 'gold', 26, 'x', .002)
+            H = np.linspace(l1 + .015, l1 + .015 + (.26 if m == 'black' else .13), 14); p.tube([(q, c(q), .034) for q in H], .0135, 'cream', 12); [p.box(q, c(q) + .002, .034, .010, .0285, .0275, 'black', .002) for q in H[1::2]]; p.cyl(H[-1], c(H[-1]), .034, .0150, .012, 'gold', 14, 'x', .003)
+            p.hose((l0 + .55 * (l1 - l0), h, .046), (l0 + .72 * (l1 - l0), h, .046), .004, 'gold', .08, (0, 0, .01), 6, 12)
+def helmet(p, x, y, z, ry=0):
+    with p.at(x, y, z, ry=ry):
+        p.lathe([(.100, .0), (.118, .012), (.130, .060), (.132, .120), (.118, .185), (.085, .230), (.040, .250), (0, .254)], 'dark', 44); p.lathe([(.133, .070), (.137, .074), (.137, .140), (.131, .146)], 'lens', 30, -1.15, 1.15); p.lathe([(.1335, .058), (.138, .060), (.138, .066), (.1335, .068)], 'red', 30, -1.2, 1.2); p.box(0, .035, .120, .11, .050, .040, 'black', .014, .04); [p.box(-.036 + i * .018, .035, .141, .008, .030, .003, 'galv', 0) for i in range(5)]
+        for sx in (-1, 1): p.cyl(sx * .128, .100, 0, .034, .020, 'gun', 24, 'x', .005); p.cyl(sx * .139, .100, 0, .010, .004, 'ledr' if sx > 0 else 'black', 12, 'x')
+        p.box(0, .235, -.02, .030, .030, .16, 'red', .010, .04)
+def trade(p):
+    """what a hunter of machines keeps: what he works with, and what he has brought home"""
+    droid_head(p, -2.80, 1.655, -.20, ry=1.25); droid_head(p, 2.84, 1.115, .12, ry=-1.5, s=1.05, eye='led'); droid_head(p, 1.92, .30, -2.10, ry=-.5, rz=.35, s=.95); p.box(1.92, .15, -2.12, .34, .30, .30, 'olive', .012, .1); p.box(1.92, .22, -1.965, .08, .02, .01, 'galv', .003)
+    spare_arm(p, 1.63, .53, -2.30, ry=.35); katana(p, -1.30, .622, -2.615); helmet(p, -1.56, .485, 1.80, ry=1.3); helmet(p, 2.86, 2.03, -1.05, ry=-1.4)
+    # A wall of jobs beside the window: faces, a map, red thread from one to the next
+    with p.at(-2.66, 1.48, -2.690):
+        p.box(0, 0, 0, .86, .62, .022, 'wood', .005, .2); p.box(0, 0, .010, .82, .58, .008, 'card', 0, .2); r = random.Random(8); pins = []
+        p.box(.10, .02, .0155, .34, .26, .002, 'paper2', 0); [p.box(.10 + r.uniform(-.14, .14), .02 + r.uniform(-.11, .11), .0170, r.uniform(.02, .09), .0035, .0004, 'dark', 0) for _ in range(16)]
+        for i, (x, y) in enumerate(((-.31, .17), (-.18, .19), (-.32, -.01), (-.19, .01), (-.30, -.19), (-.12, -.19), (.05, -.20), (.20, -.21), (.34, -.14), (.34, .06), (.33, .21), (.18, .22), (.02, .21))):
+            with p.at(x, y, .016 + .001 * (i % 3), rz=r.uniform(-.14, .14)): p.box(0, 0, 0, .092, .118, .0015, 'paper', 0); p.box(0, .012, .0012, .078, .078, .0006, 'dark' if i % 4 else 'red', 0); p.box(0, .020, .0020, .026, .034, .0006, 'cream' if i % 4 else 'black', 0); p.box(0, -.008, .0020, .050, .024, .0006, 'plastic', 0); p.box(-.01, -.042, .0012, .05, .006, .0005, 'black', 0)
+            pins.append((x, y + .05, .024)); p.cyl(x, y + .05, .026, .005, .008, 'redcup', 10, 'z', .002)
+        for a, b in ((0, 3), (3, 6), (6, 9), (9, 11), (1, 5), (5, 8), (12, 3), (2, 6)): p.tube([pins[a], pins[b]], .0011, 'redcup', 4)
+    # Three screens on an arm from the ceiling by the window: the street outside his door, the city, a target
+    p.cyl(2.18, 2.45, -2.02, .018, .50, 'galv', 14); p.box(2.18, 2.19, -2.02, .10, .05, .06, 'gun', .008); p.box(2.18, 1.98, -2.045, .05, .46, .03, 'gun', .006, .1)
+    for k, (x, y, w, h, ry, m) in enumerate(((2.18, 1.98, .56, .33, -.25, 'crt'), (2.24, 1.62, .40, .25, -.32, 'crtg'), (1.80, 1.66, .34, .22, .05, 'crt'))):
+        with p.at(x, y, -2.00, ry=ry, rx=.08):
+            p.box(0, 0, 0, w + .03, h + .03, .024, 'black', .006, .1); p.box(0, 0, .0125, w, h, .001, 'lens', 0); q = random.Random(k + 3); [p.box(-w * .30, h * (.38 - .10 * i), .0135, w * q.uniform(.10, .30), h * .022, .0004, m, 0) for i in range(8)]
+            if k == 0:                                                  # the skyline as wires
+                for i in range(16): t = h * q.uniform(.12, .62); a = -w * .08 + i * w * .034; p.box(a, -h * .42 + t / 2, .0135, w * .003, t, .0004, m, 0); p.box(a + w * .017, -h * .42 + t, .0135, w * .034, h * .010, .0004, m, 0)
+                p.box(w * .16, -h * .42, .0135, w * .58, h * .010, .0004, m, 0)
+            else: p.tube([(w * .20 + h * .30 * cos(a), h * .30 * sin(a), .0135) for a in np.linspace(0, tau, 30)], .0011, m, 4, True); p.tube([(w * .20 + h * .17 * cos(a), h * .17 * sin(a), .0135) for a in np.linspace(0, tau, 24)], .0011, m, 4, True); p.box(w * .20, 0, .0135, h * .80, .0018, .0004, m, 0); p.box(w * .20, 0, .0135, .0018, h * .80, .0004, m, 0); p.box(w * .27, h * .06, .0138, .010, .010, .0004, 'neon', 0)
+            p.box(w * .46, -h * .5 - .008, .0125, .010, .004, .002, 'led', 0)
+    p.hose((2.18, 2.30, -2.05), (2.60, 2.60, -2.50), .008, 'rubber', .16, None, 7, 14); p.hose((2.24, 1.50, -2.03), (2.52, .55, -2.55), .007, 'rubber', .20, (.0, 0, .1), 6, 16)
+    # A noodle bowl in bent glass on the plaster over the sofa, saved from a shop that burned down
+    with p.at(-3.165, 2.06, .10, ry=pi / 2):
+        for x, y in ((-.34, .16), (.34, .16), (0, -.24)): p.cyl(x, y, .012, .010, .024, 'galv', 10, 'z')
+        g = lambda pts, m='bulb': p.tube([(x, y, .030) for x, y in pts], .0085, m, 8); arc = lambda cx, cy, r, a, b, n=20: [(cx + r * cos(t), cy + r * sin(t)) for t in np.linspace(a, b, n)]
+        g(arc(0, 0, .30, pi, tau)); g([(-.34, 0), (.34, 0)]); g([(-.12, -.32), (.12, -.32)]); [g([(x + .022 * sin(t * 6), .06 + t * .20) for t in np.linspace(0, 1, 14)], 'neon') for x in (-.16, -.02, .12)]; g([(.08, .03), (.36, .24)], 'neon'); g([(.14, .03), (.40, .21)], 'neon')
+        p.hose((.30, -.02, .02), (.62, -.60, .01), .005, 'rubber', .10, None, 6, 12)
+    # The bench end of the sofa: boxes of rounds, a grenade or two, a torn-down receiver on a cloth
+    for i, (x, z, r, h) in enumerate(((-1.02, 2.62, .2, .15), (-1.00, 2.60, .5, .30), (-.62, 2.78, -.2, .15))):
+        with p.at(x, h - .15, z, ry=r): p.box(0, .075, 0, .32, .145, .20, 'olive', .008, .08); p.box(0, .150, 0, .33, .010, .21, 'olive', .004, .1); p.box(.05, .085, .102, .14, .040, .002, 'yellow', 0); p.box(0, .162, 0, .10, .014, .016, 'galv', .004)
+    # A bucket under the leak, a stack of noodle boxes, a small pine that is somehow alive
+    p.lathe([(0, 0), (.105, 0), (.130, .23), (.136, .235), (.130, .24), (.124, .23), (.102, .012), (0, .012)], 'galv', 32, x=.92, z=-1.18); p.lathe([(0, .10), (.111, .10)], 'lens', 28, x=.92, z=-1.18); r = random.Random(4)
+    for i in range(6): p.box(-.62 + r.uniform(-.01, .01), .640 + i * .048, -2.585 + r.uniform(-.01, .01), .125, .046, .115, ('cream', 'redcup', 'cream', 'card', 'cream', 'redcup')[i], .004)
+    with p.at(.30, .622, -2.59):
+        p.box(0, .028, 0, .20, .056, .12, 'teal', .008, .06); p.box(0, .056, 0, .18, .006, .10, 'dark', 0); p.tube([(-.02, .05, 0), (.012, .10, .005), (-.022, .15, 0), (.020, .20, -.004), (.045, .235, 0)], [.014, .011, .009, .007, .004], 'wood', 9); p.tube([(-.022, .15, 0), (-.080, .175, .010)], [.006, .003], 'wood', 6)
+        for cx, cy, w in ((.050, .245, .085), (-.085, .182, .060), (.010, .275, .055)):
+            for i in range(70): a, b, d = r.uniform(0, tau), r.uniform(-1, 1), r.random() ** .5; q = np.array((cx + w * d * cos(a), cy + w * .34 * b, w * .7 * d * sin(a))); e = np.array((cos(a) * .016, .014, sin(a) * .016)); p.tube([q, q + e], [.0024, .0006], 'green', 4)
+PLAIN = [window, pipes, deck, table, kitchen, shelves, corner, floor, trade]
 
 def furnish():
     shell()
@@ -292,11 +365,11 @@ def lights(which, colours):
     """which: 0 city, blinds and sign; 1 lamps, traffic, fill. colours: what each lamp's light is made of"""
     a, b, c = colours; L = []
     if which == 0:
-        L += [lamp('AREA', (0, 1.75, -3.35), (0, 1.35, 0), 34, 4.2, a, 2.1), lamp('SPOT', (-4.6, 4.3, -9.0), (.9, .85, .4), 5200, .10, a, spot=.75)]
+        L += [lamp('AREA', (0, 1.75, -3.35), (0, 1.35, 0), 30, 4.2, a, 2.1), lamp('SPOT', (-4.6, 4.3, -9.0), (.9, .85, .4), 5200, .10, a, spot=.75)]
         L += [lamp('SPOT', (4.4, 2.9, -7.4), (-2.3, 1.35, .6), 3600, .09, b, spot=.9), lamp('AREA', (3.0, 2.2, -4.0), (-2, 1.4, .5), 10, .8, b)]
         L += [glowing('column', c, 9.5, lambda: bpy.ops.mesh.primitive_cylinder_add(radius=.17, depth=1.65, location=B(1.55, 1.05, .35), vertices=24)), lamp('POINT', (1.55, .32, .35), (1.55, 0, .35), 9, .16, c)]
     else:
-        L += [lamp('POINT', (1.232, .905, -2.325), (0, 0, 0), 5.5, .022, a), lamp('AREA', (-3.02, 1.555, -1.35), (-2.95, .9, -1.35), 5.0, .04, a, 1.2)]
+        L += [lamp('POINT', (1.232, .905, -2.325), (0, 0, 0), 5.5, .022, a), lamp('AREA', (-3.02, 1.555, -1.35), (-2.95, .9, -1.35), 5.0, .04, a, 1.2), lamp('AREA', (-3.10, 2.06, .10), (0, 1.5, .10), 5.5, .45, a, .35)]
         L += [lamp('SPOT', (-1.2, -3.2, -8.5), (.3, 2.6, .6), 4200, .12, b, spot=.8)]
         L += [lamp('AREA', (.6, 2.3, 3.4), (-.2, .9, 0), 26, 2.4, c, 1.2)]
     return L

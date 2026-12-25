@@ -472,10 +472,18 @@ def person():
         glow = [i for i, x in enumerate(o.data.materials) if x and x.name.startswith('cyan')]; flags = [p.material_index in glow for p in o.data.polygons]; o.data.materials.clear(); o.data.materials.append(m)
         if o is ar: led = bpy.data.materials.new('led'); led.use_nodes = True; e = led.node_tree.nodes['Principled BSDF']; e.inputs['Emission Color'].default_value = (.16, .93, 1, 1); e.inputs['Emission Strength'].default_value = 6; o.data.materials.append(led); o.data.polygons.foreach_set('material_index', [int(x) for x in flags])
         obs[o.name] = o
+    if not WARP: obs['gear'] = geared(arm, obs)
     for n, o in obs.items():
         o.hide_render = False; o.name = o.data.name = n; o.parent = arm; o.modifiers.new('arm', 'ARMATURE').object = arm
         for q in o.data.polygons: q.use_smooth = True
     return arm, palms, obs
+def geared(arm, obs):
+    """the armour and implants of hero_gear.py, laid over him as he stands"""
+    import hero_gear as hg
+    def grab(o): v = np.zeros(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); return np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1), [list(p.vertices) for p in o.data.polygons]
+    cl = obs['cloth']; c = grab(cl); w = [{cl.vertex_groups[g.group].name: g.weight for g in v.groups} for v in cl.data.vertices]; Y = lambda b: np.array([b[0], b[2], -b[1]]); B = arm.data.bones; e = grab(obs['eyes'])[0]
+    J = {a + '_' + sd: Y(B[b + '_' + sd].head_local) for sd in 'lr' for a, b in (('shoulder', 'upperarm'), ('elbow', 'lowerarm'), ('hand', 'hand'), ('hip', 'thigh'), ('knee', 'calf'), ('ankle', 'foot'))}; J['neck'] = Y(B['neck_01'].head_local); J['eye'] = np.array([0, (e[:, 1].min() + e[:, 1].max()) / 2, e[:, 2].max() - .012])
+    o = hg.build([c, grab(obs['metal'])], [grab(obs['skin'])], J, (c[0], w)); hg.painted(o); return o
 def load(path, colour=True): im = bpy.data.images.load(path, check_existing=True); im.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'; return im
 def skin_parts():
     nz = joint('neck')[2]; rh, re = joint('r-hand'), joint('r-elbow')
@@ -504,4 +512,4 @@ if __name__ == '__main__':
             for sl in o.material_slots:                                             # the game loads the pictures itself
                 if sl.material.name != 'led': m = bpy.data.materials.get('p_' + sl.material.name) or bpy.data.materials.new('p_' + sl.material.name); sl.material = m
         bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); [o.select_set(True) for o in obs.values()]
-        bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'hero.glb'), export_format='GLB', use_selection=True, export_yup=True, export_materials='EXPORT', export_vertex_color='NONE', export_skins=True, export_morph=True, export_morph_normal=True, export_animations=True, export_animation_mode='NLA_TRACKS', export_def_bones=False, export_optimize_animation_size=True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'hero.glb'), export_format='GLB', use_selection=True, export_yup=True, export_materials='EXPORT', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_skins=True, export_morph=True, export_morph_normal=True, export_animations=True, export_animation_mode='NLA_TRACKS', export_def_bones=False, export_optimize_animation_size=True)
