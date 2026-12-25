@@ -161,7 +161,28 @@ def store(ob):
             if kind == 'FLOAT': d.value = v
             else: d.vector = v
 
-def bake_maps(ob, name, out, size=1024, head=1.9, gun=1.0):
+def repeats(me, models=48, few=300):
+    """hair is hundreds of copies of one small piece: returns {polygon: polygon it can share paint with}, so that a
+    few dozen of them take up room on the maps instead of all of them"""
+    top = list(range(len(me.vertices)))
+    def root(a):
+        while top[a] != a: top[a] = top[top[a]]; a = top[a]
+        return a
+    for e in me.edges:
+        a, b = root(e.vertices[0]), root(e.vertices[1])
+        if a != b: top[a] = b
+    parts, kinds, share = {}, {}, {}
+    for f in me.polygons: parts.setdefault(root(f.vertices[0]), []).append(f)
+    for fs in parts.values():
+        if len(fs) < 14: kinds.setdefault((fs[0].material_index, tuple(f.loop_total for f in fs)), []).append(fs)
+    for group in kinds.values():
+        if len(group) < few: continue
+        mid = sum((fs[0].center for fs in group), Vector()) / len(group); group.sort(key=lambda fs: -(fs[0].center - mid).length)  # the outermost ones: not in shadow
+        for i, fs in enumerate(group[models:]):
+            for f, g in zip(fs, group[i % models]): share[f.index] = g.index
+    return share
+
+def bake_maps(ob, name, out, size=1024, head=1.9, gun=1.0, shadow=.65):
     """unwraps the finished person on a second UV set and bakes paint (with soft shadows in the corners) and relief"""
     store(ob); me = ob.data
     uv = me.uv_layers.new(name='Paint'); me.uv_layers.active = uv
@@ -172,7 +193,16 @@ def bake_maps(ob, name, out, size=1024, head=1.9, gun=1.0):
         k = head if (Vector(f.center) - hz).length < .19 and f.center.y < hz.y + .04 else gun if me.materials[f.material_index].name.endswith('_metal') else 1.0
         if k != 1:
             for l in f.loop_indices: uv.data[l].uv *= k
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=.0022, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT')
+    share = repeats(me)
+    bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+    for v in me.vertices: v.select = False
+    for e in me.edges: e.select = False
+    for f in me.polygons: f.select = f.index not in share
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=.0022, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT')
+    uv = me.uv_layers['Paint'].data; pol = me.polygons
+    for a, b in share.items():
+        for i, j in zip(pol[a].loop_indices, pol[b].loop_indices): uv[i].uv = uv[j].uv
+    print(ob.name, 'shared paint', len(share), 'of', len(pol))
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.use_denoising = False
     if not sc.world: sc.world = bpy.data.worlds.new('w')
     sc.world.light_settings.distance = .10; B = sc.render.bake; B.margin = 5; B.target = 'IMAGE_TEXTURES'; B.use_pass_direct = B.use_pass_indirect = False; B.use_pass_color = True
@@ -184,7 +214,7 @@ def bake_maps(ob, name, out, size=1024, head=1.9, gun=1.0):
         sc.cycles.samples = samples; bpy.ops.object.bake(**kw); got[pas] = im
     import numpy as np
     g = lambda im: np.array(im.pixels[:], np.float32).reshape(size, size, 4)
-    a, ao = g(got['base']), g(got['ao'])[..., :1]; a[..., :3] *= .35 + .65 * np.clip(ao * 1.05, 0, 1); a[..., 3] = 1; got['base'].pixels = a.ravel().tolist()
+    a, ao = g(got['base']), g(got['ao'])[..., :1]; a[..., :3] *= 1 - shadow + shadow * np.clip(ao * 1.05, 0, 1); a[..., 3] = 1; got['base'].pixels = a.ravel().tolist()
     os.makedirs(out, exist_ok=True)
     for pas in ('base', 'normal'): got[pas].filepath_raw = os.path.join(out, name + '_' + pas + '.png'); got[pas].file_format = 'PNG'; got[pas].save()
     for m in me.materials: m.node_tree.nodes.remove(m.node_tree.nodes['BAKE'])

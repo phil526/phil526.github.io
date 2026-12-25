@@ -33,22 +33,31 @@ export function muster(data,level,bots,enemies){
  level.cabinets.forEach((c,i)=>{const e=reuse(androids,i,()=>Object.assign(combatAndroid(),{android:true,slot:i}));resetAndroid(e,i,c);e.wakeIn=0;e.power=5;e.memory=0;c.unit=e;join(e)})
  ;(data.turrets||[]).forEach(([x,z],i)=>{const e=reuse(turrets,i,turret);resetTurret(e,i,x,z);e.power=4;join(e)})
 }
-// The cabinets beside the lift stay shut until the hunter has his bearings.
+// The vaults beside the lift stay shut until the hunter has his bearings.
 let arrived=0
-// Opens a cabinet: the front glass goes and the machine steps out.
+// Calls an android up out of the floor. It turns to face him as it comes.
 export function release(e,ctx){
- if(!e.dormant||!e.hp)return
- e.dormant=false;e.wake=.62;e.memory=12;e.cabinet.aura.visible=false
- const pane=e.cabinet.box.glass.find(g=>g.alive)
- if(pane)ctx.level.glass.smash(pane,out.set(-Math.sign(e.cabinet.x),0,0),1.2)
- ctx.sound('android',e.p,.8)
+ if(!e.dormant||!e.hp||e.cabinet.called)return
+ const {x,z}=e.cabinet,p=ctx.player;e.cabinet.call(Math.atan2(p.x-x,p.z-z))
+}
+// Hatches part, capsules rise, and what is inside steps out.
+function vaults(dt,p,time,ctx){
+ for(const v of ctx.level.cabinets){
+ const e=v.unit;if(!v.called||!e)continue
+ const event=v.tick(dt,time,p,ctx.enemies,ctx.level.fog?.puff)
+ if(event==='part'){ctx.sound('serviceDoor',v,.8);ctx.vault(v)}
+ if(event==='up')ctx.sound('android',v,.7)
+ if(e.dormant&&v.t>=0){e.g.visible=v.lift>-1.8;e.p.y=v.lift+.16;e.g.rotation.y=v.yaw}
+ if(event==='open'&&e.hp&&e.dormant){e.dormant=false;e.wake=.6;e.memory=12;ctx.sound('mainDoor',v,.5)}
+ if(!v.out&&v.t>2.2&&(!e.hp||Math.hypot(e.p.x-v.x,e.p.z-v.z)>1.12)&&Math.hypot(p.x-v.x,p.z-v.z)>1.1&&v.clear())ctx.level.changed()
+ }
 }
 export function raiseAlarm(at,p,ctx){
  const {level,enemies}=ctx
  calmIn=14
  if(!level.alarmed()){level.raise();ctx.klaxon()}
  alert(enemies,at,24,p)
- for(const e of enemies)if(e.android&&e.dormant&&e.p.distanceTo(at)<19&&!e.wakeIn)e.wakeIn=.5+Math.random()*2.6
+ for(const e of enemies)if(e.android&&e.dormant&&Math.hypot(e.p.x-at.x,e.p.z-at.z)<19&&!e.cabinet.called&&!e.wakeIn)e.wakeIn=.5+Math.random()*2.6
 }
 // A loud noise brings people to where it was heard.
 export function noiseAt(at,reach,ctx){
@@ -62,8 +71,12 @@ export function battle(dt,p,time,ctx){
  if((flowIn-=dt)<=0){flowIn=.22;level.flow(p)}
  if(level.alarmed()&&(calmIn-=dt)<=0)level.calm()
  const hooks={time,slam:ctx.slam,hunting:e=>!hidden&&e.memory>0}
+ vaults(dt,p,time,ctx)
  ctx.fodder=enemies.filter(e=>e.android&&e.hp&&!e.dormant)
  for(const e of enemies){
+ if(e.boss||e.extra)continue
+ // Whoever is shut away behind a bulkhead waits, unseen and undrawn.
+ if(level.split&&!e.dormant&&!(e.drone&&!e.hp)){const cut=level.split(e.p,p);e.g.visible=!cut;if(cut){if(e.drone)ctx.hum(e,dt,false);continue}}
  if(!e.hp){
  if(e.turret)watch(e,p,time,dt,true,clear,floorAt,ctx.reach)
  else if(e.drone){
@@ -116,8 +129,9 @@ export function battle(dt,p,time,ctx){
  }
  if(e.android){
  if(e.dormant){
- if(arrived>1.5&&(e.wakeIn>0&&(e.wakeIn-=dt)<=0||visible&&d<8.5))release(e,ctx)
- else{e.head.rotation.y=.12*Math.sin(time*.6+e.seed);e.aura.scale.setScalar(.1+.05*Math.sin(time*2+e.seed));continue}
+ if(!e.cabinet.called){if(arrived>1.5&&(e.wakeIn>0&&(e.wakeIn-=dt)<=0||!hidden&&Math.hypot(p.x-e.cabinet.x,p.z-e.cabinet.z)<7.2&&clear(eye.set(e.cabinet.x,1.6,e.cabinet.z),p)))release(e,ctx)}
+ else if(e.g.visible)animate(e,dt,0,time)
+ continue
  }
  e.memory=visible?9:Math.max(0,e.memory-dt)
  const travel=think(e,p,visible,dt,level,move,hooks),fast=travel/dt>5

@@ -366,11 +366,11 @@ def dress(p):
             if sk in ('coat', 'apron') and c.z < knee_z - 0.08: continue
             if sk == 'midi' and c.z < knee_z - 0.18: continue
             if sk == 'apron' and c.y > sp3.y - 0.0: continue
-            if sk == 'coat' and c.y < sp3.y - 0.07 and abs(c.x) < 0.012: continue   # open split at the front
+            if sk == 'coat' and not L.get('closed') and c.y < sp3.y - 0.07 and abs(c.x) < 0.012: continue   # open split at the front
             col = skc
             if sk == 'coat' and abs(c.x) < 0.02 and c.y < sp3.y: col = scale(skc, 0.7)
             if C.get('hem') and c.z < knee_z + 0.02: col = hexcol(C['hem'])
-            p.face(f, col, grp='helper-skirt', push=0.012 if sk != 'apron' else 0.03)
+            p.face(f, col, grp='helper-skirt', push=(0.012 if sk != 'apron' else 0.03) + L.get('flare', 0))
     # -------- eyes
     for eye, E in (('helper-l-eye', p.El), ('helper-r-eye', p.Er)):
         for f in OBJ_G[eye]:

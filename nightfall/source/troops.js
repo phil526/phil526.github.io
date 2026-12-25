@@ -30,10 +30,12 @@ function skinOf(name){
  if(skins[name])return skins[name]
  const load=(k,srgb)=>{const t=paint.load(file(`${name}_${k}.webp`));t.flipY=false;t.channel=1;t.anisotropy=4;if(srgb)t.colorSpace=T.SRGBColorSpace;return t}
  const m=new T.MeshStandardMaterial({map:load('base',true),normalMap:load('normal'),normalScale:new T.Vector2(1.15,1.15),roughness:.78,metalness:0})
- m.onBeforeCompile=dress;m.customProgramCacheKey=()=>'troop';return skins[name]=m
+ m.rest={value:restScale.value};m.onBeforeCompile=dress(m.rest,{value:new T.Vector4(...EDGE[name]||[0,0,0,1])});m.customProgramCacheKey=()=>'troop';return skins[name]=m
 }
-const dress=s=>{
- s.uniforms.time=time;s.uniforms.restScale=restScale;s.uniforms.relief={value:detailMaps()}
+// edge: a rim light of a person's own (colour), and how much of the usual one they catch (w).
+const EDGE={mercenary:[.62,.07,.09,1.3],owner:[.05,.06,.08,.12],chemist:[0,0,0,.25],analyst:[0,0,0,.25]}
+const dress=(rest,edge)=>s=>{
+ s.uniforms.time=time;s.uniforms.edge=edge;s.uniforms.restScale=rest;s.uniforms.relief={value:detailMaps()}
  // A close weave from the shared detail maps, laid over the body where it stood in its rest
  // pose so the cloth never swims.
  s.vertexShader='varying vec2 vFlag;varying vec3 rest,restN;varying mat3 toView;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vFlag=uv;rest=position;restN=normal;').replace('#include <skinnormal_vertex>',`#include <skinnormal_vertex>
@@ -42,7 +44,7 @@ const dress=s=>{
  #else
  toView=normalMatrix;
  #endif`)
- s.fragmentShader='varying vec2 vFlag;varying vec3 rest,restN;varying mat3 toView;\nuniform float time,restScale;uniform sampler2DArray relief;\nvec3 weave;float wear;\n'+s.fragmentShader
+ s.fragmentShader='varying vec2 vFlag;varying vec3 rest,restN;varying mat3 toView;\nuniform float time,restScale;uniform vec4 edge;uniform sampler2DArray relief;\nvec3 weave;float wear;\n'+s.fragmentShader
  .replace('#include <color_fragment>',`#include <color_fragment>
  vec3 an=abs(normalize(restN));float hard=step(.45,vFlag.y);
  vec2 at=(an.y>.62?rest.xz:an.x>an.z?rest.zy:rest.xy)*restScale;
@@ -59,7 +61,7 @@ const dress=s=>{
  .replace('#include <opaque_fragment>',`
  // Hard plates and gear catch the neon along their edges; cloth stays matte.
  float rim=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.5);
- outgoingLight+=mix(vec3(.05,.065,.085),vec3(.26,.36,.46),vFlag.y)*rim*(.35+diffuseColor.g*4.);
+ outgoingLight+=mix(vec3(.05,.065,.085),vec3(.26,.36,.46),vFlag.y)*rim*(.35+diffuseColor.g*4.)*edge.w+edge.rgb*rim;
  outgoingLight+=vFlag.y*diffuseColor.rgb*vec3(.05,.06,.08)*(.6+.4*normal.y);
  outgoingLight+=diffuseColor.rgb*vec3(.17,.18,.2)*(.75+.35*normal.y);
  #include <opaque_fragment>`)
@@ -73,20 +75,48 @@ const node=(root,n)=>{let f;root.traverse(o=>{if(!f&&(o.name===n||new RegExp('^'
 
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
 export const troopsReady=Promise.all(CAST.map(n=>loader.loadAsync(file(n+'.glb')).then(g=>{
- g.scene.traverse(o=>{if(o.isSkinnedMesh)restScale.value=o.scale.x})
- src[n]=g;skinOf(n);measure(n)
+ src[n]=g;const s=skinOf(n);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x});measure(n)
  for(let i=pending.length;i--;)if(pending[i].look===n)attach(pending.splice(i,1)[0])
 }))).then(()=>ready=true,err=>{console.warn('troops',err);return false})
 
 function rig(name){
  const root=skClone(src[name].scene.getObjectByName(name))
  root.traverse(o=>{if(o.isMesh){o.material=skinOf(name);o.frustumCulled=false;o.castShadow=false}})
+ // Drawn only when in view: a ball big enough for any pose, lying down included.
+ root.updateMatrixWorld(true)
+ root.traverse(o=>{if(o.isSkinnedMesh){const k=new T.Matrix4().copy(o.matrixWorld).invert();o.boundingSphere=new T.Sphere(new T.Vector3(0,.95,0),2.1).applyMatrix4(k);o.frustumCulled=true}})
  const mixer=new T.AnimationMixer(root),actions={}
  for(const c of src[name].animations)if(c.name.startsWith(name+'|')){
   const a=mixer.clipAction(c),k=c.name.split('|')[1];a.w=0;actions[k]=a
   if(/^(die1|die2|die3|hit|slam|signal)$/.test(k)){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true}
  }
  return {root,mixer,actions,head:bone(root,'head'),neck:bone(root,'neck_01'),spine:bone(root,'spine_03'),back:['spine_01','spine_02','spine_03'].map(n=>bone(root,n)),muzzle:node(root,name+'_muzzle'),glow:node(root,name+'_aura')}
+}
+// Everyone else built the same way (tools/make_elite.py): loaded when first asked for. An actor plays its clips by
+// name, one fading into the next, and is told where to stand; whoever owns it decides what it does.
+const EXTRA=['mercenary','owner','chemist','analyst'],wanted={}
+export function cast(name){
+ return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x});measure(name)}).catch(e=>console.warn(name,e))
+}
+export function actor(name){
+ const g=new T.Group(),shade=blob();g.add(shade)
+ const a={g,p:g.position,name,actions:{},cur:null,rate:1,shade,ready:false,
+  // clip, fade: seconds to blend, rate: speed, from: seconds in, once: stop on the last frame
+  play(clip,{fade=.22,rate=1,from=0,once=false,again=false}={}){
+   if(!a.ready){a.first=[clip,{rate,from,once}];return}
+   const n=a.actions[clip];if(!n)return
+   if(a.cur===n&&!again){n.setEffectiveTimeScale(rate);return}
+   n.reset();n.time=from;n.setLoop(once?T.LoopOnce:T.LoopRepeat,once?1:Infinity);n.clampWhenFinished=once;n.setEffectiveTimeScale(rate);n.setEffectiveWeight(1);n.play()
+   if(a.cur&&a.cur!==n){if(fade)n.crossFadeFrom(a.cur,fade,false);else a.cur.stop()}
+   a.cur=n;a.clip=clip
+  },
+  // Walks or runs at v metres a second without skating.
+  travel(clip,v,o={}){a.play(clip,{...o,rate:v/(gait[name]?.[clip]||1.4)})},
+  length:clip=>a.actions[clip]?.getClip().duration||1,
+  tick(dt){a.mixer?.update(dt)}}
+ cast(name).then(()=>{if(!src[name])return;const m=rig(name);Object.assign(a,m,{g,ready:true});a.hilt=node(m.root,name+'_hilt');a.tip=node(m.root,name+'_tip');g.add(m.root)
+  if(a.first){const [c,o]=a.first;a.play(c,{...o,fade:0})}else a.play('idle',{fade:0})})
+ return a
 }
 // How far the planted foot travels per second in each moving clip, so feet never skate.
 function measure(name){

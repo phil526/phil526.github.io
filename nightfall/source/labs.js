@@ -1,19 +1,25 @@
 import * as T from 'three'
 import {V,glow} from './city'
-import {kit,cabinet,pathing,polish,room,glazing,white,bone,steel,ink,duct,STONE,RAW} from './kit'
+import {kit,pathing,polish,room,glazing,white,bone,steel,ink,duct,STONE,STEEL,RAW} from './kit'
 import {parts} from './detail'
 import {arm,cryo,strand,ring} from './exhibits'
+import {floorVault} from './vaults'
+import {powerGrid} from './grid'
+import {mist} from './mist'
+import {life} from './life'
 
 // The research floors of the Sanei tower: a double-height hall of white
 // concrete with glass laboratories down both sides, 28 m wide and 56 m long.
-// The way through always runs from the lift behind z 28 to the lift and stairs at z -28.
-export const HALF=28,HALL=6.6,SIDE=14,TOP=7.2,STAIR=[3.2,-29,-38.6],LIFT=-3.2
+// Bulkheads cut the hall in lengths, so the way winds through the laboratories, always
+// onward, from the lift behind z 28 to the lift vault at z -28. The stairwell has a room of
+// its own behind the last bay on the right: a door in the side wall, then straight on and up.
+export const HALF=28,HALL=6.6,SIDE=14,TOP=7.2,STAIR=[10.2,-29,-38.6],LIFT=0
 // Tubes in the middle of the hall, accent lines along the fascia, panels in the laboratories.
 const recipe=`
  vec3 roomLight(vec3 p,vec3 n,vec3 r,out float gloss){
  float inside=1.-smoothstep(${HALL.toFixed(2)},${(HALL+.35).toFixed(2)},abs(p.x)),s=sign(p.x);
  gloss=0.;
- if(p.z<-${HALF}.05)return vec3(.62,.86,.9)*(strip(p,n,3.2,7.5,2.2)+.06)+accent*.10;
+ if(p.z<-${HALF}.05)return vec3(.93,1.,1.02)*(strip(p,n,${STAIR[0].toFixed(1)},7.5,2.4)+.07)*dim*2.2+accent*(strip(p,n,${(STAIR[0]-1.36).toFixed(2)},3.4,.2)+strip(p,n,${(STAIR[0]+1.36).toFixed(2)},3.4,.2));
  vec3 e=vec3(.93,1.,1.02)*strip(p,n,0.,7.1,3.1)*inside;
  e+=accent*strip(p,n,s*6.1,4.65,.34)*inside;
  e+=vec3(.86,.97,1.)*strip(p,n,s*10.2,3.2,1.75)*(1.-inside);
@@ -53,21 +59,21 @@ function chairModel(){
 }
 
 export function buildLabs(n,f,helpers){
- const {pane:skyPane,rainTime,sign}=helpers,vault=n===5,c=f.color
+ const {pane:skyPane,rainTime,sign}=helpers,c=f.color,gates=f.gates,last=f.last||[5,-1],gated=i=>gates.find(g=>g[0]===i)
  const world=new T.Scene(),root=new T.Group()
  root.position.y=5*n;world.add(root)
  world.background=new T.Color(0x0c141b)
- world.fog=new T.FogExp2(vault?0x0a0f10:0x3d4a50,vault?.022:.011)
- world.add(new T.HemisphereLight(0xeaf6ff,0x7d8488,vault?.5:.5))
+ world.fog=new T.FogExp2(0x3d4a50,.011)
+ world.add(new T.HemisphereLight(0xeaf6ff,0x7d8488,.5))
  for(const z of [17,0,-17]){
- const l=new T.PointLight(vault?0xffc97a:0xf4fbff,vault?16:15,17,1.7);l.position.set(0,5.4,z);root.add(l)
+ const l=new T.PointLight(0xf4fbff,15,17,1.7);l.position.set(0,5.4,z);root.add(l)
  }
  office??=officeMap()
- const k_=kit(root,{recipe,accent:c,dim:vault?.16:.45,origin:[0,5*n,0]}),{block,lamp,wall,walls,cover,shade,screen,sticker,updates,dummy}=k_
+ const k_=kit(root,{recipe,accent:c,dim:.45,origin:[0,5*n,0]}),{block,lamp,wall,walls,cover,shade,screen,sticker,updates,dummy}=k_
  const glass=glazing(root,walls),chairs=[],uppers=[],beacons=[]
 
  // Shell
- block(0,-.1,0,2*SIDE,.2,2*HALF,vault?0x7d8486:0xcdd2d1,{seam:1,coat:STONE})
+ block(0,-.1,0,2*SIDE,.2,2*HALF,0xcdd2d1,{seam:1,coat:STONE})
  block(0,TOP+.4,0,2*SIDE,.2,2*HALF,0x24282b)
  for(const s of [-1,1]){
  block(s*(SIDE+.1),TOP/2,0,.2,TOP,2*HALF,white,{seam:1})
@@ -103,11 +109,14 @@ export function buildLabs(n,f,helpers){
  }
  }
  // Laboratories: glass fronts, partitions with a way through, and equipment
- const doorBay=(s,i)=>(i+(s>0?1:0))%2===1
+ const doorBay=(s,i)=>(i+(s>0?1:0))%2===1||gates.some(g=>g[1]===s&&(g[0]===i||g[0]===i-1))||(last[0]===i&&last[1]===s)
+ // The last bay on the right is the way to the stairs, not a laboratory.
+ const landing=(s,i)=>s>0&&i===6
  const rand=k=>{const v=Math.sin(k*91.7+n*37.1)*4375.3;return v-Math.floor(v)}
  const anchors={lab:[],hall:[]}
  for(const s of [-1,1])for(let i=0;i<7;i++){
  const z=24-i*8,x=s*HALL
+ if(landing(s,i))continue
  const spans=doorBay(s,i)?[[-3.5,-1.2],[-1.2,1.05]]:[[-3.5,-1.17],[-1.17,1.17],[1.17,3.5]]
  block(x,.05,z,.16,.1,7,ink);block(x,3.12,z,.16,.14,7,ink)
  for(const [a,b] of spans){
@@ -120,33 +129,28 @@ export function buildLabs(n,f,helpers){
  lamp(s*13.93,2.6,z,.04,.05,7.6,c)
  if(i<6){
  // Partition: solid, then a gap near the outer wall for flanking
- const pz=z-4,gap=(i+(s>0?1:0))%3!==0
+ const pz=z-4,gate=gated(i),power=gate?.[1]===s||(last[0]===i&&last[1]===s),gap=gate?gate[1]===s:!landing(s,i+1)&&(i+(s>0?1:0))%3!==0
  const a=6.9,b=gap?11.4:SIDE
  block(s*(a+b)/2,1.63,pz,b-a,3.27,.18,white,{seam:1});wall(Math.min(s*a,s*b),Math.max(s*a,s*b),0,3.3,pz-.09,pz+.09)
  lamp(s*(a+b)/2,2.95,pz+.1,b-a,.03,.03,c)
  if(gap){block(s*13.75,1.63,pz,.5,3.27,.18,white);wall(Math.min(s*13.5,s*14),Math.max(s*13.5,s*14),0,3.3,pz-.09,pz+.09);block(s*12.45,3.05,pz,2.1,.45,.18,white)}
- screen(s*9.2,1.75,pz+.115,2.5,1.25,0,i%2)
+ if(!power)screen(s*9.2,1.75,pz+.115,2.5,1.25,0,i%2)
  }
  // Wall units with lit shelves
  for(let k=-1;k<=1;k++){
  const uz=z+k*2.2;if(rand(i*7+k+s*3)<.22)continue
- cover(s*13.55,uz,.8,1.9,vault?2.6:2.15,vault?0x15191c:bone)
+ cover(s*13.55,uz,.8,1.9,2.15,bone)
  for(let j=0;j<4;j++){block(s*13.13,.45+j*.46,uz,.05,.36,1.6,ink);lamp(s*13.1,.3+j*.46,uz,.02,.025,1.5,j%2?c:0xbdf6ff)}
  }
- const kind=vault?'rack':(['arm','tank','strand','arm','tank','arm'][(i+n*2+(s>0?3:0))%6])
- const theme=vault?'rack':n===2?(i%2?'tank':kind):n===4?(i%2?'strand':kind):n===1||n===3?(i%2?'arm':kind):kind
+ const kind=(['arm','tank','strand','arm','tank','arm'][(i+n*2+(s>0?3:0))%6])
+ const theme=n===2?(i%2?'tank':kind):n===4?(i%2?'strand':kind):n===1||n===3?(i%2?'arm':kind):kind
  const fx=s*8.7,fz=z-1.5
  if(theme==='arm'){
  cover(fx,fz,1.5,1.5,.62,white);block(fx,.66,fz,1.56,.06,1.56,steel);lamp(fx,.36,fz,1.52,.04,1.52,c)
  arm(root,fx,.68,fz,n===1?0xff8022:0xdfe5e6,updates)
  }else if(theme==='tank'){wall(fx-.75,fx+.75,0,2.9,fz-.75,fz+.75);shade(fx,fz,1.6,1.6);cryo(root,fx,fz,1.5,1.5,2.9,n===2?c:0x6ff0d8,updates)}
- else if(theme==='strand'){cover(fx,fz,1.25,1.25,.9);lamp(fx,.92,fz,1.0,.03,1.0,c);strand(root,fx,.98,fz,c,updates)}
- else for(let k=-1;k<=1;k++){
- const rx=s*(8.4+k*0),rz=z+k*2.1
- cover(rx,rz,1.1,1.25,2.55,0x14181b)
- for(let j=0;j<9;j++){lamp(rx-s*.56,.35+j*.25,rz-.3+.2*(j%3),.02,.035,.5,j%4===1?0xffc459:c);block(rx-s*.555,.35+j*.25,rz,.03,.16,1.1,0x23292d)}
- }
- if(!vault){
+ else{cover(fx,fz,1.25,1.25,.9);lamp(fx,.92,fz,1.0,.03,1.0,c);strand(root,fx,.98,fz,c,updates)}
+ {
  // Lab bench with instruments
  const bx=s*10.7,bz=z+1.5
  cover(bx,bz,2.7,.85,.95,white);block(bx,.97,bz,2.8,.05,.95,0x3a4247)
@@ -157,7 +161,7 @@ export function buildLabs(n,f,helpers){
  }
  }
  // Desks down both sides of the hall
- if(!vault)for(const s of [-1,1])for(const i of f.desks||[1,2,4,5]){
+ for(const s of [-1,1])for(const i of f.desks||[1,2,4,5]){
  const z=24-i*8,x=s*4.35
  wall(x-.5,x+.5,0,1.02,z-1.75,z+1.75);shade(x,z,1.1,3.7)
  block(x,.99,z,1.04,.06,3.56,0xb4babb)
@@ -186,50 +190,19 @@ export function buildLabs(n,f,helpers){
  screen(x,h+1.15,z,1.5,.82,0,0);glow(root,x,h+.3,z,2.2,1.5,c).material.opacity=.35
  }else for(let k=0;k<3;k++)block(x+(k-1)*w*.3,h*.55,z+d/2+.012,w*.24,h*.5,.03,bone)
  }
- const cabinets=(f.cabinets||[]).map(([x,z])=>cabinet(k_,glass,x,z))
- // Far end: skyline window over the lift and the stairwell
- const end=-HALF
- const wide=new T.Mesh(new T.PlaneGeometry(11.4,3.1),skyPane);wide.position.set(0,5.2,end+.16);root.add(wide)
- for(let k=0;k<=6;k++)block(-5.7+k*1.9,5.2,end+.2,.09,3.1,.1,ink)
- block(0,5.2,end+.2,11.4,.08,.1,ink);block(0,3.78,end+.18,13,.2,.3,white)
- const open=!vault&&n<5
- if(open){
- // Open where the lift stands (5.4 m wide), solid elsewhere
- for(const [a,b] of [[-SIDE,LIFT-2.7],[LIFT+2.7,1.8]]){block((a+b)/2,1.85,end,b-a,3.7,.3,white,{seam:1});wall(a,b,0,TOP,end-.15,end+.15)}
- wall(LIFT-2.7,LIFT+2.7,3.7,TOP,end-.15,end+.15)
- block((SIDE+4.6)/2,1.75,end,SIDE-4.6,3.5,.3,white,{seam:1});wall(4.6,SIDE,0,TOP,end-.15,end+.15)
- block(3.2,3.35,end,2.8,.5,.3,white);wall(1.8,4.6,3.1,TOP,end-.15,end+.15)
- sign(LIFT,4.1,end+.17,2.6,.42,'LIFT  ▲ '+(n+1)+'F',0xdffbff);glow(root,LIFT,3.9,end+.5,4.4,1.5,c).material.opacity=.4
- // Stairwell: straight on and up
- const [sx,z0,z1]=STAIR,up=Math.min(5,n+2)
- block(sx,3.16,end+.2,3.1,.09,.12,ink);for(const s of [-1,1])lamp(sx+s*1.45,1.6,end+.2,.06,3.1,.06,0x9ff7d8)
- sign(sx,3.36,end+.36,1.9,.4,'STAIRS  ▲ '+up+'F',0x9ff7d8)
- const steps=28,run=(z0-z1)/steps
- for(let k=0;k<steps;k++){
- const h=(k+1)*5/steps
- block(sx,h/2-.0,z0-(k+.5)*run,2.8,h,run,0xb9c0c0);lamp(sx,h-.03,z0-k*run+.008,2.6,.018,.012,0x7fe6d2)
- }
- block(sx,2.5,z1-1.2,2.8,5,2.4,0xb9c0c0,{seam:1});block(sx,-.1,end-.6,2.8,.2,1.4,0xb9c0c0)
- for(const s of [-1,1]){
- block(sx+s*1.5,4.5,-34.6,.2,9.2,13,white,{seam:1});wall(Math.min(sx+s*1.4,sx+s*1.6),Math.max(sx+s*1.4,sx+s*1.6),0,10,-41.2,end)
- const slope=Math.atan2(5,z0-z1),len=Math.hypot(5,z0-z1)
- lamp(sx+s*1.34,3.45,(z0+z1)/2,.05,.05,len,0x9ff7d8,{rx:slope});block(sx+s*1.34,3.36,(z0+z1)/2,.09,.07,len,steel,{rx:slope})
- }
- const sideWin=new T.Mesh(new T.PlaneGeometry(9,3.2),skyPane);sideWin.position.set(sx+1.385,6.3,-34.6);sideWin.rotation.y=-Math.PI/2;root.add(sideWin)
- block(sx,9.1,-34.6,3.2,.2,13,0x24282b);lamp(sx,8.96,-34.6,.24,.04,12,0xeafcff)
- block(sx,7,-41.1,3.2,4.4,.2,white);block(sx,6.4,-40.96,1.7,2.7,.08,steel);lamp(sx,7.82,-40.9,1.8,.06,.05,0x9ff7d8)
- for(const s of [-1,1])lamp(sx+s*.9,6.4,-40.9,.05,2.8,.05,0x9ff7d8)
- sign(sx,8.2,-40.93,1.5,.5,up+'F',0x9ff7d8);glow(root,sx,6.6,-40.6,3.4,3.4,0x9ff7d8).material.opacity=.35
- const lampL=new T.PointLight(0xc9fff2,14,10,1.8);lampL.position.set(sx,6.5,-34);root.add(lampL)
- }else{
- block(0,1.75,end,2*SIDE,3.5,.3,vault?0x3a4042:white,{seam:1});wall(-SIDE,SIDE,0,TOP,end-.15,end+.15)
- const [ex,ez]=f.exit
- cover(ex,ez,1.49,1.28,1.03,0x2a2f33);lamp(ex,1.06,ez,1.54,.055,1.33,0xffc459)
- for(let k=0;k<4;k++){const r=2.1+k*.55;const w=ring(root,ex,2.6,end+1.4-k*.25,r,.03,k%2?0xffc459:c);updates.push(t=>{w.rotation.z=t*(k%2?.2:-.16)})}
- for(let k=0;k<16;k++){const a=k*Math.PI/8;lamp(ex+Math.cos(a)*1.7,.02,ez+Math.sin(a)*1.7,.34,.02,.07,0xffc459,{ry:-a})}
- sign(ex,3.2,end+.36,2.6,.6,'K-09  CORE',0xffc459);glow(root,ex,1.8,ez,5,4,0xffb84a).material.opacity=.4
- const gold=new T.PointLight(0xffb84a,60,16,1.6);gold.position.set(ex,3,ez+.6);root.add(gold)
- }
+ const cabinets=(f.vaults||[]).map(([x,z])=>floorVault(k_,x,z))
+ // Far end: skyline window over the lift vault
+ const end=-HALF,up=Math.min(5,n+2),[sx,z0,z1]=STAIR
+ const wide=new T.Mesh(new T.PlaneGeometry(11.4,2.5),skyPane);wide.position.set(0,5.55,end+.16);root.add(wide)
+ for(let k=0;k<=6;k++)block(-5.7+k*1.9,5.55,end+.2,.09,2.5,.1,ink)
+ block(0,5.55,end+.2,11.4,.08,.1,ink);block(0,4.2,end+.18,13,.2,.3,white)
+ // Open where the lift stands (5.4 m wide) and at the foot of the stairs
+ for(const [a,b] of [[-SIDE,LIFT-2.7],[LIFT+2.7,sx-1.4]]){block((a+b)/2,1.85,end,b-a,3.7,.3,white,{seam:1});wall(a,b,0,TOP,end-.15,end+.15)}
+ wall(LIFT-2.7,LIFT+2.7,3.7,TOP,end-.15,end+.15);block(0,5.6,end,13.4,3.6,.24,white,{seam:1})
+ block((SIDE+sx+1.4)/2,1.75,end,SIDE-sx-1.4,3.5,.3,white,{seam:1});wall(sx+1.4,SIDE,0,TOP,end-.15,end+.15)
+ wall(sx-1.4,sx+1.4,3.1,TOP,end-.15,end+.15)
+ glow(root,LIFT,3.9,end+1.2,6,1.8,c).material.opacity=.35
+ stairwell(k_,{root,skyPane,sign,c,up,rand})
  // The opening for the lift you arrived in
  for(const s of [-1,1]){block(s*(2.7+SIDE)/2,1.85,HALF,SIDE-2.7,3.7,.3,white,{seam:1});wall(s*2.7,s*SIDE,0,TOP,HALF-.15,HALF+.15)}
  wall(-2.7,2.7,3.7,TOP,HALF-.15,HALF+.15);block(0,5.5,HALF,13,3.6,.3,white,{seam:1})
@@ -238,21 +211,65 @@ export function buildLabs(n,f,helpers){
  sign(s*5.9,2.62,HALF-i*8,.86,.34,'0'+n+' / '+f.jp,c,-s*Math.PI/2)
  }
 
- clutter(k_,n,f,vault,rand,doorBay,open)
+ const grid=powerGrid(k_,sign,{gates,last,lift:[LIFT,end],stair:{x:HALL,z:-24.4,w:2.6,label:'階段  STAIRS ▲ '+up+'F'},accent:c,n,hall:HALL,top:TOP})
+ clutter(k_,n,f,rand,doorBay,landing)
+ const fog=mist(root),alive=life(k_,{n,f,root,fog,gates,updates,wall,cover,shade,rand})
  k_.finish({n,color:c})
  k_.batch(uppers,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:office}))
  for(const child of chairModel())k_.batch(chairs.map(([x,z,a])=>{dummy.position.set(x,0,z);dummy.rotation.set(0,a,0);dummy.scale.setScalar(1);dummy.updateMatrix();return dummy.matrix.clone()}),child.geometry,child.material,false)
- polish(root,2*SIDE,2*HALF,vault?.8:.72)
+ polish(root,2*SIDE,2*HALF,.72);const sill=polish(root,2.8,1.4,.4,sx,end-.5)
  glass.finish()
- const inside=(x,z)=>(Math.abs(x)<SIDE-.2&&Math.abs(z)<HALF-.35)||(open&&Math.abs(x-STAIR[0])<1.25&&z<0&&z>-40.6)
- const nav=pathing(walls,{x0:-14.5,x1:14.5,z0:-28.5,z1:28.5,region:(x,z)=>Math.abs(x)<SIDE-.5&&Math.abs(z)<HALF-.5})
- return room({world,root,k:k_,glass,nav,cabinets,beacons,inside,ceiling:TOP,stairs:open,half:HALF,
- entry:{x:0,z:HALF},exits:open?[{x:LIFT,z:-HALF,kind:'main',to:n+1}]:[],
- heightAt(x,z){return open&&z<STAIR[1]&&Math.abs(x-STAIR[0])<1.5?T.MathUtils.clamp((STAIR[1]-z)/(STAIR[1]-STAIR[2])*5,0,5):0},
- update(t,dt){rainTime.value=t;this.tick(t,dt)}})
+ const inside=(x,z)=>(Math.abs(x)<SIDE-.2&&Math.abs(z)<HALF-.35)||(Math.abs(x-sx)<1.25&&z<0&&z>-40.6)
+ const nav=pathing(walls,{x0:-14.5,x1:14.5,z0:-28.5,z1:28.5,region:(x,z)=>Math.abs(x)<SIDE-.5&&Math.abs(z)<HALF-.5&&!(z<-26.6&&Math.abs(x)<4.2)})
+ return room({world,root,k:k_,glass,nav,cabinets,beacons,inside,grid,fog,alive,ceiling:TOP,stairs:true,half:HALF,sealed:()=>grid.vault.open<.95,
+ // Is there a shut bulkhead between these two?
+ split:(a,b)=>gates.some(([i],j)=>{const z=20-i*8;return a.z<z!==b.z<z&&!grid.passed(j)}),
+ entry:{x:0,z:HALF},exits:[{x:LIFT,z:-HALF,kind:'main',to:n+1}],
+ heightAt(x,z){return z<STAIR[1]&&Math.abs(x-STAIR[0])<1.5?T.MathUtils.clamp((STAIR[1]-z)/(STAIR[1]-STAIR[2])*5,0,5):0},
+ update(t,dt){rainTime.value=t;fog.time.value=t;alive.tick(t,dt,this.alarmed());sill.visible=alive.near(end,12);this.tick(t,dt)}})
+}
+
+// The stair room: the last bay on the right, finished like the corridor, and the flight
+// that leaves it through the end wall.
+function stairwell({block,lamp,wall,shade,sticker,screen,cover},{root,skyPane,sign,c,up}){
+ const [sx,z0,z1]=STAIR,end=-HALF,tread=0xb9c0c0
+ // Room, z -20 to -28: solid panels where the laboratories have glass
+ for(const [a,b] of [[-28,-25.7],[-23.1,-20]]){block(HALL,1.63,(a+b)/2,.24,3.27,b-a,white,{seam:1});wall(HALL-.12,HALL+.12,0,3.3,a,b)}
+ block(HALL,3.1,-24.4,.24,.7,2.6,white);wall(HALL-.12,HALL+.12,2.7,3.3,-25.7,-23.1)
+ for(const z of [-22,-24.4,-26.8])lamp(sx,3.25,z,3.4,.05,.5,0xf4fdff)
+ for(const s of [-1,1]){lamp(s<0?6.76:13.93,.12,-24,.03,.05,7.6,c);lamp(s<0?6.76:13.93,2.85,-24,.03,.05,7.6,c);block(s<0?6.8:13.9,1.02,-24.0,.06,.09,s<0?.01:7.6,steel)}
+ block(sx,3.16,-20.14,7,.16,.2,ink)
+ sign(13.88,1.75,-23.4,2.6,1.3,'▲  0'+up+'F',c,-Math.PI/2);sticker('exit',13.86,2.6,-26.4,.8,.8,-Math.PI/2);sticker('drip',13.87,2.3,-21,1.6,1.6,-Math.PI/2)
+ cover(13.1,-21.3,1.1,1.6,.46,0x33393e);block(13.6,.72,-21.3,.14,.5,1.6,0x33393e);sticker('poster1',9,1.9,-20.08,1,1.15,Math.PI);sticker('keep',11.4,1.9,-20.08,.8,.8,Math.PI)
+ for(let i=0;i<3;i++)sticker('arrow',sx,.014,-23.2-i*1.5,.9,1.15,0,true,0x7c8486);sticker('stripes',sx,.014,-27.75,2.7,.3,0,true)
+ for(let k=0;k<3;k++)block(13.86-.0,3.02-k*.1,-24,.09,.07,7.7,[0x9a3324,0xb9c0c2,steel][k])
+ block(7.1,.55,-27.4,.5,1.1,.5,bone);lamp(7.36,.9,-27.4,.02,.1,.3,c);shade(7.1,-27.4,.6,.6)
+ // Doorway in the end wall
+ block(sx,3.35,end,2.8,.5,.3,white);block(sx,3.12,end+.2,3.1,.12,.14,ink);for(const s of [-1,1]){lamp(sx+s*1.45,1.55,end+.2,.06,3.0,.06,c);block(sx+s*1.55,1.55,end+.17,.14,3.1,.1,ink)}
+ // The flight: white risers, dark treads with a lit edge
+ const steps=28,run=(z0-z1)/steps
+ for(let k=0;k<steps;k++){
+ const h=(k+1)*5/steps,z=z0-(k+.5)*run
+ block(sx,h/2-.02,z,2.8,h-.04,run,k%2?0xd5d9d8:0xcdd2d1);block(sx,h-.02,z-.01,2.8,.04,run+.03,0x5b656b,{coat:STEEL});lamp(sx,h-.055,z0-k*run+.012,2.6,.016,.012,c)
+ }
+ block(sx,2.5,z1-1.2,2.8,5,2.4,0xcdd2d1,{seam:1,coat:STONE});block(sx,-.1,end-.6,2.8,.2,1.4,0xcdd2d1,{coat:STONE})
+ const slope=Math.atan2(5,z0-z1),len=Math.hypot(5,z0-z1),mid=(z0+z1)/2
+ for(const s of [-1,1]){
+ const x=sx+s*1.5;block(x,4.5,-34.6,.2,9.2,13,white,{seam:1});wall(sx+s*1.4,sx+s*1.6,0,10,-41.2,end)
+ // The corridor's fascia, light line and pipes climb with the stairs
+ lamp(sx+s*1.35,3.4,mid,.06,.03,len,c,{rx:slope});block(sx+s*1.32,3.46,mid,.09,.07,len,0xc7ced2,{rx:slope,coat:STEEL});block(sx+s*1.385,2.72,mid,.03,.34,len,0x5b656b,{rx:slope,coat:STEEL})
+ for(let k=0;k<3;k++)block(sx+s*(1.32-k*.12),8.86-k*.02,-34.6,.09,.09,13,[0x9a3324,0xb9c0c2,0xc8a03a][k])
+ for(let i=0;i<4;i++){const z=-30-i*2.9;block(sx+s*1.37,(4.6+Math.min(5,(z0-z)*.52)*.5)+1.4,z,.07,6.2,.26,bone);sticker(i%2?'code':'hazard',sx+s*1.39,1.7+Math.max(0,(z0-z)*.52),z-1.2,.34,.34,-s*Math.PI/2)}
+ }
+ const sideWin=new T.Mesh(new T.PlaneGeometry(8,2.3),skyPane);sideWin.position.set(sx+1.385,7.3,-35.4);sideWin.rotation.y=-Math.PI/2;root.add(sideWin);for(let i=0;i<=5;i++)block(sx+1.37,7.3,-31.4-i*1.6,.06,2.3,.08,ink)
+ block(sx,9.1,-34.6,3.2,.2,13,0x24282b);block(sx,8.98,-34.6,.7,.08,12,ink);lamp(sx,8.92,-34.6,.26,.04,12,0xf7fdff);for(let i=0;i<5;i++)block(sx,8.85,-30-i*2.4,2.8,.24,.24,bone)
+ // The door at the head of the stairs
+ block(sx,7,-41.1,3.2,4.4,.2,white,{seam:1});block(sx,6.35,-40.96,1.9,2.7,.08,0xc3cacd,{coat:STEEL});block(sx,6.35,-40.9,.03,2.7,.03,ink);lamp(sx,7.76,-40.9,2,.06,.05,c);for(const s of [-1,1]){lamp(sx+s*1.0,6.35,-40.9,.05,2.8,.05,c);sticker('stripes',sx+s*.47,5.5,-40.91,.9,.3)}
+ sign(sx,8.2,-40.93,1.9,.56,'0'+up+'F',c);glow(root,sx,6.6,-40.4,3.4,3.4,c).material.opacity=.32
+ const l=new T.PointLight(0xf4fbff,3.4,11,1.2);l.position.set(sx,6.4,-34.5);root.add(l);const m=new T.PointLight(0xf4fbff,5,9,1.5);m.position.set(sx,2.2,-24);root.add(m)
 }
 // The things people leave behind: service runs, notices, wear and paperwork.
-function clutter({block,lamp,sticker,shade,wall},n,f,vault,rand,doorBay,open){
+function clutter({block,lamp,sticker,shade,wall},n,f,rand,doorBay,landing){
  const c=f.color
  for(const s of [-1,1]){
  // Pipes and a cable tray under the fascia, bracketed at every pillar
@@ -270,10 +287,11 @@ function clutter({block,lamp,sticker,shade,wall},n,f,vault,rand,doorBay,open){
  if(pick===3){block(s*5.86,.78,pz+.18,.16,.62,.26,0xb32318);block(s*5.8,1.14,pz+.18,.1,.12,.1,ink)}
  else{block(s*5.88,1.12,pz+.3,.07,.17,.12,0xc9cfd0);lamp(s*5.84,1.15,pz+.3,.01,.05,.05,0xff4030)}
  }
+ if(landing(s,i))continue
  // Behind the glass: posters, sockets, conduit and a hanging service arm
  sticker(rand(i*3+s*2)>.5?'poster1':'poster2',s*13.88,1.95,z+3.2,.9,1.05,face)
  for(let k=0;k<3;k++){block(s*13.92,2.95-k*.09,z,.07,.06,7.7,[0x9a3324,0xb9c0c2,steel][k]);block(s*13.95,.35,z-3+k*3,.06,.14,.24,bone);sticker('drip',s*13.885,2.4,z-2.4+k*2.3,1.2,1.1,face)}
- if(!vault){
+ {
  const hx=s*10.7,hz=z+1.5
  block(hx+.2,2.75,hz,.05,.9,.05,0x9aa3a6);block(hx,2.3,hz,.55,.05,.05,0x9aa3a6);block(hx-.3,2.12,hz,.05,.36,.05,0x9aa3a6);block(hx-.3,1.94,hz,.26,.05,.18,white);lamp(hx-.3,1.91,hz,.2,.012,.12,0xf4ffff)
  // Paper, beakers and a kick bucket
@@ -287,11 +305,11 @@ function clutter({block,lamp,sticker,shade,wall},n,f,vault,rand,doorBay,open){
  }
  for(let i=0;i<7;i++){
  const z=21-i*8
- sticker('arrow',0,.014,z,.85,1.15,0,true,0x7c8486)
+ const gate=f.gates.find(g=>g[0]===i);sticker('arrow',0,.014,z,.85,1.15,gate?-gate[1]*Math.PI/2:0,true,0x7c8486) // where the hall is sealed it points into the laboratories
  // Ceiling: sprinklers, cameras' cable drops and a painted beam number
  block(1.3,6.86,z,.05,.24,.05,0xc9cfd0);block(1.3,6.73,z,.16,.03,.16,0xc9cfd0)
  for(const s of [-1,1]){block(s*4.9,6.72,z+1,.05,.05,7.9,0x1b1f22);block(s*3.3,6.7,z+3,.9,.06,.34,steel)}
  }
- if(open){sticker('exit',LIFT+3.95,2.5,-HALF+.16,.9,.9);sticker('badge',-9.4,2,-HALF+.16,1.7,1.7)}
+ sticker('badge',-9.4,2,-HALF+.16,1.7,1.7)
 }
 const k2=r=>r>.66?0x2f6f8c:r>.33?0xd8dcda:0xb84a26
