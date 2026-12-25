@@ -1,5 +1,5 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
-// a driving synth score that builds into the fight, metal drone clanks and metallic robot hits and failures. Files live in public/audio
+// a driving synth score that builds into the fight, metal drone clanks, metallic robot hits and failures, and the HACHI-36 submachine gun. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
 const V='?v=4'
 const FILES={
@@ -17,6 +17,8 @@ const FILES={
  punchCharge:['punch-charge'],punchHit:['punch-hit'],wallSlam:['wall-slam'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
+ smg:['smg1','smg2','smg3','smg4'],smgTailStreet:['smg-tail-street1','smg-tail-street2'],smgTailRoom:['smg-tail-room1','smg-tail-room2'],
+ smgOut:['smg-mag-out'],smgIn:['smg-mag-in'],smgBolt:['smg-bolt'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
 }
 const buf={},turn={}
@@ -93,6 +95,14 @@ export function carbine(indoors){
  play(indoors?'carbineRoom':'carbineStreet',{gain:indoors?.42:.5,rate:jitter(),delay:.012})
  return true
 }
+// HACHI-36 submachine gun, 15 shots a second: each shot is a short, light coil crack so a burst
+// stays a run of separate shots; the street or room echo plays once when the trigger is let go.
+export function smg(indoors){
+ return !!play('smg',{gain:indoors?.5:.55,rate:.95+Math.random()*.1})
+}
+export function smgTail(indoors){
+ return play(indoors?'smgTailRoom':'smgTailStreet',{gain:indoors?.55:.7,rate:jitter()})
+}
 // Who is shooting: a drone's coil gun, an android's energy rifle, a ceiling gun or a soldier's rifle.
 const GUNS={drone:['droneGun','droneGunFar',.6],droid:['droidGun','droidGunFar',.72],sentry:['sentryGun','droidGunFar',.7],soldier:['guard','guardFar',.58]}
 export function enemyShot(who,p,yaw,q,heard){
@@ -113,7 +123,7 @@ export const shieldBreak=()=>play('shieldBreak',{gain:.6})
 export const overdrive=on=>play(on?'overdrive':'overdriveOff',{gain:on?.75:.5})
 export const cloak=on=>play('cloak',{gain:.6,rate:on?1:1.35})
 // The parts of a reload, each struck as the hand gets there.
-const HANDLE={magOut:['reload',.6,1],magIn:['reloadDone',.75,.86],slap:['reloadDone',.5,.62],bolt:['reloadDone',.7,1.22],cells:['reload',.45,1.5]}
+const HANDLE={magOut:['reload',.6,1],magIn:['reloadDone',.75,.86],slap:['reloadDone',.5,.62],bolt:['reloadDone',.7,1.22],cells:['reload',.45,1.5],smgOut:['smgOut',.7,1],smgIn:['smgIn',.8,1],smgBolt:['smgBolt',.75,1]}
 export const handle=cue=>{const [key,gain,rate]=HANDLE[cue];return play(key,{gain,rate:rate*(.97+Math.random()*.06)})}
 export const dry=()=>play('dry',{gain:.5})
 export function thunder(){return play('thunder',{gain:.95,rate:.94+Math.random()*.12})}
