@@ -70,7 +70,7 @@ const G = {
   diff: null, settings: { hud: true, dot: true, stamp: false, sens: 1, padSens: 1, vol: .9, invert: false },
   player: { pos: V(), vel: V(), yaw: 0, pitch: 0, eye: V(), fwd: V(), hp: 100, dead: false, crouched: false, moving: false, torch: false, hurt: 0, regen: 0, deadT: 0, bob: 0, land: 0, stepT: 0 },
 }
-window.__tb = G
+window.__tb = G; G.I = I; G.pipe = pipe
 const DIFF = {
   easy: { react: .9, pause: 1.1, acc: .28, dmg: 9, ally: .45, label: 'Easy' },
   hard: { react: .45, pause: .7, acc: .45, dmg: 15, ally: .32, label: 'Hard' },
@@ -89,6 +89,7 @@ function applyQuality() {
   const hi = Q.quality === 'high'
   sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
   pipe.bloom.enabled = true
+  pipe.ao.samples = hi ? 10 : 6
   W.scopeRT.setSize(hi ? 384 : 256, hi ? 384 : 256)
 }
 applyQuality()
@@ -120,6 +121,7 @@ async function startMap(opts) {
   scene.environmentIntensity = e.env ?? .25
   vmScene.environmentIntensity = (e.env ?? .25) * .5
   matWet.value = e.wet || 0
+  pipe.bloom.strength = e.bloom ?? .55; pipe.bloom.threshold = e.bloomT ?? 1.6
   G.fx.setMotes(e.motes?.[0] ?? 0xffe8c8, e.motes?.[1] ?? .4)
   if (map.sky) scene.add(map.sky)
   // player

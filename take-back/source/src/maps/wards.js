@@ -11,8 +11,8 @@ export function build(w, opts) {
   rnd.seed(303)
   const m = kitMats()
   const SH = 3.4
-  const paint = mats.paint({ lower: 0x4f6b5a, upper: 0xc9c1a3, dado: 1.3, storey: SH, peel: .56, brick: .3, stain: .85 })
-  const paint2 = mats.paint({ lower: 0x4f6b5a, upper: 0xc9c1a3, dado: 1.3, storey: SH, floor: SH, peel: .54, brick: .36, stain: .9 })
+  const paint = mats.paint({ lower: 0x56766a, upper: 0xa6aa98, dado: 1.3, storey: SH, peel: .56, brick: .3, stain: .85 })
+  const paint2 = mats.paint({ lower: 0x56766a, upper: 0xa6aa98, dado: 1.3, storey: SH, floor: SH, peel: .54, brick: .36, stain: .9 })
   const teal = mats.paint({ lower: 0x2f6e6a, upper: 0x8fb4ad, dado: 1.5, storey: 99, peel: .56, brick: .34, stain: .9 })
   const outer = mats.paint({ lower: 0x4f6b5a, upper: 0xc9c1a3, dado: 1.3, storey: SH, peel: .5, brick: .45, stain: 1 })
   const floor = mats.floor({ base: 'floor.terrazzo', tint: 0x9c968a, scale: 1.6 })
@@ -54,7 +54,7 @@ export function build(w, opts) {
     if (i === 1) { locker(w, m, -2.2, zb + .4, 0, 3, 1); chair(w, m, -3.6, za - 2.6, 1, true) }
     if (i === 2) { table(w, m, -3.8, wz - .5, .3); chair(w, m, -3, wz + .6, 2.4); pallet(w, m, -5.2, 0, zb + 1.6, .4, 2) }
     if (i === 3) { crate(w, m, -5.6, 0, zb + 1, .9, .2); crate(w, m, -5.5, .9, zb + 1, .7, .7); drum(w, m, -2.4, 0, za - .8) }
-    debris(w, m, [RX + .2, zb + .2, CX0 - .2, za - .2], 40, { papers: 10 })
+    debris(w, m, [RX + .2, zb + .2, CX0 - .2, za - .2], 90, { papers: 18 })
     if (i % 2 === 0) pendant(w, m, -3.9, SH - .9, wz, 0, 0, { ceiling: SH, dead: true })
   }
   outsideCard(w, RX - 5, 2, -12.5, Math.PI / 2, 46, 12, { k: 2.2 })
@@ -64,7 +64,7 @@ export function build(w, opts) {
     if (k === 2 || k === 5) pendant(w, m, 0, SH - 1, z, 0, 0, { ceiling: SH, dead: true })
     else pendant(w, m, 0, SH - 1, z, 0xffcf96, 6, { ceiling: SH, dist: 9, flicker: k === 3 ? .5 : 0, coneI: .035 })
   }
-  debris(w, m, [CX0 + .2, CZ1 + 1, CX1 - .3, CZ0 - 1], 90, { papers: 30 })
+  debris(w, m, [CX0 + .2, CZ1 + 1, CX1 - .3, CZ0 - 1], 320, { papers: 70 })
   crate(w, m, .6, 0, -7.5, .8, .3); chair(w, m, -.7, -13.2, 2, true); drum(w, m, .75, 0, -19.5); pallet(w, m, -.6, 0, -24, 1.3, 1)
   extinguisher(w, .95, .9, -27.6)
   bottle(w, .8, 0, -8.6); bottle(w, -.9, 0, -17.1)
@@ -130,7 +130,7 @@ export function build(w, opts) {
   table(w, m, 17.6, -45.6, .2); chair(w, m, 18.6, -44.6, 3); chair(w, m, 16.4, -46.8, 0, true); locker(w, m, 20.9, -47.4, -Math.PI / 2, 3, 0)
   crate(w, m, 15.4, FY, -47.6, .9, .2)
   debris(w, m, [SX0 + .2, -48.2, 6.3, -42.8], 40, { y: FY, papers: 12 }); debris(w, m, [14.7, -48.2, 21.3, -42.8], 40, { y: FY, papers: 12 })
-  debris(w, m, [SX1, FZ1 + .3, FX1 - .3, FZ0 - .3], 90, { y: FY, papers: 30 })
+  debris(w, m, [SX1, FZ1 + .3, FX1 - .3, FZ0 - .3], 260, { y: FY, papers: 60 })
   crate(w, m, 9, FY, -39.8, .9, .1); drum(w, m, 19.5, FY, -41.8); pallet(w, m, 24.4, FY, -40.2, .2, 1)
   // corridor bulbs
   for (const x of [3, 9.5, 16, 22.5]) pendant(w, m, x, FY + SH - 1, -40.7, x === 9.5 ? 0 : 0xffcf96, x === 9.5 ? 0 : 6, { ceiling: FY + SH, dist: 9, dead: x === 9.5, flicker: x === 16 ? .4 : 0, coneI: .035 })
@@ -142,7 +142,7 @@ export function build(w, opts) {
   // walls above the ground-floor corridor so nothing shows through
   slab(w, m.concrete, RX - .4, CZ0 + .4, SX1 + .4, CZ1, SH + .6, .3, { collide: false })
 
-  const env = { ...LOOK.inside }
+  const env = { ...LOOK.inside, ex: 1.0, exIn: 1.0, bloom: .32, bloomT: 2.2 }
   return {
     title: 'The Wards', night: false, env, amb: 'amb-inside', startInside: true,
     sky: sky(false),

@@ -12,5 +12,8 @@
     "build": "vite build --base=./",
     "dev": "vite --host 0.0.0.0 --port 3100",
     "deploy": "rm -rf ../assets ../audio ../index.html && vite build --base=./ --outDir .. --emptyOutDir false"
+  },
+  "devDependencies": {
+    "gltfpack": "^1.3.0"
   }
 }

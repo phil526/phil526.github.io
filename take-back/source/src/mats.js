@@ -37,14 +37,15 @@ export function surface(o = {}) {
   const p = {
     kind: 0, base: 'wall.plaster-white', bump: 'wall.plaster-white', scale: 1.4,
     lower: 0x4f6b5e, upper: 0xc9c1a6, dado: 1.35, floor: 0, storey: 3.3,
-    peel: .45, brick: .3, stain: .6, dirt: .7, rough: .85, metal: 0, tint: 0xffffff, tileA: 0xd8d2c0, tileB: 0x39403a, tile: .5,
+    peel: .45, brick: .3, det: 1, stain: .6, dirt: .7, rough: .85, metal: 0, tint: 0xffffff, tileA: 0xd8d2c0, tileB: 0x39403a, tile: .5,
     ...o,
   }
   const m = new T.MeshStandardMaterial({ color: p.tint, roughness: p.rough, metalness: p.metal })
   const u = {
     tBase: { value: tex(p.base + '_base', true) }, tNorm: { value: tex(p.bump + '_normal') },
     tBrick: { value: tex('wall.brick-red_base', true) }, tBrickN: { value: tex('wall.brick-red_normal') },
-    tConc: { value: tex('floor.concrete_base', true) },
+    tConc: { value: tex('wall.concrete_base', true) },
+    tGW: { value: tex('grunge.wall') }, tGC: { value: tex('grunge.cf') }, uDet: { value: p.det },
     uKind: { value: p.kind }, uScale: { value: p.scale }, uLower: { value: new T.Color(p.lower) }, uUpper: { value: new T.Color(p.upper) },
     uDado: { value: p.dado }, uFloor: { value: p.floor }, uStorey: { value: p.storey },
     uPeel: { value: p.peel }, uBrick: { value: p.brick }, uStain: { value: p.stain }, uDirt: { value: p.dirt }, uRough: { value: p.rough },
@@ -64,10 +65,14 @@ export function surface(o = {}) {
       vWp=(modelMatrix*wpp).xyz;
       vWn=normalize(mat3(modelMatrix)*wnn);`)
     s.fragmentShader = `varying vec3 vWp;varying vec3 vWn;
-uniform sampler2D tBase,tNorm,tBrick,tBrickN,tConc;uniform int uKind;uniform float uScale,uDado,uFloor,uStorey,uPeel,uBrick,uStain,uDirt,uRough,uTile,uTime,uWet;
+uniform sampler2D tBase,tNorm,tBrick,tBrickN,tConc,tGW,tGC;uniform float uDet;uniform int uKind;uniform float uScale,uDado,uFloor,uStorey,uPeel,uBrick,uStain,uDirt,uRough,uTile,uTime,uWet;
 uniform vec3 uLower,uUpper,uTileA,uTileB;
 ${NOISE}
 vec3 gN;float gR;float gAO;
+// photographed grime (Nano Banana textures turned into tileable detail): returns the deviation and its slope
+vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));vec2 q=p/sz;
+  vec4 a=texture2D(t,q),b=texture2D(t,q+vec2(e.x,0.)),c=texture2D(t,q+vec2(0.,e.y));
+  float d=ch==0?a.r:a.g,dx=ch==0?b.r:b.g,dy=ch==0?c.r:c.g;return vec3(d*2.-1.,d-dx,d-dy);}
 ` + s.fragmentShader
       .replace('#include <map_fragment>', `
   vec3 an=abs(vWn);int ax=an.x>an.y&&an.x>an.z?0:an.y>an.z?1:2;
@@ -77,29 +82,45 @@ vec3 gN;float gR;float gAO;
   float ly=mod(vWp.y-uFloor,uStorey);
   gR=uRough;gAO=1.;
   if(uKind==0||uKind==1){
-    // paint: two tones split at the dado, a thin dark band where they meet
+    // paint: two tones split at the dado, a thin dark band where they meet; old institutional colours, dulled
+    float hz=ax==0?vWp.z:vWp.x;
     vec3 paint=ly<uDado?uLower:uUpper;
+    paint=mix(vec3(dot(paint,vec3(.3,.59,.11))),paint,.8)*.9;
     paint*=1.-.35*smoothstep(.025,.0,abs(ly-uDado));
-    paint*=.86+.28*mid;
+    paint*=.8+.32*mid;
     if(uKind==1)paint=uUpper*(.8+.35*mid);
-    float peel=smoothstep(uPeel+.05,uPeel+.075,big+.18*mid);
-    float brick=smoothstep(1.-uBrick*.55,1.-uBrick*.55+.03,big+.22*fine+.1*mid)*step(.01,uBrick);
-    vec3 plaster=col*vec3(1.02,.98,.9)*(.8+.3*fine);
+    // grime mottling across the whole wall: blotches and freckles of dark mould
+    float mott=fbm(vWp*vec3(3.1,2.2,3.1)+11.);
+    paint*=.78+.34*smoothstep(.25,.75,mott);
+    float frk=smoothstep(.72,.8,vn(vWp*vec3(38.,30.,38.)))*smoothstep(.35,.7,mid);
+    paint=mix(paint,paint*vec3(.42,.45,.38),frk*.8*uDirt);
+    // two layers come away: small flakes of the top coat show the older, paler coat; big patches go to plaster
+    float coat=smoothstep(.61,.64,fbm3(vWp*vec3(5.5,4.2,5.5)+4.)+.15*fine)*step(.5,uPeel+.2);
+    paint=mix(paint,mix(paint,vec3(.62,.64,.58),.35)*(.9+.2*fine),coat*.8);
+    float peel=smoothstep(uPeel+.13,uPeel+.155,big+.18*mid);
+    float brick=smoothstep(1.-uBrick*.4,1.-uBrick*.4+.03,big+.22*fine+.1*mid)*step(.01,uBrick);
+    vec3 plaster=mix(col*vec3(.84,.82,.77),vec3(dot(paint,vec3(.3,.59,.11)))*1.2,.45)*(.7+.3*fine);
     vec3 b=texture2D(tBrick,uv/1.4).rgb;vec3 bn=texture2D(tBrickN,uv/1.4).xyz*2.-1.;
     col=mix(paint,plaster,peel);
     // the edge of a paint flake catches light and throws a hairline shadow
-    float edge=smoothstep(.0,.025,abs(big+.18*mid-uPeel-.062));
-    col*=mix(.72,1.,edge);
-    col=mix(col,b*.85,brick);nm=mix(nm*.6,bn,brick);
+    float edge=smoothstep(.0,.025,abs(big+.18*mid-uPeel-.142));
+    float cedge=smoothstep(.0,.02,abs(fbm3(vWp*vec3(5.5,4.2,5.5)+4.)+.15*fine-.625));
+    col*=mix(.62,1.,edge)*mix(.8,1.,cedge);
+    {vec3 g=grime(tGW,vec2(hz,vWp.y),vec2(2.4,1.2),ly<uDado&&uKind==0?1:0);
+     col*=max(.2,1.+g.x*1.25*uDet);nm.xy+=g.yz*7.*uDet;}
+    col=mix(col,b*.8,brick);nm=mix(nm*.6,bn,brick);
+    nm.xy+=(1.-cedge)*vec2(.25)*step(.5,uPeel+.2);
     gR=mix(mix(.62,.92,peel),.95,brick);
-    // rust and water streaks run down from the ceiling and sills
-    float streak=fbm3(vec3((ax==0?vWp.z:vWp.x)*6.,vWp.y*.35,1.))*smoothstep(uStorey,uStorey*.45,ly);
+    // water runs: long thin vertical streaks from the ceiling and the sills, rust-brown and green-grey
+    float streak=fbm3(vec3(hz*6.,vWp.y*.35,1.))*smoothstep(uStorey,uStorey*.45,ly);
     float run=smoothstep(.55,.85,streak)*uStain;
+    float drip=smoothstep(.62,.9,vn(vec3(hz*22.,vWp.y*.5+hz*.3,3.)))*smoothstep(.3,.6,vn(vec3(hz*3.,vWp.y*.9,5.)));
     col=mix(col,col*vec3(.55,.42,.3),run*.8);
+    col=mix(col,col*vec3(.5,.52,.44),drip*.75*uStain);
     // damp, mould and dirt at the skirting, soot under the ceiling
-    float damp=smoothstep(.9,0.,ly)*(.5+.5*big)*uDirt;
-    col*=1.-damp*.55;col=mix(col,col*vec3(.75,.8,.62),damp*.4);
-    col*=1.-.4*smoothstep(uStorey-.5,uStorey,ly)*uDirt*(.4+.6*mid);
+    float damp=smoothstep(1.1,0.,ly)*(.5+.5*big)*uDirt;
+    col*=1.-damp*.6;col=mix(col,col*vec3(.7,.78,.6),damp*.5);
+    col*=1.-.5*smoothstep(uStorey-.7,uStorey,ly)*uDirt*(.4+.6*mid);
     if(uKind==1){col*=mix(.6,1.,smoothstep(0.,1.4,vWp.y-uFloor));}
   } else if(uKind==2||uKind==3||uKind==4){
     if(uKind==3){
@@ -111,6 +132,7 @@ vec3 gN;float gR;float gAO;
       gR=mix(.35,.9,max(grout,chip));
     }
     if(uKind==4){col=mix(texture2D(tConc,uv/2.2).rgb*vec3(.9,.91,.93),col*.85,smoothstep(.4,.7,big));}
+    {vec3 g=grime(tGC,uv,vec2(2.6),1);float k=uKind==3?.95:1.1;col*=max(.25,1.+g.x*k*uDet);nm.xy+=g.yz*5.*uDet;}
     // dirt, debris dust and footpaths
     float dirt=smoothstep(.35,.75,big)*uDirt;
     col=mix(col,col*vec3(.55,.48,.4),dirt*.7);
@@ -120,12 +142,18 @@ vec3 gN;float gR;float gAO;
     col*=1.-pud*.45;gR=mix(gR,.06,pud);gR=mix(gR,gR*.55,uWet*.6);
     nm=mix(nm,vec3(0,0,1),pud);
   } else if(uKind==5){
-    col*=.9+.2*mid;
+    col*=.85+.25*mid;
     float run=smoothstep(.6,.85,fbm3(vWp*vec3(.8,1.,.8)))*uStain;col=mix(col,col*vec3(.5,.42,.32),run);
+    // black mould spreading in blotches, plaster fallen in patches
+    float mould=smoothstep(.48,.72,fbm(vWp*1.3+2.)+.12*fine)*uDirt;
+    col=mix(col,col*vec3(.22,.24,.2),mould*.85);
+    {vec3 g=grime(tGC,uv,vec2(3.),0);col*=max(.15,1.+g.x*1.2*uDet);nm.xy+=g.yz*6.*uDet;}
+    float fall=smoothstep(.7,.73,fbm3(vWp*2.2+9.));col=mix(col,col*vec3(.75,.7,.62),fall);nm.xy+=fall*.3;
     gR=.95;
   } else {
     col*=.85+.3*mid;
     col=mix(col,col*vec3(.55,.45,.35),smoothstep(.6,.8,big)*uStain);
+    {vec3 g=grime(tGC,uv,vec2(1.6),1);col*=max(.3,1.+g.x*.7*uDet*uStain);}
   }
   diffuseColor.rgb*=col;
   gN=nm;`)

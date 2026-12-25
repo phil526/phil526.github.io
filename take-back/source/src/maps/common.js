@@ -64,7 +64,7 @@ export function ground(w, mat, size = 300, y = 0) {
 }
 export const mats = {
   asphalt: (o = {}) => surface({ kind: 4, base: 'wall.concrete', bump: 'wall.concrete', scale: 3, dirt: o.dirt ?? .6, rough: .8, tint: o.tint ?? 0x6a6a6a }),
-  dirt: (o = {}) => surface({ kind: 4, base: 'floor.concrete', bump: 'floor.concrete', scale: 4, dirt: 1, rough: .95, tint: o.tint ?? 0x8a7c66 }),
+  dirt: (o = {}) => surface({ kind: 4, base: 'wall.concrete', bump: 'floor.concrete', scale: 4, dirt: 1, rough: .95, tint: o.tint ?? 0x948a76 }),
   render: (o = {}) => surface({ kind: 1, base: 'wall.plaster-white', bump: 'wall.plaster-white', upper: o.color ?? 0xcfcbc0, scale: 2, peel: o.peel ?? .5, brick: o.brick ?? .55, stain: .9, dirt: .9, storey: 3.3, floor: o.floor ?? 0 }),
   paint: (o = {}) => surface({ kind: 0, lower: o.lower ?? 0x52705f, upper: o.upper ?? 0xc8c0a4, dado: o.dado ?? 1.35, floor: o.floor ?? 0, storey: o.storey ?? 3.3, peel: o.peel ?? .45, brick: o.brick ?? .28, stain: o.stain ?? .7, dirt: .8, scale: 1.6 }),
   ceiling: (o = {}) => surface({ kind: 5, base: 'wall.plaster-white', tint: o.tint ?? 0xb8b2a2, stain: .9, scale: 2 }),

@@ -430,6 +430,7 @@ export function grass(w, area, count, o = {}) {
   w.add(ms)
 }
 // Rubble, plaster chunks, papers and bottles scattered along floors.
+let _flakeMat
 export function debris(w, m, area, n, o = {}) {
   const chunk = new T.DodecahedronGeometry(.06, 0)
   const ms = new T.InstancedMesh(chunk, o.mat || m.rubble || m.concrete, n), m4 = new T.Matrix4(), q = new T.Quaternion()
@@ -439,6 +440,20 @@ export function debris(w, m, area, n, o = {}) {
     m4.compose(V(rr(area[0], area[2]), (o.y || 0) + .02 * s, rr(area[1], area[3])), q, V(s, s * .6, s)); ms.setMatrixAt(i, m4)
   }
   ms.receiveShadow = ms.castShadow = true; w.add(ms)
+  // flakes of fallen paint and plaster, lying flat
+  const nf = Math.round(n * (o.flakes ?? 1.4))
+  if (nf) {
+    const fg = new T.BoxGeometry(.1, .006, .07)
+    const fm = _flakeMat ||= new T.MeshStandardMaterial({ color: 0x9a978a, roughness: .95, vertexColors: false })
+    const fi = new T.InstancedMesh(fg, fm, nf), col = new T.Color()
+    for (let i = 0; i < nf; i++) {
+      const s = rr(.3, 1.6) ** 1.3
+      q.setFromEuler(new T.Euler(rr(-.15, .15), rnd() * 6, rr(-.15, .15)))
+      m4.compose(V(rr(area[0], area[2]), (o.y || 0) + .004, rr(area[1], area[3])), q, V(s * rr(.6, 1.4), 1, s)); fi.setMatrixAt(i, m4)
+      fi.setColorAt(i, col.setHSL(rnd() < .35 ? .4 : .12, rr(.05, .2), rr(.32, .62)))
+    }
+    fi.receiveShadow = true; w.add(fi)
+  }
   if (o.papers) {
     const pg = new T.PlaneGeometry(.28, .22); pg.rotateX(-Math.PI / 2)
     const pm = new T.MeshStandardMaterial({ map: paperTex(), color: 0x8f8a7e, roughness: .95 })
