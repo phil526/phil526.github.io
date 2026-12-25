@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import modelURL from './models/hero/hunter.glb?url'
 
 // The hunter as other people see him (tools/make_hero.py): a photographic face with
@@ -38,7 +39,7 @@ function materials(pictures){
  skin:dress(new T.MeshStandardMaterial({map:load('skin_base',true),normalMap:load('skin_normal'),normalScale:v(1.1),roughnessMap:load('skin_rough'),roughness:.92,envMapIntensity:.7}),{skin:true,rim:.8}),
  cloth:dress(new T.MeshStandardMaterial({map:load('cloth_base',true),normalMap:load('cloth_normal'),normalScale:v(1.25),aoMap:cloth,roughnessMap:cloth,metalnessMap:cloth,roughness:.92,metalness:1,envMapIntensity:1.1,side:T.DoubleSide}),{rim:1.5}),
  metal:dress(new T.MeshStandardMaterial({map:load('metal_base',true),normalMap:load('metal_normal'),aoMap:metal,roughnessMap:metal,metalnessMap:metal,roughness:1,metalness:1,envMapIntensity:1.6})),
- hair:dress(cards('hair',{alphaTest:.38,roughness:.5}),{rim:.8}),
+ hair:dress(cards('hair',{alphaTest:.38,roughness:.62,color:0x8a7c74,envMapIntensity:.35}),{rim:.55}),
  eyebrows:dress(cards('eyebrows',{transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),{rim:.3}),
  eyelashes:dress(cards('eyelashes',{transparent:true,depthWrite:false}),{rim:.2}),
  eyes:dress(new T.MeshStandardMaterial({map:load('eyes',true),roughness:.06,envMapIntensity:1.3}),{rim:.2}),
@@ -46,6 +47,14 @@ function materials(pictures){
  }
 }
 let model=null,parts
+// Hair is hundreds of flat cards. Lit one by one they flash like tin, so each takes its light
+// from the round of the head instead, and the fringe is drawn in closer to the brow.
+function groom(g){
+ const p=g.attributes.position,n=g.attributes.normal,v=new T.Vector3(),q=new T.Vector3();g.computeBoundingBox();const b=g.boundingBox,c=b.getCenter(new T.Vector3()),s=b.getSize(new T.Vector3());c.y-=s.y*.22
+ const front=b.max.z-s.z*.22,out=new Float32Array(p.count*3)
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.z>front)v.z=front+(v.z-front)*.52;q.copy(v).sub(c).normalize().multiplyScalar(1.5).add(new T.Vector3().fromBufferAttribute(n,i).multiplyScalar(.35)).normalize();out.set([q.x,q.y,q.z],i*3);p.setXYZ(i,v.x,v.y,v.z)}
+ g.setAttribute('normal',new T.BufferAttribute(out,3))
+}
 export function loadHero(){
  const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
  return loader.loadAsync(modelURL).then(g=>{const pictures=[];model=g;parts=materials(pictures);return Promise.all(pictures)}).catch(e=>console.warn('hunter',e))
@@ -55,7 +64,7 @@ const FACES={rest:[0,.12,0,.05,0,.1],tired:[.28,.12,0,.08,0,.2],hard:[0,.7,0,.35
 export function hunter(){
  if(!model)return null
  const root=model.scene,mixer=new T.AnimationMixer(root),acts={},faces=[],bones={}
- root.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isMesh){o.material=parts[o.material.name.replace(/^p_|\.\d+$/g,'')]||parts.cloth;o.frustumCulled=false;o.castShadow=o.receiveShadow=o.material!==parts.led;if(o.morphTargetInfluences?.length)faces.push(o)}})
+ root.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isMesh){o.userData.part??=o.material.name.replace(/^p_|\.\d+$/g,'');if(/hair/.test(o.material.name)&&!o.geometry.userData.groomed){groom(o.geometry);o.geometry.userData.groomed=true}o.material=parts[o.userData.part]||parts.cloth;o.frustumCulled=false;o.castShadow=o.receiveShadow=o.material!==parts.led;if(o.morphTargetInfluences?.length)faces.push(o)}})
  for(const c of model.animations)acts[c.name.split('|')[1]]=mixer.clipAction(c)
  const now=FACES.rest.slice();let cur,mood=FACES.rest,clock=0,talk=0
  return {root,mixer,bones,
@@ -73,4 +82,14 @@ export function hunter(){
  mood.forEach((v,i)=>{now[i]+=(v-now[i])*Math.min(1,dt*5)})
  for(const o of faces){const w=o.morphTargetInfluences;for(let i=0;i<6;i++)w[i]=now[i];w[0]=Math.min(1,now[0]+blink);w[2]=Math.min(1,now[2]+mouth*.55);w[3]*=1-talk*.8}
  }}
+}
+// A second man cut from the same cloth, for the caller: everything on him wears what dress(part)
+// gives back, and parts it gives nothing for are left out.
+export function stranger(dress){
+ if(!model)return null
+ const root=clone(model.scene),mixer=new T.AnimationMixer(root),made={}
+ root.traverse(o=>{if(!o.isMesh)return;const part=o.userData.part??o.material.name.replace(/^p_|\.\d+$/g,'');made[part]??=dress(part,parts[part]);o.visible=!!made[part];if(made[part])o.material=made[part];o.frustumCulled=false;o.castShadow=o.receiveShadow=false})
+ const head=root.getObjectByName('head')||root
+ const idle=mixer.clipAction(model.animations.find(c=>c.name.endsWith('|idle')));idle.play();idle.setEffectiveTimeScale(.7)
+ return {root,mixer,head}
 }

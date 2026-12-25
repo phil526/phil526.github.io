@@ -123,7 +123,7 @@ def skin():
     r = np.random.default_rng(3); dots = np.zeros((SKIN, SKIN), 'f4')
     big = np.zeros_like(hit); big[:, :1210] = True; ys, xs = np.nonzero((beard > .05) & hit & big); pick = r.random(len(ys)) < beard[ys, xs] * .085; ys, xs = ys[pick], xs[pick]; ln = r.integers(2, 6, len(ys)); an = r.normal(0, .5, len(ys)) + (.0); dk = r.uniform(.30, .80, len(ys))
     for t in range(6): m = ln > t; yy = np.clip((ys + np.sin(an) * t).astype(int), 0, SKIN - 1); xx = np.clip((xs + np.cos(an) * t).astype(int), 0, SKIN - 1); np.maximum.at(dots, (yy[m], xx[m]), dk[m] * (1 - t / 9))
-    dots = np.maximum(dots, up.blur(dots, .6) * 1.1); hair = np.array((.115, .078, .056)); shade = np.clip(beard, 0, 1) * .34; grey = c.mean(-1, keepdims=True); c = grey + (c - grey) * .80; c = c * (1 - shade[..., None] * np.array((.60, .52, .44))); c = c + (hair - c) * (np.clip(dots, 0, 1) * .56)[..., None]
+    dots = np.maximum(dots, up.blur(dots, .6) * 1.1); hair = np.array((.115, .078, .056)); shade = np.clip(beard, 0, 1) * .62; grey = c.mean(-1, keepdims=True); c = grey + (c - grey) * .80; c = c * (1 - shade[..., None] * np.array((.60, .52, .44))); c = c + (hair - c) * (np.clip(dots, 0, 1) * .78)[..., None]
     # scalp under the hair, brows' shadow, a fresh cut on the cheek, an old scar through the brow, grime
     scalp = SCALP(p); fuzz = scalp * (.72 + .28 * up.noise(p, 900, 5)); c = c + (hair * .9 - c) * (fuzz * .86)[..., None]
     def cut_(a, b, w): a, b = np.array(a), np.array(b); t = np.clip(((d - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); return 1 - up.step(w * .35, w, np.linalg.norm(d - (a + (b - a) * t[..., None]), axis=-1) + .0010 * (up.noise(p, 700, 2) - .5))
