@@ -9,7 +9,7 @@ const ACTIONS=[
  ['run','Run','ShiftLeft',1],['jump','Jump, boost in the air','Space'],['dash','Dash','KeyF'],['crouch','Crouch, slide at a run','KeyC'],
  ['leanLeft','Lean left','KeyZ',1],['leanRight','Lean right','KeyX',1],
  ['fire','Fire','Mouse0',1],['aim','Aim','Mouse2',1],['reload','Recharge','KeyR'],['mode','Rapid fire / single shots','KeyN'],
- ['swap','Swap weapon','Wheel'],['rifle','Rifle','Digit1'],['cannon','Hand cannon','Digit2'],
+ ['swap','Swap weapon','Wheel'],['rifle','Rifle','Digit1'],['cannon','Hand cannon','Digit2'],['smg','Submachine gun','Digit3'],
  ['frag','Frag grenade','KeyG'],['shock','Shock grenade','KeyH'],['punch','Charged punch, when close','KeyV'],
  ['surge','Overdrive, when charged','Tab'],['cloak','Cloak on / off','KeyT'],['pulse','Threat pulse','KeyQ'],['slow','Bullet time','KeyB'],
  ['use','Use, lift button','KeyE',1],['wipe','Wipe lens','KeyL'],['pause','Pause (Esc always works)','KeyP']]
@@ -23,6 +23,8 @@ const index=()=>{byKey=Object.fromEntries(Object.entries(binds).map(([a,k])=>[k,
 {const own=recall('keys')
  if(own&&typeof own==='object'){
  const next={...binds};for(const a in next)if(typeof own[a]==='string')next[a]=own[a]
+ // An action newer than his saved keys may find its key taken: give it a free one
+ for(const a of ['smg'])if(typeof own[a]!=='string'&&Object.entries(next).some(([b,k])=>b!==a&&k===next[a]))next[a]=['Digit3','Digit4','Digit5','Digit6','KeyU','KeyI','KeyO','KeyJ','KeyK'].find(k=>!Object.values(next).includes(k))
  const all=Object.values(next);if(new Set(all).size===all.length&&!all.some(k=>TAKEN.test(k))&&![...HOLD].some(a=>next[a]==='Wheel'))binds=next
  }
 }

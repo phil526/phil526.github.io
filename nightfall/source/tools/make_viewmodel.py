@@ -500,6 +500,118 @@ def pistol():
         text(D, '一二三四五六'[i], .04425, .058, .0385, .0105, 'gold', 1, turn=math.pi / 2, bold=.02, about=(0, .058), spin=a)
     for z in (.050, -.058): add(D, rod((0, .058, z), (0, .058, z - .004), .0449, None, 48), 'edge')
 
+# ------------------------------------------------------------------ submachine gun (HACHI-36, the wasp)
+def smg():
+    """a boxy machine pistol: magazine up through the grip, honeycombed coil jacket, stub foregrip. Grip and sight line are
+    the pistol's, so the same right arm holds it; the left hand closes round the foregrip, .062 behind the rifle's."""
+    P = 'sframe'; EDGE = 'armour2'
+    # receiver: a dark core, two plates a side with a lit seam between them and an open bay amidships
+    core = add(P, front([(-.0200, .012), (-.0200, .094), (-.0130, .108), (.0130, .108), (.0200, .094), (.0200, .012)], -.072, .206), 'dark', mods=[bevel(.0010)])
+    bpy.context.view_layer.objects.active = core; bpy.ops.object.modifier_apply(modifier='BEVEL'); cut(core, cube(.0200, .0700, .064, .016, .0220, .060))
+    for s in (-1, 1):
+        hi = add(P, poly([(-.072, .0600), (-.072, .0985), (-.020, .0985), (-.006, .0880), (.112, .0880), (.128, .0985), (.196, .0985), (.207, .0870), (.207, .0600), (.148, .0600), (.136, .0720), (.034, .0720), (.022, .0600)], .0070, s * .0236), 'titan', mods=[bevel(.0014)])
+        lo = add(P, poly([(-.072, .0180), (-.072, .0520), (.026, .0520), (.038, .0420), (.132, .0420), (.144, .0520), (.207, .0520), (.207, .0280), (.192, .0100), (-.060, .0100)], .0070, s * .0236), 'armour', mods=[bevel(.0014)])
+        for o in (hi, lo): bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='BEVEL')
+        cut(hi, *[oval(.146 + i * .0115, .0800, .0230, .0046, s * .04, s * .0215, 1.10) for i in range(4)], oval(-.045, .0915, .034, .0034, s * .04, s * .0255))
+        cut(lo, oval(-.022, .0260, .070, .0040, s * .04, s * .0250), *[oval(.060 + i * .0100, .0265, .0170, .0040, s * .04, s * .0245, 1.05) for i in range(6)])
+        for i in range(4): add(P, cube(s * .0208, .0800, .146 + i * .0115, .0016, .0190, .0024, (-(math.pi / 2 - 1.10), 0, 0)), 'red')
+        add(P, poly([(-.070, .0550), (.0245, .0550), (.0365, .0452), (.1335, .0452), (.1455, .0550), (.205, .0550), (.205, .0570), (.1447, .0570), (.1327, .0472), (.0373, .0472), (.0253, .0570), (-.070, .0570)], .0030, s * .0208), 'cyan')
+        # wasp bands over the shoulder, his mark, the maker's plate
+        text(P, '蜂', s * .0274, .0350, .1720, .0190, 'gold', s, bold=.018); text(P, 'HACHI-36', s * .0274, .0800, -.0460, .0098, 'dark', s, bold=.014); text(P, '9×2 三栄工廠', s * .0274, .0660, .1780, .0052, 'dark', s, bold=.01)
+        stripes(P, s, s * .0273, -.066, -.006, .0285, .0480, 6)
+        for z, y in ((-.064, .0925), (-.064, .0655), (.0140, .0665), (.1960, .0925), (.1960, .0180), (.0500, .0165), (.1300, .0165), (-.0600, .0150)): screw(P, s * .0270, y, z, s, .0032)
+        # shoulder combs either side of the rail
+        for i in range(30):
+            z = -.066 + i * .0088; c = cube(0, 0, 0, .0034, .0135, .0036); c.transform(Matrix.Translation((s * .0182, .1022, z)) @ Matrix.Rotation(s * .46, 4, 'Z')); add(P, c, 'bronze' if i % 6 == 0 else EDGE)
+        # telescoped stock: a strut down each side into a butt that closes against the receiver
+        add(P, rod((s * .0290, .0215, .080), (s * .0290, .0215, .226), .0046, None, 16), 'edge', True)
+        for z in (.088, .150, .196): add(P, rod((s * .0290, .0215, z - .006), (s * .0290, .0215, z + .006), .0066, None, 18), 'bronze', mods=[bevel(.0010, 1)])
+        add(P, rod((s * .0270, .0700, .0195), (s * .0300, .0700, .0195), .0058, None, 6), 'bronze')
+    # left bay: a live circuit board under two raked ribs. Right bay: the port, the bolt behind it, a small board
+    board(P, -1, -.0206, .040, .132, .0480, .0705, 31); board(P, 1, .0206, .098, .132, .0480, .0705, 37, .8)
+    for z in (.066, .100): add(P, poly([(z, .0440), (z + .0050, .0440), (z + .0170, .0740), (z + .0120, .0740)], .0034, -.0250), EDGE, mods=[bevel(.0008)])
+    add(P, rod((.0140, .0690, .036), (.0140, .0690, .092), .0098, None, 24), 'edge', True)
+    for i in range(5): add(P, rod((.0140, .0690, .042 + i * .010), (.0140, .0690, .045 + i * .010), .0104, None, 24), 'copper')
+    add(P, poly([(.034, .0590), (.034, .0815), (.0375, .0815), (.0375, .0590)], .0060, .0232), 'bronze'); add(P, poly([(.0905, .0590), (.0905, .0815), (.0940, .0815), (.0940, .0590)], .0060, .0232), 'bronze')
+    for k, mt in enumerate(('red_w', 'copper', 'rubber')): add(P, tube([(-.0212, .0660 - k * .0030, .030), (-.0268, .0650 - k * .0030, .036), (-.0262, .0590 - k * .0030, .048), (-.0232, .0560 - k * .0025, .058)], .0012, 8), mt, True)
+    # fire selector and magazine catch
+    add(P, rod((-.0268, .0250, .1420), (-.0312, .0250, .1420), .0078, None, 24), 'edge'); add(P, cube(-.0326, .0275, .1500, .0034, .0056, .0210, (.24, 0, 0)), 'dark', mods=[bevel(.0014)])
+    for i, mt in enumerate(('red', 'cyan')): add(P, rod((-.0270, .0375, .1360 + i * .0110), (-.0278, .0375, .1360 + i * .0110), .0020, None, 14), mt)
+    add(P, rod((-.0190, -.0260, .1100), (-.0235, -.0260, .1100), .0052, .0044, 18), 'bronze')
+    # rail and spine
+    add(P, cube(0, .1100, .062, .0170, .0070, .270), 'dark'); rl = add(P, cube(0, .1150, .030, .0215, .0055, .190), 'metal'); cut(rl, *[cube(0, .1178, .118 - i * .0126, .03, .0046, .0052) for i in range(15)])
+    # rear: a sloped housing round the counter that faces his eye, and the butt below it
+    rear = add(P, front([(-.0215, .0300), (-.0215, .0980), (-.0130, .1080), (.0130, .1080), (.0215, .0980), (.0215, .0300)], .206, .2165), 'metal', mods=[bevel(.0024, 2)]); bpy.context.view_layer.objects.active = rear; bpy.ops.object.modifier_apply(modifier='BEVEL'); cut(rear, cube(0, .0730, .2165, .0320, .0390, .0060))
+    mirror(lambda s: [add(P, rod((s * .0182, y, .2160), (s * .0182, y, .2180), .0018, None, 6), 'edge') for y in (.0450, .0960)])
+    butt = add(P, poly([(.2190, .0370), (.2330, .0370), (.2370, .0200), (.2370, -.0420), (.2300, -.0520), (.2210, -.0500), (.2190, .0050)], .0640), 'armour', mods=[bevel(.0036, 3)])
+    bpy.context.view_layer.objects.active = butt; bpy.ops.object.modifier_apply(modifier='BEVEL'); cut(butt, cube(0, -.0160, .228, .0360, .0420, .05))
+    for i in range(8): add(P, cube(0, .0310 - i * .0100 if i < 2 else -.0400 - (i - 2) * .0016, .2375, .0560, .0044, .0030), 'rubber') if i < 3 else None
+    mirror(lambda s: add(P, cube(s * .0255, -.0080, .2376, .0090, .0560, .0030), 'rubber', mods=[bevel(.0010, 1)]))
+    # guard, trigger, grip with the magazine well flared at the foot of it
+    add(P, poly([(-.020, .012), (-.016, -.046), (-.004, -.058), (.080, -.060), (.104, -.034), (.108, .012), (.097, .012), (.092, -.030), (.075, -.0525), (.000, -.0505), (-.0085, -.042), (-.012, .012)], .0150), 'metal', mods=[bevel(.0018)])
+    for i in range(3): add(P, cube(0, -.0560, .012 + i * .012, .0156, .0022, .0050), 'bronze')
+    add(P, poly([(.060, .014), (.150, .014), (.160, -.012), (.156, -.030), (.168, -.062), (.190, -.132), (.184, -.146), (.140, -.156), (.128, -.146), (.124, -.105), (.113, -.078), (.110, -.052), (.098, -.030), (.090, -.006)], .0390), 'poly', mods=[bevel(.012, 4)])
+    for i in range(12):
+        t = i / 11; add(P, cube(0, -.040 - t * .090, .1585 + t * .0260, .026, .0030, .012, (-.27, 0, 0)), 'dark', mods=[bevel(.0008, 1)])
+    for s in (-1, 1):
+        for i in range(6):
+            for j in range(3):     # honeycomb pads under his palm
+                h = poly([(math.cos(a) * .0042, math.sin(a) * .0042) for a in [k * math.pi / 3 for k in range(6)]], .0016, s * .0196); h.transform(Matrix.Translation((0, -.0560 - i * .0088 - (j % 2) * .0044, .1310 + j * .0080 + i * .0023))); add(P, h, 'rubber', mods=[bevel(.0006, 1)])
+        add(P, poly([(.110, .0100), (.114, -.0060), (.128, -.0140), (.150, -.0080), (.158, .0100)], .0034, s * .0205), EDGE, mods=[bevel(.0010)])
+    wl = add(P, poly([(.118, -.140), (.190, -.126), (.198, -.148), (.194, -.160), (.128, -.174), (.118, -.164)], .0480), 'titan', mods=[bevel(.0034, 3)]); bpy.context.view_layer.objects.active = wl; bpy.ops.object.modifier_apply(modifier='BEVEL')
+    ax = lambda y: .162 + (-.150 - y) * .235        # the magazine's centre line
+    well = poly([(ax(-.10) - .0185, -.10), (ax(-.10) + .0185, -.10), (ax(-.21) + .0185, -.21), (ax(-.21) - .0185, -.21)], .0275); cut(wl, well)
+    mirror(lambda s: (add(P, poly([(.128, -.1475), (.1905, -.1350), (.1912, -.1368), (.1285, -.1495)], .0014, s * .0240), 'cyan'), screw(P, s * .0240, -.1590, .1365, s, .0026), screw(P, s * .0240, -.1465, .1860, s, .0026)))
+    # jacket: honeycombed so the wound barrel shows through; the coil itself is built in the game
+    sec = [(-.0120, .1120), (-.0245, .0980), (-.0245, .0300), (-.0150, .0180), (.0150, .0180), (.0245, .0300), (.0245, .0980), (.0120, .1120)]
+    jk = add(P, front(sec, -.262, -.070), 'titan', mods=[bevel(.0012)]); bpy.context.view_layer.objects.active = jk; bpy.ops.object.modifier_apply(modifier='BEVEL'); cut(jk, rod((0, .062, -.40), (0, .062, 0), .0185, None, 28))
+    hexa = lambda y, z, r, x0, x1: poly([(z + math.cos(a) * r, y + math.sin(a) * r) for a in [k * math.pi / 3 + math.pi / 6 for k in range(6)]], abs(x1 - x0), (x0 + x1) / 2)
+    cells = [(.0620, -.0940 - i * .0210) for i in range(8)] + [(.0620 + e * .0182, -.1045 - i * .0210) for e in (-1, 1) for i in range(7)]
+    for s in (-1, 1):
+        cut(jk, *[hexa(y, z, .0103, s * .04, s * .006) for y, z in cells])
+        for y, z in cells[::3]:
+            o = add(P, hexa(y, z, .0117, s * .0240, s * .0256), 'bronze'); cut(o, hexa(y, z, .0100, s * .02, s * .04))
+        for z, y in ((-.082, .0930), (-.252, .0930), (-.082, .0330), (-.252, .0330)): screw(P, s * .0245, y, z, s, .0030)
+        for i in range(20):
+            c = cube(0, 0, 0, .0034, .0150, .0034); c.transform(Matrix.Translation((s * .0186, .1056, -.082 - i * .0088)) @ Matrix.Rotation(s * .73, 4, 'Z')); add(P, c, 'bronze' if i % 6 == 0 else EDGE)
+        hose = [(s * .0225, .0140, -.060), (s * .0285, .0150, -.076), (s * .0300, .0200, -.110), (s * .0290, .0225, -.170), (s * .0250, .0270, -.226)]; add(P, tube(hose, .0036, 10), 'rubber', True)
+        for a, b in ((0, 1), (4, 3)): p, q = V(hose[a]), V(hose[b]); add(P, rod(p, p + (q - p).normalized() * .0080, .0050, None, 14), 'bronze')
+        add(P, tube([(s * .0230, .0215, -.080), (s * .0262, .0275, -.130), (s * .0258, .0280, -.200), (s * .0225, .0300, -.246)], .0014, 8), 'copper' if s > 0 else 'red_w', True)
+    for i in range(12): add(P, rod((0, .062, -.084 - i * .0150), (0, .062, -.0890 - i * .0150), .0152, None, 28), 'copper', True)
+    # collar and muzzle: three gills a side, a lacquer band, a crowned bore
+    add(P, front([(x * 1.07, .062 + (y - .062) * 1.07) for x, y in sec], -.076, -.066), 'bronze', mods=[bevel(.0014)])
+    add(P, front([(x * 1.05, .062 + (y - .062) * 1.05) for x, y in sec], -.268, -.259), 'bronze', mods=[bevel(.0014)])
+    ms = [(-.0125, .0920), (-.0260, .0790), (-.0260, .0450), (-.0125, .0320), (.0125, .0320), (.0260, .0450), (.0260, .0790), (.0125, .0920)]
+    mz = add(P, front(ms, -.330, -.266), EDGE, mods=[bevel(.0022, 2)]); bpy.context.view_layer.objects.active = mz; bpy.ops.object.modifier_apply(modifier='BEVEL')
+    cut(mz, rod((0, .062, -.40), (0, .062, -.25), .0125, None, 28), rod((0, .062, -.3340), (0, .062, -.3230), .0200, .0128, 28)); mirror(lambda s: cut(mz, *[oval(-.282 - i * .0130, .0660, .0340, .0056, s * .05, s * .008, 1.20) for i in range(3)]))
+    add(P, front([(x * 1.02, .062 + (y - .062) * 1.02) for x, y in ms], -.3215, -.3165), 'lacquer'); cut(PARTS[P][-1], rod((0, .062, -.40), (0, .062, -.25), .0190, None, 28)); add(P, rod((0, .062, -.325), (0, .062, -.268), .0118, None, 28), 'copper', True); cut(PARTS[P][-1], rod((0, .062, -.40), (0, .062, -.25), .0090, None, 24))
+    # stub foregrip in a clamp, a contact ring at its foot
+    G = .062
+    add(P, cube(0, .0110, -.226 + G, .0360, .0160, .0580), 'armour', mods=[bevel(.003)]); add(P, rod((0, .006, -.226 + G), (0, -.100, -.2144 + G), .0172, .0186, 28), 'poly', True)
+    for i in range(7): add(P, rod((0, -.018 - i * .0118, -.2234 + G + i * .00128), (0, -.0212 - i * .0118, -.223 + G + i * .00128), .0192, None, 6 if i % 2 else 28), 'rubber', True)
+    add(P, rod((0, -.0935, -.2150 + G), (0, -.0960, -.2147 + G), .0203, None, 28), 'cyan'); add(P, rod((0, -.0960, -.2147 + G), (0, -.1050, -.2138 + G), .0212, .0180, 28), EDGE, mods=[bevel(.0020)])
+    mirror(lambda s: [screw(P, s * .0180, .0110, z + G, s, .0034) for z in (-.242, -.210)])
+    # sight: low clamp, open hood with its window centred on y = .166
+    add(P, poly([(-.042, .1165), (-.036, .1300), (.040, .1300), (.050, .1165)], .0300), EDGE, mods=[bevel(.0022)]); add(P, poly([(-.004, .1290), (.000, .1420), (.030, .1420), (.040, .1290)], .0260), 'armour', mods=[bevel(.003)])
+    h = add(P, front([(-.0215, .1290), (-.0290, .1420), (-.0290, .1810), (-.0200, .1912), (.0200, .1912), (.0290, .1810), (.0290, .1420), (.0215, .1290)], -.034, -.004), 'metal', mods=[bevel(.0024, 3)])
+    bpy.context.view_layer.objects.active = h; bpy.ops.object.modifier_apply(modifier='BEVEL'); cut(h, front([(-.0210, .1470), (-.0245, .1510), (-.0245, .1790), (-.0170, .1865), (.0170, .1865), (.0245, .1790), (.0245, .1510), (.0210, .1470)], -.07, .04))
+    mirror(lambda s: (add(P, poly([(-.030, .1480), (-.030, .1750), (-.022, .1810), (-.012, .1810), (-.016, .1740), (-.016, .1560), (-.008, .1480)], .0030, s * .0296), 'bronze', mods=[bevel(.0009)]), screw(P, s * .0150, .1235, .032, s, .0034), screw(P, s * .0150, .1235, -.026, s, .0034)))
+    add(P, cube(0, .1440, .0310, .0100, .0020, .0040), 'cyan'); add(P, tube([(.0130, .1330, .036), (.0165, .1280, .050), (.0150, .1200, .064), (.0140, .1140, .078)], .0015), 'copper', True)
+    # targeting lamp on the right of the jacket, spare cell on the left
+    add(P, rod((.0330, .0880, -.244), (.0330, .0880, -.196), .0078, None, 20), EDGE, mods=[bevel(.0012)]); add(P, rod((.0330, .0880, -.250), (.0330, .0880, -.243), .0090, None, 20), 'edge'); add(P, rod((.0330, .0880, -.2512), (.0330, .0880, -.2500), .0064, None, 20), 'cyan'); add(P, cube(.0268, .0880, -.220, .0070, .0110, .0220), 'metal', mods=[bevel(.0012)])
+    # moving parts: trigger, top-mounted charging knob, magazine
+    add('strigger', poly([(.058, -.008), (.068, -.010), (.066, -.028), (.057, -.043), (.051, -.044), (.055, -.026)], .0080), 'edge', mods=[bevel(.0014)])
+    add('sbolt', cube(0, .1160, .1390, .0150, .0050, .0240), 'edge', mods=[bevel(.0012)]); add('sbolt', rod((0, .1160, .1390), (0, .1270, .1390), .0050, None, 16), 'edge'); add('sbolt', cube(0, .1300, .1390, .0360, .0080, .0110), 'metal', mods=[bevel(.0022, 3)])
+    mirror(lambda s: [add('sbolt', cube(s * (.0100 + i * .0032), .1300, .1390, .0014, .0088, .0118), 'dark') for i in range(3)])
+    M = 'smag'
+    mg = add(M, poly([(ax(-.030) - .0155, -.030), (ax(-.030) + .0155, -.030), (ax(-.262) + .0155, -.262), (ax(-.262) - .0155, -.262)], .0240), 'edge', mods=[bevel(.0026, 3)])
+    for s in (-1, 1):
+        add(M, poly([(ax(y) + e, y) for y, e in ((-.168, -.0118), (-.168, .0118), (-.250, .0118), (-.250, -.0118))], .0024, s * .0122), 'poly', mods=[bevel(.0008)])
+        add(M, poly([(ax(y) + e, y) for y, e in ((-.172, -.0092), (-.172, -.0020), (-.246, -.0020), (-.246, -.0092))], .0020, s * .0130), 'dark')
+        for i in range(6): y = -.176 - i * .0130; add(M, cube(s * .0132, y, ax(y) + .0060, .0026, .0044, .0090, (.235, 0, 0)), EDGE, mods=[bevel(.0007, 1)])
+    add(M, poly([(ax(-.258) - .0200, -.258), (ax(-.258) + .0190, -.252), (ax(-.276) + .0190, -.270), (ax(-.276) - .0200, -.278)], .0310), 'armour', mods=[bevel(.0030, 3)]); add(M, poly([(ax(-.262) - .0204, -.2640), (ax(-.262) + .0194, -.2580), (ax(-.262) + .0194, -.2602), (ax(-.262) - .0204, -.2662)], .0314), 'cyan')
+    add(M, cube(0, -.0270, ax(-.027), .0180, .0070, .0270, (.235, 0, 0)), 'metal', mods=[bevel(.0014)]); add(M, rod((0, -.0225, ax(-.022) - .011), (0, -.0225, ax(-.022) + .011), .0045, None, 14), 'copper')
+
 # ------------------------------------------------------------------ hands
 def rot(axis, ang): return np.array(Quaternion(V(axis).normalized(), ang).to_matrix())
 class Hand:
@@ -781,19 +893,19 @@ def finish():
             o = bpy.context.view_layer.objects.active; o.name = part + tag if not (part.endswith('glass')) else part; o.data.name = o.name; out.append(o)
     return out
 def look(names):
-    show = 'pistol' if any(n.startswith('p') for n in names) else 'rifle'
-    for o in bpy.data.objects: o.hide_render = o.name.split('_')[0] in (('frame', 'trigger', 'bolt', 'mag', 'glass') if show == 'pistol' else ('pframe', 'ptrigger', 'drum', 'pglass')) or (show == 'pistol' and o.name.startswith('armL'))
+    show = 'pistol' if any(n.startswith('p') for n in names) else 'smg' if '--smg' in sys.argv else 'rifle'
+    for o in bpy.data.objects: o.hide_render = o.name.split('_')[0] in (('frame', 'trigger', 'bolt', 'mag', 'glass') if show == 'pistol' else ('pframe', 'ptrigger', 'drum', 'pglass')) or (show == 'pistol' and o.name.startswith('armL')) if show != 'smg' else False
     SC.render.engine = 'CYCLES'; SC.cycles.samples = 10; SC.cycles.use_denoising = True; SC.render.resolution_x, SC.render.resolution_y = (640, 360) if '--quick' in sys.argv else (1120, 630)
     w = bpy.data.worlds.new('w'); SC.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.35, .42, .5, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .5
     for loc, e, c in (((-1.2, 1.3, .6), 26, (1, .95, .9)), ((1.4, .9, -1.4), 40, (.5, .9, 1)), ((-1.5, .1, -1.2), 22, (1, .35, .7)), ((.6, 1.6, 1.0), 14, (1, 1, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); l.data.energy = e; l.data.size = .8; l.data.color = c; SC.collection.objects.link(l); l.location = loc; l.rotation_euler = (V((0, 0, -.1)) - V(loc)).to_track_quat('-Z', 'Y').to_euler()
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.clip_start = .01
     # name: position, target, field of view
-    views = dict(pleft=((-.85, .12, -.12), (0, .03, -.12), 50), pback=((-.35, .30, .42), (0, .04, -.1), 50), pads=((0, .1665, .24), (0, .1665, -1), 52), hip=((-.17, .245, .40), (-.075, .10, -.4), 62), left=((-1.0, .12, -.08), (0, .0, -.08), 60), right=((1.0, .2, -.08), (0, .0, -.08), 60), handL=((-.32, .10, -.02), (0, -.03, -.2), 50), handR=((-.24, .02, .22), (0, -.06, .12), 60), ads=((0, .1662, .34), (0, .1662, -1), 52))
+    views = dict(sleft=((-.62, .10, .02), (0, .0, -.03), 58), sright=((.62, .16, -.02), (0, .0, -.03), 58), sback=((-.26, .30, .40), (0, .04, -.03), 50), sfront=((-.34, .16, -.52), (0, .03, -.05), 50), pleft=((-.85, .12, -.12), (0, .03, -.12), 50), pback=((-.35, .30, .42), (0, .04, -.1), 50), pads=((0, .1665, .24), (0, .1665, -1), 52), hip=((-.17, .245, .40), (-.075, .10, -.4), 62), left=((-1.0, .12, -.08), (0, .0, -.08), 60), right=((1.0, .2, -.08), (0, .0, -.08), 60), handL=((-.32, .10, -.02), (0, -.03, -.2), 50), handR=((-.24, .02, .22), (0, -.06, .12), 60), ads=((0, .1662, .34), (0, .1662, -1), 52))
     for n in names:
         p, t, fov = views[n]; cam.location = p; d = V(t) - V(p); f = -d.normalized(); r = V((0, 1, 0)).cross(f).normalized(); cam.matrix_world = Matrix.Translation(p) @ Matrix((r, f.cross(r), f)).transposed().to_4x4()
         cam.data.angle = math.radians(fov); SC.render.filepath = f'/tmp/nf/vm_{n}.png'; SC.view_settings.view_transform = 'Standard'; bpy.ops.render.render(write_still=True)
-ATLAS = dict(gun=('frame', 'trigger', 'bolt', 'mag'), pistol=('pframe', 'ptrigger', 'drum'), arms=('armL', 'armL_hand', 'armR', 'armR_hand'))
+ATLAS = dict(smg=('sframe', 'strigger', 'sbolt', 'smag')) if '--smg' in sys.argv else dict(gun=('frame', 'trigger', 'bolt', 'mag'), pistol=('pframe', 'ptrigger', 'drum'), arms=('armL', 'armL_hand', 'armR', 'armR_hand'))
 def bake(name, obs, keep=False):
     """base colour, occlusion/roughness/metal and normals for one group of parts, on one shared layout"""
     import time
@@ -833,11 +945,14 @@ def export(obs):
         m = bpy.data.materials.new(g)
         for o in obs:
             if o.name in names: o.data.materials.clear(); o.data.materials.append(m)
-    bpy.ops.export_scene.gltf(filepath=f'{RAW}/viewmodel.glb', export_format='GLB', use_selection=True, export_yup=False, export_materials='PLACEHOLDER', export_apply=False, export_morph=True, export_morph_normal=True, export_animations=False, export_skins=False)
+    bpy.ops.export_scene.gltf(filepath=f"{RAW}/{'smg' if '--smg' in sys.argv else 'viewmodel'}.glb", export_format='GLB', use_selection=True, export_yup=False, export_materials='PLACEHOLDER', export_apply=False, export_morph=True, export_morph_normal=True, export_animations=False, export_skins=False)
 if __name__ == '__main__':
-    if '--arms' not in sys.argv: rifle()
-    if '--arms' not in sys.argv: pistol()
-    arms(); obs = finish(); os.makedirs(RAW, exist_ok=True)
+    # --smg builds and bakes the submachine gun on its own (models/smg.glb), leaving the rest as it was
+    if '--smg' in sys.argv: smg()
+    else:
+        if '--arms' not in sys.argv: rifle(); pistol()
+        arms()
+    obs = finish(); os.makedirs(RAW, exist_ok=True)
     for o in obs: print(o.name, len(o.data.vertices), sum(len(p.vertices) - 2 for p in o.data.polygons), flush=True)
     if '--look' in sys.argv: look(sys.argv[sys.argv.index('--look') + 1].split(','))
     if '--bake' in sys.argv:

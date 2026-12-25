@@ -4,7 +4,8 @@ import {Reflector} from 'three/addons/objects/Reflector.js'
 import {V,glow} from './city'
 import {monitor} from './workspace'
 import {glazing} from './glass'
-import surfaceURL from './textures/surface-detail.webp'
+import {detailMaps,fogMap} from './surfaces'
+export {detailMaps}
 
 // Building blocks shared by every interior: textured boxes lit by long strip
 // lights, lamps, collision walls, screens, stickers, a polished floor and the
@@ -13,24 +14,6 @@ const plain=new T.BoxGeometry(),plane=new T.PlaneGeometry(1,1)
 // Surface layers, see tools/make_surfaces.py.
 export const PAINT=0,STONE=1,STEEL=2,RAW=3
 export const white=0xdfe3e2,bone=0xc3c8c8,steel=0x2a3036,ink=0x101418,duct=0x34383c
-const LAYER=512,LAYERS=6
-let surfaces
-// Six tiling materials in one texture array: red and green tilt the surface, blue is its tone.
-export function detailMaps(){
- if(surfaces)return surfaces
- const data=new Uint8Array(LAYER*LAYER*LAYERS*4).fill(128)
- surfaces=new T.DataArrayTexture(data,LAYER,LAYER,LAYERS)
- surfaces.wrapS=surfaces.wrapT=T.RepeatWrapping;surfaces.magFilter=T.LinearFilter;surfaces.minFilter=T.LinearMipmapLinearFilter
- surfaces.generateMipmaps=true;surfaces.anisotropy=4;surfaces.needsUpdate=true
- const img=new Image()
- img.onload=()=>{
- const c=document.createElement('canvas');c.width=LAYER;c.height=LAYER*LAYERS
- const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0)
- data.set(g.getImageData(0,0,LAYER,LAYER*LAYERS).data);surfaces.needsUpdate=true
- }
- img.src=surfaceURL
- return surfaces
-}
 // Panel seams, chips and rubbed bare metal for machines that have no UVs. The
 // maps are laid on from the part's own three sides, so they move with it.
 export function weathered(material,size=2.4,layer=RAW){
@@ -132,12 +115,15 @@ export function surface(u,recipe){
  wn=mat3(modelMatrix)*(inst*(normal/sz));
  wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz-origin;`)
  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
- uniform sampler2D grime;uniform sampler2DArray relief;uniform vec3 accent,origin,room;uniform float dim,alarm,clock;
+ uniform sampler2D grime,cloud;uniform highp sampler2DArray relief;uniform vec3 accent,origin,room;uniform float dim,alarm,clock,lux;
  varying vec3 wp,wn,lp,sz,ln;varying vec2 sm;
  vec3 tilted;float shine;
  ${LIGHTS}
  ${SIRENS}
- ${recipe}`).replace('#include <color_fragment>',`#include <color_fragment>
+ ${recipe}
+ float edgeOf(vec2 q,vec2 h){vec2 e=abs(q)-h;return max(e.x,e.y);}
+ // The slope of a small step round a box, for tilting the surface there
+ vec2 step_(vec2 q,vec2 h,float w){vec2 e=abs(q)-h;float d=max(e.x,e.y),k=max(0.,1.-abs(d)/w);return (e.x>e.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y)))*k;}`).replace('#include <color_fragment>',`#include <color_fragment>
  vec3 flatN=normalize(wn),an=abs(flatN);
  vec2 guv=an.y>.5?wp.xz:an.x>.5?wp.zy:wp.xy;
  int layer=int(sm.y+.5);
@@ -145,11 +131,25 @@ export function surface(u,recipe){
  vec3 rel=texture(relief,vec3(guv*size,float(layer))).rgb;
  vec2 tilt=(rel.rg*2.-1.)*(layer==1?.10:layer==2?.5:layer==3?.75:.55);
  vec3 tx=an.x>.5?vec3(0.,0.,1.):vec3(1.,0.,0.),ty=an.y>.5?vec3(0.,0.,1.):vec3(0.,1.,0.);
+ float seen=length(wp+origin-cameraPosition),close_=1.-smoothstep(2.5,8.,seen),clear_=1.-smoothstep(12.,30.,seen),marks=0.;
+ // Up close every surface has a second, finer grain; paint and steel carry the marks of use.
+ if(close_>0.){vec3 fine_=texture(relief,vec3(guv*size*4.3+.21,float(layer))).rgb;tilt+=(fine_.rg*2.-1.)*(layer==1?.05:.30)*close_;rel.b+=(fine_.b-.5)*.55*close_;}
+ if(layer!=1&&lux<.5){vec3 worn=texture(relief,vec3(guv*vec2(.31,.47)+.4,5.)).rgb;marks=smoothstep(.60,.76,worn.b);tilt+=(worn.rg*2.-1.)*.30*clear_;}
  tilted=normalize(flatN+tx*tilt.x+ty*tilt.y);
  shine=layer==1?.92:layer==2?.72:layer==3?.1:.5;
  float mott=texture2D(grime,guv*.17).r;
  diffuseColor.rgb*=(.66+.5*mott)*(1.+(rel.b-.5)*(layer==1?1.1:layer==2?.9:layer==3?1.25:.8));
  shine*=.7+.6*mott;
+ if(lux<.5){
+ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(layer==0?.62:1.3),marks*.5);
+ float cloudy=texture2D(cloud,guv*.043+.3).r;diffuseColor.rgb*=.80+.40*smoothstep(.30,.68,cloudy);
+ if(an.y<.5){// old leaks from above, black heel and trolley marks along the foot
+ float leak=smoothstep(.53,.68,texture2D(cloud,vec2(guv.x*.31,guv.y*.014+.2)).r)*smoothstep(.40,.62,texture2D(cloud,guv*.05).r)*(layer==2?.5:1.);diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.61,.52),leak*.8);shine*=1.-.5*leak;
+ float scuff=smoothstep(.56,.70,texture2D(cloud,vec2(guv.x*.11,guv.y*1.7)).r)*exp(-pow((wp.y-.22)*6.,2.));diffuseColor.rgb*=1.-.55*scuff;}
+ else if(flatN.y>0.){float trail=smoothstep(.50,.68,texture2D(cloud,guv*.037).r);diffuseColor.rgb*=1.-.24*trail;shine*=1.-.35*trail;}
+ }else if(layer==0||layer==1){// marble: warm stone with broken grey and gold veins
+ vec2 q=guv*.060,w=vec2(texture2D(cloud,q*.9).r,texture2D(cloud,q.yx*.9+.4).r)*.42;float n1=texture2D(cloud,q+w).r,n2=texture2D(cloud,q.yx*1.7+w.yx+.7).r,v1=1.-smoothstep(.0,.030,abs(n1-.5)),v2=1.-smoothstep(.0,.014,abs(n2-.52));
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.57,.56),v1*(.25+.6*n2));diffuseColor.rgb*=mix(vec3(1.),vec3(.98,.70,.40),v2*.60);diffuseColor.rgb*=.90+.22*n1;if(layer==0)shine=min(1.,shine+.35);}
  vec3 ed=.5*sz-abs(lp)+step(.5,abs(ln))*9.;
  float eb=min(ed.x,min(ed.y,ed.z));
  float bevel=1.-smoothstep(.003,.013,eb);
@@ -163,9 +163,21 @@ export function surface(u,recipe){
  diffuseColor.rgb*=1.-.5*lineW;shine*=1.-.6*lineW;
  vec2 id=floor(guv/cell+.5);float odd=fract(sin(dot(id,vec2(12.9,78.2)))*437.5);
  diffuseColor.rgb*=.95+.1*odd;shine*=.8+.4*odd;
+ // Each wall panel is one of a few kinds: framed, louvred, a service hatch, ribbed, or plain with its label.
+ if(an.y<.5&&lux<.5&&sz.y>1.6){vec2 q=(fract(guv/cell+.5)-.5)*cell;float kind=fract(odd*7.31+id.x*.37),dark=0.;vec2 bend=vec2(0.);
+ if(kind<.30){vec2 h=cell*.5-vec2(.15);float d=edgeOf(q,h);bend=-step_(q,h,.016);dark=.34*exp(d*26.)*step(d,0.)+.45*(1.-smoothstep(.0,.006,abs(d-.010)));diffuseColor.rgb*=1.-.08*step(d,0.);
+ float band=step(abs(q.y+h.y-.07),.018)*step(d,0.)*step(kind,.12);diffuseColor.rgb=mix(diffuseColor.rgb,accent*.4+.05,band*.8);}
+ else if(kind<.44){vec2 c=q-vec2(0.,-.14),h=vec2(.62,.21);float d=edgeOf(c,h),in_=step(d,0.),s=fract(c.y*19.);bend=-step_(c,h,.012)+vec2(0.,(s-.35)*1.5)*in_;dark=in_*(.30+.62*smoothstep(.62,.95,s))+.5*(1.-smoothstep(.0,.006,abs(d-.02)));}
+ else if(kind<.56){vec2 c=q-vec2(.42,.02),h=vec2(.36,.42);float d=edgeOf(c,h);bend=step_(c,h,.013);dark=.62*(1.-smoothstep(.003,.009,abs(d)));vec2 l=c-vec2(-.27,0.);dark=max(dark,step(edgeOf(l,vec2(.022,.055)),0.)*.75);
+ vec2 tag=c-vec2(.08,.27);float t_=step(edgeOf(tag,vec2(.15,.045)),0.),ink=step(.42,fract(sin(floor(tag.x*95.)*12.9+odd*40.)*437.))*step(abs(tag.y),.026);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.62,.42,.06),vec3(.02),ink),t_*.85);}
+ else if(kind<.70){vec2 h=vec2(.80,.50);float in_=step(edgeOf(q,h),0.),s=fract(q.x*8.);bend=vec2((s-.5)*2.*smoothstep(.5,.2,abs(s-.5)),0.)*in_-step_(q,h,.014);dark=in_*.34*smoothstep(.30,.0,min(s,1.-s));}
+ else{vec2 tag=q-vec2(-.72,.42);float t_=step(edgeOf(tag,vec2(.13,.035)),0.),ink=step(.5,fract(sin(floor(tag.x*120.)*78.2+odd*90.)*437.))*step(abs(tag.y),.018);dark=.55*t_*ink;float g_=q.y+.18;if(kind>.85){dark=max(dark,.45*(1.-smoothstep(.002,.006,abs(g_))));bend=vec2(0.,(1.-smoothstep(.0,.012,abs(g_)))*sign(g_));}}
+ diffuseColor.rgb*=1.-dark*mix(.45,1.,clear_);tilted=normalize(tilted+(tx*bend.x+ty*bend.y)*.62*clear_);}
  // Fixing bolts in the corners of each panel.
  if(an.y<.5){float dot_=length(g-vec2(.09));diffuseColor.rgb*=mix(1.,.45,(1.-smoothstep(.012,.018,dot_)))+.4*(1.-smoothstep(.005,.009,abs(dot_-.021)));}
- }`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.9,.28,shine);')
+ }
+ // Undersides: a grid of perforated tiles.
+ if(flatN.y<-.5&&lux<.5&&sz.x>1.8&&sz.z>1.8){vec2 q=(fract(wp.xz/1.2)-.5)*1.2;float d=max(abs(q.x),abs(q.y)),hole=length(fract(wp.xz*22.)-.5);diffuseColor.rgb*=(1.-.55*smoothstep(.578,.590,d)*mix(.3,1.,clear_))*(1.-.5*(1.-smoothstep(.20,.27,hole))*step(d,.52)*close_)*(.84+.24*fract(sin(dot(floor(wp.xz/1.2),vec2(12.9,78.2)))*437.5));}`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.9,.28,shine);')
  .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(tilted,0.)).xyz)*(dot(normal,normalize((viewMatrix*vec4(flatN,0.)).xyz))<0.?-1.:1.);')
  .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  vec3 glance=reflect(normalize(wp+origin-cameraPosition),tilted);
@@ -197,9 +209,10 @@ export function polish(root,w,d,strength,x=0,z=0,skip){
 }
 // Collects a room's pieces and turns them into a handful of draw calls.
 // coat: the usual surface layer for a colour, unless the piece names its own.
-export function kit(root,{recipe,accent=0xffffff,dim=.36,origin=[0,0,0],room=[1,1,1],coat,walls=[],material}={}){
+// lux: 0 for working buildings with panelled, much-used walls, 1 for marble.
+export function kit(root,{lux=0,recipe,accent=0xffffff,dim=.36,origin=[0,0,0],room=[1,1,1],coat,walls=[],material}={}){
  grime??=grimeMap();blob??=shadowBlob()
- const u=material?.u??{grime:{value:grime},relief:{value:detailMaps()},accent:{value:new T.Color(accent)},dim:{value:dim},alarm:{value:0},clock:{value:0},origin:{value:new V(...origin)},room:{value:new V(...room)},...sirenUniforms()}
+ const u=material?.u??{grime:{value:grime},relief:{value:detailMaps()},accent:{value:new T.Color(accent)},dim:{value:dim},alarm:{value:0},clock:{value:0},lux:{value:lux},cloud:{value:fogMap()},origin:{value:new V(...origin)},room:{value:new V(...room)},...sirenUniforms()}
  const m=material??surface(u,recipe);m.u=u
  const solid=[],lit=[],shades=[],screens=[[],[]],stickers=[],updates=[],dummy=new T.Object3D(),tint=new T.Color()
  const layerOf=c=>{if(coat!==undefined)return coat;tint.set(c);return tint.r+tint.g+tint.b<.42?STEEL:PAINT}

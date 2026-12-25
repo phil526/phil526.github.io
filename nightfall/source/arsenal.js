@@ -2,11 +2,13 @@ import * as T from 'three'
 import {operator} from './motion'
 import {hunter} from './viewmodel'
 
-// What the hunter carries: rifle, hand cannon, grenades, and the cloak that
+// What the hunter carries: rifle, hand cannon, submachine gun, grenades, and the cloak that
 // bends light round his arms and weapon.
 export const weapons=[
  {name:'KIRI-09',max:18,load:2,cues:[[.19,'magOut'],[.61,'magIn'],[.72,'slap'],[.84,'bolt']],damage:1,gap:.135,kick:1},
- {name:'ONI-6',max:6,load:2.2,cues:[[.06,'magOut'],[.17,'cells'],[.58,'magIn'],[.84,'bolt']],damage:5,gap:.6,kick:2.7}
+ {name:'ONI-6',max:6,load:2.2,cues:[[.06,'magOut'],[.17,'cells'],[.58,'magIn'],[.84,'bolt']],damage:5,gap:.6,kick:2.7},
+ // Many light rounds: as strong as the rifle close to, weaker past `near` metres and never quite straight.
+ {name:'HACHI-36',max:36,load:1.5,cues:[[.17,'smgOut'],[.58,'smgIn'],[.82,'smgBolt']],damage:.55,gap:.066,kick:.55,near:15,stray:[.024,.007]}
 ]
 export const POUCH=4 // of each grenade, refilled on every floor
 export const cloak={on:false,mix:0}

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {detailMaps} from './surfaces'
 
 // World-space facade shader for the street's apartment blocks: brick,
 // stone and tiled fronts with window grids, sills, cornices, rain staining
@@ -8,7 +9,7 @@ export const FLOOR=3.2,BASE=4.4,BAY=1.6
 export function facadeMaterial(){
  const m=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,metalness:.04})
  m.onBeforeCompile=s=>{
- s.uniforms.lightning={value:0}
+ s.uniforms.lightning={value:0};s.uniforms.relief={value:detailMaps()}
  m.userData.shader=s
  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 fP;varying vec3 fN;')
  .replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
@@ -23,7 +24,7 @@ export function facadeMaterial(){
  #endif
  fN=normalize(mat3(modelMatrix)*fn);`)
  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
- varying vec3 fP;varying vec3 fN;uniform float lightning;
+ varying vec3 fP;varying vec3 fN;uniform float lightning;uniform highp sampler2DArray relief;vec2 fTilt;
  float fh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float fnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(fh(i),fh(i+vec2(1,0)),f.x),mix(fh(i+vec2(0,1)),fh(i+vec2(1,1)),f.x),f.y);}
@@ -45,16 +46,21 @@ export function facadeMaterial(){
  vec2 f=vec2(fract(bu),fract(y/course));
  float mortarW=style<3.?.08:.06;
  float mortar=1.-smoothstep(0.,mortarW,min(f.x,1.-f.x)*unit/course*.5)*smoothstep(0.,mortarW*1.6,min(f.y,1.-f.y));
- vec3 col=tint*(.78+.44*fh(cell))*(1.-.5*mortar);
+ // Courses too fine for the screen settle into their average instead of glittering
+ vec2 fine_=fwidth(vec2(u/unit,y/course));float seen=1.-smoothstep(.15,.40,max(fine_.x,fine_.y));mortar=mix(style<2.?.28:.14,mortar,seen);
+ vec3 col=tint*(1.+(.44*fh(cell)-.22)*seen)*(1.-.5*mortar);
  col=mix(col,vec3(.55,.53,.5)*.6,mortar*(style<2.?.65:.3));
- fHeight=-mortar*.6;
+ fHeight=-mortar*.6*seen;
+ // The faces of the stones themselves, chipped and pitted, and whole patches gone darker
+ vec3 rough_=texture(relief,vec3(vec2(u,y)*.55+cell*.37*seen,3.)).rgb,broad_=texture(relief,vec3(vec2(u,y)*.085+id*.31,3.)).rgb;fTilt=(rough_.rg*2.-1.)*.55+(broad_.rg*2.-1.)*.25;
+ col*=(.52+1.4*rough_.b)*(.52+1.25*broad_.b);
  // Grime: darker at street level, rain streaks under every sill.
  float grime=fbm(vec2(u*.6,y*.12))*.6+fnoise(vec2(u*3.,y*.25))*.4;
  float streak=fnoise(vec2(u*5.,y*.08))*fnoise(vec2(u*11.,1.));
  col*=mix(.55,1.05,grime)*(1.-.35*streak)*(1.-.35*smoothstep(8.,0.,y));
- fRough=.86-.32*streak-.2*mortar*0.;
+ fRough=.86-.32*streak-.30*smoothstep(.52,.36,broad_.b);
  fGlow=vec3(0.);
- if(abs(n.y)>.5){fAlbedo=vec3(.06,.065,.07)*(.6+grime*.6);fRough=.5;fHeight=0.;return;}
+ if(abs(n.y)>.5){fAlbedo=vec3(.06,.065,.07)*(.6+grime*.6);fRough=.5;fHeight=0.;fTilt=vec2(0.);return;}
  // Windows above the shop floor.
  float k=floor((y-${BASE.toFixed(2)})/${FLOOR.toFixed(2)}),vy=y-${BASE.toFixed(2)}-k*${FLOOR.toFixed(2)};
  float cu=floor(u/${BAY.toFixed(2)}),hu=u-cu*${BAY.toFixed(2)};
@@ -86,7 +92,7 @@ export function facadeMaterial(){
  fGlow=room*blinds*mix(.25,1.,curtain)*lamp*(.9+.1*sin(r*90.))*1.35;
  glass=room*.03;
  }else if(r>.93){glass=vec3(.0);fHeight-=.5;}
- col=mix(glass,vec3(.08),mullion);fGlow*=1.-mullion;
+ fTilt=vec2(0.);col=mix(glass,vec3(.08),mullion);fGlow*=1.-mullion;
  fRough=.08+.5*mullion;
  }
  fAlbedo=col;
@@ -98,7 +104,8 @@ export function facadeMaterial(){
  vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
  vec3 r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);
  vec3 grad=sign(det)*(hx*r1+hy*r2)*.9;
- normal=normalize(abs(det)*normal-grad);}`)
+ normal=normalize(abs(det)*normal-grad);
+ vec3 tx=abs(fN.x)>.5?vec3(0.,0.,1.):vec3(1.,0.,0.);normal=normalize(normal+(viewMatrix*vec4(tx*fTilt.x+vec3(0.,fTilt.y,0.),0.)).xyz*(1.-smoothstep(14.,40.,length(vViewPosition))));}`)
  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=fGlow+fAlbedo*lightning*.9;')
  }
  return m

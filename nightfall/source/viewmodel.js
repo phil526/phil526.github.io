@@ -4,6 +4,10 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {track} from './tracks'
 import {energy} from './charge'
 import modelURL from './models/viewmodel.glb?url'
+import smgURL from './models/smg.glb?url'
+import smgBase from './models/smg_base.webp'
+import smgOrm from './models/smg_orm.webp'
+import smgNormal from './models/smg_normal.webp'
 import gunBase from './models/gun_base.webp'
 import gunOrm from './models/gun_orm.webp'
 import gunNormal from './models/gun_normal.webp'
@@ -14,12 +18,12 @@ import armsBase from './models/arms_base.webp'
 import armsOrm from './models/arms_orm.webp'
 import armsNormal from './models/arms_normal.webp'
 
-// The hunter's rifle, hand cannon and cybernetic arms, modelled and baked in
+// The hunter's rifle, hand cannon, submachine gun and cybernetic arms, modelled and baked in
 // tools/make_viewmodel.py. This file loads them, adds everything that glows or
 // changes (round counters, sights, coil, wrist hologram) and works the moving
 // parts through each reload.
-export const SIGHT=[.1662,.1665] // height of the middle of each sight window
-const HAND=[0,-.049,-.2195],MAG=[0,-.115,-.055],DRUM=[0,.058,0]
+export const SIGHT=[.1662,.1665,.1668] // height of the middle of each sight window
+const HAND=[0,-.049,-.2195],MAG=[0,-.115,-.055],DRUM=[0,.058,0],CLIP=[0,-.215,.177]
 let envMap
 export function neonEnvironment(renderer){
  if(envMap)return envMap
@@ -61,30 +65,30 @@ function sightGlass(size,at){
 }
 const led=(color,k=1)=>new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(k)})
 export function hunter(rig,renderer,ready){
- const long=new T.Group(),short=new T.Group(),left=new T.Group(),right=new T.Group()
- rig.add(long,short,left,right);short.visible=false
+ const long=new T.Group(),short=new T.Group(),stub=new T.Group(),left=new T.Group(),right=new T.Group()
+ rig.add(long,short,stub,left,right);short.visible=stub.visible=false
  // Moving parts turn about their own centres.
  const pivot=(parent,at)=>{const g=new T.Group(),inner=new T.Group();g.home=new T.Vector3(...at);g.position.copy(g.home);inner.position.copy(g.home).negate();g.add(inner);g.inner=inner;parent.add(g);return g}
- const hand=pivot(left,HAND),mag=pivot(long,MAG),bolt=pivot(long,[0,0,0]),drum=pivot(short,DRUM),triggers=[pivot(long,[0,-.008,.07]),pivot(short,[0,-.008,.063])]
+ const hand=pivot(left,HAND),mag=pivot(long,MAG),bolt=pivot(long,[0,0,0]),drum=pivot(short,DRUM),triggers=[pivot(long,[0,-.008,.07]),pivot(short,[0,-.008,.063]),pivot(stub,[0,-.008,.063])],clip=pivot(stub,CLIP),knob=pivot(stub,[0,0,0])
  const power=energy(hand.inner),held=new T.Vector3(),turn=new T.Quaternion(),aim=new T.Quaternion(),euler=new T.Euler(),back=new T.Matrix4(),smooth=x=>x*x*(3-2*x)
  const mats={cyan:led(0x5cf0ff,1.25),red:led(0xff2a14,1.2)},off=led(0x0d272d),low=led(0xff4a28)
  let morph
- const homes={frame:long,bolt:bolt.inner,mag:mag.inner,trigger:triggers[0].inner,pframe:short,drum:drum.inner,ptrigger:triggers[1].inner,armL:hand.inner,armR:right}
+ const homes={frame:long,bolt:bolt.inner,mag:mag.inner,trigger:triggers[0].inner,pframe:short,drum:drum.inner,ptrigger:triggers[1].inner,sframe:stub,sbolt:knob.inner,smag:clip.inner,strigger:triggers[2].inner,armL:hand.inner,armR:right}
  const env=neonEnvironment(renderer),tl=new T.TextureLoader()
  const surface=(base,orm,normal)=>{
  const tex=(u,c)=>{const t=tl.load(u);t.flipY=false;t.anisotropy=8;if(c)t.colorSpace=T.SRGBColorSpace;return t},o=tex(orm)
  return new T.MeshStandardMaterial({map:tex(base,true),normalMap:tex(normal),aoMap:o,roughnessMap:o,metalnessMap:o,metalness:1,roughness:1,envMap:env,envMapIntensity:2.1})
  }
- const skins={gun:surface(gunBase,gunOrm,gunNormal),pistol:surface(pistolBase,pistolOrm,pistolNormal),arms:surface(armsBase,armsOrm,armsNormal)}
+ const skins={gun:surface(gunBase,gunOrm,gunNormal),pistol:surface(pistolBase,pistolOrm,pistolNormal),smg:surface(smgBase,smgOrm,smgNormal),arms:surface(armsBase,armsOrm,armsNormal)}
  const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
- loader.load(modelURL,({scene})=>{
+ for(const url of [modelURL,smgURL])loader.load(url,({scene})=>{
  const found=[];scene.updateMatrixWorld(true)
  scene.traverse(o=>{if(o.isMesh)found.push(o)})
  for(const o of found){
- let n=o;while(n&&!/^(frame|bolt|mag|trigger|pframe|drum|ptrigger|armL|armR)(_|$)/.test(n.name))n=n.parent
+ let n=o;while(n&&!/^(frame|bolt|mag|trigger|pframe|drum|ptrigger|sframe|sbolt|smag|strigger|armL|armR)(_|$)/.test(n.name))n=n.parent
  if(!n)continue // the window glass is made here instead
  const [part,kind]=n.name.split('_'),world=o.matrixWorld.clone()
- o.material=mats[kind]||(part.startsWith('arm')?skins.arms:/^p|drum/.test(part)?skins.pistol:skins.gun)
+ o.material=mats[kind]||(part.startsWith('arm')?skins.arms:/^p|drum/.test(part)?skins.pistol:part[0]==='s'?skins.smg:skins.gun)
  homes[part].add(o);world.decompose(o.position,o.quaternion,o.scale);o.frustumCulled=false
  if(o.morphTargetInfluences?.length&&part==='armL')morph=o
  if(part==='armL'&&!mats[kind])power.cover(o)
@@ -92,7 +96,7 @@ export function hunter(rig,renderer,ready){
  ready()
  })
  // ---- rifle: sight, round counter on the rear corner, lights down the magazine
- const glass=[sightGlass([.0552,.0393],[0,SIGHT[0],-.03]),sightGlass([.0492,.040],[0,SIGHT[1]+.0005,-.012])];long.add(glass[0]);short.add(glass[1])
+ const glass=[sightGlass([.0552,.0393],[0,SIGHT[0],-.03]),sightGlass([.0492,.040],[0,SIGHT[1]+.0005,-.012]),sightGlass([.0492,.0398],[0,SIGHT[2],-.019])];long.add(glass[0]);short.add(glass[1]);stub.add(glass[2]);glass[2].material.uniforms.wide.value=1.3
  const [countTex,paintCount]=screen(128,160,(g,w,h,n,loading)=>{
  g.fillStyle='#04161d';g.fillRect(0,0,w,h);const dry=n<5||loading,c=dry?'#ff5a34':'#8ff6ff'
  g.strokeStyle=dry?'#7a2414':'#1d7f96';g.lineWidth=5;g.strokeRect(5,5,w-10,h-10)
@@ -139,6 +143,16 @@ export function hunter(rig,renderer,ready){
  g.fillStyle='#aef8ff';g.font='bold 44px monospace';g.fillText(loading?'-':n,14,50)
  })
  const six=new T.Mesh(new T.PlaneGeometry(.032,.034),new T.MeshBasicMaterial({map:sixTex}));six.position.set(0,.062,.1808);short.add(six)
+ // ---- submachine gun: amber coils behind the honeycomb, a counter on the back plate, lit magazine
+ const hive=[],amber=new T.Color(0xffa21e),ember=new T.Color(0xff4a14),stripes=[]
+ for(let i=0;i<11;i++){const m=new T.Mesh(new T.TorusGeometry(.0150,.0026,6,20),new T.MeshBasicMaterial());m.position.set(0,.062,-.0940-i*.0150);m.tone=amber.clone().lerp(ember,i/12);m.paint=m.material;stub.add(m);hive.push(m)}
+ for(let i=0;i<6;i++){const y=-.178-i*.0125,m=new T.Mesh(new T.BoxGeometry(.0016,.0092,.0052),mats.cyan);m.position.set(-.0142,y,.162+(-.15-y)*.235-.0056);m.rotation.x=.235;clip.inner.add(m);stripes.push(m)}
+ const [hiveTex,paintHive]=screen(128,156,(g,w,h,n,loading)=>{
+ const dry=n<9||loading,c=dry?'#ff5a34':'#ffc05a';g.fillStyle='#140b03';g.fillRect(0,0,w,h);g.strokeStyle=dry?'#7a2414':'#8a5a16';g.lineWidth=5;g.strokeRect(5,5,w-10,h-10)
+ g.fillStyle=c;g.shadowColor=c;g.shadowBlur=12;g.font='bold 74px monospace';g.textAlign='center';g.fillText(loading?'--':String(n).padStart(2,'0'),w/2,76);g.shadowBlur=0
+ for(let i=0;i<18;i++){const x=20+(i%6)*17.5+(Math.floor(i/6)%2)*0,y=98+Math.floor(i/6)*17;g.fillStyle=!loading&&i*2<n?c:'#33200a';g.beginPath();for(let k=0;k<6;k++)g.lineTo(x+7.6*Math.cos(k*Math.PI/3+.52),y+7.6*Math.sin(k*Math.PI/3+.52));g.fill()}
+ })
+ const tally=new T.Mesh(new T.PlaneGeometry(.0305,.0375),new T.MeshBasicMaterial({map:hiveTex}));tally.position.set(0,.073,.2140);stub.add(tally)
  // Six fresh cells on a carrier, and the spent ones that fall out
  const cellGeo=new T.CylinderGeometry(.0105,.0105,.046,12).rotateX(Math.PI/2),steel=new T.MeshStandardMaterial({color:0x8d8377,metalness:.95,roughness:.3,envMap:env}),dark=new T.MeshStandardMaterial({color:0x2a2d31,metalness:.8,roughness:.45,envMap:env})
  const pack=new T.Group(),spent=[];hand.inner.add(pack)
@@ -169,11 +183,13 @@ export function hunter(rig,renderer,ready){
  // The laboratories are far brighter than the street, so the metal answers them.
  light(k){for(const m of Object.values(skins))m.envMapIntensity=k},
  copy:()=>long.clone(),
- show(i){gun=i;long.visible=i===0;short.visible=i===1},
+ show(i){gun=i;long.visible=i===0;short.visible=i===1;stub.visible=i===2},
  // s: rounds, loading 0..1 (0 = not reloading), rack 0..1, toss 0..1, kick, slow, t
  update(s){
- const k=s.loading,rifle=gun===0
- const grip=s.toss?track('toss',s.toss):s.rack?track('rack',s.rack):k?track(rifle?'swapMag':'feed',k):track(rifle?'hold':'away',0)
+ const k=s.loading,rifle=gun===0,wasp=gun===2
+ const grip=s.toss?track('toss',s.toss):s.rack?track('rack',s.rack):k?track(rifle?'swapMag':wasp?'swapSmg':'feed',k):track(rifle?'hold':wasp?'holdSmg':'away',0)
+ // Its foregrip is nearer to him than the rifle's, so everything the hand does from there starts nearer
+ if(wasp&&(s.toss||s.rack))grip[2]+=.062*Math.max(0,1-Math.hypot(grip[0],grip[1],grip[2])/.12)
  if(s.press){
  // Reach out and push a button, then back to wherever the hand was.
  const u=s.press,b=track('press',u),w=Math.min(1,u*5,(1-u)*5);for(let i=0;i<7;i++)grip[i]+=(b[i]-grip[i])*w
@@ -192,7 +208,7 @@ export function hunter(rig,renderer,ready){
  }
  power.tick(s.t,s.punch,s.surge)
  if(morph)morph.morphTargetInfluences[0]=grip[6]
- left.visible=rifle||grip[1]>-.42||!!s.grab
+ left.visible=gun!==1||grip[1]>-.42||!!s.grab
  view+=((k||s.toss||s.press||s.grab||s.punch.u?0:1)-view)*.2;holo.scale.setScalar(Math.max(.001,view));holo.visible=view>.03
  triggers[gun].rotation.x=-.22*Math.min(1,s.kick)
  mats.cyan.color.setHex(0x5cf0ff).multiplyScalar(1.25);if(s.surge>.01)mats.cyan.color.lerp(surgeTone,s.surge*.9)
@@ -205,6 +221,9 @@ export function hunter(rig,renderer,ready){
  if(said!==linkSaid){linkSaid=said;paintLink(s.t*6,state,s.charge?Math.min(1,s.charge):0)}
  set(mag,track('mag',k||0))
  bolt.position.z=(s.rack?track('rackBolt',s.rack):track('bolt',k||0))[0]
+ }else if(wasp){
+ hive.forEach((m,i)=>{const wave=Math.max(0,Math.sin(s.t*(5+16*Math.min(1,s.kick*2))-i*.9));m.paint.color.copy(m.tone).lerp(surgeTone,s.surge).multiplyScalar((k?.3:1)*(.95+.9*wave*wave+3.2*Math.min(1,s.kick)*(1-i*.05)+.4*s.surge))})
+ set(clip,track('magSmg',k||0));knob.position.z=k?track('boltSmg',k)[0]:s.rack?track('rackBolt',s.rack)[0]*.7:.030*Math.min(1,s.kick*1.6)*(.5+.5*Math.sin(s.t*95))
  }else{
  const swing=k?track('drum',k)[0]:0,target=(6-s.rounds)*Math.PI/3
  spin+=(target-spin)*.22
@@ -218,15 +237,16 @@ export function hunter(rig,renderer,ready){
  coil.forEach((m,i)=>m.paint.color.copy(m.tone).multiplyScalar(glowK*(1+.35*Math.sin(s.t*9-i*.7))))
  }
  glass[gun].material.uniforms.hot.value=s.slow*.8+s.kick*.7
- const fresh=k>(rifle?.67:.62),n=fresh?s.max:s.rounds,busy=k>0&&!fresh,id=n+100*Number(busy)
+ const fresh=k>(rifle?.67:wasp?.60:.62),n=fresh?s.max:s.rounds,busy=k>0&&!fresh,id=n+100*Number(busy)
  if(id!==last[gun]){
  last[gun]=id
  if(rifle){paintCount(n,busy);const lit=busy&&k<.45?Math.ceil(s.rounds/3):busy?6:Math.ceil(n/3);cells.forEach((m,i)=>m.material=5-i<lit?(n<5?low:mats.cyan):off)}
+ else if(wasp){paintHive(n,busy);const lit=busy&&k<.4?Math.ceil(s.rounds/6):busy?6:Math.ceil(n/6);stripes.forEach((m,i)=>m.material=5-i<lit?(n<9&&!busy?low:mats.cyan):off)}
  else{paintSix(n,busy);lamps.forEach((m,i)=>m.material=!busy&&i<n?mats.cyan:off)}
  }
  const clock=new Date(s.t*1000).toISOString().slice(14,19),beat=Math.floor(s.t*30)%48
  if(clock+beat!==lastClock){paintHolo(clock,beat,72+Math.round(18*Math.min(1,s.slow+s.kick)));lastClock=clock+beat}
  },
- muzzles:[new T.Vector3(0,.062,-.70),new T.Vector3(0,.062,-.46)]
+ muzzles:[new T.Vector3(0,.062,-.70),new T.Vector3(0,.062,-.46),new T.Vector3(0,.062,-.36)]
  }
 }

@@ -136,7 +136,7 @@ function shining(map,extra='',o={}){
  return m
 }
 const WORDS=[['焼き鳥','#ff4a34',1],['麺屋酔','#ff7a3a',0],['新東京','#46e6ff',0],['居酒屋','#ff3a55',1],['電脳街','#ff56c8',0],['三栄','#ff3040',0],['薬局','#5dff9a',1],['酒場','#ffb84a',0]]
-function signFaces(){
+export function signFaces(){
  return texture(2048,1024,(g,w,h)=>{WORDS.forEach(([word,color,box],i)=>{
  g.save();g.translate(i*256,0);g.beginPath();g.rect(0,0,256,1024);g.clip();const k=[...word],step=820/k.length
  if(box){const f=g.createLinearGradient(0,0,0,1024);f.addColorStop(0,color);f.addColorStop(.5,color);f.addColorStop(1,'#401010');g.fillStyle=color;g.fillRect(0,0,256,1024);g.globalAlpha=.35;for(let j=0;j<9;j++){g.fillStyle='#000';g.fillRect(0,110*j+4,256,3)}g.globalAlpha=1;g.strokeStyle='#fff';g.lineWidth=8;g.strokeRect(18,18,220,988)}
