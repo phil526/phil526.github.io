@@ -1,96 +1,98 @@
 import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {glow} from './city'
+import {detailMaps} from './kit'
+import modelURL from './models/car.glb?url'
 
-// The hunter's flying car. The body is a set of long strips drawn through the
-// same stations from nose to tail, so the panels stay smooth lengthwise and
-// crisp where they meet. The two doors are cut out of those strips and swing
-// up from the front, scissor style. Nose points along -z; y 0 is the road.
-const N=44,LONG=4.7,HINGE=-.92,REAR=.62,AXLE=1.42
-const ease=(a,b,v)=>{const k=T.MathUtils.clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
-// Half section at z: from under the sill, over the shoulder, to the roof line.
-function section(z){
- const nose=ease(-2.35,-1.5,z),tail=1-ease(1.75,2.35,z)
- const w=.70+.26*nose*tail+.04*Math.exp(-((z-AXLE)**2)/.3),belt=.50+.23*ease(-2.35,-.6,z)+.05*ease(.6,1.9,z)
- const up=ease(-1.12,.12,z)*(1-ease(.5,2.0,z)),roof=belt+.03+.40*up
- return {low:[w*.80,.20],sill:[w*.985,.31],edge:[w,.46+.05*nose],belt:[w*.90,belt],glass:[T.MathUtils.lerp(w*.86,.53,up),roof],top:[0,roof+.045+.02*nose],keel:[0,.17]}
+// The hunter's flying car (tools/make_car.py): a black wedge with four thruster pods, a
+// cabin full of instruments and two doors that swing up from the front, scissor style.
+// Nose points along -z; y 0 is the road.
+const HINGE=[.93,.56,-.92],POD=[1.06,.46,1.5]
+let model=null
+export const carReady=(()=>{const l=new GLTFLoader();l.setMeshoptDecoder(MeshoptDecoder);return l.loadAsync(modelURL).then(g=>{model={};g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isMesh)model[o.name||o.parent.name]=o})}).catch(e=>console.warn('car',e))})()
+// Vertex colour (square root), light group with roughness, metal, shade. Rain stands in beads on
+// anything that faces up and runs down anything that does not; dirt gathers low.
+function coachwork(m,k){
+ m.onBeforeCompile=s=>{
+ Object.assign(s.uniforms,k,{relief:{value:detailMaps()}})
+ s.vertexShader='attribute vec2 uv1;varying vec2 vKind,vShade;varying vec3 own,ownN;varying mat3 toView;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vKind=uv;vShade=uv1;own=position;ownN=normal;toView=normalMatrix;')
+ s.fragmentShader='varying vec2 vKind,vShade;varying vec3 own,ownN;varying mat3 toView;uniform sampler2DArray relief;uniform float clock,power,wet,inside;uniform vec3 below;float group;vec3 grit;vec4 bead;\n'+`
+ vec3 hash3(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
+ // One layer of standing drops: slope in xy, how much water in z
+ vec3 drops(vec2 p,float size){vec2 g=p/size,id=floor(g);vec3 h=hash3(id+7.);vec2 f=fract(g)-.5-(h.xy-.5)*.55;float r=.12+.26*h.z*h.z,d=length(f*vec2(1.,.85))/r;return d<1.&&h.x>.25?vec3(f/r*(1.2-d*.4),1.):vec3(0.);}
+ `+s.fragmentShader
+ .replace('#include <color_fragment>',`diffuseColor.rgb*=vColor.rgb*vColor.rgb;
+ {vec3 an=abs(ownN);vec2 at=an.y>.62?own.xz:an.x>an.z?own.zy:own.xy;grit=texture(relief,vec3(at*2.3,3.)).rgb;float broad=texture(relief,vec3(at*.6+.3,3.)).b;
+ float dirt=smoothstep(.75,.15,own.y)*.5+.35*broad;diffuseColor.rgb=mix(diffuseColor.rgb*(.7+.6*grit.b),vec3(.030,.027,.023),dirt*.35*(1.-inside));
+ bead=vec4(0.);float near=smoothstep(7.,2.5,length(vViewPosition));
+ if(wet>0.&&near>0.){vec3 a=drops(at,.016),b=drops(at+.37,.027);float up=smoothstep(.1,.7,ownN.y);
+ if(an.y<.75){vec2 q=vec2(at.x*26.,at.y*1.6+clock*.35);float c=floor(q.x),h=hash3(vec2(c,3.)).x;float line=step(.72,h)*smoothstep(.5,.1,abs(fract(q.x)-.5+.18*sin(at.y*24.+h*9.)))*smoothstep(.0,.35,fract(q.y*(.3+h)+h));a.x+=line*(fract(q.x)-.5)*1.2;b.z=max(b.z*.5,line*.7);}
+ bead=vec4((a.xy+b.xy*.8)*near*wet,min(1.,a.z+b.z)*near*wet,up);}}`)
+ .replace('#include <roughnessmap_fragment>','group=floor(vKind.x+.001);float roughnessFactor=clamp((vKind.x-group)/.95+(grit.b-.5)*.16,.04,1.);roughnessFactor=mix(roughnessFactor,roughnessFactor*.55,wet*(1.-inside));roughnessFactor=mix(roughnessFactor,.05,bead.z);')
+ .replace('#include <metalnessmap_fragment>','float metalnessFactor=vKind.y;')
+ .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ {vec3 an=abs(ownN),tx=an.x>an.z&&an.y<=.62?vec3(0.,0.,1.):vec3(1.,0.,0.),ty=an.y>.62?vec3(0.,0.,1.):vec3(0.,1.,0.);vec2 tilt=(grit.rg*2.-1.)*(.05+.16*(1.-vShade.y))+bead.xy*.55;normal=normalize(normal+normalize(toView*tx+1e-5)*tilt.x+normalize(toView*ty+1e-5)*tilt.y);}`)
+ .replace('#include <clearcoat_normal_fragment_begin>','\n#ifdef USE_CLEARCOAT\n vec3 clearcoatNormal=normal;\n#endif\n')
+ .replace('#include <lights_fragment_end>',`float shade=vShade.x*vShade.x;irradiance*=shade;radiance*=mix(.25,1.,shade);
+ #if defined(USE_ENVMAP)
+ iblIrradiance*=shade;
+ #endif
+ #ifdef USE_CLEARCOAT
+ clearcoatRadiance*=mix(.3,1.,shade);
+ #endif
+ #include <lights_fragment_end>`)
+ .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ if(group>.5){vec3 c=vColor.rgb*vColor.rgb;float on=group<1.5?.7+1.1*power:group<2.5?.5+.8*step(.3,fract(clock*.8+own.z*3.7+own.x*5.1)):group<3.5?.8:group<4.5?2.1:group<5.5?3.2:group<6.5?1.15*(.92+.08*sin(clock*37.)):.6+4.*power;totalEmissiveRadiance+=c*on;diffuseColor.rgb*=.1;}
+ // The pads and jets light the car from underneath
+ totalEmissiveRadiance+=below*power*max(0.,-ownN.y+.25)*smoothstep(.9,.1,own.y)*(diffuseColor.rgb+.02)*vShade.x;`)
+ }
+ m.customProgramCacheKey=()=>'car'+m.type
+ return m
 }
-function strip(points,keep){
- const pos=[],idx=[]
- for(let i=0;i<=N;i++){const s=section(-LONG/2+LONG*i/N),z=-LONG/2+LONG*i/N;for(const k of points)pos.push(s[k][0],s[k][1],z)}
- for(let i=0;i<N;i++){const z=-LONG/2+LONG*(i+.5)/N;if(keep(z))idx.push(2*i,2*i+1,2*i+2,2*i+1,2*i+3,2*i+2)}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g
-}
+const FLAME=new T.CylinderGeometry(.098,.012,1,28,18,true).translate(0,-.5,0)
 export function flyingCar(env){
- const car=new T.Group()
- const paint=new T.MeshStandardMaterial({color:0x11161c,metalness:.9,roughness:.24,envMap:env,envMapIntensity:1.5,side:T.DoubleSide}),
- trim=new T.MeshStandardMaterial({color:0x262b30,metalness:.8,roughness:.45,envMap:env,envMapIntensity:1.1,side:T.DoubleSide}),
- dark=new T.MeshStandardMaterial({color:0x090a0c,metalness:.2,roughness:.8,side:T.DoubleSide}),
- leather=new T.MeshStandardMaterial({color:0x2a1c16,roughness:.55,envMap:env,envMapIntensity:.35}),
- pane=new T.MeshStandardMaterial({color:0x05080b,metalness:.6,roughness:.06,envMap:env,envMapIntensity:1.4,transparent:true,opacity:.62,side:T.DoubleSide,depthWrite:false})
- const lit=(c,k=1.4)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k)})
- const cyan=lit(0x6ff0ff),red=lit(0xff2412,1.6),white=lit(0xeafaff,1.7),amber=lit(0xffa040,1.3)
- const door=z=>z>HINGE&&z<REAR
- const add=(parent,geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);parent.add(m);return m}
- const bar=(parent,mat,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>add(parent,new T.BoxGeometry(w,h,d),mat,x,y,z,rx,ry,rz)
- const doors=[]
+ const car=new T.Group(),k={clock:{value:0},power:{value:0},wet:{value:1},inside:{value:0},below:{value:new T.Color(.5,1.3,1.6)}},dry={...k,wet:{value:0},inside:{value:1}}
+ const paint=coachwork(new T.MeshPhysicalMaterial({vertexColors:true,envMap:env,envMapIntensity:1.5,clearcoat:1,clearcoatRoughness:.06,side:T.DoubleSide}),k)
+ const parts=coachwork(new T.MeshStandardMaterial({vertexColors:true,envMap:env,envMapIntensity:1.35,side:T.DoubleSide}),k),trim=coachwork(new T.MeshStandardMaterial({vertexColors:true,envMap:env,envMapIntensity:.55,side:T.DoubleSide}),dry)
+ const pane=new T.MeshPhysicalMaterial({color:0x05080a,metalness:0,roughness:.04,envMap:env,envMapIntensity:1.8,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false,specularIntensity:1})
+ // Water on the glass
+ pane.onBeforeCompile=s=>{Object.assign(s.uniforms,{clock:k.clock});s.vertexShader='varying vec3 own;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n own=position;');s.fragmentShader='varying vec3 own;uniform float clock;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ vec2 p=vec2(own.x+own.z*.4,own.z+own.y)*46.,id=floor(p);vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9))))*43758.5);float d=length(fract(p)-.5-(h.xy-.5)*.5),r=.10+.22*h.z*h.z;float b=step(.35,h.x)*smoothstep(r,r*.6,d);
+ float graze=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);diffuseColor.a=clamp(.26+.6*graze+b*.18,0.,1.);outgoingLight=outgoingLight*(1.+b*1.4)+vec3(.02,.03,.035)*b;
+ #include <opaque_fragment>`)}
+ const flame=new T.ShaderMaterial({uniforms:k,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+ vertexShader:'varying vec2 v;varying vec3 n,e;uniform float clock;void main(){v=vec2(uv.x,1.-uv.y);vec3 q=position;q.xz*=1.+.10*sin(clock*47.+position.y*11.)*v.y;vec4 p=modelViewMatrix*vec4(q,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}',
+ fragmentShader:'varying vec2 v;varying vec3 n,e;uniform float clock,power;void main(){float f=pow(abs(dot(normalize(n),normalize(e))),1.5),cut=1.-v.y;float rings=.55+.75*pow(.5+.5*cos(v.y*38.-1.2),5.)*(1.-v.y);vec3 c=mix(vec3(.10,.38,1.),vec3(.75,.93,1.),pow(cut,3.)*f);gl_FragColor=vec4(c*f*cut*cut*rings*(1.9+.35*sin(clock*61.+v.y*9.))*power,1.);}'})
+ const doors=[],pods=[]
+ const wash=[],lights=[glow(car,0,.45,-2.75,3.0,.5,0xc8f2ff),glow(car,0,.66,2.62,2.6,.5,0xff2412)]
+ const cabinLight=new T.PointLight(0xffc890,.7,3.0);cabinLight.position.set(-.05,.98,.0);car.add(cabinLight)
+ const jets=new T.PointLight(0x7fc4ff,0,9,1.5);jets.position.set(0,-.2,.6);car.add(jets)
+ // Everything that waits for the model
+ const attach=()=>{
+ if(!model?.skin)return
+ const piece=(n,mat,to)=>{const o=model[n];if(!o)return;const m=new T.Mesh(o.geometry,mat);m.applyMatrix4(o.matrixWorld);m.name=n;to.add(m);return m}
+ piece('skin',paint,car);piece('ends',parts,car);piece('body',parts,car);piece('cabin',trim,car);piece('glass',pane,car).renderOrder=2
  for(const s of [-1,1]){
- const side=new T.Group();side.scale.x=s;car.add(side)
- const all=()=>true,shut=z=>!door(z)
- add(side,strip(['keel','low'],all),dark);add(side,strip(['low','sill'],all),trim)
- add(side,strip(['sill','edge'],shut),paint);add(side,strip(['edge','belt'],shut),paint)
- // The bonnet and boot are paint, the cabin is glass between them.
- const cabin=z=>z>-1.12&&z<1.55
- add(side,strip(['belt','glass'],z=>!cabin(z)),paint);add(side,strip(['belt','glass'],z=>cabin(z)&&!door(z)),pane)
- add(side,strip(['glass','top'],z=>!cabin(z)||z>.5),paint);add(side,strip(['glass','top'],z=>cabin(z)&&z<=.5),pane)
- // Door: the same strips, hung on a hinge by the windscreen.
- const hinge=new T.Group(),leaf=new T.Group();hinge.position.set(.93*1,.56,HINGE);leaf.position.copy(hinge.position).negate();hinge.add(leaf);side.add(hinge)
- add(leaf,strip(['sill','edge'],door),paint);add(leaf,strip(['edge','belt'],door),paint);add(leaf,strip(['belt','glass'],door),pane)
- const inner=strip(['sill','belt'],door);const m=add(leaf,inner,dark);m.position.x=-.045
- const b=section(REAR-.1)
- for(const [p,q] of [['sill','edge'],['edge','belt'],['belt','glass']]){
- const at=b[p],to=b[q],len=Math.hypot(to[0]-at[0],to[1]-at[1]);bar(leaf,trim,(at[0]+to[0])/2-.015,(at[1]+to[1])/2,REAR-.03,.035,len+.02,.05,0,0,-Math.atan2(to[0]-at[0],to[1]-at[1]))
+ const side=new T.Group(),hinge=new T.Group(),leaf=new T.Group();side.scale.x=s;hinge.position.set(...HINGE);leaf.position.copy(hinge.position).negate();hinge.add(leaf);side.add(hinge);car.add(side)
+ piece('doorskin',paint,leaf);piece('doorlining',trim,leaf);piece('door',trim,leaf);piece('doorglass',pane,leaf).renderOrder=2;doors.push(hinge)
+ for(const z of [-1,1]){const g=new T.Group();g.position.set(POD[0],POD[1],z*POD[2]);side.add(g);piece('pod',parts,g);const f=new T.Mesh(FLAME,flame);f.position.y=-.235;f.renderOrder=3;g.add(f);wash.push(glow(g,0,-.36,0,.85,.85,0x59b4ff));pods.push([g,f])}
  }
- bar(leaf,cyan,.955,.335,-.14,.012,.012,1.42);bar(leaf,amber,.9,.42,REAR-.004,.05,.018,.01);bar(leaf,trim,.90,.62,.36,.05,.03,.2)
- doors.push(hinge)
- // Sill light, hover pads and their rings, air intakes, lamps
- bar(side,trim,.86,.27,-.14,.16,.09,1.54);bar(side,cyan,.93,.325,-.14,.012,.012,1.3)
- for(const z of [-AXLE,AXLE]){
- add(side,new T.CylinderGeometry(.33,.36,.2,28),trim,.78,.26,z,0,0,-.12);add(side,new T.CylinderGeometry(.24,.2,.05,28),dark,.79,.145,z,0,0,-.12)
- add(side,new T.TorusGeometry(.27,.016,8,32).rotateX(Math.PI/2),cyan,.79,.155,z,0,0,-.12)
- bar(side,trim,.965,.40,z,.05,.12,.62)
+ car.pose(...last)
  }
- for(let i=0;i<5;i++)bar(side,dark,.90-.01*i,.56,1.0+i*.13,.09,.09,.045,0,.5,0)
- bar(side,white,.42,.475,-2.318,.5,.022,.03,0,.16,0);bar(side,white,.60,.42,-2.26,.18,.05,.03,0,.3,0)
- bar(side,red,.40,.66,2.345,.62,.028,.03,0,-.1,0);bar(side,red,.67,.58,2.30,.1,.09,.03,0,-.3,0)
- add(side,new T.CylinderGeometry(.1,.13,.22,18).rotateX(Math.PI/2),trim,.36,.36,2.32);add(side,new T.CylinderGeometry(.075,.075,.02,18).rotateX(Math.PI/2),lit(0x7fe8ff,1.1),.36,.36,2.40)
- // Tail fins
- bar(side,paint,.72,.88,1.95,.035,.26,.62,-.32,0,-.22);bar(side,red,.755,1.0,2.18,.02,.03,.16,-.32,0,-.22)
+ let last=[0,1,0]
+ // open: 0 to 1, driver's side first; power: how hard the jets are working; tilt: 0 standing on
+ // them, 1 pushed along by them
+ car.pose=(open,power=1,tilt=0)=>{
+ last=[open,power,tilt];k.power.value=power
+ doors.forEach((h,i)=>{const o=T.MathUtils.clamp(open*1.18-(i?.18:0),0,1),e=o*o*(3-2*o);h.rotation.set(-1.18*e,0,-.16*Math.sin(e*Math.PI*.5))})
+ for(const [g,f] of pods){g.rotation.x=-tilt*1.42;f.visible=power>.06;f.scale.set(1,.12+power*(.55+1.25*tilt),1)}
+ for(const w of wash)w.material.opacity=Math.max(0,power-.05)*.75
+ lights[0].material.opacity=.2+.06*power;cabinLight.intensity=.35+2.6*Math.min(1,open*2);jets.intensity=power*7
  }
- // Seams across bonnet and boot
- for(const z of [-1.2,-2.05,1.62]){const s=section(z);bar(car,dark,0,s.top[1]+.001,z,s.belt[0]*1.7,.012,.012)}
- // Cabin: tub, two seats, dash with its screens, the yoke
- bar(car,dark,0,.25,-.1,1.5,.05,2.0);bar(car,dark,0,.45,.92,1.4,.5,.1)
- for(const s of [-1,1]){bar(car,leather,s*.40,.33,.20,.46,.14,.52,.12);bar(car,leather,s*.40,.62,.52,.44,.62,.13,.24);bar(car,leather,s*.40,.93,.60,.24,.15,.09,.24)}
- bar(car,dark,0,.60,-.80,1.42,.2,.34,.2);bar(car,trim,0,.42,-.1,.16,.2,1.0)
- for(const [x,w,c] of [[-.42,.44,cyan],[.05,.22,amber],[.42,.36,cyan]])bar(car,c,x,.69,-.655,w,.012,.008,-.3)
- const dash=screenOf();for(const x of [-.42,.42])add(car,new T.PlaneGeometry(.42,.12),new T.MeshBasicMaterial({map:dash}),x,.63,-.632,-.3)
- add(car,new T.TorusGeometry(.13,.014,8,24,Math.PI*1.4),trim,-.40,.66,-.50,-.5,0,-.63)
- const lights=[glow(car,0,.44,-2.75,2.6,.42,0xc8f2ff),glow(car,0,.62,2.62,2.6,.5,0xff2412)]
- const wash=[];for(const s of [-1,1])for(const z of [-AXLE,AXLE])wash.push(glow(car,s*.8,.08,z,1.5,.8,0x59dfff))
- const cabinLight=new T.PointLight(0xffd9b0,.7,3.4);cabinLight.position.set(-.5,1.1,-.1);car.add(cabinLight)
- // open: 0 to 1, driver's side first; power: how hard the pads are working
- car.pose=(open,power=1)=>{
- doors.forEach((h,i)=>{const k=T.MathUtils.clamp(open*1.18-(i?.18:0),0,1),e=k*k*(3-2*k);h.rotation.set(-1.18*e,0,-.16*Math.sin(e*Math.PI*.5))})
- for(const w of wash)w.material.opacity=.12+.55*power
- lights[0].material.opacity=.2+.06*power;cabinLight.intensity=.5+4.2*Math.min(1,open*2)
- }
- car.pose(0);car.lights=lights
+ car.time=t=>{k.clock.value=t}
+ car.shine=map=>{for(const m of [paint,parts,trim,pane])m.envMap=map}
+ car.dry=v=>{k.wet.value=v?0:1}
+ car.lights=lights;car.pose(0);if(model)attach();else carReady.then(attach)
  return car
-}
-function screenOf(){
- const c=document.createElement('canvas');c.width=256;c.height=72;const g=c.getContext('2d')
- g.fillStyle='#03090d';g.fillRect(0,0,256,72);g.strokeStyle='#4fdcf0';g.lineWidth=2
- for(let i=0;i<9;i++){g.globalAlpha=.25+.07*i;g.beginPath();g.moveTo(128,20);g.lineTo(i*32,72);g.stroke()}
- g.globalAlpha=1;g.fillStyle='#8ff4ff';g.font='bold 15px monospace';g.fillText('ALT 0412',8,18);g.fillText('SANEI 2.1',164,18);g.beginPath();for(let x=0;x<256;x+=6)g.lineTo(x,48+8*Math.sin(x*.07));g.stroke()
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }

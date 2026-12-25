@@ -86,7 +86,8 @@ export const playing=()=>!!state
 
 // Plays a live scene over the game's own picture. scene: {length, subs, tick(t,dt)};
 // subtitles are [from, to, speaker, text] in seconds. hooks.ready() sets it all
-// up behind black, hooks.done() runs at the end or when it is skipped.
+// up behind black once hooks.wait (if there is one) has finished loading, and
+// hooks.done() runs at the end or when it is skipped.
 export function playLive(scene,hooks){
  if(!root)build()
  state={film:scene,hooks,sub:null,t:0,padPrev:[true,true,true,true]}
@@ -97,7 +98,8 @@ export function playLive(scene,hooks){
  root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  /  B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'ENTER  /  ESC  SKIP'
  document.body.classList.add('filming')
  // Let the black reach the screen before the heavy work starts.
- setTimeout(()=>{if(!state?.film)return;try{hooks.ready();state.go=true}catch(e){console.error(e);finish()}},60)
+ const mine=state,begin=()=>setTimeout(()=>{if(state!==mine)return;try{hooks.ready();state.go=true}catch(e){console.error(e);finish()}},60)
+ if(hooks.wait)Promise.race([hooks.wait,new Promise(r=>setTimeout(r,20000))]).then(begin);else begin()
 }
 // A scene that is put together behind the black says what it holds once it is ready.
 export const subtitles=(subs,length)=>{if(state?.film)Object.assign(state.film,{subs,length})}

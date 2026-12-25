@@ -142,7 +142,7 @@ def make(name, spec):
             for v in mine:
                 q = me.vertices[v]; z = q.co.z; q.co += ns[v] * ((.012 if z < .55 else .004) + .006 * sd_.noise.noise(Vector((q.co.x * 14, q.co.y * 14, z * 3))))
     p.gear = []; coat_gear(p, arm); palms = {sd: mt.rest_palm(arm, sd) for sd in 'lr'}; held = []; marks = {}
-    elif name == 'owner': marks['muzzle'] = pistol(p, arm, palms, held)
+    if name == 'owner': marks['muzzle'] = pistol(p, arm, palms, held)
     for o in p.gear + held: sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, False))
     fixed = sum(tris(o) for o in p.gear + held); room = spec['budget'] - min(fixed, spec['budget'] * .6); print(name, 'clothes', tris(a), 'skin', tris(b), 'gear', fixed)
     for o, share in ((a, .62), (b, .38)):

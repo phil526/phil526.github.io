@@ -41,6 +41,9 @@ let keys={},joy=[0,0],muted=false,audio,gain
 const enemies=[],ray=new T.Ray(),temp=new V()
 const drops=Array.from({length:190},()=>[Math.random(),Math.random(),Math.random()])
 // Slower machines draw the scene at a lower resolution, so aiming stays smooth.
+// The opening film is drawn finer than the game, with its edges smoothed.
+let lavish=false
+function finer(on){if(lavish===on)return;lavish=on;resize()}
 let sharp=1,frameMs=16,settled=0,climbs=3
 function keepPace(dt){
  frameMs+=(dt*1000-frameMs)*.04;settled+=dt
@@ -50,7 +53,8 @@ function keepPace(dt){
 function resize(){
  rain.width=innerWidth;rain.height=innerHeight
  if(!renderer)return
- const ratio=Math.min(1,1440/innerWidth)*sharp
+ const ratio=Math.min(1,(lavish?1920:1440)/innerWidth)*sharp,smooth=lavish&&sharp>.85?4:0
+ if(rt.samples!==smooth){rt.samples=smooth;rt.dispose()}
  renderer.setSize(innerWidth,innerHeight);rt.setSize(innerWidth*ratio,innerHeight*ratio)
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
 }
@@ -116,10 +120,10 @@ function init(){
  rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  post=new T.Scene()
  quad=new T.ShaderMaterial({
- uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},rush:{value:0},aspect:{value:1},cloak:{value:0},emp:{value:new T.Vector2()},wave,...shieldUniforms},
+ uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},bokeh:{value:new T.Vector2()},rush:{value:0},aspect:{value:1},cloak:{value:0},emp:{value:new T.Vector2()},wave,...shieldUniforms},
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
- uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect,cloak;uniform vec4 wave;uniform vec2 emp;varying vec2 v;
+ uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect,cloak;uniform vec4 wave;uniform vec2 emp,bokeh;varying vec2 v;
  ${shieldShader}
  ${pulseShader}
  float depthM(vec2 uv){
@@ -164,6 +168,15 @@ function init(){
  coc=coc*(1.-.85*smoothstep(.75,1.,max(sharp.r,max(sharp.g,sharp.b))))+drop*.9;
  vec2 d=q*r*.0016;
  vec3 col=vec3(textureLod(frame,uv+d,coc).r,textureLod(frame,uv,coc).g,textureLod(frame,uv-d,coc).b);
+ // The film's own lens: what is nearer or further than its subject falls out of focus.
+ if(bokeh.y>0.){
+ float own=min(.022,bokeh.y*abs(1./bokeh.x-1./dist)),sum=1.,turn=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*4375.5)*6.283;vec3 pool=col;
+ for(int i=1;i<30;i++){
+ float k=sqrt(float(i)/29.)*.022,a=float(i)*2.39996+turn;vec2 at=uv+vec2(cos(a)/aspect,sin(a))*k;float there=depthM(at),c=min(.022,bokeh.y*abs(1./bokeh.x-1./there));
+ // A sharp thing in front keeps its edge; a blurred one spreads over what is behind it.
+ if(there>dist)c=min(c,own*1.15);float w=smoothstep(k-.0022,k+.0006,c);vec3 s=textureLod(frame,at,c*60.).rgb;w*=1.+2.2*smoothstep(.55,1.,max(s.r,max(s.g,s.b)));pool+=s*w;sum+=w;}
+ col=pool/sum;
+ }
  // Speed smears the edges of the view; the centre stays sharp.
  float smear=rush*smoothstep(.16,1.35,r);
  if(smear>.004){
@@ -219,16 +232,16 @@ function init(){
  const light=new T.PointLight(0xdfe9ff,3,8);light.position.set(-.55,.95,.25);cam.add(light)
  for(let i=0;i<6;i++){const b=sentinel();droneDetail(b.g);bots.push(b)}
  levels.push(approach(scene,walls))
- opening=prologue({scene,walls,env:neonEnvironment(renderer),rifle:()=>arms.copy(),aspect:()=>innerWidth/innerHeight,sfx:S.scene,show,hands:v=>{rig.visible=v},street:(t,dt,eye)=>{outside(t,dt,eye.position,true,dt,eye)}});opening.park()
+ opening=prologue({scene,walls,renderer,env:neonEnvironment(renderer),rifle:()=>arms.copy(),aspect:()=>innerWidth/innerHeight,sfx:S.scene,show,finer,hands:v=>{rig.visible=v},street:(t,dt,eye)=>{outside(t,dt,eye.position,true,dt,eye)}});opening.park()
 
 }
 const homeBrief=$('brief').textContent
 let opening
 // One frame of the opening scene, through the same lens as the game.
-function show(world,eye,{time,black=0,lens=0,rush:streak=0,glitch=0,damage:hurtBy=0}){
+function show(world,eye,{time,black=0,lens=0,rush:streak=0,glitch=0,damage:hurtBy=0,focus=0,blur=0}){
  if(blind){story.veil(black);return}
  const u=quad.uniforms
- u.depthFrame.value=rt.depthTexture;u.rush.value=streak;u.cloak.value=0;u.aspect.value=eye.aspect;u.slowMo.value=0;u.time.value=time;u.damage.value=hurtBy;u.emp.value.set(glitch,0);u.lensAmt.value=lens;u.flash.value=0;u.focus.value=0
+ u.depthFrame.value=rt.depthTexture;u.rush.value=streak;u.cloak.value=0;u.aspect.value=eye.aspect;u.slowMo.value=0;u.time.value=time;u.damage.value=hurtBy;u.emp.value.set(glitch,0);u.lensAmt.value=lens;u.flash.value=0;u.focus.value=0;u.bokeh.value.set(focus,blur)
  renderer.setRenderTarget(rt);renderer.render(world,eye);renderer.setRenderTarget(null);renderer.render(post,eye);story.veil(black)
 }
 // Everything that moves in the street whether he is there or not.
@@ -347,7 +360,7 @@ function deploy(controller=false,skipIntro=false,from=null){
  if(!paused&&!skipIntro&&!introSeen&&!from){
  introSeen=true
  if(!controller&&matchMedia('(pointer:fine)').matches)document.body.requestPointerLock?.()?.catch(()=>{})
- story.playLive({...film,tick:(t,d)=>opening.tick(t,d)},{ready:()=>{stage();opening.start()},done:()=>{opening?.stop();deploy(controller||pad.using,true)}})
+ story.playLive({...film,tick:(t,d)=>opening.tick(t,d)},{wait:prologueReady,ready:()=>{stage();opening.start()},done:()=>{opening?.stop();deploy(controller||pad.using,true)}})
  return
  }
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
@@ -373,7 +386,7 @@ function offers(){
 offers()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={get staff(){return people()},get fight(){return fight},challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={finer,get staff(){return people()},get fight(){return fight},challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -748,7 +761,7 @@ function update(dt){
  $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
  quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.cloak.value=cloak.mix;quad.uniforms.aspect.value=cam.aspect
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
- quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.emp.value.set(emp?.35+.65*Math.exp(-emp*.8):0,emp?1.6*Math.exp(-emp*3.2):0);quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
+ quad.uniforms.bokeh.value.y=0;quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.emp.value.set(emp?.35+.65*Math.exp(-emp*.8):0,emp?1.6*Math.exp(-emp*3.2):0);quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
  if(blind)return
  const sink=emp?.62*T.MathUtils.smoothstep(emp,.25,1.5):0;cam.position.y-=sink;if(sink)cam.rotation.z+=.1*sink;cam.updateMatrixWorld()
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad,reflex.left);renderer.setRenderTarget(null);renderer.render(post,cam);cam.position.y+=sink

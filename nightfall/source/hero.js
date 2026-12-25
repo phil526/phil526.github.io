@@ -1,0 +1,76 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import modelURL from './models/hero/hunter.glb?url'
+
+// The hunter as other people see him (tools/make_hero.py): a photographic face with
+// its own expressions, hair laid on in strands, a worn leather coat and the chrome arm
+// the player looks down at for the rest of the game. Only the opening film loads him.
+const maps=import.meta.glob('./models/hero/*.webp',{query:'?url',import:'default',eager:true})
+// Lights that only he sees, set scene by scene: an edge from behind and a fill.
+const edge={value:new T.Color()},fill={value:new T.Color()},side={value:new T.Vector3(1,.3,-.4)}
+export const heroLight={edge:edge.value,fill:fill.value,side:side.value}
+function dress(m,{skin=false,rim=1}={}){
+ m.onBeforeCompile=s=>{
+ Object.assign(s.uniforms,{edge,fill,side})
+ s.fragmentShader='uniform vec3 edge,fill,side;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ {vec3 eyeward=normalize(vViewPosition),from=normalize((viewMatrix*vec4(side,0.)).xyz),up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+ float graze=pow(1.-max(0.,dot(normal,eyeward)),${skin?'2.6':'3.2'}),lit=smoothstep(-.15,.75,dot(normal,from));
+ outgoingLight+=edge*graze*lit*(${rim.toFixed(2)}*(.05+diffuseColor.rgb*${skin?'1.1':'1.9'}));
+ float hollow=1.;
+ #ifdef USE_AOMAP
+ hollow=ambientOcclusion;
+ #endif
+ outgoingLight+=diffuseColor.rgb*fill*(.62+.38*dot(normal,up))*hollow;
+ ${skin?`// Light that has been through the skin comes out red where the shadow starts.
+ float turn=dot(normal,from);outgoingLight+=diffuseColor.rgb*edge*vec3(.30,.05,.02)*smoothstep(-.45,.0,turn)*smoothstep(.4,.0,turn);`:''}
+ }
+ #include <opaque_fragment>`)
+ }
+ m.customProgramCacheKey=()=>'hero'+skin+rim
+ return m
+}
+function materials(pictures){
+ const tl=new T.TextureLoader(),load=(n,srgb)=>{let done;pictures.push(new Promise(r=>{done=r}));const t=tl.load(maps[`./models/hero/hunter_${n}.webp`],done,undefined,done);t.flipY=false;t.anisotropy=8;if(srgb)t.colorSpace=T.SRGBColorSpace;return t}
+ const v=n=>new T.Vector2(n,n),cards=(n,o)=>new T.MeshStandardMaterial({map:load(n,true),side:T.DoubleSide,roughness:.6,...o})
+ const cloth=load('cloth_orm'),metal=load('metal_orm')
+ return {
+ skin:dress(new T.MeshStandardMaterial({map:load('skin_base',true),normalMap:load('skin_normal'),normalScale:v(1.1),roughnessMap:load('skin_rough'),roughness:.92,envMapIntensity:.7}),{skin:true,rim:.8}),
+ cloth:dress(new T.MeshStandardMaterial({map:load('cloth_base',true),normalMap:load('cloth_normal'),normalScale:v(1.25),aoMap:cloth,roughnessMap:cloth,metalnessMap:cloth,roughness:.92,metalness:1,envMapIntensity:1.1,side:T.DoubleSide}),{rim:1.5}),
+ metal:dress(new T.MeshStandardMaterial({map:load('metal_base',true),normalMap:load('metal_normal'),aoMap:metal,roughnessMap:metal,metalnessMap:metal,roughness:1,metalness:1,envMapIntensity:1.6})),
+ hair:dress(cards('hair',{alphaTest:.38,roughness:.5}),{rim:.8}),
+ eyebrows:dress(cards('eyebrows',{transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),{rim:.3}),
+ eyelashes:dress(cards('eyelashes',{transparent:true,depthWrite:false}),{rim:.2}),
+ eyes:dress(new T.MeshStandardMaterial({map:load('eyes',true),roughness:.06,envMapIntensity:1.3}),{rim:.2}),
+ led:new T.MeshBasicMaterial({color:new T.Color(.45,1.5,1.7)})
+ }
+}
+let model=null,parts
+export function loadHero(){
+ const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
+ return loader.loadAsync(modelURL).then(g=>{const pictures=[];model=g;parts=materials(pictures);return Promise.all(pictures)}).catch(e=>console.warn('hunter',e))
+}
+// How his face sits: weights for blink frown open press wide narrow.
+const FACES={rest:[0,.12,0,.05,0,.1],tired:[.28,.12,0,.08,0,.2],hard:[0,.7,0,.35,0,.5],wary:[0,.45,.04,0,.25,.1]}
+export function hunter(){
+ if(!model)return null
+ const root=model.scene,mixer=new T.AnimationMixer(root),acts={},faces=[],bones={}
+ root.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isMesh){o.material=parts[o.material.name.replace(/^p_|\.\d+$/g,'')]||parts.cloth;o.frustumCulled=false;o.castShadow=o.receiveShadow=o.material!==parts.led;if(o.morphTargetInfluences?.length)faces.push(o)}})
+ for(const c of model.animations)acts[c.name.split('|')[1]]=mixer.clipAction(c)
+ const now=FACES.rest.slice();let cur,mood=FACES.rest,clock=0,talk=0
+ return {root,mixer,bones,
+ env(map){for(const m of Object.values(parts))if(m.isMeshStandardMaterial)m.envMap=map},
+ play(clip,fade=.6,once=false){
+ const a=acts[clip];if(!a||a===cur)return
+ a.reset();a.setLoop(once?T.LoopOnce:T.LoopRepeat);a.clampWhenFinished=once;a.play();if(cur)cur.crossFadeTo(a,fade,false);cur=a
+ },
+ // mood: a name from FACES; talking: 0 to 1, how much his mouth is working
+ face(name,talking=0){mood=FACES[name]||mood;talk=talking},
+ tick(dt){
+ mixer.update(dt);clock+=dt
+ const blink=Math.max(0,1-Math.abs(clock%3.7-.12)/.09)+Math.max(0,1-Math.abs((clock+1.3)%7.1-.12)/.09)
+ const mouth=talk*Math.max(0,Math.sin(clock*13)*.5+Math.sin(clock*8.3+1)*.45+.2)
+ mood.forEach((v,i)=>{now[i]+=(v-now[i])*Math.min(1,dt*5)})
+ for(const o of faces){const w=o.morphTargetInfluences;for(let i=0;i<6;i++)w[i]=now[i];w[0]=Math.min(1,now[0]+blink);w[2]=Math.min(1,now[2]+mouth*.55);w[3]*=1-talk*.8}
+ }}
+}
