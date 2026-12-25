@@ -29,7 +29,8 @@ scene.add(camera)
 const pmrem = new T.PMREMGenerator(renderer)
 const roomEnv = pmrem.fromScene(new RoomEnvironment(), .04).texture
 scene.environment = roomEnv; scene.environmentIntensity = .25
-vmScene.environment = roomEnv; vmScene.environmentIntensity = .35
+// the weapon gets a much blurrier copy, so its flat metal faces never mirror the room's light panels
+vmScene.environment = pmrem.fromScene(new RoomEnvironment(), .5).texture; vmScene.environmentIntensity = .35
 const pipe = makePipeline(renderer, scene, vmScene, camera)
 
 const Q = { scale: 1, auto: true, quality: params.get('q') || localStorage.getItem('tb.q') || (isXbox || /iPad|iPhone|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'low' : 'high') }
@@ -70,15 +71,17 @@ const G = {
   diff: null, settings: { hud: true, dot: true, stamp: false, sens: 1, padSens: 1, vol: .9, invert: false },
   player: { pos: V(), vel: V(), yaw: 0, pitch: 0, eye: V(), fwd: V(), hp: 100, dead: false, crouched: false, moving: false, torch: false, hurt: 0, regen: 0, deadT: 0, bob: 0, land: 0, stepT: 0 },
 }
-window.__tb = G; G.I = I; G.pipe = pipe
+window.__tb = G; G.I = I; G.pipe = pipe; G.pause = () => pause()
 const DIFF = {
   easy: { react: .9, pause: 1.1, acc: .28, dmg: 9, ally: .45, label: 'Easy' },
+  normal: { react: .65, pause: .9, acc: .36, dmg: 12, ally: .38, label: 'Normal' },
   hard: { react: .45, pause: .7, acc: .45, dmg: 15, ally: .32, label: 'Hard' },
+  veteran: { react: .3, pause: .55, acc: .56, dmg: 21, ally: .28, label: 'Veteran' },
 }
 const W = new Weapons(vmScene, renderer)
 vmRoot.add(W.rig)
 G.weapons = W
-const ui = new UI(G, { start: startMap, resume, quit: toMenu, retry: () => startMap(G.last), next: nextMap })
+const ui = new UI(G, { start: startMap, resume, quit: toMenu, retry: () => startMap(G.last), next: nextMap, diff: k => { G.diff = DIFF[k] || DIFF.easy; if (G.last) G.last.diff = k } })
 
 try { Object.assign(G.settings, JSON.parse(localStorage.getItem('tb.settings') || '{}')) } catch (e) { }
 G.saveSettings = () => { localStorage.setItem('tb.settings', JSON.stringify(G.settings)); applySettings() }
@@ -111,7 +114,7 @@ async function startMap(opts) {
   const world = new World(scene); G.world = world
   const map = MAPS[opts.map].build(world, opts); G.map = map
   world.finish()
-  G.diff = DIFF[opts.diff || 'easy']
+  G.diff = DIFF[opts.diff] || DIFF.easy
   // environment
   const e = map.env
   scene.background = new T.Color(e.fog)
@@ -119,7 +122,7 @@ async function startMap(opts) {
   hemi.color.set(e.hemi[0]); hemi.groundColor.set(e.hemi[1]); hemi.intensity = e.hemi[2]
   sun.color.set(e.sun[0]); sun.intensity = e.sun[1]; G.sunDir = V(...e.sun[2]).normalize()
   scene.environmentIntensity = e.env ?? .25
-  vmScene.environmentIntensity = (e.env ?? .25) * .5
+  vmScene.environmentIntensity = (e.env ?? .25) * 2.5
   matWet.value = e.wet || 0
   pipe.bloom.strength = e.bloom ?? .55; pipe.bloom.threshold = e.bloomT ?? 1.6
   G.fx.setMotes(e.motes?.[0] ?? 0xffe8c8, e.motes?.[1] ?? .4)
@@ -140,7 +143,7 @@ async function startMap(opts) {
   }
   G.kills = 0; G.shots = 0; G.hits = 0; G.time = 0; G.contact = false
   G.obj = 0; G.objT = 0
-  map.inside = !!map.startInside
+  map.inside = !!map.startInside; G.inK = map.inside ? 1 : 0
   A.ambience(map.amb || 'amb-night', .5)
   ui.loading(false); ui.show('hud'); ui.objective(map.objectives[0].text)
   G.state = 'play'
@@ -225,6 +228,11 @@ function updatePlayer(dt) {
   P.hurt = Math.max(0, P.hurt - dt * .9)
   // inside or out (for footsteps, reverb and exposure)
   if (G.map.zone) G.map.inside = G.map.zone(P.pos)
+  // maps that go underground (fade) let the daylight die away below, leaving the lamps
+  if (G.map.fade) {
+    const e = G.map.env, k = G.inK = G.inK + ((G.map.inside ? 1 : 0) - G.inK) * Math.min(1, dt * 1.5)
+    hemi.intensity = e.hemi[2] * (1 - .8 * k); sun.intensity = e.sun[1] * (1 - .9 * k); scene.environmentIntensity = (e.env ?? .25) * (1 - .7 * k)
+  }
 }
 function shoot() {
   const P = G.player, s = W.spec
@@ -285,7 +293,7 @@ function updateLights(dt) {
   // the weapon takes the room's light
   vmHemi.color.copy(hemi.color); vmHemi.groundColor.copy(hemi.groundColor); vmHemi.intensity = hemi.intensity * (G.map.inside ? .55 : .9) + .05
   vmKey.color.copy(sun.color); vmKey.intensity = (G.map.inside ? .15 : sun.intensity * .5)
-  const near = pts[0]; if (near) { const d = near.p.distanceTo(P.pos); vmKey.intensity = Math.min(.7, vmKey.intensity + near.power / (1 + d * d) * .08); vmKey.color.lerp(near.color, Math.min(1, near.power / (1 + d * d) * .1)) }
+  const near = pts[0]; if (near) { const d = near.p.distanceTo(P.pos); vmKey.intensity = Math.min(.45, vmKey.intensity + near.power / (1 + d * d) * .05); vmKey.color.lerp(near.color, Math.min(1, near.power / (1 + d * d) * .1)) }
 }
 
 // ------------------------------------------------------------------------------------------- objectives

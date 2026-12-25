@@ -23,7 +23,7 @@ export class UI {
       b.onclick = () => { this.opts.map = k; this.sync(); A.menuTick() }
       maps.appendChild(b)
     }
-    document.querySelectorAll('[data-opt]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => { const k = s.dataset.opt; this.opts[k] = k === 'squad' ? +b.dataset.v : b.dataset.v; this.sync(); A.menuTick() }))
+    document.querySelectorAll('[data-opt]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => { const k = s.dataset.opt; this.opts[k] = k === 'squad' ? +b.dataset.v : b.dataset.v; if (k === 'diff') { this.act.diff(b.dataset.v); localStorage.setItem('tb.opts', JSON.stringify(this.opts)) } this.sync(); A.menuTick() }))
     document.querySelectorAll('nav.side button').forEach(b => b.onclick = () => this.side(b.dataset.go))
     $('start').onclick = () => this.start()
     document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => this.doAct(b.dataset.act))
@@ -64,7 +64,7 @@ export class UI {
     const ts = document.querySelector('[data-opt=time]')
     ts.classList.toggle('off', m.times.length < 2)
     if (m.times.length < 2) ts.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === m.times[0]))
-    $('diffnote').textContent = o.diff === 'easy' ? 'They react late, shoot loosely and hold their posts.' : 'Quick to react, accurate, and rounds hurt.'
+    $('diffnote').textContent = ({ easy: 'They react late, shoot loosely and hold their posts.', normal: 'A fair fight: they spot you sooner and hit more often.', hard: 'Quick to react, accurate, and rounds hurt.', veteran: 'They see you first, rarely miss, and a few hits will drop you.' })[o.diff] || ''
     const S = this.G.settings
     document.querySelectorAll('[data-set]').forEach(el => {
       const k = el.dataset.set
@@ -91,7 +91,8 @@ export class UI {
   }
   hud(P, W, G) {
     const S = G.settings, a = W.ammo
-    $('ammoN').textContent = a.ammo; $('ammoR').textContent = '/ ' + a.reserve; $('wname').textContent = W.spec.name
+    $('ammoN').textContent = a.ammo; $('ammoR').textContent = '/ ' + a.reserve; const key = G.inputTouch ? 'SWAP' : this.padActive ? 'Y' : 'Q', wk = W.cur + key
+    if (this._wk !== wk) { this._wk = wk; $('wname').innerHTML = `<i class="${W.cur === 'carbine' ? 'on' : ''}">Carbine</i><i class="${W.cur === 'pistol' ? 'on' : ''}">Pistol · semi</i><kbd>${key}</kbd>` }
     const show = S.hud || W.t.reload > 0 || a.ammo <= 5
     $('ammo').className = (show ? '' : 'hide') + (a.ammo <= 5 ? ' low' : '')
     $('dot').style.opacity = W.t.ads > .5 || !S.dot ? 0 : .8
@@ -110,7 +111,7 @@ export class UI {
       return side
     }
     const s = $(this.cur); if (!s) return []
-    return [...s.querySelectorAll('button')].filter(b => !b.hidden)
+    return [...s.querySelectorAll('.seg, button')].filter(b => !b.hidden && !b.closest('.seg, [hidden]') || b.classList.contains('seg'))
   }
   paint() {
     const it = this.items(); document.querySelectorAll('.focus').forEach(e => e.classList.remove('focus'))

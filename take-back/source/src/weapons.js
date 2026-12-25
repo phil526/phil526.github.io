@@ -15,9 +15,9 @@ function bakedMat(set) {
   const tl = new T.TextureLoader()
   const load = (n, srgb) => { const t = tl.load(file(`${set}_${n}.webp`)); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t }
   const orm = load('orm')
-  const m = new T.MeshStandardMaterial({ map: load('base', true), normalMap: load('normal'), aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 1, envMapIntensity: 1.2 })
+  const m = new T.MeshStandardMaterial({ map: load('base', true), normalMap: load('normal'), aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 1, envMapIntensity: 1.05 })
   // no mirror-like spots up close: keep a little roughness everywhere
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,.34);') }
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor*1.1,.46);') }
   return m
 }
 // red dot glass: faint blue tint, a soft lit dot in the middle
@@ -143,9 +143,9 @@ function buildPistol() {
 }
 function scopeLensMat(tex) {
   return new T.ShaderMaterial({
-    uniforms: { t: { value: tex }, night: { value: 0 }, off: { value: new T.Vector2() } },
+    uniforms: { t: { value: tex }, night: { value: 0 }, ads: { value: 0 }, off: { value: new T.Vector2() } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D t;uniform float night;uniform vec2 off;varying vec2 vUv;
+    fragmentShader: `uniform sampler2D t;uniform float night,ads;uniform vec2 off;varying vec2 vUv;
       void main(){vec2 p=vUv-.5;float r=length(p);
         vec3 c=texture2D(t,vUv).rgb;
         // chevron reticle with a lit tip, stadia line under it
@@ -156,6 +156,9 @@ function scopeLensMat(tex) {
         c=mix(c,ret,clamp(chev+stem+dot_,0.,1.));
         float sh=smoothstep(.5,.3,length(p+off*.6));
         c*=sh*smoothstep(.5,.44,r);
+        // away from the eye the eyepiece is just dark coated glass with a soft sheen
+        vec3 gl=vec3(.012,.014,.016)+vec3(.05,.045,.07)*smoothstep(.45,.0,length(p-vec2(-.12,.16)))+vec3(.02,.03,.025)*smoothstep(.5,.2,r);
+        c=mix(gl,c,smoothstep(.15,.85,ads));
         gl_FragColor=vec4(c,1.);}`,
   })
 }
@@ -183,7 +186,7 @@ export class Weapons {
     this.casingGeo = new T.CylinderGeometry(.0045, .0045, .022, 8); this.casingGeo.rotateZ(Math.PI / 2)
     this.torchOn = false
     // where the weapon sits: at the hip and aimed (z of the aimed eyepiece), tilt at the hip
-    this.pose = { cHip: V(.08, -.13, -.24), cAimZ: -.30, pHip: V(.075, -.105, -.25), pAimZ: -.34, cTilt: V(-.02, .06, -.05), pTilt: V(-.02, .09, -.10) }
+    this.pose = { cHip: V(.098, -.1215, -.2773), cAimZ: -.078, pHip: V(.07, -.1, -.22), pAimZ: -.15, cTilt: V(-.0315, -.0335, -.2623), lHip: V(-.06, -.24, .08), pTilt: V(-.02, .09, -.10) }
     this.loadModels()
   }
   loadModels() {
@@ -207,11 +210,11 @@ export class Weapons {
     c.bolt = take('bolt', 'gun'); c.magM = take('mag', 'gun'); cg.add(c.bolt, c.magM)
     c.armL = new T.Group(); for (const n of ['armL', 'armL_hand']) { const o = take(n, 'arms'); if (o) c.armL.add(o) }
     c.handL = morphMesh(byName.armL_hand); cg.add(c.armL)
-    const eye = c.scope; eye.geometry = new T.CircleGeometry(.0160, 40); eye.position.set(0, .069, .0702); cg.add(eye)
-    const obj = new T.Mesh(new T.CircleGeometry(.0215, 32), MAT.lens); obj.position.set(0, .069, -.0915); obj.rotation.y = Math.PI; cg.add(obj)
-    const tl = new T.Mesh(new T.CircleGeometry(.0128, 24), MAT.torchLens); tl.position.set(-.0395, 0, -.4025); tl.rotation.y = Math.PI; cg.add(tl)
+    const eye = c.scope; eye.geometry = new T.CircleGeometry(.0128, 40); eye.position.set(0, .062, -.0076); cg.add(eye)
+    const obj = new T.Mesh(new T.CircleGeometry(.0215, 32), MAT.lens); obj.position.set(0, .062, -.1415); obj.rotation.y = Math.PI; cg.add(obj)
+    const tl = new T.Mesh(new T.CircleGeometry(.0218, 28), MAT.torchLens); tl.position.set(-.042, .013, -.4285); tl.rotation.y = Math.PI; cg.add(tl)
     c.g.clear(); c.g.add(cg)
-    c.muzzle.set(0, 0, -.522); c.eject.set(.016, .006, -.018); c.torch.set(-.0395, 0, -.41); c.aimY = .069
+    c.muzzle.set(0, 0, -.522); c.eject.set(.016, .006, -.018); c.torch.set(-.042, .013, -.436); c.aimY = .062
     // pistol
     const p = this.p, pg = new T.Group()
     for (const n of ['pframe', 'parmL', 'parmR']) { const o = take(n, n.startsWith('parm') ? 'arms' : 'pistol'); if (o) pg.add(o) }
@@ -305,7 +308,9 @@ export class Weapons {
         c.magM.position.y = -.28 * out * (k < .5 ? 1 : 0) - .02 * back * (k >= .5 ? 1 : 0)
         c.magM.visible = !(k > .3 && k < .5)
         const reach = Math.sin(Math.min(1, k * 1.05) * Math.PI)
-        c.armL.position.set(.01 * reach, -.11 * reach, .19 * reach)
+        // at the hip the left hand drops back under the magazine well, as in the clip; it rides up onto the handguard to aim
+        const hp = (1 - ads) * (1 - reach), H = P.lHip
+        c.armL.position.set(.01 * reach + H.x * hp, -.11 * reach + H.y * hp, .19 * reach + H.z * hp)
         if (c.handL && c.handL.morphTargetInfluences) c.handL.morphTargetInfluences[0] = Math.min(1, reach * 1.6) * (k > .4 && k < .62 ? .2 : 1)
       }
     }
@@ -328,6 +333,8 @@ export class Weapons {
   }
   renderScope(renderer, scene, camera, night) {
     if (this.cur !== 'carbine') return
+    this.c.scope.material.uniforms.ads.value = this.t.ads
+    if (this.t.ads < .02) return
     this.scopeCam.position.copy(camera.position); this.scopeCam.quaternion.copy(camera.quaternion)
     this.scopeCam.fov = 13 - this.t.ads * 3; this.scopeCam.updateProjectionMatrix()
     this.c.scope.material.uniforms.night.value = night

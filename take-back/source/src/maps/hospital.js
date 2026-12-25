@@ -1,10 +1,11 @@
 // THE HOSPITAL: night, rain-wet forecourt, a concrete porch with the doors open and warm light spilling out.
 // Inside: a chequered tile hall with square pillars, the old reception desk, lockers and a row of sinks; through
 // the back into a ward of iron beds lit blue by the moon; out through a hole knocked in its brick wall into the
-// long back corridor, where the only light left is the red EXIT sign at the far end.
+// long back corridor, where the only light left is the red EXIT sign at the far end, and out into the rain-wet
+// ambulance bay behind, past a burning drum and a dead ambulance to the back gate.
 import * as T from 'three'
-import { V, kitMats, crate, pallet, barrier, drum, sandbags, pendant, window_, door, trees, grass, debris, streetLamp, truck, glow, cone, bed, locker, sink, table, chair, sign, graffiti, extinguisher, bottle, radiator, rnd, rr } from '../kit.js'
-import { emissive } from '../mats.js'
+import { V, kitMats, crate, pallet, barrier, drum, sandbags, pendant, window_, door, trees, grass, debris, streetLamp, truck, glow, cone, bed, locker, sink, table, chair, sign, graffiti, extinguisher, bottle, radiator, fence, flood, rnd, rr } from '../kit.js'
+import { emissive, prop } from '../mats.js'
 import { LOOK, sky, slab, ground, outsideCard, mats } from './common.js'
 
 export function build(w, opts) {
@@ -131,8 +132,7 @@ export function build(w, opts) {
   // the far end: exit door and the red sign
   w.wall(corPaint, 'x', CX0, WX0, CZ1, 0, CH, .3, [{ at: -.7, w: 1.2, y0: 0, y1: 2.2 }])
   door(w, m, 'x', -.7, CZ1, 0, -1.3, { mat: m.paintMetal, w: 1.2, h: 2.2 })
-  w.box(m.black, -.7, 0, CZ1 - .9, 1.6, 2.4, .1, { collide: false })
-  w.solid(CX0, 0, CZ1 - 1.2, WX0, 3, CZ1 - .3)
+  backYard(w, m, CZ1)
   const ex = sign(w, 'EXIT', -.7, 2.5, CZ1 + .2, 0, { w: .7, h: .26, size: 80, bg: '#2a0805', fg: '#ff4a30' })
   ex.material.emissive = new T.Color(0xffffff); ex.material.emissiveMap = ex.material.map; ex.material.emissiveIntensity = 1.1
   w.box(m.redLamp, -.7, 2.38, CZ1 + .18, .74, .03, .06, { collide: false })
@@ -154,7 +154,7 @@ export function build(w, opts) {
     title: 'The Hospital', night: true, env, amb: 'amb-hospital',
     sky: sky(true),
     spawn: { p: V(0, 0, 30), yaw: 0 },
-    zone: p => p.z < FZ - .2 && Math.abs(p.x) < 21,
+    zone: p => p.z < FZ - .2 && p.z > CZ1 - .3 && Math.abs(p.x) < 21,
     enemies: [
       { p: V(.4, 0, 6), yaw: Math.PI, group: 1, patrol: [V(.4, 0, 6), V(.6, 0, 13)] },
       { p: V(-4.8, 0, 17.8), yaw: Math.PI, group: 1, crouch: true },
@@ -166,14 +166,87 @@ export function build(w, opts) {
       { p: V(4.2, 0, -17.6), yaw: -Math.PI / 2, group: 3 },
       { p: V(-.8, 0, -31), yaw: 0, group: 4, patrol: [V(-.8, 0, -31), V(-.6, 0, -40)] },
       { p: V(.2, 0, -42), yaw: 0, group: 4, crouch: true },
+      // the ambulance bay out the back: yaw 0 faces +z, back at the exit
+      { p: V(-6.4, 0, -55.6), yaw: .3, group: 5, crouch: true },
+      { p: V(5.6, 0, -57.4), yaw: -.2, group: 5 },
+      { p: V(-10.5, 0, -63), yaw: .4, group: 5, idle: 'radio' },
+      { p: V(9.6, 0, -66.4), yaw: -.4, group: 5, crouch: true },
+      { p: V(.8, 0, -68.6), yaw: 0, group: 5, patrol: [V(.8, 0, -68.6), V(-4, 0, -64)] },
+      { p: V(-2.6, 0, -75.4), yaw: .1, group: 5, rush: true },
+      { p: V(4.4, 0, -76.6), yaw: -.1, group: 5 },
     ],
     objectives: [
       { text: 'Secure the entrance', clear: [1] },
       { text: 'Clear the hall', clear: [2] },
       { text: 'Clear the ward', clear: [3] },
       { text: 'Get out through the hole in the wall', reach: [CX0, HZ - 1.4, WX0 - .2, HZ + 1.4] },
-      { text: 'Reach the exit', reach: [CX0, CZ1, WX0, CZ1 + 1.6] },
+      { text: 'Go out through the exit', reach: [CX0, CZ1 - 1.4, WX0, CZ1 + 1.2] },
+      { text: 'Clear the ambulance bay', clear: [5] },
+      { text: 'Reach the back gate', reach: [-2.6, -81.4, 2.6, -78.6] },
     ],
   }
 }
-export const meta = { title: 'The Hospital', blurb: 'Night porch, tiled hall, ward and the red exit', times: ['night'] }
+export const meta = { title: 'The Hospital', blurb: 'Night porch, tiled hall, ward, red exit and the ambulance bay', times: ['night'] }
+
+// Out the back: the rear wall of the hospital, a loading canopy over the exit, the wet ambulance bay with a dead
+// ambulance, skips and a burning drum, chain-link round it, and the back gate with a lorry's headlights beyond.
+function backYard(w, m, CZ1) {
+  const Z = CZ1 - .3, GZ = -80
+  // the rear facade: two storeys of render with dark windows, the exit door cut through
+  const render = mats.render({ color: 0xa9a49a, brick: .4, peel: .6 })
+  w.wall(render, 'x', -20, 20, Z, 0, 8.4, .3, [{ at: -.7, w: 1.4, y0: 0, y1: 2.3 }])
+  for (let x = -17; x <= 17; x += 3.4) for (const y of [1.1, 5.1]) {
+    if (y < 2 && Math.abs(x + .7) < 2.6) continue
+    w.box(m.black, x, y, Z - .16, 1.4, 1.7, .02, { collide: false }); w.box(m.concrete, x, y - .08, Z - .22, 1.6, .08, .14, { collide: false })
+    if (rnd() < .5) for (let i = 1; i < 5; i++) w.box(m.metal, x - .7 + i * .28, y, Z - .19, .02, 1.7, .02, { collide: false })
+  }
+  w.box(m.concrete, 0, 8.4, Z - .1, 40.6, .4, .5, { collide: false })
+  // loading canopy on two posts, a caged sodium lamp under it
+  w.box(m.concrete, -.7, 3.1, Z - 1.8, 7, .25, 3.6, { collide: false })
+  for (const x of [-3.9, 2.5]) w.box(m.paintMetal, x, 0, Z - 3.4, .2, 3.1, .2)
+  w.box(m.concrete, -.7, 0, Z - .9, 5, .35, 1.8)
+  const cl = V(-.7, 2.85, Z - 1.6); const cb = new T.Mesh(new T.BoxGeometry(.3, .16, .2), emissive(0xffa050, 20)); cb.position.copy(cl); w.add(cb); glow(w, cl, 0xffa050, .9)
+  w.lamp(cl.clone().add(V(0, -.2, -.4)), 0xffa050, 18, 13)
+  // the dead ambulance, nose to the canopy, back doors hanging open
+  const white = prop(0xd2d0c8, { base: 'wall.concrete', rough: .5, metal: .3, stain: 1 }), stripe = prop(0x9a2018, { base: 'wall.concrete', rough: .5, metal: .2 })
+  const AX = 6.8, AZ = -55
+  w.box(white, AX, .55, AZ - 1.2, 2.3, 2.2, 4.2); w.box(white, AX, .55, AZ + 1.7, 2.2, 1.3, 1.6); w.box(white, AX, 1.85, AZ + 1.35, 2.2, .75, .9, { collide: false })
+  w.box(m.black, AX, 1.9, AZ + 1.81, 2, .65, .02, { collide: false })
+  for (const sd of [-1, 1]) w.box(stripe, AX + sd * 1.16, 1.2, AZ - .3, .02, .22, 6.2, { collide: false })
+  w.box(stripe, AX, 2.75, AZ - 1.2, 2.32, .1, 4.22, { collide: false })
+  const lb = new T.Mesh(new T.BoxGeometry(1.3, .14, .25), emissive(0x2a40ff, 2)); lb.position.set(AX, 2.92, AZ + .7); w.add(lb)
+  for (const sd of [-1, 1]) { const g = new T.BoxGeometry(1.1, 2.1, .04); g.translate(sd * .55, 1.05, 0); const d = new T.Mesh(g, white); d.position.set(AX + sd * 1.12, .6, AZ - 3.3); d.rotation.y = sd * 1.9; w.add(d) }
+  for (const [dx, dz] of [[-1, 1.6], [1, 1.6], [-1, -2.4], [1, -2.4]]) { const g = new T.CylinderGeometry(.42, .42, .3, 16); g.rotateZ(Math.PI / 2); g.translate(AX + dx, .42, AZ + dz); w.batch(m.rubber, g) }
+  // skips, the burning drum, junk
+  const skip = prop(0x2e4a36, { base: 'wall.concrete', rough: .7, metal: .4, stain: 1 })
+  for (const [x, z, r] of [[-12.6, -51, .1], [-8.4, -50.4, -.05]]) { w.box(skip, x, 0, z, 2.6, 1.3, 1.6, { rot: r }); w.box(skip, x, 1.3, z + .6, 2.6, .06, .9, { rot: r + .02, collide: false }) }
+  drum(w, m, -4.2, 0, -61.4)
+  const fp = V(-4.2, 1.15, -61.4); glow(w, fp, 0xff7a20, 1.4); glow(w, fp.clone().add(V(0, .25, 0)), 0xffb050, .8)
+  const fire = new T.Mesh(new T.ConeGeometry(.24, .5, 10, 1, true), emissive(0xff8a30, 6)); fire.position.copy(fp).add(V(0, .05, 0)); w.add(fire)
+  w.lamp(fp.clone().add(V(0, .3, 0)), 0xff7a28, 14, 12, { flicker: .5 })
+  barrier(w, m, -6.4, -54.2, .2, 2.4); barrier(w, m, 9.6, -64.8, -.3, 2.4); barrier(w, m, -10.6, -61.6, 1.3, 2.2)
+  sandbags(w, m, 5.6, -59, 0, 4, 2); sandbags(w, m, -2.6, -73.8, .1, 4, 3); sandbags(w, m, 4.4, -75, -.1, 3, 3)
+  crate(w, m, 12.6, 0, -49.4, 1, .2); crate(w, m, 13.4, 0, -50.4, .9, -.3); crate(w, m, 12.8, 1, -49.6, .8, .4); pallet(w, m, 14.4, 0, -53, .2, 3)
+  drum(w, m, -14.6, 0, -66); drum(w, m, -14, 0, -66.7); pallet(w, m, 10.4, 0, -72.4, 1.2, 2); crate(w, m, 10.4, .45, -72.4, .9, 1.1)
+  w.box(m.paintMetal, -11.2, 0, -69, 1.2, .9, .7, { rot: .3 })
+  debris(w, m, [-17, Z - 4, 17, GZ + 1], 220, { papers: 30 })
+  // chain-link round the bay; the gate stands open
+  fence(w, m, -18, Z - .3, -18, GZ); fence(w, m, 18, Z - .3, 18, GZ)
+  fence(w, m, -18, GZ, -3.2, GZ); fence(w, m, 3.2, GZ, 18, GZ)
+  for (const sd of [-1, 1]) w.box(m.metal, sd * 3.2, 0, GZ, .12, 2.6, .12)
+  const ga = .9; w.box(m.metal, -3.2 + 1.5 * Math.cos(ga), 0, GZ + 1.5 * Math.sin(ga), .05, 2.2, 3, { rot: Math.PI / 2 - ga, collide: false })
+  // lamps: two sodium heads over the bay, a flood on the wall
+  streetLamp(w, m, -15.6, -58, 0, 0xffa05a, 40, { dist: 20 })
+  streetLamp(w, m, 15.6, -70, Math.PI, 0xffa05a, 30, { dist: 18 })
+  flood(w, m, 12, -48.6, V(0, 0, -66), 0xe8eeff, 55, { h: 3, dist: 26 })
+  // beyond the gate: the road and a lorry with its headlights on, pointed at the gate
+  w.box(mats.asphalt({ tint: 0x4e4e4a }), 0, .002, GZ - 6, 60, .004, 8, { collide: false })
+  truck(w, m, 2, GZ - 8.4, Math.PI + .25)
+  for (const sd of [-1, 1]) { const hp = V(2 + sd * .7 - .9, 1.2, GZ - 4.8); glow(w, hp, 0xfff2d8, 1.6) }
+  w.lamp(V(1.4, 1.3, GZ - 4), 0xfff0d8, 40, 28, { spot: true, target: V(0, 0, GZ + 8) })
+  w.solid(-30, 0, GZ - 12, 30, 3, GZ - 10.5)
+  const tl = []; for (let i = 0; i < 16; i++) tl.push({ x: -30 + rnd() * 60, z: GZ - 12 - rnd() * 10, s: .9 + rnd() * .4 })
+  for (let i = 0; i < 8; i++) tl.push({ x: (i % 2 ? 1 : -1) * (21 + rnd() * 8), z: -50 - rnd() * 28, s: .9 + rnd() * .3 })
+  trees(w, tl, { h: 11 })
+  grass(w, [-30, GZ - 20, 30, -46], 900, { avoid: (x, z) => Math.abs(x) < 18.4 && z > GZ - .5 || (Math.abs(x) < 30 && z < GZ - 1.5 && z > GZ - 10.5), size: .7 })
+}

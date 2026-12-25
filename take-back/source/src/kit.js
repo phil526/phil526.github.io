@@ -291,25 +291,26 @@ export function glow(w, p, color, size) {
   s.position.copy(p); s.scale.setScalar(size); s.renderOrder = 6; w.add(s); w.glows.push(s); return s
 }
 export function bed(w, m, x, z, rot = 0) {
-  const grp = []
+  const grp = [], Y = w.lift || 0   // w.lift raises props onto an upper floor
   const leg = (dx, dz, h) => { const g = new T.CylinderGeometry(.02, .02, h, 6); g.translate(dx, h / 2, dz); grp.push([m.paintMetal, g]) }
   for (const [dx, dz] of [[-.45, -1], [.45, -1], [-.45, 1], [.45, 1]]) leg(dx, dz, dz < 0 ? .95 : .7)
   const bar = (x0, y0, z0, x1, y1, z1) => { const a = V(x0, y0, z0), b = V(x1, y1, z1), g = new T.CylinderGeometry(.015, .015, a.distanceTo(b), 5); g.translate(0, a.distanceTo(b) / 2, 0); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())); g.translate(a.x, a.y, a.z); grp.push([m.paintMetal, g]) }
   bar(-.45, .9, -1, .45, .9, -1); bar(-.45, .6, -1, .45, .6, -1); bar(-.45, .65, 1, .45, .65, 1); bar(-.45, .45, -1, -.45, .45, 1); bar(.45, .45, -1, .45, .45, 1)
   for (let i = -3; i <= 3; i++) bar(i * .12, .6, -1, i * .12, .9, -1)
   const mat = new T.BoxGeometry(.86, .12, 1.9); mat.translate(0, .52, 0); grp.push([m.cloth, mat])
-  for (const [mm, g] of grp) { g.rotateY(rot); g.translate(x, 0, z); w.batch(mm, g) }
+  for (const [mm, g] of grp) { g.rotateY(rot); g.translate(x, Y, z); w.batch(mm, g) }
   const c = Math.abs(Math.cos(rot)) > .5
-  w.solid(x - (c ? .48 : 1), 0, z - (c ? 1 : .48), x + (c ? .48 : 1), .58, z + (c ? 1 : .48))
+  w.solid(x - (c ? .48 : 1), Y, z - (c ? 1 : .48), x + (c ? .48 : 1), Y + .58, z + (c ? 1 : .48))
 }
 export function locker(w, m, x, z, rot = 0, n = 3, open = -1) {
+  const Y = w.lift || 0
   for (let i = 0; i < n; i++) {
     const o = (i - (n - 1) / 2) * .42, px = x + Math.cos(rot) * o, pz = z - Math.sin(rot) * o
-    w.box(m.paintMetal, px, 0, pz, .4, 1.85, .48, { rot })
+    w.box(m.paintMetal, px, Y, pz, .4, 1.85, .48, { rot })
     // door seam and vents as darker strips
     const fx = px - Math.sin(rot) * .245, fz = pz - Math.cos(rot) * .245
-    for (let v = 0; v < 4; v++) w.box(m.black, fx, 1.45 + v * .06, fz, .22, .015, .01, { rot, collide: false })
-    if (i === open) w.box(m.paintMetal, fx - Math.cos(rot) * .2 - Math.sin(rot) * .2, .05, fz + Math.sin(rot) * .2 - Math.cos(rot) * .2, .02, 1.75, .38, { rot: rot + .3, collide: false })
+    for (let v = 0; v < 4; v++) w.box(m.black, fx, Y + 1.45 + v * .06, fz, .22, .015, .01, { rot, collide: false })
+    if (i === open) w.box(m.paintMetal, fx - Math.cos(rot) * .2 - Math.sin(rot) * .2, Y + .05, fz + Math.sin(rot) * .2 - Math.cos(rot) * .2, .02, 1.75, .38, { rot: rot + .3, collide: false })
   }
 }
 export function sink(w, m, x, y, z, rot = 0) {
@@ -318,16 +319,18 @@ export function sink(w, m, x, y, z, rot = 0) {
   w.box(m.rust, x, y - .45, z, .04, .45, .04, { rot, collide: false })
 }
 export function table(w, m, x, z, rot = 0, mat) {
-  w.box(mat || m.plank, x, .72, z, 1.2, .05, .7, { rot, collide: false })
-  for (const [dx, dz] of [[-.55, -.3], [.55, -.3], [-.55, .3], [.55, .3]]) w.box(m.metal, x + Math.cos(rot) * dx + Math.sin(rot) * dz, 0, z - Math.sin(rot) * dx + Math.cos(rot) * dz, .04, .72, .04, { collide: false })
+  const Y = w.lift || 0
+  w.box(mat || m.plank, x, Y + .72, z, 1.2, .05, .7, { rot, collide: false })
+  for (const [dx, dz] of [[-.55, -.3], [.55, -.3], [-.55, .3], [.55, .3]]) w.box(m.metal, x + Math.cos(rot) * dx + Math.sin(rot) * dz, Y, z - Math.sin(rot) * dx + Math.cos(rot) * dz, .04, .72, .04, { collide: false })
   const c = Math.abs(Math.cos(rot)) > .5
-  w.solid(x - (c ? .6 : .35), 0, z - (c ? .35 : .6), x + (c ? .6 : .35), .77, z + (c ? .35 : .6))
+  w.solid(x - (c ? .6 : .35), Y, z - (c ? .35 : .6), x + (c ? .6 : .35), Y + .77, z + (c ? .35 : .6))
 }
 export function chair(w, m, x, z, rot = 0, tipped = false) {
-  if (tipped) { w.box(m.plank, x, .02, z, .42, .4, .04, { rot, collide: false }); w.box(m.plank, x, 0, z + .2, .42, .04, .42, { rot, collide: false }); return }
-  w.box(m.plank, x, .44, z, .42, .04, .42, { rot, collide: false })
-  w.box(m.plank, x - Math.sin(rot) * .2, .48, z - Math.cos(rot) * .2, .42, .42, .03, { rot, collide: false })
-  for (const [dx, dz] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) w.box(m.metal, x + dx, 0, z + dz, .025, .44, .025, { collide: false })
+  const Y = w.lift || 0
+  if (tipped) { w.box(m.plank, x, Y + .02, z, .42, .4, .04, { rot, collide: false }); w.box(m.plank, x, Y, z + .2, .42, .04, .42, { rot, collide: false }); return }
+  w.box(m.plank, x, Y + .44, z, .42, .04, .42, { rot, collide: false })
+  w.box(m.plank, x - Math.sin(rot) * .2, Y + .48, z - Math.cos(rot) * .2, .42, .42, .03, { rot, collide: false })
+  for (const [dx, dz] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) w.box(m.metal, x + dx, Y, z + dz, .025, .44, .025, { collide: false })
 }
 // Window: frame, sash bars, maybe glass (breakable) and bars. dir = wall axis, c = wall line, at = position.
 export function window_(w, m, dir, at, c, y0, wd, ht, o = {}) {

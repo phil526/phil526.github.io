@@ -255,10 +255,10 @@ def rifle():
     add(P, poly([(.188, -.016), (.232, -.026), (.236, -.032), (.190, -.024)], .012), 'poly', mods=[bevel(.0018)])    # adjustment lever
     # ---- quad rail handguard and its ladder covers
     oct_ = [(math.cos(a) * .0225, math.sin(a) * .0225) for a in [math.pi / 8 + i * math.pi / 4 for i in range(8)]]
-    hg = add(P, front(oct_, -.358, -.104), 'anod', mods=[bevel(.0010)])
-    cut(hg, *[cube(s * .0135, .0135, -.130 - i * .028, .012, .012, .014, (0, 0, s * .785)) for s in (-1, 1) for i in range(8)])   # vents on the upper corners
+    hg = add(P, front(oct_, -.386, -.104), 'anod', mods=[bevel(.0010)])
+    cut(hg, *[cube(s * .0135, .0135, -.130 - i * .028, .012, .012, .014, (0, 0, s * .785)) for s in (-1, 1) for i in range(9)])   # vents on the upper corners
     add(P, rod((0, 0, -.112), (0, 0, -.100), .0250, None, 32), 'park', True)        # barrel nut / delta ring
-    for side, (z0, z1) in (('top', (-.355, -.108)), ('left', (-.355, -.108)), ('right', (-.355, -.108)), ('bottom', (-.355, -.108))):
+    for side, (z0, z1) in (('top', (-.383, -.108)), ('left', (-.383, -.108)), ('right', (-.383, -.108)), ('bottom', (-.383, -.108))):
         rail(P, .0225, z0, z1, side)
     # ladder covers: right side full length, left side behind the light, bottom
     def ladder(side, z0, z1):
@@ -268,50 +268,52 @@ def rifle():
             bm = front([(-.0118, .0262), (.0118, .0262), (.0118, .0318), (-.0118, .0318)], zb - .0026, za + .0026); bm.transform(Matrix.Rotation(a, 4, 'Z')); add(P, bm, 'poly', mods=[bevel(.0008, 1)])
         for x in (-.0090, 0, .0090):
             bm = front([(x - .0016, .0318), (x + .0016, .0318), (x + .0012, .0335), (x - .0012, .0335)], z0 + .004, z1 - .004); bm.transform(Matrix.Rotation(a, 4, 'Z')); add(P, bm, 'poly', mods=[bevel(.0005, 1)])
-    ladder('right', -.330, -.120); ladder('left', -.270, -.120); ladder('bottom', -.330, -.120)
-    # ---- barrel, gas block / front sight, birdcage
-    add(P, rod((0, 0, -.358), (0, 0, -.470), .0096, None, 28), 'park', True)
-    add(P, rod((0, 0, -.104), (0, 0, -.358), .0115, None, 24), 'park', True)
-    add(P, rod((0, 0, -.362), (0, 0, -.392), .0128, None, 28), 'park', True)
-    fs = add(P, poly([(-.392, -.010), (-.362, -.010), (-.366, .022), (-.374, .044), (-.382, .044), (-.388, .022)], .0120), 'park', mods=[bevel(.0012, 2)])
-    for s in (-1, 1): add(P, poly([(-.384, .036), (-.372, .036), (-.373, .058), (-.383, .058)], .0028, s * .0072), 'park', mods=[bevel(.0008, 2)])   # sight ears
-    add(P, rod((0, .044, -.378), (0, .057, -.378), .0013, .0010, 10), 'park')        # post
-    add(P, poly([(-.398, -.014), (-.380, -.014), (-.378, -.024), (-.396, -.026)], .0060), 'park', mods=[bevel(.0008)])   # bayonet lug
-    add(P, rod((0, -.024, -.366), (0, -.024, -.358), .0060, None, 16), 'edge')       # sling swivel stud
+    ladder('right', -.350, -.120); ladder('left', -.290, -.120); ladder('bottom', -.350, -.120)
+    # ---- barrel, low gas block hidden in the rail, folding front sight standing on the top rail, birdcage
+    add(P, rod((0, 0, -.384), (0, 0, -.470), .0096, None, 28), 'park', True)
+    add(P, rod((0, 0, -.104), (0, 0, -.384), .0115, None, 24), 'park', True)
+    add(P, rod((0, 0, -.360), (0, 0, -.382), .0128, None, 28), 'park', True)
+    RT = .0285   # top of the top rail
+    add(P, cube(0, RT + .0035, -.372, .0175, .0070, .0200), 'anod', mods=[bevel(.0010, 2)])                       # clamp on the rail
+    for s_ in (-1, 1): add(P, rod((s_ * .0088, RT + .0035, -.378), (s_ * .0102, RT + .0035, -.378), .0030, None, 12), 'park')   # clamp screw heads
+    add(P, poly([(-.381, RT + .007), (-.363, RT + .007), (-.366, RT + .026), (-.378, RT + .026)], .0130), 'anod', mods=[bevel(.0010, 2)])   # folded-up body
+    for s_ in (-1, 1): add(P, poly([(-.378, RT + .022), (-.367, RT + .022), (-.369, RT + .052), (-.376, RT + .052)], .0030, s_ * .0072), 'park', mods=[bevel(.0006, 2)])   # wings
+    add(P, rod((0, RT + .024, -.3725), (0, RT + .054, -.3725), .0021, .0016, 10), 'park')                          # post
+    add(P, rod((-.0060, RT + .011, -.372), (.0060, RT + .011, -.372), .0018, None, 12), 'edge')                    # hinge pin
     bc = add(P, rod((0, 0, -.470), (0, 0, -.522), .0110, None, 32), 'park', True)
     cut(bc, rod((0, 0, -.49), (0, 0, -.53), .0066, None, 20), *[cube(.0110 * math.cos(a), .0110 * math.sin(a), -.5015, .0050, .0050, .030, (0, 0, a)) for a in (.52, 1.57, 2.62, 3.67, 5.76)])
     # ---- weapon light on the left rail: clamp, body, crenellated bezel, tailcap switch and its cable
-    LX, LY = -.0395, .0
-    add(P, poly([(-.352, -.004), (-.312, -.004), (-.312, .004), (-.352, .004)], .010, -.031), 'anod', mods=[bevel(.0010)])
-    knurl_ring(P, (-.0325, .0, -.330), (-.0325, .0, -.320), .0045, 10, 'anod')
-    add(P, rod((LX, LY, -.300), (LX, LY, -.378), .0120, None, 32), 'anod', True)
-    for i in range(9): add(P, rod((LX, LY, -.322 - i * .0045), (LX, LY, -.3245 - i * .0045), .0126, None, 32), 'anod', True)   # grip rings
-    bz = add(P, rod((LX, LY, -.376), (LX, LY, -.402), .0160, .0150, 40), 'anod', True)
-    cut(bz, *[cube(LX + .016 * math.cos(a), LY + .016 * math.sin(a), -.401, .006, .006, .006, (0, 0, a)) for a in [i * math.pi / 3 for i in range(6)]])
-    add(P, rod((LX, LY, -.300), (LX, LY, -.288), .0105, None, 24), 'rubber', True)
-    add(P, tube([(LX, LY - .004, -.288), (LX + .002, LY - .012, -.278), (-.026, -.024, -.262), (-.012, -.031, -.240)], .0022), 'rubber', True)
+    LX, LY = -.0420, .0130
+    add(P, poly([(-.372, .002), (-.326, .002), (-.326, .016), (-.372, .016)], .010, -.0285), 'anod', mods=[bevel(.0010)])
+    knurl_ring(P, (-.0300, .0090, -.350), (-.0300, .0090, -.340), .0045, 10, 'anod')
+    add(P, rod((LX, LY, -.312), (LX, LY, -.396), .0172, None, 36), 'anod', True)
+    for i in range(10): add(P, rod((LX, LY, -.334 - i * .0045), (LX, LY, -.3365 - i * .0045), .0180, None, 36), 'anod', True)   # grip rings
+    bz = add(P, rod((LX, LY, -.394), (LX, LY, -.428), .0232, .0218, 44), 'anod', True)
+    cut(bz, *[cube(LX + .0232 * math.cos(a), LY + .0232 * math.sin(a), -.427, .006, .006, .006, (0, 0, a)) for a in [i * math.pi / 3 for i in range(6)]])
+    add(P, rod((LX, LY, -.312), (LX, LY, -.300), .0150, None, 24), 'rubber', True)
+    add(P, tube([(LX, LY - .004, -.300), (LX + .002, LY - .012, -.290), (-.026, -.024, -.270), (-.012, -.031, -.246)], .0022), 'rubber', True)
     add(P, cube(-.0060, -.0315, -.232, .010, .0060, .026), 'rubber', mods=[bevel(.0015)])    # pressure pad on the bottom rail
     # ---- 4x prism scope on a flat-top mount with two thumb nuts
-    AY = .0690
-    add(P, front([(-.0150, .0280), (.0150, .0280), (.0150, .0365), (.0105, .0420), (-.0105, .0420), (-.0150, .0365)], -.040, .030), 'anod', mods=[bevel(.0012, 2)])
-    for z in (-.026, .016):
+    AY = .0620
+    add(P, front([(-.0150, .0280), (.0150, .0280), (.0150, .0330), (.0105, .0365), (-.0105, .0365), (-.0150, .0330)], -0.0900, -0.0200), 'anod', mods=[bevel(.0012, 2)])
+    for z in (-.076, -.034):
         add(P, rod((-.0150, .0300, z), (-.0215, .0300, z), .0040, None, 16), 'park'); knurl_ring(P, (-.0215, .0300, z), (-.0285, .0300, z), .0062, 16, 'anod')
         add(P, rod((.0150, .0300, z), (.0175, .0300, z), .0034, None, 6), 'park')
-    add(P, poly([(-.030, .0420), (.022, .0420), (.020, .0500), (-.028, .0500)], .0240), 'anod', mods=[bevel(.0020, 2)])
-    housing = [(-.0185, AY - .0175), (.0185, AY - .0175), (.0200, AY - .0060), (.0200, AY + .0130), (.0150, AY + .0215), (-.0150, AY + .0215), (-.0200, AY + .0130), (-.0200, AY - .0060)]
-    add(P, front(housing, -.046, .030), 'anod', mods=[bevel(.0035, 3)])
-    add(P, rod((0, AY, -.046), (0, AY, -.062), .0210, .0240, 40), 'anod', True)
-    add(P, rod((0, AY, -.062), (0, AY, -.094), .0262, None, 48), 'rubber', True)     # rubber-armoured objective bell
-    for i in range(5): add(P, rod((0, AY, -.066 - i * .0058), (0, AY, -.0685 - i * .0058), .0270, None, 48), 'rubber', True)
-    ob = add(P, rod((0, AY, -.094), (0, AY, -.098), .0268, .0262, 48), 'rubber', True); cut(ob, rod((0, AY, -.092), (0, AY, -.10), .0215, None, 40))
-    add(P, rod((0, AY, .030), (0, AY, .060), .0158, .0168, 40), 'anod', True)
-    ey = add(P, rod((0, AY, .060), (0, AY, .080), .0195, .0205, 40), 'rubber', True); cut(ey, rod((0, AY, .070), (0, AY, .086), .0160, None, 36))
-    add(P, rod((0, AY + .0195, -.012), (0, AY + .0290, -.012), .0085, None, 32), 'anod', True); add(P, rod((0, AY + .0290, -.012), (0, AY + .0310, -.012), .0078, None, 32), 'park', True)   # elevation cap
-    add(P, rod((.0195, AY, -.012), (.0290, AY, -.012), .0080, None, 32), 'anod', True); add(P, rod((.0290, AY, -.012), (.0308, AY, -.012), .0074, None, 32), 'park', True)       # windage cap
-    add(P, cube(0, AY + .0230, .012, .0080, .0040, .030), 'anod', mods=[bevel(.0012, 2)])       # fibre channel
-    add(P, rod((0, AY + .0255, -.002), (0, AY + .0255, .026), .0016, None, 12), 'red', True)
-    add(P, rod((0, AY + .0230, -.050), (0, AY + .0262, -.044), .0024, None, 12), 'red')            # lit tip at the front
-    for s in (-1, 1): add(P, cube(s * .0205, AY + .0040, -.008, .0012, .010, .040), 'anod', mods=[bevel(.0005)])
+    add(P, poly([(-0.0800, .0360), (-0.0280, .0360), (-0.0300, .0450), (-0.0780, .0450)], .0240), 'anod', mods=[bevel(.0020, 2)])
+    housing = [(-.0195, AY - .0185), (.0195, AY - .0185), (.0228, AY - .0060), (.0228, AY + .0120), (.0165, AY + .0245), (-.0165, AY + .0245), (-.0228, AY + .0120), (-.0228, AY - .0060)]
+    add(P, front(housing, -.096, -0.0200), 'anod', mods=[bevel(.0060, 4)])
+    add(P, rod((0, AY, -0.0960), (0, AY, -0.1120), .0210, .0240, 40), 'anod', True)
+    add(P, rod((0, AY, -0.1120), (0, AY, -0.1440), .0262, None, 48), 'rubber', True)     # rubber-armoured objective bell
+    for i in range(5): add(P, rod((0, AY, -.116 - i * .0058), (0, AY, -.1185 - i * .0058), .0270, None, 48), 'rubber', True)
+    ob = add(P, rod((0, AY, -0.1440), (0, AY, -0.1480), .0268, .0262, 48), 'rubber', True); cut(ob, rod((0, AY, -0.1420), (0, AY, -0.1500), .0215, None, 40))
+    add(P, rod((0, AY, -0.0210), (0, AY, -0.0150), .0175, .0168, 40), 'anod', True)   # rear face of the housing
+    ey = add(P, rod((0, AY, -0.0150), (0, AY, 0.0000), .0162, .0168, 40), 'anod', True); cut(ey, rod((0, AY, -0.0080), (0, AY, 0.0060), .0128, None, 36))
+    add(P, rod((0, AY + .0225, -0.0620), (0, AY + .0320, -0.0620), .0085, None, 32), 'anod', True); add(P, rod((0, AY + .0320, -0.0620), (0, AY + .0340, -0.0620), .0078, None, 32), 'park', True)   # elevation cap
+    add(P, rod((.0215, AY, -0.0620), (.0315, AY, -0.0620), .0080, None, 32), 'anod', True); add(P, rod((.0315, AY, -0.0620), (.0333, AY, -0.0620), .0074, None, 32), 'park', True)       # windage cap
+    add(P, cube(0, AY + .0262, -0.0380, .0080, .0040, .030), 'anod', mods=[bevel(.0012, 2)])       # fibre channel
+    add(P, rod((0, AY + .0287, -0.0520), (0, AY + .0287, -0.0240), .0016, None, 12), 'red', True)
+    add(P, rod((0, AY + .0255, -0.1000), (0, AY + .0290, -0.0940), .0024, None, 12), 'red')            # lit tip at the front
+    for s in (-1, 1): add(P, cube(s * .0233, AY + .0040, -0.0580, .0012, .010, .040), 'anod', mods=[bevel(.0005)])
     # markings
     text(P, 'S', -.0136, -.0300, .046, .0032, 'white_w', -1); text(P, 'F', -.0136, -.0145, .068, .0032, 'white_w', -1)
     text(P, '5.56', -.0141, -.042, -.058, .0040, 'white_w', -1)
@@ -442,7 +444,8 @@ def hand_mesh(part, H, posed, place, open_pose=None):
             except ValueError: pass
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
         return bm, vs
-    for layer, matname, push in (('skin', 'skin', 0.0), ('glove', 'glove', .0021)):
+    # fingerless gloves with bare finger ends, as in the clip's reload; GLOVES=1 makes them full black gloves
+    for layer, matname, push in ((('skin', 'skin', 0.0),) if os.environ.get('GLOVES') != '1' else ()) + (('glove', 'glove', .0021),):
         bm, vs = build(posed, 0); no = [v.normal.copy() for v in vs]
         for v, n in zip(vs, no): v.co += n * push
         me = bpy.data.meshes.new(part); bm.to_mesh(me); bm.free()
@@ -453,7 +456,7 @@ def hand_mesh(part, H, posed, place, open_pose=None):
             b2.free()
         # drop the faces of the other layer after the shape keys exist
         bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bm.verts.index_update()
-        dead = [f for f in bm.faces if (lambda m: (layer == 'skin' and m < 1.45) or (layer == 'glove' and m > 1.86))(sum(bare[ids[v.index]] for v in f.verts) / len(f.verts))]
+        dead = [f for f in bm.faces if (lambda m: (layer == 'skin' and m < 1.45) or (layer == 'glove' and m > 1.86 and os.environ.get('GLOVES') != '1'))(sum(bare[ids[v.index]] for v in f.verts) / len(f.verts))]
         bmesh.ops.delete(bm, geom=dead, context='FACES')
         if layer == 'glove':   # rolled hem where the glove ends
             edges = [e for e in bm.edges if e.is_boundary]
@@ -525,7 +528,7 @@ def arms():
     # Carbine, left hand: under the handguard, thumb up the left side; "open" for the reload
     curl = fingers(.80, .95, .55); posed, X = H.pose(curl, THUMB)
     put = seat(H, posed, X, (.0, -.004, -.240), (0, 0, -1), V(eval(os.environ.get('LFWD', '(.92, .34, -.22)'))), os.environ.get('LFLIP') == '1')
-    posed, X = H.pose(*H.reach(put, curl, THUMB, tip=(-.0240, .0150, -.272), mid=(-.0270, .0050, -.252)))
+    posed, X = H.pose(*H.reach(put, curl, THUMB, tip=eval(os.environ.get('LTIP', '(-.0240, .0150, -.272)')), mid=eval(os.environ.get('LMID', '(-.0270, .0050, -.252)'))))
     openp, _ = H.pose(fingers(.30, .42, .30), [[((0, 0, 1), -.18)], [], []], .05)
     hand_mesh('armL', H, posed, put, openp); w = put(H.J['hand_l'])
     sleeve('armL', w, w + V((-.55, -.42, .70)).normalized() * .40, 5, (-.4, .8, .3))
@@ -599,7 +602,7 @@ def look(names):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); l.data.energy = e; l.data.size = .8; l.data.color = c; SC.collection.objects.link(l); l.location = loc; l.rotation_euler = (V((0, 0, -.1)) - V(loc)).to_track_quat('-Z', 'Y').to_euler()
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.clip_start = .01
     views = dict(left=((-1.0, .05, -.12), (0, -.02, -.12), 52, 'r'), right=((1.0, .05, -.12), (0, -.02, -.12), 52, 'r'),
-                 hip=((-.10, .21, .48), (-.03, .03, -.30), 62, 'r'), ads=((0, .069, .32), (0, .069, -1), 52, 'r'), top=((-.05, .9, -.1), (0, 0, -.1001), 50, 'r'),
+                 hip=((-.10, .21, .48), (-.03, .03, -.30), 62, 'r'), ads=((0, .062, .32), (0, .062, -1), 52, 'r'), top=((-.05, .9, -.1), (0, 0, -.1001), 50, 'r'),
                  handR=((-.25, .02, .25), (0, -.06, .05), 55, 'r'), handL=((-.32, -.06, -.08), (0, -.01, -.24), 55, 'r'), under=((.05, -.6, -.15), (0, 0, -.15), 55, 'r'),
                  pleft=((-.55, .02, -.05), (0, -.02, -.05), 52, 'p'), pright=((.55, .02, -.05), (0, -.02, -.05), 52, 'p'), phip=((-.06, .17, .36), (-.01, .02, -.2), 62, 'p'), pads=((0, .051, .30), (0, .051, -1), 52, 'p'))
     for n in names:
