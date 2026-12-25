@@ -139,3 +139,9 @@ body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:non
 /* The EMP takes his display down with everything else. */
 #hud.burnt>*{animation:burnt .9s steps(5) forwards}@keyframes burnt{0%{opacity:1}20%{opacity:.1}38%{opacity:.8;transform:translateX(9px)}55%{opacity:.05}72%{opacity:.5;transform:translateX(-14px)}100%{opacity:0}}
 @media(max-width:570px),(max-height:480px){#boss{height:7px;width:40vw}#boss span{letter-spacing:.08em}}
+/* The charged punch: shown only while somebody is in reach and the arm is full. */
+#punch{left:50%;top:63%;transform:translateX(-50%);pointer-events:auto;width:auto;height:2.5em;padding:0 1.1em 0 .5em;gap:.7em;font:600 clamp(12px,1.15vw,19px) 'IBM Plex Mono';letter-spacing:.14em;text-transform:uppercase;color:#eafdff;border:1px solid #7fe9ff;background:linear-gradient(90deg,#0d5f78e6,#06202ccc);clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);animation:charged .5s infinite alternate}
+#punch[hidden]{display:none}
+#punch b{all:unset;display:grid;place-items:center;min-width:1.7em;height:1.7em;background:#aef4ff;color:#04222c}#punch b:empty{display:none}
+@keyframes charged{from{box-shadow:inset 0 0 8px #54daff66}to{box-shadow:inset 0 0 22px #54daffcc}}
+@media(pointer:coarse){#punch{height:56px;padding:0 1.3em;top:58%}}

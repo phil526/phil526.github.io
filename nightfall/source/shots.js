@@ -81,7 +81,8 @@ export function flare(at,strength,color=0x49e8ff,fade=11,reach=9){
  if(light.intensity>strength*1.2)return
  lightAt.copy(at);light.color.set(color);light.intensity=strength;light.distance=reach;fadeRate=fade
 }
-export function tickShots(dt,cam){
+// real: true seconds, so that a flash still dies away while time stands still.
+export function tickShots(dt,cam,real=dt){
  for(const b of bolts){
  if(!b.visible)continue
  const step=Math.min(b.left,dt*115)
@@ -95,7 +96,7 @@ export function tickShots(dt,cam){
  else continue
  flare(b.to.clone().addScaledVector(n,.25),b.enemy?(b.power>1?14:5.5):b.power>1?30:11,b.enemy||b.hot?0xffb050:0x49e8ff)
  }
- light.intensity*=Math.exp(-dt*fadeRate);if(light.intensity<.02)light.intensity=0
+ light.intensity*=Math.exp(-real*fadeRate);if(light.intensity<.02)light.intensity=0
  // The light rides on the camera so every floor shares it.
  light.position.copy(cam.worldToLocal(parent.localToWorld(tmp.copy(lightAt))))
  tickSparks(dt)

@@ -9,13 +9,14 @@ import {floors,buildFloor,sentinel} from './tower'
 import {weapons,armoury,cloak,POUCH} from './arsenal'
 import {muster,battle,release,noiseAt} from './battle'
 import {setupTrails,resetTrails,tickTrails} from './machines'
+import {fist,setupPunch,resetPunch,swing,tickFist,tickThrown} from './punch'
 import {setupGrenades,resetGrenades,tickGrenades,toss,blast,shock,stunned,wave} from './grenades'
 import {district} from './district'
 import {streetPeople,alarm} from './people'
 import {searchlight} from './searchlight'
 import {approach} from './approach'
 import {place,ridden,tickLifts,lift,within,inCar} from './lift'
-import {droneDetail,reflect} from './troops'
+import {droneDetail,reflect,animateTroop} from './troops'
 import {pad,poll,swallowPad} from './controller'
 import './style.css'
 import * as T from 'three'
@@ -106,7 +107,7 @@ $('sound').onclick=()=>{
 $('volume').oninput=soundInit;$('music').oninput=soundInit
 {const d=document,el=d.documentElement;if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled))$('full').hidden=true
 $('full').onclick=async e=>{e.stopPropagation();try{if(d.fullscreenElement||d.webkitFullscreenElement)await(d.exitFullscreen||d.webkitExitFullscreen).call(d);else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch{$('full').title='Fullscreen unavailable in this browser'}}}
-$('info').innerHTML=['Move|W A S D','Run|Shift','Overdrive, when charged|Tab','Dash|F','Jump, boost in the air|Space','Look|Mouse / arrows','Fire|Left click','Aim|Right click','Rapid fire / single shots|N','Charged shot, on single|Hold fire','Swap weapon|1 / 2 / wheel','Frag grenade|G','Shock grenade|H','Cloak on / off|T','Crouch, slide at a run|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Use, lift button|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag the left pad to move, all the way to run. Swipe to look. Hold ◎ to fire.':'')
+$('info').innerHTML=['Move|W A S D','Run|Shift','Overdrive, when charged|Tab','Charged punch, when close|V','Dash|F','Jump, boost in the air|Space','Look|Mouse / arrows','Fire|Left click','Aim|Right click','Rapid fire / single shots|N','Charged shot, on single|Hold fire','Swap weapon|1 / 2 / wheel','Frag grenade|G','Shock grenade|H','Cloak on / off|T','Crouch, slide at a run|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Use, lift button|E','Wipe lens|L','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag the left pad to move, all the way to run. Swipe to look. Hold ◎ to fire.':'')
 function panel(which){
  $('panel').hidden=!which;$('home').hidden=!!which
  $('info').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings'
@@ -226,7 +227,7 @@ function init(){
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  worldRain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xb3e6ff,transparent:true,opacity:.21,depthWrite:false}));scene.add(worldRain)
  setupShots(cam)
- setupTrails();setupGrenades()
+ setupTrails();setupGrenades();setupPunch()
  arms=armoury(cam,renderer);rig=arms.rig
  flash=glow(rig,0,0,0,.5,.5,0xffc27a)
  const light=new T.PointLight(0xdfe9ff,3,8);light.position.set(-.55,.95,.25);cam.add(light)
@@ -265,13 +266,13 @@ function enter(n,{car,kind,z}={}){
  level=levels[n]??(levels[n]=buildFloor(n))
  const data=floors[n]
  arms.light(n===7?1.9:n&&n!==5?2.6:1.6)
- level.root.add(cam);resetShots(level.root);resetTrails(level.root);resetGrenades(level.root);charging=climb=throwing=0
+ level.root.add(cam);resetShots(level.root);resetTrails(level.root);resetGrenades(level.root);resetPunch(level.root);charging=climb=throwing=0
  pouch=[POUCH,POUCH]
  enemies.length=0
  level.reset()
  if(level.vault){level.vault.prepare(renderer);reflect(labEnvironment(renderer));level.vault.on(machinery_)}
  level.broken=pane=>S.at('glass',cam.position,yaw,pane,.8)
- muster(data,level,bots,enemies);shift(level,n)
+ lift.grab=null;muster(data,level,bots,enemies);shift(level,n)
  emp=0;fight?.clear();if(n===5)(fight??=makeDuel(level,arena())).clear()
  $('boss').hidden=true;$('hud').classList.remove('burnt')
  const from=car&&{x:car.x,z:car.z}
@@ -386,7 +387,7 @@ function offers(){
 offers()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={finer,get staff(){return people()},get fight(){return fight},challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={finer,get staff(){return people()},get fight(){return fight},challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -430,12 +431,22 @@ function pulse(){
  if(active&&!ride&&emit(elapsed,cam))beep(1280,90,.52,'sine')
 }
 $('scan').onclick=pulse
-function reload(){if(active&&!loading&&!swap&&!rack&&!throwing&&charge<weapons[gun].max)loading=weapons[gun].load}
+function reload(){if(active&&!loading&&!swap&&!rack&&!throwing&&!fist.act&&charge<weapons[gun].max)loading=weapons[gun].load}
 $('reload').onclick=reload
 function swapGun(to=1-gun){
- if(!active||swap||rack||throwing||to===gun)return
+ if(!active||swap||rack||throwing||fist.act||to===gun)return
  swap=.44;loading=charging=0;zoom=false;$('sight').setAttribute('aria-pressed',false);beep(300,620,.1,'triangle')
 }
+// The arm. What the punch needs to know about the scene, the same way the squads do.
+const brawl=()=>({player:cam.position,yaw,enemies,walls:level.walls,clear,surge:surge.mix,hurt,
+ sound:(key,gain)=>key==='dash'?S.dash():S.arm(key,gain)||beep(130,34,.4,'sawtooth'),at:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.035),kick:k=>{kick=Math.max(kick,k)},
+ smash:(at,dir,reach)=>level.glass?.crash(at,dir,reach)||0,animate:(e,dt)=>animateTroop(e,dt,0,reflex.clock),full:()=>beep(420,1180,.12,'sine')})
+function punch(){
+ if(!active||ride||trap||emp||lift.busy||swap||rack||throwing||fist.act)return false
+ if(!swing(brawl()))return false
+ loading=charging=0;zoom=false;$('sight').setAttribute('aria-pressed',false);return true
+}
+$('punch').onclick=punch
 function toggleCloak(){
  if(!active||trap||emp)return
  cloak.on=!cloak.on;S.cloak(cloak.on);$('cloak').setAttribute('aria-pressed',cloak.on)
@@ -443,7 +454,7 @@ function toggleCloak(){
 const aimed=new V(),THROW=.62,LETGO=.27
 let holding=0
 function lob(kind){
- if(!active||ride||trap||emp||rack||swap||throwing)return
+ if(!active||ride||trap||emp||rack||swap||throwing||fist.act)return
  if(!pouch[kind]){S.dry();return}
  pouch[kind]--;throwing=THROW;loading=charging=0;holding=kind
 }
@@ -470,7 +481,8 @@ onkeydown=e=>{
  if(e.code==='KeyB')slow()
  if(e.code==='Tab'){e.preventDefault();boost()}
  if(e.code==='KeyN')selector()
- if(e.code==='KeyV')wipeLens()
+ if(e.code==='KeyL')wipeLens()
+ if(e.code==='KeyV')punch()
  if(e.code==='KeyQ')pulse()
  keys[e.code]=true;if(e.code==='KeyR')reload()
 }
@@ -485,7 +497,7 @@ for(const [id,action] of [['duck',0],['leftLean',-1],['rightLean',1]]){
 }
 const touches={}
 onpointerdown=e=>{
- if(!active||['take','surge','pause','reload','scan','slow','duck','leftLean','rightLean','sight','leap','burst','swap','cloak','frag','shock'].includes(e.target.id))return
+ if(!active||['take','surge','pause','reload','scan','slow','duck','leftLean','rightLean','sight','leap','burst','swap','cloak','frag','shock','punch'].includes(e.target.id))return
  if(e.pointerType==='touch'){
  touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
  if(e.target.id==='fire')firing=true
@@ -519,7 +531,7 @@ function clear(a,b){
 // shots for careful aim: each pull fires one bolt, and holding it charges a heavy bolt
 // that goes through everything in line.
 function trigger_(){
- const down=(pad.fire||firing)&&!swap&&!rack&&!throwing,aiming=zoom||pad.focus
+ const down=(pad.fire||firing)&&!swap&&!rack&&!throwing&&!fist.act,aiming=zoom||pad.focus
  if(!down){charging=0;trigger=false;return}
  if(gun){charging=0;if(!trigger){trigger=true;shoot()}return}
  if(!aiming||!single){charging=0;trigger=true;shoot();return}
@@ -679,13 +691,14 @@ function update(dt){
  if(trap<=0){trap=0;challenged();return}
  }
  if(emp>0){emp+=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.mode=pad.fire=pad.focus=pad.jump=pad.dash=pad.swap=pad.frag=pad.shock=pad.cloak=false;pad.stance=undefined;$('hud').classList.add('burnt')}
- const aiming=zoom||pad.focus
+ const pinch=tickFist(dt,brawl()),fighting=fist.act&&fist.act!=='back'
+ const aiming=(zoom||pad.focus)&&!fist.act
  const sensitivity=dt*.7*$('stickSpeed').value*(aiming?.47:1)
  yaw-=pad.turn*Math.abs(pad.turn)*sensitivity
  pitch=T.MathUtils.clamp(pitch-pad.tilt*Math.abs(pad.tilt)*sensitivity*.78,-1.25,1.25)
  const k=code=>keys[code]?1:0
  look((k('ArrowRight')-k('ArrowLeft'))*dt*800,(k('ArrowDown')-k('ArrowUp'))*dt*600)
- const free=lift.busy?0:1,x=free*(k('KeyD')-k('KeyA')+joy[0]+pad.x),z=free*(k('KeyS')-k('KeyW')+joy[1]+pad.z)
+ const free=lift.busy?0:fighting?(fist.target?0:.5):1,x=free*(k('KeyD')-k('KeyA')+joy[0]+pad.x),z=free*(k('KeyS')-k('KeyW')+joy[1]+pad.z)
  if(pad.surge)boost()
  if(pad.stance!==undefined)crouch(pad.stance)
  if(pad.dash)doDash()
@@ -704,6 +717,12 @@ function update(dt){
  const p=body(cam),shake=$('shake').value/5
  const beforeX=p.x,beforeZ=p.z
  advance(dt,p,x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),top,level.walls,canStand,floorAt,crashThrough)
+ if(fighting&&fist.target&&!lift.busy){
+ // Eyes on whoever it is for, and one long step to bring them within arm's length.
+ const e=fist.target,dx=e.p.x-p.x,dz=e.p.z-p.z,d=Math.hypot(dx,dz)||1,k_=1-Math.exp(-dt*(fist.act==='hold'?3:15)),to=Math.atan2(-dx,-dz)-yaw,high=e.drone&&!e.turret?e.p.y:fist.act==='hold'?1.2+e.p.y*.5:1.24,near=e.boss?1.6:1.34
+ yaw+=Math.atan2(Math.sin(to),Math.cos(to))*k_;pitch+=(Math.atan2(high-p.y,d)-pitch)*k_
+ if(fist.act!=='hold'){const go=T.MathUtils.clamp(d-near,-.6,3)*(1-Math.exp(-dt*13));for(let i=0;i<3;i++)move(p,dx/d*go/3,dz/d*go/3)}
+ }
  if(lift.facing){
  // Eyes on the button while he presses it.
  const [fx,fy,fz]=lift.facing,dx=fx-p.x,dz=fz-p.z,to=Math.atan2(-dx,-dz)-yaw,k_=1-Math.exp(-dt*6)
@@ -711,23 +730,23 @@ function update(dt){
  }
  const power=tickSurge(dt);if(power==='full')beep(520,1560,.3,'triangle');if(power==='spent')S.overdrive(false)
  const flat=1-Math.abs(swap/.22-1)
- arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick,damage,shake,drive,charging,gun,stow:emp?Math.min(1,emp*1.5):swap?flat:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,press:lift.press,surge:surge.mix})
+ arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick,damage,shake,drive,charging,gun,stow:emp?Math.min(1,emp*1.5):swap?flat:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,press:lift.press,punch:fist,surge:surge.mix})
  if(lift.shake>.004){cam.rotation.z+=.0035*lift.shake*Math.sin(elapsed*31);p.y+=.006*lift.shake*Math.sin(elapsed*47)}
  arms.tick(dt,elapsed)
  rush=T.MathUtils.damp(rush,drive.dash>0?1:drive.slide>0?.62:drive.speed>9?.34+.2*surge.mix:0,drive.dash>0?26:7,dt)
  const bodyX=p.x,bodyZ=p.z
  peek(cam,yaw,dt,stanceNow,canStand)
- const deltaWorld=step(dt,pad.using),worldTime=reflex.clock
+ const deltaWorld=step(dt,pad.using,pinch),worldTime=reflex.clock
  const outdoors=!floor&&p.z>-6
  lensAmt=updateLens(dt,outdoors?1:0,Math.hypot(p.x-beforeX,p.z-beforeZ)/dt)
  flashV=0
- S.ambience(outdoors,floor,reflex.mix>.5);S.alarm(!outdoors&&level.alarmed()&&!level.hold)
- level.update(worldTime,dt,p)
+ S.ambience(outdoors,floor,reflex.mix>.5||fist.mix>.4);S.alarm(!outdoors&&level.alarmed()&&!level.hold)
+ level.update(worldTime,dt*pinch,p)
  if(level.vault&&!trap)wakeRoom(p)
  const use=!!(keys.KeyE||pad.take||take)
  tickLifts(dt,p,use&&!trap,lifts);if(level.grid)grid(dt,p,use,worldTime);if(use&&lift.press)take=false
  flash.visible=kick>.54
- arms.update({rounds:charge,max:weapons[gun].max,loading:loading?1-loading/weapons[gun].load:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,kick,slow:reflex.mix,t:elapsed,press:lift.press,surge:surge.mix,charge:charging})
+ arms.update({rounds:charge,max:weapons[gun].max,loading:loading?1-loading/weapons[gun].load:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,kick,slow:reflex.mix,t:elapsed,press:lift.press,punch:fist,grab:lift.grab,surge:surge.mix,charge:charging})
  flash.position.copy(arms.muzzles[gun]);flash.scale.setScalar(gun?1.15:.5)
  if(!floor){
  outside(worldTime,dt,p,outdoors,deltaWorld,cam)
@@ -736,9 +755,9 @@ function update(dt){
  trigger_()
  if(!active)return
  const impact=incoming(deltaWorld,p,level.walls,level.glass)
- if(impact)wound(impact,temp.set(p.x+incoming.x,0,p.z+incoming.z))
+ if(impact&&!fighting)wound(impact,temp.set(p.x+incoming.x,0,p.z+incoming.z))
  if(tickShield(dt))beep(260,980,.55,'sine')
- tickShots(dt,cam);tickTrails(deltaWorld)
+ tickShots(dt*pinch,cam,dt);tickThrown(deltaWorld,brawl());tickTrails(deltaWorld)
  tickGrenades(deltaWorld,cam,{walls:level.walls,height:floorAt,smash:(from,dir,len)=>level.glass?.shoot(from,dir,len),
  touching:q=>enemies.some(e=>e.hp&&!e.dormant&&e.g.visible&&Math.hypot(e.p.x-q.x,e.p.z-q.z)<.55&&Math.abs((e.drone||e.turret?e.p.y:.95)-q.y)<(e.drone||e.turret?.6:.95)),
  clink:g=>{if(g.v.length()>1.5)S.at('clank',cam.position,yaw,g.position,.35)},boom:detonate})
@@ -764,12 +783,13 @@ function update(dt){
  const cell=$('surge'),full=surge.charge>=1&&!surge.left;cell.style.setProperty('--meter',surge.charge*100+'%');cell.classList.toggle('ready',full);cell.classList.toggle('engaged',surge.left>0)
  const word=(pad.using?'R3  ':matchMedia('(pointer:coarse)').matches?'':'TAB  ')+(surge.left?'OVERDRIVE '+surge.left.toFixed(1)+'s':full?'OVERDRIVE READY':'OVERDRIVE '+Math.floor(surge.charge*100)+'%');if(cell.textContent!==word)cell.textContent=word
  watched(dt)
+ const jab=$('punch');jab.hidden=!fist.near||lift.busy||!!trap||!!emp||!$('take').hidden;if(!jab.hidden){const key=pad.using?'X':matchMedia('(pointer:coarse)').matches?'':'V';if(jab.firstElementChild.textContent!==key)jab.firstElementChild.textContent=key}
  $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name;$('mode').hidden=!!gun;$('mode').dataset.single=single;const pick=(pad.using?aiming?'D-PAD ↑  ':'':matchMedia('(pointer:coarse)').matches?'':'N  ')+(single?'SINGLE':'RAPID');if($('mode').textContent!==pick)$('mode').textContent=pick
  $('fragN').textContent=pouch[0];$('shockN').textContent=pouch[1];$('hud').classList.toggle('cloaked',cloak.on);$('hud').classList.toggle('arriving',rack>RACK*.25)
  $('hint').textContent=noteLeft>0?note:arrival>0?tag(floor)+'  '+floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'CHECKPOINT'):floor===5?(trap&&sprung?'VAULT SEALED  //  INTRUSION DETECTED':emp?'EMP  //  ALL SYSTEMS LOST':fight.phase==='quiet'?'No guards. No drones. Too quiet.':''):floor?tally():elapsed<5?'Recover K-09 from the 05F server vault':p.z>25&&p.z<38&&p.x>-7.33?'←  BACK ENTRANCE, blast doors    /    FRONT ENTRANCE, heavy guard  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
  quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.cloak.value=cloak.mix;quad.uniforms.aspect.value=cam.aspect
- quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
+ quad.uniforms.slowMo.value=Math.max(reflex.mix,fist.mix);quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  quad.uniforms.bokeh.value.y=0;quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.emp.value.set(emp?.35+.65*Math.exp(-emp*.8):0,emp?1.6*Math.exp(-emp*3.2):0);quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
  if(blind)return
  const sink=emp?.62*T.MathUtils.smoothstep(emp,.25,1.5):0;cam.position.y-=sink;if(sink)cam.rotation.z+=.1*sink;cam.updateMatrixWorld()
@@ -789,9 +809,11 @@ function grid(dt,p,use,t){
  else if(door===g.vault){say('LIFT VAULT OPEN',3);beep(520,1560,.3,'triangle')}
  level.changed()})
  if(handle){
- handle.t+=dt;lift.busy=true;lift.press=Math.min(1,handle.t/.95);lift.facing=[handle.r.x+.1,1.5,handle.r.z-.9]
- const k=1-Math.exp(-dt*7);p.x+=(handle.r.x+.36-p.x)*k;p.z+=(handle.r.z-.12-p.z)*k
- if(!handle.r.on&&handle.t>.46){
+ // Up to the handle, a grip, a hard pull down towards him, and let go.
+ handle.t+=dt;const t=handle.t,soft=T.MathUtils.smoothstep,down=soft(t,.50,.84)**1.5;lift.busy=true;lift.press=.5*soft(t,0,.3)*(1-soft(t,1.12,1.5))||.001
+ handle.r.pull(down);lift.grab={at:handle.r.grip,hold:soft(t,.08,.40)*(1-soft(t,1.06,1.36)),open:t<.26?1:t<.44?1-soft(t,.26,.44):soft(t,1.02,1.12),tilt:-2.08-.5*down};lift.facing=[handle.r.x+.1,1.60-.50*down,handle.r.z-.9]
+ const k=1-Math.exp(-dt*7);p.x+=(handle.r.x+.20-p.x)*k;p.z+=(handle.r.z+.26-p.z)*k
+ if(!handle.r.on&&handle.t>.80){
  g.throw(handle.r);S.at('liftButton',cam.position,yaw,handle.r,1);S.overdrive(true);kick=Math.max(kick,.9)
  say(g.live?'MAIN POWER ON  //  LIFT VAULT AND STAIRS UNLOCKING':'POWER '+g.on+' / '+g.total+'  //  SHUTTER OPENING',4)
  noiseAt(new V(handle.r.x,1,handle.r.z),16,field())
@@ -799,7 +821,7 @@ function grid(dt,p,use,t){
  const next=level.cabinets.filter(c=>!c.called&&c.z<handle.r.z+(g.live?9:0)&&c.unit?.hp).sort((a,b)=>b.z-a.z).slice(0,2)
  next.forEach((c,i)=>{c.unit.wakeIn=1.6+i*1.1})
  }
- if(handle.t>.95)handle=null
+ if(handle.t>1.5){handle=null;lift.grab=null}
  }else if(at&&!lift.prompt){lift.prompt='Restore power';if(use)handle={r:at,t:0}}
 }
 let forked=false
@@ -847,7 +869,7 @@ function loop(now){
  const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
  if(story.playing()){if(!frozen)story.tick(dt);inStory=true;S.storyMix(true)}
- else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow)}
+ else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow,()=>fist.near&&punch())}
  if(active){if(!frozen){keepPace(dt);update(dt)}}
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)

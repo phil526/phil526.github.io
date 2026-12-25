@@ -56,8 +56,8 @@ export function fork(at,reach,color=0x8feaff){
  s.v.copy(side).addScaledVector(up.clone().set(Math.random()-.5,Math.random()-.5,Math.random()-.5),1.7).normalize().multiplyScalar(reach/5*(.6+Math.random()*.8));tmp.add(s.v)
  }
 }
-export function puff(at,size=.5,life=1.5){
- const s=smoke[smokeTurn=(smokeTurn+1)%smoke.length];s.visible=true;s.position.copy(at);s.age=0;s.life=life;s.size=size;s.material.rotation=Math.random()*6
+export function puff(at,size=.5,life=1.5,color=0x24272b){
+ const s=smoke[smokeTurn=(smokeTurn+1)%smoke.length];s.visible=true;s.position.copy(at);s.age=0;s.life=life;s.size=size;s.material.color.set(color);s.material.rotation=Math.random()*6
  s.v.set((Math.random()-.5)*.3,.45+Math.random()*.4,(Math.random()-.5)*.3)
 }
 // A round striking metal.

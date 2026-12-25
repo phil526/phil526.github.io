@@ -88,7 +88,7 @@ export function duel(level,ctx){
   if(act==='rouse')amount*=.3
   if(shield>0){
    shell.material.uniforms.hit.value=1
-   shield-=shocked?99:kind==='heavy'?14:kind==='blast'?12:kind==='cannon'?4:.35;ctx.sound('clank',k.p,.5)
+   shield-=shocked?99:kind==='heavy'?14:kind==='punch'?11:kind==='blast'?12:kind==='cannon'?4:.35;ctx.sound('clank',k.p,.5)
    if(shield<=0){shield=0;ctx.say('SHIELD DOWN  //  Hit him now',2.4);ctx.sound('glass',k.p,1.1);burst(a.set(k.p.x,1.2,k.p.z),up,60,8,0xff6a70);flare(a,140,0xff4a50,4,16);clearMarks();ghostTo=0;go('stun','stunned',{fade:.1});left=3.2;stunned(e)}
    e.stun=0;return 0
   }
@@ -102,6 +102,15 @@ export function duel(level,ctx){
   if(e.hp<=HP*.12){finish();return amount}
   if(e.hp<=HP*.4&&stage<2)stageUp(2);else if(e.hp<=HP*.7&&stage<1)stageUp(1)
   return amount
+ }
+ // The charged arm: whatever he was doing stops, and he goes sliding back across the floor.
+ const push=new V()
+ e.open=()=>phase==='fight'&&act!=='rouse'&&ghost<.5
+ e.shove=way=>{
+  if(!e.open())return
+  const covered=shield>0;push.copy(way).multiplyScalar(covered?5:9.5);k.p.y=0;fx.line.visible=fx.ring.visible=false
+  e.take(15,'punch');if(phase!=='fight'||act==='rouse'||act==='stun')return
+  ghostTo=0;go('stun','stunned',{fade:.06});left=covered?.55:1.15
  }
  // Beaten down on one knee: the gates blow and everybody comes in.
  function finish(){
@@ -117,6 +126,7 @@ export function duel(level,ctx){
  const spot=new V()
  function march(dt,time,p){
   for(const m of men){
+   if(m.thrown)continue
    if(!m.hp){m.beam.visible=false;m.down=Math.min(1,m.down+dt/1.05);animateTroop(m,dt,0,time);continue}
    m.flinch=Math.max(0,m.flinch-dt)
    let went=0;if((m.wait-=dt)<=0){
@@ -130,6 +140,7 @@ export function duel(level,ctx){
   }
  }
  function fight(dt,p,time){
+  if(push.lengthSq()>.04){for(let i=0;i<3;i++)ctx.move(k.p,push.x*dt/3,push.z*dt/3);push.multiplyScalar(Math.exp(-dt*3.4));if(Math.random()<dt*50)burst(a.set(k.p.x+(Math.random()-.5)*.4,.03,k.p.z+(Math.random()-.5)*.4),up,3,2.6,0xffb060)}
   const d=Math.hypot(p.x-k.p.x,p.z-k.p.z),pace=S().pace;t+=dt;since+=dt;hot=0;guard=Math.max(0,guard-dt)
   if(act==='rouse'){face(p,dt,6);if(t>left)rest(.4)}
   else if(act==='rest'){face(p,dt,5);if(t>left){act='stand';t=0;swap=.9+Math.random()*.8;circle=Math.random()<.5?-1:1}}
@@ -209,6 +220,6 @@ export function duel(level,ctx){
    fx.wave.visible=!!waveAt;if(waveAt){fx.wave.position.set(waveAt.x,.02,waveAt.z);fx.wave.scale.set(waveR,1,waveR);fx.wave.material.opacity=.75*(1-waveR/9)}
    if(e.flinch>0)e.flinch-=dt;if(e.stun>0&&act!=='stun'&&phase==='fight')e.stun=0
   },
-  clear(){phase='quiet';act='stand';emp=rush=0;k.g.visible=false;k.g.position.set(0,0,level.far-4);clearMarks();waveAt=null;fx.wave.visible=false;ghost=ghostTo=0;level.hold=false;if(men)for(const m of men){m.g.visible=false;m.beam.visible=false}}}
+  clear(){phase='quiet';act='stand';emp=rush=0;push.set(0,0,0);k.g.visible=false;k.g.position.set(0,0,level.far-4);clearMarks();waveAt=null;fx.wave.visible=false;ghost=ghostTo=0;level.hold=false;if(men)for(const m of men){m.g.visible=false;m.beam.visible=false}}}
  return api
 }
