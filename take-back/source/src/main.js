@@ -1,0 +1,391 @@
+// TAKE BACK: bodycam vertical slices. Boot, the frame loop, the player, lights and the flow from menu to debrief.
+import * as T from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { makePipeline, faceRects } from './post.js'
+import { I, poll, bindTouch, isXbox } from './input.js'
+import * as A from './audio.js'
+import { Weapons, SPECS } from './weapons.js'
+import { Soldier, ready as soldiersReady } from './actors.js'
+import { FX } from './fx.js'
+import { World } from './kit.js'
+import { matTime, matWet } from './mats.js'
+import { MAPS } from './maps/index.js'
+import { UI } from './ui.js'
+
+const V = (x, y, z) => new T.Vector3(x, y, z)
+const $ = id => document.getElementById(id)
+const params = new URLSearchParams(location.search)
+const DEBUG = params.has('debug')
+
+// ------------------------------------------------------------------------------------------- renderer
+const canvas = $('view')
+const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap
+renderer.outputColorSpace = T.LinearSRGBColorSpace
+renderer.toneMapping = T.NoToneMapping
+const scene = new T.Scene(), vmScene = new T.Scene()
+const camera = new T.PerspectiveCamera(74, 16 / 9, .04, 600)
+scene.add(camera)
+const pmrem = new T.PMREMGenerator(renderer)
+const roomEnv = pmrem.fromScene(new RoomEnvironment(), .04).texture
+scene.environment = roomEnv; scene.environmentIntensity = .25
+vmScene.environment = roomEnv; vmScene.environmentIntensity = .35
+const pipe = makePipeline(renderer, scene, vmScene, camera)
+
+const Q = { scale: 1, auto: true, quality: params.get('q') || localStorage.getItem('tb.q') || (isXbox || /iPad|iPhone|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'low' : 'high') }
+function resize() {
+  const w = innerWidth, h = innerHeight
+  const dpr = Math.min(devicePixelRatio || 1, Q.quality === 'high' ? 1.5 : 1) * Q.scale
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false)
+  camera.aspect = w / h; camera.updateProjectionMatrix()
+  pipe.setSize(Math.round(w * dpr), Math.round(h * dpr))
+}
+addEventListener('resize', resize)
+
+// ------------------------------------------------------------------------------------------- lights
+const hemi = new T.HemisphereLight(0x8090a0, 0x2a2620, .5); scene.add(hemi)
+const sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 })
+scene.add(sun, sun.target)
+const pool = [], spots = []
+for (let i = 0; i < 7; i++) { const l = new T.PointLight(0xffffff, 0, 10, 2); scene.add(l); pool.push(l) }
+for (let i = 0; i < 3; i++) {
+  const l = new T.SpotLight(0xffffff, 0, 30, .7, .6, 2); l.castShadow = i < 2; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.0006; l.shadow.normalBias = .02
+  scene.add(l, l.target); spots.push(l)
+}
+const torch = new T.SpotLight(0xf4f0ff, 0, 45, .42, .85, 2); torch.castShadow = true; torch.shadow.mapSize.set(1024, 1024); torch.shadow.bias = -.0008; torch.shadow.camera.near = .2
+scene.add(torch, torch.target)
+const muzzleLight = new T.PointLight(0xffb060, 0, 9, 2); scene.add(muzzleLight)
+// the weapon is lit by its own copies of the room's light
+const vmHemi = new T.HemisphereLight(0x8090a0, 0x202020, .4), vmKey = new T.DirectionalLight(0xffffff, .6), vmTorch = new T.PointLight(0xffffff, 0, 2, 2), vmFlash = new T.PointLight(0xffb060, 0, 2, 2)
+vmKey.position.set(.5, 1, .3); vmTorch.position.set(.05, -.05, -.5); vmFlash.position.set(0, 0, -.6)
+const vmRoot = new T.Group(); vmScene.add(vmRoot)
+vmScene.add(vmHemi, vmKey); vmRoot.add(vmTorch, vmFlash)
+
+// ------------------------------------------------------------------------------------------- game state
+const G = {
+  scene, camera, renderer, audio: A, fx: new FX(scene), world: null, map: null, enemies: [], allies: [], trail: [],
+  state: 'menu', time: 0, kills: 0, shots: 0, hits: 0, contact: false,
+  diff: null, settings: { hud: true, dot: true, stamp: false, sens: 1, padSens: 1, vol: .9, invert: false },
+  player: { pos: V(), vel: V(), yaw: 0, pitch: 0, eye: V(), fwd: V(), hp: 100, dead: false, crouched: false, moving: false, torch: false, hurt: 0, regen: 0, deadT: 0, bob: 0, land: 0, stepT: 0 },
+}
+window.__tb = G
+const DIFF = {
+  easy: { react: .9, pause: 1.1, acc: .28, dmg: 9, ally: .45, label: 'Easy' },
+  hard: { react: .45, pause: .7, acc: .45, dmg: 15, ally: .32, label: 'Hard' },
+}
+const W = new Weapons(vmScene, renderer)
+vmRoot.add(W.rig)
+G.weapons = W
+const ui = new UI(G, { start: startMap, resume, quit: toMenu, retry: () => startMap(G.last), next: nextMap })
+
+try { Object.assign(G.settings, JSON.parse(localStorage.getItem('tb.settings') || '{}')) } catch (e) { }
+G.saveSettings = () => { localStorage.setItem('tb.settings', JSON.stringify(G.settings)); applySettings() }
+function applySettings() { I.sens = G.settings.sens; I.padSens = G.settings.padSens; I.invert = G.settings.invert; A.setVolume(G.settings.vol) }
+applySettings()
+G.setQuality = q => { Q.quality = q; localStorage.setItem('tb.q', q); Q.scale = 1; applyQuality(); resize() }
+function applyQuality() {
+  const hi = Q.quality === 'high'
+  sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
+  pipe.bloom.enabled = true
+  W.scopeRT.setSize(hi ? 384 : 256, hi ? 384 : 256)
+}
+applyQuality()
+
+// ------------------------------------------------------------------------------------------- maps
+function clearMap() {
+  for (const e of [...G.enemies, ...G.allies]) e.dispose()
+  G.enemies = []; G.allies = []
+  if (G.world) { scene.remove(G.world.root); G.world.root.traverse(o => { if (o.geometry) o.geometry.dispose() }) }
+  G.world = null
+}
+async function startMap(opts) {
+  G.last = opts
+  A.unlock()
+  ui.loading(true, MAPS[opts.map].title)
+  await soldiersReady
+  await new Promise(r => setTimeout(r, 30))
+  clearMap()
+  const world = new World(scene); G.world = world
+  const map = MAPS[opts.map].build(world, opts); G.map = map
+  world.finish()
+  G.diff = DIFF[opts.diff || 'easy']
+  // environment
+  const e = map.env
+  scene.background = new T.Color(e.fog)
+  scene.fog = new T.FogExp2(e.fog, e.fogD)
+  hemi.color.set(e.hemi[0]); hemi.groundColor.set(e.hemi[1]); hemi.intensity = e.hemi[2]
+  sun.color.set(e.sun[0]); sun.intensity = e.sun[1]; G.sunDir = V(...e.sun[2]).normalize()
+  scene.environmentIntensity = e.env ?? .25
+  vmScene.environmentIntensity = (e.env ?? .25) * .5
+  matWet.value = e.wet || 0
+  G.fx.setMotes(e.motes?.[0] ?? 0xffe8c8, e.motes?.[1] ?? .4)
+  if (map.sky) scene.add(map.sky)
+  // player
+  const P = G.player
+  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night
+  W.torchOn = P.torch
+  W.state.carbine.ammo = 30; W.state.carbine.reserve = SPECS.carbine.reserve; W.state.pistol.ammo = 15; W.state.pistol.reserve = SPECS.pistol.reserve
+  W.cur = 'carbine'; W.c.g.visible = true; W.p.g.visible = false; W.next = null; W.t.reload = 0
+  G.trail = [P.pos.clone()]
+  for (const s of map.enemies) G.enemies.push(new Soldier(G, { ...s, team: 'enemy' }))
+  const fwd = V(Math.sin(P.yaw), 0, Math.cos(P.yaw))  // behind the player
+  for (let i = 0; i < (opts.squad ?? 2); i++) {
+    const a = new Soldier(G, { p: P.pos.clone().addScaledVector(fwd, 2 + i * 1.6).add(V((i ? 1 : -1) * .8, 0, 0)), yaw: P.yaw + Math.PI, team: 'ally', look: i % 2 ? 'scout' : 'rifleman' })
+    a.slot = i; G.allies.push(a)
+    for (let k = 0; k < 10; k++) G.trail.unshift(a.g.position.clone())
+  }
+  G.kills = 0; G.shots = 0; G.hits = 0; G.time = 0; G.contact = false
+  G.obj = 0; G.objT = 0
+  map.inside = !!map.startInside
+  A.ambience(map.amb || 'amb-night', .5)
+  ui.loading(false); ui.show('hud'); ui.objective(map.objectives[0].text)
+  G.state = 'play'
+  if (!I.touch && !isXbox && canvas.requestPointerLock) try { canvas.requestPointerLock() } catch (e) { }
+  resize()
+}
+function nextMap() { const keys = Object.keys(MAPS), i = keys.indexOf(G.last.map); startMap({ ...G.last, map: keys[(i + 1) % keys.length] }) }
+function resume() { G.state = 'play'; ui.show('hud'); if (!I.touch && !isXbox) try { canvas.requestPointerLock() } catch (e) { } }
+function toMenu() { G.state = 'menu'; clearMap(); A.stopAmbience(); ui.show('menu'); if (document.pointerLockElement) document.exitPointerLock() }
+function pause() { if (G.state !== 'play') return; G.state = 'pause'; ui.show('pause'); if (document.pointerLockElement) document.exitPointerLock() }
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !I.touch && !I.pad && !isXbox) pause() })
+canvas.addEventListener('click', () => { if (G.state === 'play' && !document.pointerLockElement && !I.touch) try { canvas.requestPointerLock() } catch (e) { } })
+
+// ------------------------------------------------------------------------------------------- hooks used by actors
+G.onKill = (s, head) => {
+  if (s.team === 'enemy') { G.kills++; setTimeout(() => G.fx.pool(s.g.position, G.world), 900) }
+}
+G.alertNear = (p, r, who) => { G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
+G.hurtPlayer = (n, from) => {
+  const P = G.player; if (P.dead || DEBUG && params.has('god')) return
+  P.hp -= n; P.hurt = Math.min(1, P.hurt + .45 + n / 30); P.regen = 4.5
+  P.jolt = (P.jolt || 0) + .5
+  if (Math.random() < .5) A.voice('hurt')
+  A.noise({ len: .1, freq: 220, q: .6, vol: .35 })
+  if (P.hp <= 0) { P.hp = 0; P.dead = true; P.deadT = 0; A.voice('die') }
+}
+G.trailPoint = dist => {
+  // walk back along the player's path by dist metres
+  const t = G.trail; let acc = 0
+  for (let i = t.length - 1; i > 0; i--) { const d = t[i].distanceTo(t[i - 1]); if (acc + d >= dist) return t[i].clone().lerp(t[i - 1], (dist - acc) / d); acc += d }
+  return t[0].clone()
+}
+
+// ------------------------------------------------------------------------------------------- player
+const tmpV = V(), tmpQ = new T.Quaternion()
+function updatePlayer(dt) {
+  const P = G.player, w = G.world
+  if (P.dead) {
+    // the camera slumps to the ground and tips over
+    P.deadT += dt
+    if (P.deadT > 3.2 && G.state === 'play') { G.state = 'dead'; ui.show('dead'); if (document.pointerLockElement) document.exitPointerLock() }
+    const k = Math.min(1, P.deadT / 1.1), e = 1 - Math.pow(1 - k, 3)
+    camera.position.set(P.pos.x, P.pos.y + 1.45 - e * 1.25, P.pos.z)
+    camera.rotation.set(P.pitch * (1 - e) - e * .25, P.yaw, e * 1.25, 'YXZ')
+    return
+  }
+  // look
+  P.yaw -= I.look.x; P.pitch = Math.max(-1.35, Math.min(1.3, P.pitch - I.look.y))
+  if (I.pressed.has('crouch')) P.crouched = !P.crouched
+  const sprint = I.sprint && I.move.y < -.3 && !I.aim
+  if (sprint) P.crouched = false
+  const speed = P.crouched ? 1.7 : sprint ? 5.6 : I.aim ? 2.2 : 3.4
+  const f = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), r = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw))
+  const want = f.multiplyScalar(-I.move.y).add(r.multiplyScalar(I.move.x)).multiplyScalar(speed)
+  P.vel.lerp(want, Math.min(1, dt * (want.lengthSq() > .01 ? 9 : 12)))
+  const old = P.pos.clone()
+  P.pos.addScaledVector(P.vel, dt)
+  w.collide(P.pos, .34, P.crouched ? 1.1 : 1.75, .45)
+  const gy = w.ground(P.pos.x, P.pos.z, P.pos.y + .05, .5)
+  if (gy < P.pos.y - .05) { P.vy = (P.vy || 0) - 18 * dt; P.pos.y = Math.max(gy, P.pos.y + P.vy * dt) } else { if ((P.vy || 0) < -4) P.land = .25; P.vy = 0; P.pos.y += (gy - P.pos.y) * Math.min(1, dt * 18) }
+  const moved = P.pos.distanceTo(old) / Math.max(dt, 1e-4)
+  P.moving = moved > .5; P.speed = moved
+  // footsteps
+  P.stepT -= dt * moved * (sprint ? .62 : .55)
+  if (P.stepT <= 0 && P.moving) { P.stepT = 1; A.step(G.map.inside, sprint ? .16 : P.crouched ? .05 : .1) }
+  // chest camera: low, bobbing with the stride, rolling a little, jolted by hits and landings
+  P.bob += dt * moved * 1.9
+  const h = (P.crouched ? 1.0 : 1.42)
+  P.camH = (P.camH ?? h) + (h - (P.camH ?? h)) * Math.min(1, dt * 8)
+  const mv = Math.min(1, moved / 4)
+  P.jolt = Math.max(0, (P.jolt || 0) - dt * 2.5); P.land = Math.max(0, P.land - dt)
+  const jx = (Math.random() - .5) * P.jolt * .06, jy = (Math.random() - .5) * P.jolt * .06
+  camera.position.set(P.pos.x, P.pos.y + P.camH + Math.abs(Math.sin(P.bob)) * .045 * mv - P.land * .2, P.pos.z)
+  camera.rotation.set(P.pitch + Math.sin(P.bob * 2) * .008 * mv + jy + W.kickRot.x * .35, P.yaw + Math.sin(P.bob) * .01 * mv + jx, Math.sin(P.bob) * .018 * mv + I.move.x * -.02 * mv, 'YXZ')
+  camera.updateMatrixWorld()
+  P.eye.copy(camera.position); camera.getWorldDirection(P.fwd)
+  // trail for the squad
+  const last = G.trail[G.trail.length - 1]
+  if (last.distanceTo(P.pos) > .5) { G.trail.push(P.pos.clone()); if (G.trail.length > 200) G.trail.shift() }
+  // health comes back slowly when out of fire
+  P.regen -= dt; if (P.regen <= 0 && P.hp < 100) P.hp = Math.min(100, P.hp + dt * 9)
+  P.hurt = Math.max(0, P.hurt - dt * .9)
+  // inside or out (for footsteps, reverb and exposure)
+  if (G.map.zone) G.map.inside = G.map.zone(P.pos)
+}
+function shoot() {
+  const P = G.player, s = W.spec
+  G.shots++
+  const ads = W.t.ads, spread = (s.spread * (1 - ads) + s.adsSpread * ads) * (P.moving ? 1.6 : 1) * (P.crouched ? .7 : 1)
+  const d = P.fwd.clone().add(V((Math.random() - .5) * 2 * spread, (Math.random() - .5) * 2 * spread, (Math.random() - .5) * 2 * spread)).normalize()
+  const o = camera.position.clone()
+  const wh = G.world.ray(o, d, 300)
+  let best = wh ? wh.t : 300, who = null, head = false
+  for (const e of [...G.enemies, ...G.allies]) { const h = e.hit(o, d); if (h && h.t < best) { best = h.t; who = e; head = h.head } }
+  const end = o.clone().addScaledVector(d, best)
+  const mz = W.muzzleWorld(camera)
+  if (Math.random() < .5) G.fx.tracer(mz, end, false)
+  if (who) {
+    if (who.team === 'enemy') { who.damage(s.dmg, head, P.pos); G.hits++; ui.hitmark(head) }
+    G.fx.blood(end, d, G.world)
+  } else if (wh) {
+    G.fx.impact(end, wh.n)
+    // glass
+    for (const g of G.world.windows) if (g.visible && g.position.distanceTo(end) < .7) { g.visible = false; A.play('glass', { pos: end, vol: .8 }) }
+  }
+  A.gunshot(s.sound, G.map.inside)
+  A.casing()
+  muzzleLight.position.copy(mz); muzzleLight.intensity = 25
+  G.alertNear(P.pos, G.map.inside ? 22 : 38)
+  pipe.u.flash.value = 1
+}
+
+// ------------------------------------------------------------------------------------------- lights pool
+function updateLights(dt) {
+  const P = G.player, w = G.world, t = G.time
+  // nearest lamps get the real lights; others just glow
+  const lamps = w.lamps
+  const pts = lamps.filter(l => !l.spot), sps = lamps.filter(l => l.spot)
+  const score = l => l.p.distanceToSquared(P.pos) / (l.power + 1)
+  pts.sort((a, b) => score(a) - score(b)); sps.sort((a, b) => score(a) - score(b))
+  for (let i = 0; i < pool.length; i++) {
+    const L = pool[i], l = pts[i]
+    if (!l) { L.intensity = 0; continue }
+    let fl = 1; if (l.flicker) { const n = Math.sin(t * 23 + l.phase) * Math.sin(t * 7.1 + l.phase * 2); fl = n > .55 - l.flicker * .5 ? .15 : 1; if (l.mesh) l.mesh.visible = fl > .5 }
+    L.position.copy(l.p); L.color.copy(l.color); L.intensity = l.power * fl * l.on; L.distance = l.dist
+  }
+  for (let i = 0; i < spots.length; i++) {
+    const L = spots[i], l = sps[i]
+    if (!l) { L.intensity = 0; continue }
+    L.position.copy(l.p); L.color.copy(l.color); L.intensity = l.power; L.distance = l.dist
+    L.target.position.copy(l.target || l.p.clone().add(V(0, -5, 0))); L.angle = l.angle || (l.target ? .55 : .85); L.penumbra = .7
+    L.castShadow = i < 2 && l.shadow !== false
+  }
+  // sun / moon follows the player so its shadows stay sharp nearby
+  sun.position.copy(P.pos).addScaledVector(G.sunDir, 60); sun.target.position.copy(P.pos)
+  // torch from the weapon light
+  const tp = W.cur === 'carbine' ? W.torchWorld(camera) : camera.position.clone().add(V(0, -.15, 0))
+  torch.position.copy(tp); torch.target.position.copy(tp).addScaledVector(P.fwd, 10)
+  torch.intensity = P.torch && !P.dead ? 14 : 0
+  vmTorch.intensity = P.torch ? .04 : 0
+  muzzleLight.intensity *= Math.exp(-dt * 40); vmFlash.intensity = muzzleLight.intensity * .08
+  // the weapon takes the room's light
+  vmHemi.color.copy(hemi.color); vmHemi.groundColor.copy(hemi.groundColor); vmHemi.intensity = hemi.intensity * (G.map.inside ? .55 : .9) + .05
+  vmKey.color.copy(sun.color); vmKey.intensity = (G.map.inside ? .15 : sun.intensity * .5)
+  const near = pts[0]; if (near) { const d = near.p.distanceTo(P.pos); vmKey.intensity = Math.min(.7, vmKey.intensity + near.power / (1 + d * d) * .08); vmKey.color.lerp(near.color, Math.min(1, near.power / (1 + d * d) * .1)) }
+}
+
+// ------------------------------------------------------------------------------------------- objectives
+function updateObjectives(dt) {
+  const m = G.map, ob = m.objectives[G.obj]; if (!ob) return
+  let done = false
+  if (ob.clear) done = G.enemies.filter(e => ob.clear === true || ob.clear.includes(e.group)).every(e => e.dead)
+  if (ob.reach) { const p = G.player.pos, b = ob.reach; done = p.x > b[0] && p.x < b[2] && p.z > b[1] && p.z < b[3] && (!ob.after || G.enemies.filter(e => ob.after.includes(e.group)).every(e => e.dead)) }
+  if (ob.wake) for (const e of G.enemies) if (ob.wake.includes(e.group)) { }
+  if (done) {
+    if (ob.onDone) ob.onDone(G)
+    G.obj++
+    const nx = m.objectives[G.obj]
+    if (nx) { ui.objective(nx.text); A.menuTick() }
+    else finish()
+  }
+}
+function finish() {
+  G.state = 'done'
+  const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0
+  ui.debrief({ title: G.map.title, time: G.time, kills: G.kills, total: G.enemies.length, acc, hp: Math.round(G.player.hp) })
+  if (document.pointerLockElement) document.exitPointerLock()
+}
+
+// ------------------------------------------------------------------------------------------- loop
+let last = performance.now(), fpsAcc = 0, fpsN = 0, frames = 0
+const faceList = []
+function frame(now) {
+  requestAnimationFrame(frame)
+  let dt = Math.min(.05, (now - last) / 1000); last = now
+  if (G.stepping) return
+  tick(dt)
+}
+function tick(dt, draw = true) {
+  poll(dt)
+  if (I.pressed.has('pause') && G.state === 'play') pause()
+  else if (I.pressed.has('pause') && G.state === 'pause') resume()
+  ui.input(I)
+  if (G.state === 'play' || G.state === 'dead') {
+    const P = G.player
+    G.time += G.state === 'play' ? dt : 0
+    matTime.value += dt
+    updatePlayer(dt)
+    if (!P.dead) {
+      if (I.pressed.has('torch')) { P.torch = !P.torch; W.torchOn = P.torch; A.tone(1800, .03, { vol: .05, type: 'square' }) }
+      if (I.pressed.has('reload') && W.startReload()) A.play('reload', { vol: .7 })
+      if (I.pressed.has('swap')) W.switchTo(W.cur === 'carbine' ? 'pistol' : 'carbine') && A.play('cock', { vol: .25, rate: 1.6 })
+      if (I.pressed.has('w1')) W.switchTo('carbine'); if (I.pressed.has('w2')) W.switchTo('pistol')
+      const tapped = I.fire && !G.prevFire
+      if (W.tryFire(dt, I.fire, tapped)) shoot()
+      if (W.dry) { W.dry = false; A.play('dry', { vol: .6 }); if (W.ammo.reserve > 0 && W.startReload()) A.play('reload', { vol: .7, delay: .2 }) }
+      if (W.reloaded) { W.reloaded = false; A.play('reload-done', { vol: .7 }) }
+      G.prevFire = I.fire
+      W.update(dt, { aim: I.aim, sprint: I.sprint && I.move.y < -.3, moving: P.moving, speed: P.speed, look: I.look })
+      // aim narrows the view a little
+      const fov = 74 - W.t.ads * (W.cur === 'carbine' ? 16 : 10)
+      if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix() }
+      updateObjectives(dt)
+    }
+    for (const e of G.enemies) e.update(dt, G)
+    for (const a of G.allies) a.update(dt, G)
+    for (const u of G.world.update) u(dt, G)
+    updateLights(dt)
+    G.fx.update(dt, camera)
+    A.setListener(P.pos, P.yaw)
+    // exposure eases between inside and out
+    const ex = G.map.inside ? G.map.env.exIn ?? G.map.env.ex : G.map.env.ex
+    G.ex = (G.ex ?? ex) + (ex - (G.ex ?? ex)) * Math.min(1, dt * 1.2)
+    const u = pipe.u
+    u.exposure.value = G.ex; u.hurt.value = P.hurt; u.dead.value = P.dead ? Math.min(1, P.deadT) : 0; u.low.value = P.hp < 35 ? 1 - P.hp / 35 : 0
+    u.time.value += dt; u.flash.value *= Math.exp(-dt * 30); u.sat.value = G.map.env.sat ?? .82
+    // faces are blurred, bodycam style
+    const heads = []
+    for (const e of [...G.enemies, ...G.allies]) { if (e.headP.distanceTo(camera.position) < 30 && G.world.clear(camera.position, e.headP)) heads.push({ p: e.headP, r: .17 }) }
+    u.nFaces.value = faceRects(camera, heads, u.faces.value)
+    ui.hud(P, W, G)
+    vmRoot.position.copy(camera.position); vmRoot.quaternion.copy(camera.quaternion); vmRoot.updateMatrixWorld(true)
+    if (draw) {
+      W.renderScope(renderer, scene, camera, G.map.night ? 1 : 0)
+      pipe.render()
+    }
+  } else if (draw) {
+    // menu: the camera drifts through the last map, or a dark frame
+    if (G.world) pipe.render(); else { renderer.setRenderTarget(null); renderer.setClearColor(0x050505); renderer.clear() }
+  }
+  // automatic resolution
+  if (Q.auto && G.state === 'play') {
+    fpsAcc += dt; fpsN++
+    if (fpsAcc > 2) {
+      const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0
+      if (fps < 42 && Q.scale > .55) { Q.scale = Math.max(.55, Q.scale - .1); resize() }
+      else if (fps > 58 && Q.scale < 1) { Q.scale = Math.min(1, Q.scale + .05); resize() }
+      G.fps = fps
+    }
+  }
+}
+G.tick = tick
+if (DEBUG) G.audioHas = n => A.has(n)
+if (DEBUG) G.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) tick(dt, i === n - 1) }
+
+bindTouch(document.body)
+resize()
+ui.show('menu')
+requestAnimationFrame(frame)
+if (params.get('map')) startMap({ map: params.get('map'), diff: params.get('diff') || 'easy', time: params.get('time') || 'day' })

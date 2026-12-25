@@ -1,0 +1,149 @@
+// Menus, HUD and screens. Mouse, touch and controller all drive the same focus list.
+import * as A from './audio.js'
+import { MAPS } from './maps/index.js'
+import { isXbox } from './input.js'
+
+const $ = id => document.getElementById(id)
+const ARCADE = ['phil526.github.io', 'trocaderoarcade.com', 'www.trocaderoarcade.com'].includes(location.hostname) || /[?&]arcade\b/.test(location.search)
+const goArcade = () => { A.menuGo(); setTimeout(() => location.href = 'https://phil526.github.io/', 200) }
+
+export class UI {
+  constructor(G, act) {
+    this.G = G; this.act = act; this.cur = null; this.focus = 0
+    this.opts = { map: 'checkpoint', time: 'night', squad: 2, diff: 'easy' }
+    try { Object.assign(this.opts, JSON.parse(localStorage.getItem('tb.opts') || '{}')) } catch (e) { }
+    this.panel = 'play'
+    if (ARCADE) { $('arcade').hidden = false; document.querySelectorAll('.arc').forEach(b => b.hidden = false) }
+    // map cards
+    const maps = $('maps')
+    for (const [k, m] of Object.entries(MAPS)) {
+      const b = document.createElement('button'); b.className = 'map'; b.dataset.map = k
+      b.innerHTML = `<b>${m.title}</b><span>${m.blurb}</span>`
+      if (m.thumb) b.style.backgroundImage = `url(${m.thumb})`
+      b.onclick = () => { this.opts.map = k; this.sync(); A.menuTick() }
+      maps.appendChild(b)
+    }
+    document.querySelectorAll('[data-opt]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => { const k = s.dataset.opt; this.opts[k] = k === 'squad' ? +b.dataset.v : b.dataset.v; this.sync(); A.menuTick() }))
+    document.querySelectorAll('nav.side button').forEach(b => b.onclick = () => this.side(b.dataset.go))
+    $('start').onclick = () => this.start()
+    document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => this.doAct(b.dataset.act))
+    // settings
+    document.querySelectorAll('[data-set]').forEach(el => {
+      const k = el.dataset.set
+      if (el.tagName === 'INPUT') { el.value = G.settings[k]; el.oninput = () => { G.settings[k] = +el.value; G.saveSettings() } }
+      else el.querySelectorAll('button').forEach(b => b.onclick = () => {
+        if (k === 'quality') G.setQuality(b.dataset.v); else { G.settings[k] = b.dataset.v === '1'; G.saveSettings() }
+        this.sync(); A.menuTick()
+      })
+    })
+    addEventListener('pointerdown', () => A.unlock(), { once: false })
+    addEventListener('keydown', () => A.unlock())
+    if (window.FSB) FSB.when(() => this.cur === 'menu')
+    this.sync()
+  }
+  side(go) {
+    if (go === 'arcade') return goArcade()
+    this.panel = go; A.menuTick()
+    for (const p of ['play', 'settings', 'controls']) $('p-' + p).hidden = p !== go
+    document.querySelectorAll('nav.side button').forEach(b => b.classList.toggle('on', b.dataset.go === go))
+    this.focus = 0; this.paint()
+  }
+  start() {
+    localStorage.setItem('tb.opts', JSON.stringify(this.opts)); A.unlock(); A.menuGo()
+    const m = MAPS[this.opts.map]
+    this.act.start({ ...this.opts, time: m.times.includes(this.opts.time) ? this.opts.time : m.times[0] })
+  }
+  doAct(a) {
+    A.menuTick()
+    if (a === 'resume') this.act.resume(); if (a === 'retry') this.act.retry(); if (a === 'quit') this.act.quit(); if (a === 'next') this.act.next(); if (a === 'arcade') goArcade()
+  }
+  sync() {
+    const o = this.opts, m = MAPS[o.map]
+    document.querySelectorAll('.map').forEach(b => b.classList.toggle('on', b.dataset.map === o.map))
+    document.querySelectorAll('[data-opt]').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(o[s.dataset.opt]) === b.dataset.v)))
+    const ts = document.querySelector('[data-opt=time]')
+    ts.classList.toggle('off', m.times.length < 2)
+    if (m.times.length < 2) ts.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === m.times[0]))
+    $('diffnote').textContent = o.diff === 'easy' ? 'They react late, shoot loosely and hold their posts.' : 'Quick to react, accurate, and rounds hurt.'
+    const S = this.G.settings
+    document.querySelectorAll('[data-set]').forEach(el => {
+      const k = el.dataset.set
+      if (el.tagName !== 'INPUT') el.querySelectorAll('button').forEach(b => b.classList.toggle('on', k === 'quality' ? (localStorage.getItem('tb.q') || (isXbox ? 'low' : 'high')) === b.dataset.v : (S[k] ? '1' : '0') === b.dataset.v))
+    })
+    $('dot').style.display = S.dot ? '' : 'none'
+  }
+  show(id) {
+    this.cur = id; this.focus = 0
+    if (this.padActive) this.navUsed = true
+    for (const s of ['menu', 'hud', 'pause', 'dead', 'done', 'loading']) $(s).hidden = s !== id
+    if (id === 'pause' || id === 'dead' || id === 'done') $('hud').hidden = false
+    document.body.classList.toggle('touch', id === 'hud' && this.G.inputTouch)
+    this.paint()
+  }
+  loading(on, title) { if (on) { $('lTitle').textContent = title; this.show('loading') } }
+  objective(t) { const o = $('obj'); o.innerHTML = `<small>OBJECTIVE</small>${t}`; o.classList.add('on'); clearTimeout(this.objT); this.objT = setTimeout(() => o.classList.remove('on'), 6500) }
+  hitmark(head) { const h = $('hit'); h.className = head ? 'head' : ''; h.style.transition = 'none'; h.style.opacity = 1; requestAnimationFrame(() => { h.style.transition = 'opacity .25s'; h.style.opacity = 0 }) }
+  debrief(d) {
+    $('dTitle').textContent = d.title + ': secured'
+    const m = Math.floor(d.time / 60), s = Math.floor(d.time % 60)
+    $('dStats').innerHTML = `<span>Time</span><b>${m}:${String(s).padStart(2, '0')}</b><span>Hostiles down</span><b>${d.kills} / ${d.total}</b><span>Accuracy</span><b>${d.acc}%</b><span>Health</span><b>${d.hp}</b>`
+    this.show('done')
+  }
+  hud(P, W, G) {
+    const S = G.settings, a = W.ammo
+    $('ammoN').textContent = a.ammo; $('ammoR').textContent = '/ ' + a.reserve; $('wname').textContent = W.spec.name
+    const show = S.hud || W.t.reload > 0 || a.ammo <= 5
+    $('ammo').className = (show ? '' : 'hide') + (a.ammo <= 5 ? ' low' : '')
+    $('dot').style.opacity = W.t.ads > .5 || !S.dot ? 0 : .8
+    if (S.stamp) {
+      const d = new Date(); const ts = d.toISOString().replace('T', ' ').slice(0, 19)
+      $('stamp').innerHTML = `${ts} Z<br>TB-07 &nbsp;X81-00${(G.time * 7 | 0) % 10}`
+    } else $('stamp').textContent = ''
+    if (this.G.inputTouch !== G.inputTouch) this.show(this.cur)
+  }
+  // controller / keyboard navigation of whatever screen is up
+  items() {
+    if (this.cur === 'menu') {
+      const side = [...document.querySelectorAll('nav.side button')].filter(b => !b.hidden)
+      if (this.panel === 'play') return [...document.querySelectorAll('.map'), ...document.querySelectorAll('#p-play .seg:not(.off)'), $('start'), ...side]
+      if (this.panel === 'settings') return [...document.querySelectorAll('#p-settings .seg, #p-settings input'), ...side]
+      return side
+    }
+    const s = $(this.cur); if (!s) return []
+    return [...s.querySelectorAll('button')].filter(b => !b.hidden)
+  }
+  paint() {
+    const it = this.items(); document.querySelectorAll('.focus').forEach(e => e.classList.remove('focus'))
+    if (!it.length) return
+    this.focus = (this.focus + it.length) % it.length
+    if (this.navUsed) it[this.focus].classList.add('focus')
+  }
+  input(I) {
+    this.G.inputTouch = I.touch; this.padActive = I.pad
+    if (!['menu', 'pause', 'dead', 'done'].includes(this.cur)) return
+    const p = I.pressed; if (!p.size) return
+    const it = this.items(); if (!it.length) return
+    const nav = ['up', 'down', 'left', 'right', 'accept', 'back'].some(k => p.has(k))
+    if (!nav) return
+    if (!this.navUsed) { this.navUsed = true; this.paint(); if (!p.has('accept')) return }
+    const el = it[this.focus]
+    const isMap = el && el.classList.contains('map')
+    if (p.has('down')) { this.focus += isMap ? (this.focus < 2 ? 2 : (4 - this.focus % 2)) : 1; if (isMap && this.focus < 4) { } A.menuTick() }
+    if (p.has('up')) { this.focus -= isMap && this.focus >= 2 ? 2 : 1; A.menuTick() }
+    if ((p.has('left') || p.has('right')) && el) {
+      const d = p.has('right') ? 1 : -1
+      if (isMap) { this.focus += d; A.menuTick() }
+      else if (el.classList.contains('seg')) { const bs = [...el.querySelectorAll('button')], i = bs.findIndex(b => b.classList.contains('on')); bs[Math.max(0, Math.min(bs.length - 1, i + d))].click() }
+      else if (el.tagName === 'INPUT') { el.value = +el.value + d * +el.step * 2; el.oninput(); A.menuTick() }
+    }
+    if (p.has('accept') && el) {
+      if (el.classList.contains('seg')) { const bs = [...el.querySelectorAll('button')], i = bs.findIndex(b => b.classList.contains('on')); bs[(i + 1) % bs.length].click() }
+      else if (el.tagName !== 'INPUT') el.click()
+    }
+    if (p.has('back')) {
+      if (this.cur === 'pause') this.act.resume()
+      else if (this.cur === 'menu' && this.panel !== 'play') this.side('play')
+    }
+    this.paint()
+  }
+}
