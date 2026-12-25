@@ -1,7 +1,7 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
 // a driving synth score that builds into the fight, metal drone clanks and metallic robot hits and failures. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
-const V='?v=3'
+const V='?v=4'
 const FILES={
  carbine:['carbine1','carbine2','carbine3'],carbineStreet:['carbine-street'],carbineRoom:['carbine-room'],
  guard:['guard1','guard2','guard3'],guardFar:['guard-far'],
@@ -13,7 +13,7 @@ const FILES={
  reload:['reload'],reloadDone:['reload-done'],dry:['dry'],
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  hover:['drone-hover'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
- glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],voiceCaller:['voice-caller'],voiceHunter:['voice-hunter'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],frag:['frag'],shock:['shock'],cloak:['cloak'],
+ glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],caller1:['caller-1'],caller2:['caller-2'],caller3:['caller-3'],caller4:['caller-4'],caller5:['caller-5'],caller6:['caller-6'],hunter1:['hunter-1'],hunter2:['hunter-2'],hunter3:['hunter-3'],hunter4:['hunter-4'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],frag:['frag'],shock:['shock'],cloak:['cloak'],
  punchCharge:['punch-charge'],punchHit:['punch-hit'],wallSlam:['wall-slam'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
@@ -100,9 +100,9 @@ export function enemyShot(who,p,yaw,q,heard){
  return play(d>16?far:near,{gain:loud*(heard?1:.45)/(1+d*.075),pan,rate:jitter(),tone:heard?16000/(1+d*.05):1400})
 }
 // A sound in the world, by name.
-export function at(key,p,yaw,q,gain=.7,fall=.06){
+export function at(key,p,yaw,q,gain=.7,fall=.06,rate=1){
  const {d,pan}=place(p,yaw,q)
- return play(key,{gain:gain/(1+d*fall),pan,rate:jitter(),tone:17000/(1+d*.04)})
+ return play(key,{gain:gain/(1+d*fall),pan,rate:rate*jitter(),tone:17000/(1+d*.04)})
 }
 export const cannon=()=>play('cannon',{gain:.95,rate:jitter()})
 export const dash=()=>play('dash',{gain:.42,rate:.92+Math.random()*.2})
@@ -184,9 +184,8 @@ export function storyMix(on){
  inStory=on
  if(on){const t=ctx.currentTime;musicGain.gain.setTargetAtTime(.06*musicLevel,t,.3);rainGain.gain.setTargetAtTime(.1,t,.3)}
 }
-// The opening scene. The caller's voice is scrambled on purpose: his recorded
-// lines go through a ring modulator and a thin radio band, and what he says
-// before them is only the scrambler itself, speaking in syllables.
+// The opening scene. Every line in it is spoken: the hologram's edge on the caller's
+// voice is already in his recordings, so they only need playing.
 let humming=null
 export function scene(kind,v){
  if(!ctx)return
@@ -197,16 +196,12 @@ export function scene(kind,v){
  else if(kind==='form'){play('cloak',{gain:.7,rate:.72});play('overdrive',{gain:.16,rate:.6})}
  else if(kind==='land'){play('mainRide',{gain:.75,rate:.8});play('dash',{gain:.3,rate:.5,delay:1.7})}
  else if(kind==='doors'){play('mainDoor',{gain:.8,rate:1.15});play('reload',{gain:.2,rate:.6})}
- else if(kind==='hunter')play('voiceHunter',{gain:1.05})
- else if(kind==='caller'){
- const ring=amp(.62),mod=osc('sine',58),depth=amp(.42),band=filter('bandpass',1250,.55),wet=amp(1.7);mod.connect(depth).connect(ring.gain);line(ring,band,wet,fx);play('voiceCaller',{gain:1,rate:.955,dest:ring});mod.stop(t+9)
- }else if(kind==='mumble'){
- const a=osc('sawtooth',84),b=osc('square',43),sub=amp(.5),f1=filter('bandpass',420,5),f2=filter('bandpass',1300,7),g=amp(0),o=amp(1.5);a.connect(f1);a.connect(f2);b.connect(sub).connect(f1);f1.connect(g);f2.connect(g);g.connect(o).connect(fx)
- for(let s=0;s<v;){const d=.09+Math.random()*.12,at=t+s;a.frequency.setTargetAtTime(70+Math.random()*34,at,.03);f1.frequency.setTargetAtTime(300+Math.random()*420,at,.02);f2.frequency.setTargetAtTime(900+Math.random()*1300,at,.02);g.gain.setTargetAtTime(.5+Math.random()*.4,at,.012);g.gain.setTargetAtTime(.03,at+d*.7,.02);s+=d+(Math.random()<.14?.16:.015)}
- g.gain.setTargetAtTime(0,t+v,.03);a.stop(t+v+.3);b.stop(t+v+.3)
- }else if(kind==='hum'){
+ else if(kind==='say')play(v,{gain:v[0]==='c'?1.15:1.1})
+ else if(kind==='thunder')play('thunder',{gain:.5,rate:.8})
+ else if(kind==='pass')play('dash',{gain:.10,rate:.34})
+ else if(kind==='hum'){
  if(humming){humming.g.gain.setTargetAtTime(0,t,.05);for(const o of humming.o)o.stop(t+.4);humming=null}
- if(v){const g=amp(0),o=[osc('sawtooth',55),osc('sawtooth',110.7),osc('sine',220)],f=filter('lowpass',360,2);o.forEach(x=>x.connect(f));f.connect(g).connect(fx);g.gain.setTargetAtTime(.05,t,.6);humming={g,o}}
+ if(v){const g=amp(0),o=[osc('sine',110),osc('sine',220.6),osc('triangle',440.9)],f=filter('lowpass',620,.7);o.forEach(x=>x.connect(f));f.connect(g).connect(fx);g.gain.setTargetAtTime(.022,t,.6);humming={g,o}}
  }else if(kind==='fly'){
  const b=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
  const n=ctx.createBufferSource();n.buffer=b;n.loop=true;const f=filter('bandpass',420,.6),g=amp(0),e=osc('sawtooth',62),e2=osc('sawtooth',93.4),l=filter('lowpass',300,3),eg=amp(.1);n.connect(f).connect(g).connect(fx);e.connect(l);e2.connect(l);l.connect(eg).connect(g)

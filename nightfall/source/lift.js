@@ -1,17 +1,19 @@
 import * as T from 'three'
 import {V,glow} from './city'
 import {kit,white,bone,steel,ink,STONE,STEEL,RAW,PAINT} from './kit'
-import {skyline} from './tower'
+import {lookOut,HEIGHT} from './panorama'
 
 // Everything the hunter walks through between levels. A car has doors at both
 // ends: he goes in at the near end, the level is changed while both are shut,
 // and he walks out of the far end, so the way is always forward. The same
 // car object stands in the old level and then in the new one around him.
+// The two that climb run up the outside of the building, with the live city of
+// panorama.js in their glass and, in the big one, in the floor.
 //   service: the goods lift. main: the big corporate lift. scan: the glass
 //   lobby at the front entrance. tunnel: the loading passage at the back.
 const SPEC={
- service:{w:3.6,h:2.7,d:3.4,door:[2.3,2.35],accent:0xffb13c,dim:.62,ride:3.3,move:.95,sound:['serviceDoor','serviceRide']},
- main:{w:5,h:3.5,d:4.2,door:[3.1,2.9],accent:0x7fefff,dim:.5,ride:3.2,move:1.15,sound:['mainDoor','mainRide']},
+ service:{w:3.6,h:2.7,d:3.4,door:[2.3,2.35],accent:0xffb13c,dim:.62,ride:7.4,move:.95,sound:['serviceDoor','serviceRide']},
+ main:{w:5,h:3.5,d:4.2,door:[3.1,2.9],accent:0x7fefff,dim:.5,ride:7.6,move:1.15,sound:['mainDoor','mainRide']},
  scan:{w:4.8,h:3.4,d:5,door:[3.1,2.9],accent:0xff3a2a,dim:.55,ride:1.9,move:.8,sound:['mainDoor',null]},
  tunnel:{w:4.4,h:3,d:8,door:[4.1,2.75],accent:0xffb13c,dim:.34,ride:0,move:.5,sound:[null,null]}
 }
@@ -27,23 +29,21 @@ const recipe=`
  e=mix(e,vec3(.5,.56,.6)*(.55+.45*n.y+.35*abs(n.z)),clamp(landing,0.,1.));
  return e*mix(.55,1.,smoothstep(0.,.5,p.y+n.y))*dim*(1.-.35*alarm*step(.5,fract(clock*7.)));
  }`
-const paneShader=()=>new T.ShaderMaterial({uniforms:{sky:{value:skyline},climb:{value:0},t:{value:0},city:{value:1}},
- vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec2 v;uniform sampler2D sky;uniform float climb,t,city;
+// A pane shows the city drawn for this very eye, laid over it where it falls on the screen,
+// with rain running down the glass and, below the street, the wall of the shaft instead.
+const paneShader=()=>new T.ShaderMaterial({uniforms:{view:{value:null},high:{value:0},t:{value:0},tilt:{value:0}},
+ vertexShader:'varying vec2 v;varying vec4 at;varying vec3 own,ray;void main(){v=uv;own=(modelMatrix*vec4(position,1.)).xyz;ray=own-cameraPosition;gl_Position=at=projectionMatrix*viewMatrix*vec4(own,1.);}',
+ fragmentShader:`varying vec2 v;varying vec4 at;varying vec3 own,ray;uniform sampler2D view;uniform float high,t,tilt;
+ float h1(float n){return fract(sin(n*91.345)*47453.3);}
+ vec2 drops(vec2 p,float k){p*=k;float c=floor(p.x*5.),s=h1(c+k);p.y+=t*(.10+.35*s)+s*9.;float id=floor(p.y),n=h1(id*7.+c*3.+k);vec2 f=vec2(fract(p.x*5.)-.5-(n-.5)*.5,fract(p.y)-.35);float d=length(f*vec2(1.,3.2));float on=step(.45,n);return vec2(f.x,f.y)*smoothstep(.16,.05,d)*on+vec2(f.x*.5,0.)*smoothstep(.05,.02,abs(f.x))*step(0.,f.y)*(1.-f.y)*on*.5;}
  void main(){
- vec3 col;
- if(city>.5){
- vec2 g=v*vec2(90.,5.);float seed=fract(sin(floor(g.x)*37.56)*893.03);g.y+=t*(.35+seed)+seed*9.;
- vec2 q=fract(g)-.5;float drip=step(.6,seed)*(1.-smoothstep(.04,.2,abs(q.x)))*(1.-smoothstep(.005,.32,abs(q.y-.15)));
- col=texture2D(sky,vec2(v.x*.6+.2,clamp(v.y*.62+.34-.05*sin(climb*.16),0.,1.))+drip*vec2(.003,-.007)).rgb*vec3(.62,.8,.95)+drip*.06;
- // Girders of the outside frame go by as it climbs.
- float beam=1.-smoothstep(.028,.034,abs(fract(v.y*.42+climb*.42)-.5));
- col=mix(col,vec3(.012,.016,.02),beam)+vec3(.9,.12,.05)*(1.-smoothstep(.0,.03,abs(fract(v.y*.42+climb*.42)-.545)))*step(abs(fract(v.x*4.)-.5),.05);
- }else{
- float y=v.y*1.5+climb*1.1;float lamp_=1.-smoothstep(.0,.09,abs(fract(y*.5)-.5));
- col=vec3(.014,.015,.016)*(1.+.8*step(.5,fract(y*3.)))+vec3(1.,.62,.25)*lamp_*.9;
- }
- gl_FragColor=vec4(col,1.);
+ vec2 q=at.xy/at.w*.5+.5;float wet=(1.-tilt)*smoothstep(262.,230.,high);
+ vec2 n=(drops(own.zy,1.6)+drops(own.zy+4.,2.9)*.6)*wet;
+ vec3 c=texture2D(view,clamp(q-n*.14,.001,.999)).rgb;c+=vec3(.05,.07,.08)*smoothstep(.02,.12,length(n));
+ float graze=pow(1.-abs(normalize(ray).x),3.)*(1.-tilt);c+=vec3(.030,.040,.045)*graze;c*=mix(1.,.86,tilt);
+ // Down in the shaft, before the car comes up into the open
+ float y=own.y+high;if(tilt<.5&&y<1.5){float lamp_=1.-smoothstep(.0,.05,abs(fract(y*.25)-.5));vec3 w=vec3(.020,.021,.023)*(1.+.8*step(.5,fract(y*1.5)))*(.7+.6*step(.04,abs(fract(own.z*.6)-.5)))+vec3(1.,.62,.25)*lamp_*.7;c=mix(w,c,smoothstep(1.3,1.5,y));}
+ gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`})
 function panelTexture(w,h){
@@ -78,25 +78,25 @@ function build(kind){
  if(rough)for(const e of [-1,1])sticker('stripes',e*(dw/2+.2),.6,z+out*.16,1.1,.34,z?Math.PI:0)
  }
  // Side walls
- const panes=[]
+ const panes=[],view=(q,tilt)=>{const m=paneShader();m.uniforms.tilt.value=tilt;q.material=m;g.add(q);panes.push(m);return q}
  for(const e of [-1,1]){
  const x=e*(w/2+.06),face=-e*Math.PI/2
  box(Math.min(e*w/2,e*(w/2+.3)),Math.max(e*w/2,e*(w/2+.3)),-d,0)
- const view=(z,ww,y,hh,city)=>{const m=paneShader();m.uniforms.city.value=city;const q=new T.Mesh(new T.PlaneGeometry(ww,hh),m);q.position.set(e*(w/2+.12),y,z);q.rotation.y=face;g.add(q);panes.push(m)}
+ const side=(z,ww,y,hh)=>{const q=view(new T.Mesh(new T.PlaneGeometry(ww,hh)),0);q.position.set(e*(w/2+.12),y,z);q.rotation.y=face}
  if(main||scan){
- // Glass from the handrail to the roof
- block(x,.42,-d/2,.12,.84,d,0xa9b1b4,{coat:STEEL,seam:true});block(x,h-.16,-d/2,.12,.32,d,white)
- for(let i=0;i<=3;i++)block(x,h/2,-.15-(d-.3)*i/3,.13,h,.09,steel)
- if(main)view(-d/2,d-.2,(h+.5)/2,h-1.16,1)
+ // Glass from the floor to the roof; the front lobby keeps its steel up to the handrail
+ if(main)block(x,.09,-d/2,.12,.18,d,0xa9b1b4,{coat:STEEL});else block(x,.42,-d/2,.12,.84,d,0xa9b1b4,{coat:STEEL,seam:true});block(x,h-.16,-d/2,.12,.32,d,white)
+ for(let i=0;i<=(main?2:3);i++)block(x,h/2,-.15-(d-.3)*i/(main?2:3),.13,h,main?.06:.09,steel)
+ if(main)side(-d/2,d-.2,(h-.14)/2,h-.50)
  else{const q=new T.Mesh(new T.PlaneGeometry(d-.2,h-1.16),new T.MeshBasicMaterial({color:0x0b1a20}));q.position.set(e*(w/2+.1),(h+.5)/2,-d/2);q.rotation.y=face;g.add(q)}
  block(e*(w/2-.09),.96,-d/2,.05,.05,d-.5,0xd7dcde,{coat:STEEL});for(const z of [-.7,-d/2,-d+.7])block(e*(w/2-.05),.93,z,.1,.04,.04,steel)
  lamp(e*(w/2-.012),.06,-d/2,.02,.03,d-.2);lamp(e*(w/2-.02),h-.33,-d/2,.02,.025,d-.2,0xeafcff)
  }else if(service){
- // Battered steel with a slot onto the shaft
- for(const [z0,z1] of [[0,-d*.38],[-d*.62,-d]])block(x,h/2,(z0+z1)/2,.12,h,z0-z1,skin,{coat:STEEL,seam:true})
- block(x,.5,-d/2,.12,1,d*.24,skin,{coat:STEEL});block(x,h-.25,-d/2,.12,.5,d*.24,skin,{coat:STEEL});view(-d/2,d*.24,1.6,1.24,0)
- for(let i=0;i<4;i++)block(e*(w/2+.02),1.05+i*.36,-d/2,.03,.025,d*.24,ink)
- for(const y of [.34,1.02]){block(e*(w/2-.05),y,-d/2,.09,.16,d-.24,0x6b5a3c,{coat:RAW});for(let i=0;i<4;i++)block(e*(w/2-.1),y,-.5-i*.8,.02,.05,.05,0x9aa1a4)}
+ // Battered steel round an open cage: bars and mesh between him and the drop
+ for(const [z0,z1] of [[0,-d*.15],[-d*.85,-d]])block(x,h/2,(z0+z1)/2,.12,h,z0-z1,skin,{coat:STEEL,seam:true})
+ block(x,.26,-d/2,.12,.52,d*.7,skin,{coat:STEEL});block(x,h-.13,-d/2,.12,.26,d*.7,skin,{coat:STEEL});side(-d/2,d*.7,(h+.26)/2,h-.78)
+ for(let i=1;i<7;i++)block(e*(w/2+.03),(h+.26)/2,-d*(.15+.1*i),.022,h-.78,.022,ink);for(const y of [1.42,2.0])block(e*(w/2+.03),y,-d/2,.03,.035,d*.7,0x6b5a3c)
+ for(const y of [.34,.98]){block(e*(w/2-.05),y,-d/2,.09,.16,d-.24,0x6b5a3c,{coat:RAW});for(let i=0;i<4;i++)block(e*(w/2-.1),y,-.5-i*.8,.02,.05,.05,0x9aa1a4)}
  for(let i=0;i<3;i++)block(e*(w/2-.05-i*.06),h-.12,-d/2,.05,.05,d,i?0x9a3324:0xb9c0c2)
  sticker('drip',e*(w/2-.004),h-.8,-d*.8,.9,1.3,face);sticker('drip',e*(w/2-.004),h-.8,-d*.2,.9,1.3,face);sticker(e>0?'hazard':'code',e*(w/2-.006),1.62,-d*.82,.38,.38,face)
  }else{
@@ -111,7 +111,8 @@ function build(kind){
  else if(service)for(const e of [-1,1]){lamp(e*w*.28,h-.03,-d/2,.14,.05,d-.8,0xfff2da);for(let i=0;i<9;i++)block(e*w*.28,h-.07,-.6-i*.28,.22,.015,.02,ink)}
  else{for(const e of [-1,1])lamp(e*w*.28,h-.01,-d/2,.09,.03,d-.7,0xf6fdff);for(const z of [-.35,-d+.35])lamp(0,h-.01,z,w*.56,.03,.09,0xf6fdff);block(0,h-.03,-d/2,w*.42,.05,d-1.3,0x23282c)}
  if(service){sticker('grille',0,.004,-d/2,1.6,1.6,0,true,0xb0b0b0);sticker('stripes',0,.005,-.35,2.2,.4,0,true);sticker('stripes',0,.005,-d+.35,2.2,.4,0,true)}
- if(main){sticker('badge',0,.004,-d/2,1.7,1.7,0,true,0x9adfe8);for(const e of [-1,1])lamp(e*(w/2-.35),.003,-d/2,.02,.006,d-.7)}
+ if(main){// A sheet of glass in the middle of the floor, straight down
+ const fw=2.7,fd=d-1.5;view(new T.Mesh(new T.PlaneGeometry(fw,fd).rotateX(-Math.PI/2)),1).position.set(0,.006,-d/2);for(const e of [-1,1]){block(e*fw/2,.006,-d/2,.07,.02,fd+.07,steel);block(0,.006,-d/2+e*fd/2,fw,.02,.07,steel);lamp(e*(fw/2+.07),.004,-d/2,.02,.008,fd)}for(const k of [-1,1])block(k*fw/6,.006,-d/2,.035,.016,fd,steel)}
  if(tunnel){sticker('stripes',0,.005,-1,3.8,.5,0,true);for(let i=0;i<3;i++)sticker('arrow',0,.006,-2.4-i*1.7,.9,1.1,0,true,0xc9a33a)}
  // Scanner hoops of the front lobby
  let hoop
@@ -150,7 +151,7 @@ function build(kind){
  })
  // Buttons beside the far doors, and the floor shown above them
  const board=panelTexture(192,384),sign_=panelTexture(384,96),px=-(dw/2+(main?.42:.36)),pz=-d+.17
- const car={kind,spec:s,g,k,boxes,ends,panes,hoop,state:'done',t:0,light:0,scroll:0,x:0,z:0,panel:new V(px,1.28,pz)}
+ const car={kind,spec:s,g,k,boxes,ends,panes,hoop,state:'done',t:0,light:0,high:HEIGHT[1],x:0,z:0,panel:new V(px,1.28,pz)}
  if(main||service){
  const face=new T.Mesh(new T.PlaneGeometry(.3,.6),new T.MeshBasicMaterial({map:board}));face.position.set(px,1.28,pz+.036);g.add(face)
  const frame=new T.Mesh(new T.BoxGeometry(.36,.66,.05),new T.MeshStandardMaterial({color:main?0xb9c2c6:0x5a4a20,metalness:.6,roughness:.35}));frame.position.set(px,1.28,pz+.008);g.add(frame)
@@ -218,13 +219,13 @@ export function place(level,n,car=null){
  const c=car??spare(entry.kind||'main')
  stand(c,level,entry.x,entry.z+c.spec.d);cars.push(c)
  if(!car){c.state='done';c.ends.forEach(e=>e.want=e.open=0);slide(c,0)}
- c.arrive=true;c.to=n
+ c.arrive=true;c.to=n;if(!car){c.from=n===1?6:n-1;c.high=HEIGHT[n]??0}
  }
  for(const e of exits){
  const c=spare(e.kind,cars[0])
  stand(c,level,e.x,e.z);cars.push(c);c.state='wait';c.t=0;c.to=e.to;c.arrive=false;c.light=0
  c.ends.forEach(q=>q.want=q.open=0);if(e.kind==='tunnel')c.ends[0].open=c.ends[0].want=1
- slide(c,0);c.from=n;c.draw(e.to,n,false);c.sign(e.kind==='scan'?'入口  ENTRY':'▲  '+NAME(e.to))
+ slide(c,0);c.from=n;c.high=HEIGHT[n]??0;c.draw(e.to,n,false);c.sign(e.kind==='scan'?'入口  ENTRY':'▲  '+NAME(e.to))
  }
 }
 // Start a level inside the car that brought him, doors about to open.
@@ -232,14 +233,14 @@ export function ridden(){const c=cars.find(c=>c.arrive);c.state='ride';c.t=c.spe
 export const within=(x,z)=>cars.some(c=>Math.abs(x-c.x)<c.spec.w/2&&z<c.z+.55&&z>c.z-c.spec.d-.55)
 export const inCar=p=>cars.find(c=>Math.abs(p.x-c.x)<c.spec.w/2&&p.z<c.z-.1&&p.z>c.z-c.spec.d+.1)
 // What the rest of the game needs to know this frame.
-export const lift={busy:false,press:0,shake:0,prompt:'',facing:null,grab:null}
+export const lift={busy:false,press:0,stow:0,shake:0,prompt:'',facing:null,grab:null}
 // act: the use button went down. ctx: {load(to,car), sound(key,at,gain), opened(car), shut(), scanned()}
 export function tickLifts(dt,p,act,ctx){
- slide.t+=dt;lift.prompt='';lift.busy=false;lift.facing=lift.grab=null;lift.shake=T.MathUtils.damp(lift.shake,0,5,dt);lift.press=0
+ slide.t+=dt;lift.prompt='';lift.busy=false;lift.facing=lift.grab=null;let away=0;lift.shake=T.MathUtils.damp(lift.shake,0,5,dt);lift.press=0
  for(const c of [...cars]){
  const s=c.spec,d=s.d,dz=p.z-c.z,dx=p.x-c.x,inside=Math.abs(dx)<s.w/2&&dz<-.1&&dz>-d+.1,deep=inside&&dz<-1.05,[near,far]=c.ends
- const say=(k,gain=.9)=>{if(s.sound[k])ctx.sound(s.sound[k],{x:c.x,z:c.z-(k?d/2:c.state==='wait'?0:d)},gain)}
- c.t+=dt;let climb=0
+ const say=(k,gain=.9)=>{if(s.sound[k])ctx.sound(s.sound[k],{x:c.x,z:c.z-(k?d/2:c.state==='wait'?0:d)},gain,k?.72:1)}
+ c.t+=dt
  if(c.state==='wait'){
  if(c.kind==='tunnel'){
  if(inside&&dz<-d*.52){ctx.load(c.to,c);near.want=near.open=0;far.want=far.open=1;c.state='leave';return}
@@ -260,14 +261,17 @@ export function tickLifts(dt,p,act,ctx){
  if(!c.light&&c.t>.5){c.light=1;c.draw(c.to,c.from,true);ctx.sound('liftButton',{x:c.x+c.panel.x,z:c.z+c.panel.z},.9)}
  if(c.t>1.05){c.state='shut';c.t=0;near.want=0;say(0);ctx.shut?.(c)}
  }else if(c.state==='shut'){
- // He steps back to the middle and faces the doors he will leave by.
+ // He steps back to the middle and turns to the glass; from then on he can look where he likes.
  if(c.kind!=='scan'){
  lift.busy=c.t<1.1
- if(c.t<1.1){const k=1-Math.exp(-dt*3.6);p.x+=(c.x-p.x)*k;p.z+=(c.z-d*.55-p.z)*k;lift.facing=[c.x,1.6,c.z-d-3]}
+ if(c.t<1.1){const k=1-Math.exp(-dt*3.6);p.x+=(c.x-.35-p.x)*k;p.z+=(c.z-d*.52-p.z)*k;lift.facing=[c.x+4,1.42,c.z-d*.52-.75]}away=1
+
  }
  if(near.open<=0&&c.t>s.move){c.state='ride';c.t=0;c.loaded=false;say(1);if(c.kind==='scan')ctx.scanned?.(c)}
  }else if(c.state==='ride'){
- const u=c.t/s.ride,ease=Math.min(1,u*5,(1-u)*4);climb=c.kind==='scan'?0:Math.max(0,ease)
+ const u=c.t/s.ride,ease=Math.min(1,u*5,(1-u)*4)
+ if(c.kind!=='scan'){// The climb itself, and at the end of it his eyes go back to the doors
+ const a=HEIGHT[c.from]??0,b=HEIGHT[c.to]??0,k=Math.min(1,u*1.04);c.high=a+(b-a)*k*k*(3-2*k);away=u<.84?1:0;if(u>.86)lift.facing=[c.x,1.55,c.z-d-3]}
  lift.shake=c.kind==='service'?.9*ease:c.kind==='main'?.22*ease:0
  if(!c.loaded&&c.t>.3){c.loaded=true;ctx.load(c.to,c);return}
  if(c.kind!=='scan')c.sign(u<.62?'▲  ▲  ▲':'▲  '+NAME(c.to))
@@ -278,9 +282,17 @@ export function tickLifts(dt,p,act,ctx){
  const run=c.state==='ride'?Math.min(1,c.t/s.ride):c.state==='shut'?0:c.state==='wait'?0:1,go=c.state==='ride'||c.state==='shut'
  c.hoop.position.z=-d*.5+(go?Math.cos(run*Math.PI*2)*(d*.5-.9)*(c.state==='ride'?1:0):0);c.hoop.sheet.material.opacity=c.state==='ride'?.22+.1*Math.sin(slide.t*40):0
  }
- c.k.u.clock.value=slide.t;c.scroll+=climb*dt*(c.kind==='main'?1.5:2.1)
- for(const m of c.panes){m.uniforms.climb.value=c.scroll;m.uniforms.t.value=slide.t}
+ c.k.u.clock.value=slide.t
  if(c.halo)c.halo.material.opacity=T.MathUtils.damp(c.halo.material.opacity,c.light&&c.state!=='done'?.7:0,8,dt)
  slide(c,dt,p)
  }
+ lift.stow=T.MathUtils.damp(lift.stow,away,away?5:8,dt)
+}
+// Builds the city and its shaders behind a cut, so that no doors open on a stutter.
+export function survey(renderer,cam){if(!survey.done){survey.done=true;lookOut(renderer,cam,0,0,120,0)}}
+// Draws the view from whichever car has its glass in sight, just before the frame itself.
+export function outlook(renderer,cam,p){
+ const c=cars.find(c=>c.panes.length&&(Math.abs(p.x-c.x)<c.spec.w/2&&p.z<c.z+.2&&p.z>c.z-c.spec.d-.2||Math.abs(p.x-c.x)<9&&(p.z>c.z?c.ends[0].open>0&&p.z<c.z+22:c.ends[1].open>0&&p.z>c.z-c.spec.d-14)))
+ if(!c)return
+ const map=lookOut(renderer,cam,c.x,c.z-c.spec.d/2,c.high,slide.t,c.level.root.position.y);for(const m of c.panes){m.uniforms.view.value=map;m.uniforms.high.value=c.high-c.level.root.position.y;m.uniforms.t.value=slide.t}
 }

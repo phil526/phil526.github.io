@@ -15,7 +15,7 @@ import {district} from './district'
 import {streetPeople,alarm} from './people'
 import {searchlight} from './searchlight'
 import {approach} from './approach'
-import {place,ridden,tickLifts,lift,within,inCar} from './lift'
+import {place,ridden,tickLifts,lift,within,inCar,outlook,survey,cars} from './lift'
 import {droneDetail,reflect,animateTroop} from './troops'
 import {pad,poll,swallowPad} from './controller'
 import './style.css'
@@ -233,7 +233,7 @@ function init(){
  const light=new T.PointLight(0xdfe9ff,3,8);light.position.set(-.55,.95,.25);cam.add(light)
  for(let i=0;i<6;i++){const b=sentinel();droneDetail(b.g);bots.push(b)}
  levels.push(approach(scene,walls))
- opening=prologue({scene,walls,renderer,env:neonEnvironment(renderer),rifle:()=>arms.copy(),aspect:()=>innerWidth/innerHeight,sfx:S.scene,show,finer,hands:v=>{rig.visible=v},street:(t,dt,eye)=>{outside(t,dt,eye.position,true,dt,eye)}});opening.park()
+ opening=prologue({scene,walls,renderer,env:neonEnvironment(renderer),rifle:()=>arms.copy(),aspect:()=>innerWidth/innerHeight,sfx:S.scene,show,finer,blind:()=>blind,hands:v=>{rig.visible=v},street:(t,dt,eye)=>{outside(t,dt,eye.position,true,dt,eye)}});opening.park()
 
 }
 const homeBrief=$('brief').textContent
@@ -277,7 +277,7 @@ function enter(n,{car,kind,z}={}){
  $('boss').hidden=true;$('hud').classList.remove('burnt')
  const from=car&&{x:car.x,z:car.z}
  if(level.entry)level.entry.kind=car?.kind||kind||'main'
- place(level,n,car)
+ place(level,n,car);if(n)survey(renderer,cam)
  if(car){cam.position.x+=car.x-from.x;cam.position.z+=car.z-from.z}
  else{
  yaw=0;pitch=n?.012:.076
@@ -387,7 +387,7 @@ function offers(){
 offers()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={finer,get staff(){return people()},get fight(){return fight},challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -730,7 +730,7 @@ function update(dt){
  }
  const power=tickSurge(dt);if(power==='full')beep(520,1560,.3,'triangle');if(power==='spent')S.overdrive(false)
  const flat=1-Math.abs(swap/.22-1)
- arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick,damage,shake,drive,charging,gun,stow:emp?Math.min(1,emp*1.5):swap?flat:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,press:lift.press,punch:fist,surge:surge.mix})
+ arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick,damage,shake,drive,charging,gun,stow:emp?Math.min(1,emp*1.5):swap?flat:lift.stow*.72,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,press:lift.press,punch:fist,surge:surge.mix})
  if(lift.shake>.004){cam.rotation.z+=.0035*lift.shake*Math.sin(elapsed*31);p.y+=.006*lift.shake*Math.sin(elapsed*47)}
  arms.tick(dt,elapsed)
  rush=T.MathUtils.damp(rush,drive.dash>0?1:drive.slide>0?.62:drive.speed>9?.34+.2*surge.mix:0,drive.dash>0?26:7,dt)
@@ -792,11 +792,11 @@ function update(dt){
  quad.uniforms.slowMo.value=Math.max(reflex.mix,fist.mix);quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  quad.uniforms.bokeh.value.y=0;quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.emp.value.set(emp?.35+.65*Math.exp(-emp*.8):0,emp?1.6*Math.exp(-emp*3.2):0);quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
  if(blind)return
- const sink=emp?.62*T.MathUtils.smoothstep(emp,.25,1.5):0;cam.position.y-=sink;if(sink)cam.rotation.z+=.1*sink;cam.updateMatrixWorld()
+ const sink=emp?.62*T.MathUtils.smoothstep(emp,.25,1.5):0;cam.position.y-=sink;if(sink)cam.rotation.z+=.1*sink;cam.updateMatrixWorld();if(floor)outlook(renderer,cam,cam.position)
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad,reflex.left);renderer.setRenderTarget(null);renderer.render(post,cam);cam.position.y+=sink
 }
 const lifts={load:(to,car)=>{enter(to,{car});if(car.kind==='tunnel')arrive()},
- sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),
+ sound:(key,at,gain,rate)=>S.at(key,cam.position,yaw,at,gain,.06,rate),
  opened:c=>{beep(880,1320,.16);arrive();if(c.kind==='scan'&&!cloak.on){noiseAt(new V(c.x,1,c.z-c.spec.d),17,field());say('SCANNER  //  UNKNOWN PERSON')}else if(c.kind==='scan')say('SCANNER  //  NOBODY THERE')},
  scanned:()=>beep(300,1500,1.5,'sawtooth')}
 // Throwing a relay: he takes the handle and pushes it home, and the floor wakes up.

@@ -18,7 +18,7 @@ const STYLES=['office','flat','home','balcony']
 const HOLES='mat4(-1.44,1.44,.92,2.86,-1.08,1.08,.95,2.55,-.55,.95,1.05,2.45,-1.15,1.15,.10,2.55)'
 const model={}
 export const cityReady=(()=>{const l=new GLTFLoader();l.setMeshoptDecoder(MeshoptDecoder);return l.loadAsync(modelURL).then(g=>{g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isMesh)model[o.name||o.parent.name]=o.geometry.clone().applyMatrix4(o.matrixWorld)})}).catch(e=>console.warn('city',e))})()
-const share={clock:{value:0},spots:{value:Array.from({length:SPOTS},()=>new T.Vector4())},tints:{value:Array.from({length:SPOTS},()=>new T.Vector3())}}
+export const share={clock:{value:0},spots:{value:Array.from({length:SPOTS},()=>new T.Vector4())},tints:{value:Array.from({length:SPOTS},()=>new T.Vector3())}}
 const COMMON=`
  uniform float clock;
  float h11(float n){return fract(sin(n*91.345)*47453.3);}
@@ -147,7 +147,7 @@ function signFaces(){
  g.globalAlpha=.35;for(let j=0;j<26;j++){g.fillStyle='#000';g.fillRect((j*53)%250,900+(j*31)%110,3+(j*7)%14,140)}g.restore()})})
 }
 // The koi: a body turned from a real outline, ragged fins with rays, all of it light.
-function koi(){
+export function koi(){
  const school=new T.Group(),u={clock:share.clock}
  const look=fin=>new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:fin?T.DoubleSide:T.FrontSide,blending:T.AdditiveBlending,
  vertexShader:`uniform float clock;varying vec2 v;varying vec3 n,e,p;void main(){v=uv;p=position;vec3 q=position;float back=smoothstep(.35,-1.5,q.x);q.z+=sin(clock*2.2+q.x*2.2)*.26*back*back+${fin?'sin(clock*3.1+uv.x*7.+uv.y*3.)*.05*uv.y':'0.'};n=normalMatrix*normal;vec4 w=modelViewMatrix*vec4(q,1.);e=-w.xyz;gl_Position=projectionMatrix*w;}`,
@@ -178,7 +178,7 @@ function koi(){
 // Sanei's own advertisement: a strand of DNA thirty storeys tall turning in the middle of the
 // canyon, with a ring of words round it. It is only light, and the traffic flies through it.
 const HELIX=[0,0,-92]
-function strand(){
+export function strand(){
  const g=new T.Group(),R=5.2,H=58,TURN=.21,u={clock:share.clock}
  const light=(extra='')=>new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
  vertexShader:`varying vec3 p,n,e;varying vec2 v;void main(){v=uv;vec4 q=vec4(position,1.);vec3 m=normal;
@@ -295,7 +295,7 @@ export function skyway(env){
  const search=[beamer(-CANYON-3,33,-118),beamer(CANYON+4,24,-222)]
  const back=new T.Mesh(new T.PlaneGeometry(420,210),new T.MeshBasicMaterial({map:skyline,color:0x6f8a98}));back.position.set(0,38,-395);world.add(back);const behind=back.clone();behind.rotation.y=Math.PI;behind.position.z=150;world.add(behind)
  const fish=koi();fish.scale.setScalar(4.6);world.add(fish);const halo=glow(world,0,0,0,30,17,0xff5a1c);halo.material.opacity=.20;const fishSpot={p:fish.position,c:new T.Color(1,.40,.12),k:420};spots.push(fishSpot)
- const helix=strand();helix.position.set(...HELIX);world.add(helix);for(const y of [-14,4,20])spots.push({p:new T.Vector3(HELIX[0],y,HELIX[2]),c:new T.Color(.16,.62,1),k:330})
+ const helix=strand();helix.position.set(...HELIX);world.add(helix);let swim=-152;const helixSpots=[-14,4,20].map(y=>({p:new T.Vector3(HELIX[0],y,HELIX[2]),c:new T.Color(.16,.62,1),k:330}));spots.push(...helixSpots)
  // The flat on the canyon wall he looks out of
  const own=plans.find(b=>b.front&&b.s<0&&b.z0<-20&&b.floors>24)||plans.find(b=>b.front&&b.s<0),flat=lodger(),home={x:own.x-.10,y:STREET+SHOP+FLOOR*13+1.72,z:own.z0+BAY*(Math.floor(own.n/2)+.5)};flat.position.set(home.x+.62,home.y,home.z);flat.rotation.y=Math.PI/2;world.add(flat)
  const drops=new Float32Array(2200*6);for(let i=0;i<2200;i++){const x=(r()-.5)*28,y=(r()-.5)*22,z=-r()*38;drops.set([x,y,z,x+.02,y+.30,z+.05],i*6)}
@@ -303,6 +303,9 @@ export function skyway(env){
  world.add(rain,new T.HemisphereLight(0x6f9cb8,0x4a2c22,1.05));const key=new T.DirectionalLight(0xa8d0ec,1.0);key.position.set(-5,10,6);world.add(key)
  const glossy=[...kinds,steel,plain,cloth,hull],q=new T.Vector3()
  return {world,rain,plans,home,helix,
+ // Moves the advertisement down the canyon; and the koi with it; no
+ // argument puts them back where they stand
+ strand(x=HELIX[0],z=HELIX[2],pool=-152){swim=pool;helix.position.set(x,0,z);for(const s of helixSpots){s.p.x=x;s.p.z=z}},
  shine(map){for(const m of glossy)m.envMap=map},
  // eye: where it is seen from, so that only what is near is built out
  tick(t,eye){
@@ -313,7 +316,7 @@ export function skyway(env){
  for(const p of steam){const k=(p.k+t*.11)%1;p.s.position.set(p.x+k*3.2,p.y+k*11,p.z+k*2);p.s.scale.setScalar(2.4+k*10);p.s.material.opacity=.36*Math.sin(Math.PI*Math.min(1,k*1.05))*(1-k*.4);p.s.material.rotation=p.k*9+k}
  search[0].rotation.set(-.5+.2*Math.sin(t*.5),0,.5+.25*Math.sin(t*.37));search[1].rotation.set(-.2,0,-.8+.3*Math.sin(t*.43+2))
  helix.turn(t)
- fish.position.set(1.5+1.2*Math.sin(t*.4),12.5+.9*Math.sin(t*.7),-152+3*Math.cos(t*.31));fish.rotation.set(0,Math.PI-.55+.18*Math.sin(t*.45),.06*Math.sin(t*.8));halo.position.copy(fish.position)
+ fish.position.set(1.5+1.2*Math.sin(t*.4),12.5+.9*Math.sin(t*.7),swim+3*Math.cos(t*.31));fish.rotation.set(0,Math.PI-.55+.18*Math.sin(t*.45),.06*Math.sin(t*.8));halo.position.copy(fish.position)
  if(eye){for(const b of plans)if(b.bays)b.bays.visible=b.z0-DETAIL<eye.z&&b.z1+DETAIL>eye.z
  // The strongest lamps round about light the walls
  spots.sort((a,b)=>b.k/(30+q.copy(b.p).sub(eye).lengthSq())-a.k/(30+q.copy(a.p).sub(eye).lengthSq()));for(let i=0;i<SPOTS;i++){const s=spots[i];share.spots.value[i].set(s.p.x,s.p.y,s.p.z,s.k);share.tints.value[i].set(s.c.r,s.c.g,s.c.b)}}

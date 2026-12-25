@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
-import {glow} from './city'
+import {glow,texture} from './city'
 import {detailMaps} from './kit'
 import modelURL from './models/car.glb?url'
 
@@ -64,7 +64,7 @@ export function flyingCar(env){
  const flame=new T.ShaderMaterial({uniforms:k,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
  vertexShader:'varying vec2 v;varying vec3 n,e;uniform float clock;void main(){v=vec2(uv.x,1.-uv.y);vec3 q=position;q.xz*=1.+.10*sin(clock*47.+position.y*11.)*v.y;vec4 p=modelViewMatrix*vec4(q,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}',
  fragmentShader:'varying vec2 v;varying vec3 n,e;uniform float clock,power;void main(){float f=pow(abs(dot(normalize(n),normalize(e))),1.5),cut=1.-v.y;float rings=.55+.75*pow(.5+.5*cos(v.y*38.-1.2),5.)*(1.-v.y);vec3 c=mix(vec3(.10,.38,1.),vec3(.75,.93,1.),pow(cut,3.)*f);gl_FragColor=vec4(c*f*cut*cut*rings*(1.9+.35*sin(clock*61.+v.y*9.))*power,1.);}'})
- const doors=[],pods=[]
+ const doors=[],pods=[],tails=[]
  const wash=[],lights=[glow(car,0,.45,-2.75,3.0,.5,0xc8f2ff),glow(car,0,.66,2.62,2.6,.5,0xff2412)]
  const cabinLight=new T.PointLight(0xffc890,.7,3.0);cabinLight.position.set(-.05,.98,.0);car.add(cabinLight)
  const jets=new T.PointLight(0x7fc4ff,0,9,1.5);jets.position.set(0,-.2,.6);car.add(jets)
@@ -78,7 +78,22 @@ export function flyingCar(env){
  piece('doorskin',paint,leaf);piece('doorlining',trim,leaf);piece('door',trim,leaf);piece('doorglass',pane,leaf).renderOrder=2;doors.push(hinge)
  for(const z of [-1,1]){const g=new T.Group();g.position.set(POD[0],POD[1],z*POD[2]);side.add(g);piece('pod',parts,g);const f=new T.Mesh(FLAME,flame);f.position.y=-.235;f.renderOrder=3;g.add(f);wash.push(glow(g,0,-.36,0,.85,.85,0x59b4ff));pods.push([g,f])}
  }
+ // The two big engines behind
+ for(const s of [-1,1]){const f=new T.Mesh(FLAME,flame);f.position.set(s*.43,.435,2.34);f.rotation.x=-Math.PI/2;f.renderOrder=3;car.add(f);tails.push([f,glow(car,s*.43,.435,2.46,1.1,1.1,0x6fc4ff)])}
  car.pose(...last)
+ }
+ // What he flies by: drawn in light on the inside of the windscreen, only while he is in the air
+ const board=document.createElement('canvas');board.width=1024;board.height=512;const ink=board.getContext('2d'),ledger=new T.CanvasTexture(board);ledger.colorSpace=T.SRGBColorSpace
+ const hud=new T.Mesh(new T.PlaneGeometry(.78,.39),new T.MeshBasicMaterial({map:ledger,transparent:true,blending:T.AdditiveBlending,depthWrite:false,depthTest:true,side:T.DoubleSide,opacity:.85}));hud.position.set(-.30,.985,-.60);hud.rotation.x=-.42;hud.renderOrder=4;hud.visible=false;car.add(hud);let drawn=-1
+ car.hud=(on,t=0,{speed=0,height=0,left=0,roll=0,warn=false}={})=>{
+ hud.visible=on;if(!on||Math.abs(t-drawn)<.08)return;drawn=t;const g=ink,W=1024,H=512,C='rgba(120,235,255,',mono=(s,w=500)=>{g.font=`${w} ${s}px "IBM Plex Mono",monospace`};g.clearRect(0,0,W,H);g.lineWidth=3;g.strokeStyle=C+'.9)';g.fillStyle=C+'.95)'
+ // Pitch ladder, leaning with the car, and the gate he is aiming for
+ g.save();g.translate(W/2,H/2);g.rotate(roll);for(let i=-2;i<=2;i++){const y=i*62+(height*3)%62,w=i?70:120;g.globalAlpha=i?.5:.95;g.beginPath();g.moveTo(-w-46,y);g.lineTo(-46,y);g.moveTo(46,y);g.lineTo(w+46,y);g.stroke()}g.globalAlpha=1;g.restore()
+ g.strokeStyle=warn?'rgba(255,90,60,1)':C+'1)';g.lineWidth=4;const r=58+8*Math.sin(t*5);g.beginPath();for(let i=0;i<4;i++){const a=i*Math.PI/2;g.moveTo(W/2+Math.cos(a+.35)*r,H/2+Math.sin(a+.35)*r);g.arc(W/2,H/2,r,a+.35,a+1.2)}g.stroke();g.beginPath();g.moveTo(W/2,H/2-14);g.lineTo(W/2+14,H/2);g.lineTo(W/2,H/2+14);g.lineTo(W/2-14,H/2);g.closePath();g.stroke()
+ // Speed on the left, height on the right, each on a moving tape
+ g.lineWidth=2;for(const [x,v,s] of [[150,speed,1],[W-150,height,-1]]){g.strokeStyle=C+'.6)';g.beginPath();for(let i=-6;i<=6;i++){const y=H/2+i*28+(v%10)*2.8;g.moveTo(x,y);g.lineTo(x+s*(i%2?14:26),y)}g.stroke();g.strokeStyle=C+'1)';g.strokeRect(x-(s>0?118:-8),H/2-30,110,60)}
+ mono(44,600);g.textAlign='right';g.fillText(speed.toFixed(0),140,H/2+15);g.textAlign='left';g.fillText(height.toFixed(0),W-134,H/2+15);mono(20);g.fillText('KM/H',34,H/2-42);g.fillText('ALT M',W-140,H/2-42)
+ g.textAlign='center';mono(26,600);g.fillStyle=warn?'rgba(255,110,70,1)':C+'1)';g.fillText(warn?'DESCENT  //  HOLD':'三栄  SANEI LABS',W/2,72);mono(24);g.fillText((left/1000).toFixed(2)+' KM',W/2,104);g.fillStyle=C+'.7)';mono(18);g.fillText('SKYWAY 9  //  LANE CLEAR  //  RAIN',W/2,H-40);g.fillRect(W/2-150,H-74,300*(1-Math.min(1,left/2100)),6);g.strokeStyle=C+'.5)';g.strokeRect(W/2-150,H-74,300,6);ledger.needsUpdate=true
  }
  let last=[0,1,0]
  // open: 0 to 1, driver's side first; power: how hard the jets are working; tilt: 0 standing on
@@ -87,6 +102,7 @@ export function flyingCar(env){
  last=[open,power,tilt];k.power.value=power
  doors.forEach((h,i)=>{const o=T.MathUtils.clamp(open*1.18-(i?.18:0),0,1),e=o*o*(3-2*o);h.rotation.set(-1.18*e,0,-.16*Math.sin(e*Math.PI*.5))})
  for(const [g,f] of pods){g.rotation.x=-tilt*1.42;f.visible=power>.06;f.scale.set(1,.12+power*(.55+1.25*tilt),1)}
+ for(const [f,g] of tails){const v=power*tilt;f.visible=v>.05;f.scale.set(1.25,.2+v*(1.5+.25*power),1.25);g.material.opacity=Math.min(1,v*.85)}
  for(const w of wash)w.material.opacity=Math.max(0,power-.05)*.75
  lights[0].material.opacity=.2+.06*power;cabinLight.intensity=.35+2.6*Math.min(1,open*2);jets.intensity=power*7
  }

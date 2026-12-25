@@ -14,17 +14,18 @@ ARG = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
 rnd = random.Random(4)
 # colour (linear), roughness, metal, light group: 1 cyan pads, 2 small lamps, 3 amber, 4 tail lamps, 5 head lamps, 6 screens, 7 jet
 mv.MAT.update({
-    'paint': ((.016, .018, .022), .24, .35, 0), 'primer': ((.055, .057, .060), .55, .3, 0), 'trim': ((.030, .032, .035), .55, .4, 0), 'glass': ((.010, .014, .018), .05, .2, 0), 'leather': ((.030, .020, .016), .48, 0, 0), 'seam': ((.10, .075, .05), .7, 0, 0), 'vinyl': ((.022, .023, .025), .62, 0, 0), 'mat': ((.012, .012, .013), .95, 0, 0),
+    'paint': ((.022, .031, .038), .22, .55, 0), 'blade': ((.30, .31, .32), .30, 1, 0), 'carbon': ((.013, .014, .016), .34, .25, 0), 'bronze': ((.42, .25, .13), .28, 1, 0), 'core': ((.35, .85, 1.0), .3, 0, 1), 'white2': ((.55, .58, .60), .35, .1, 0), 'primer': ((.055, .057, .060), .55, .3, 0), 'trim': ((.030, .032, .035), .55, .4, 0), 'glass': ((.010, .014, .018), .05, .2, 0), 'leather': ((.030, .020, .016), .48, 0, 0), 'seam': ((.10, .075, .05), .7, 0, 0), 'vinyl': ((.022, .023, .025), .62, 0, 0), 'mat': ((.012, .012, .013), .95, 0, 0),
     'burnt': ((.20, .15, .13), .34, 1, 0), 'plate': ((.55, .50, .22), .5, .1, 0), 'tail': ((1.0, .045, .015), .3, 0, 4), 'tailoff': ((.16, .008, .006), .18, 0, 0), 'head': ((.90, .96, 1.0), .3, 0, 5), 'reflector': ((.7, .72, .74), .12, 1, 0), 'jet': ((.45, .80, 1.0), .5, 0, 7), 'scr': ((.12, .75, .85), .3, 0, 6), 'scra': ((1.0, .50, .10), .3, 0, 6)})
 mv.NAMES[:] = list(mv.MAT)
 lerp = lambda a, b, t: a + (b - a) * t
 def ease(a, b, v): k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k)
 HINGE, REAR, NOSE, TAIL, POD = -.92, .62, -2.36, 2.30, 1.50
+ROOM = .57                                                          # height of the glasshouse: he sits upright with a hand's width over his hair
 def section(z):
     """half of the car's outline at z, from under the keel up over the shoulder to the middle of the roof"""
     n = ease(-2.36, -1.3, z); w = .74 + .24 * n - .05 * ease(1.9, 2.3, z); w -= .17 * math.exp(-((z + POD) / .33) ** 2) + .15 * math.exp(-((z - POD) / .33) ** 2)
     belt = .47 + .27 * ease(-2.5, -.7, z) + .09 * ease(.4, 1.7, z); up = ease(-1.16, .10, z) * (1 - ease(.42, 2.35, z) * .93); up = up ** .86 if up > 0 else 0
-    roof = belt + .015 + .40 * up; xr = lerp(w * .84, .55, min(1, up * 1.25)); under = .17 + .07 * ease(1.7, 2.3, z)
+    roof = belt + .015 + ROOM * up; xr = lerp(w * .84, .60, min(1, up * 1.25)); under = .17 + .07 * ease(1.7, 2.3, z)
     return np.array([(0, under), (w * .80, under + .015), (w * .97, .33), (w, .47 + .05 * n), (w * .915, belt), (xr, roof), (0, roof + .035 + .02 * up)])
 CROWN = (0, .004, .010, .016, .012, .010)                          # how far each panel swells between its edges
 ROWS = (3, 4, 7, 7, 12, 18)
@@ -117,39 +118,61 @@ def outside(p):
         if s > 0: b = on(1.86, 2, .55, .004); p.box(b[0] - .010, b[1], 1.86, .018, .10, .22, 'primer', .003); [p.bolt(b[0], b[1] + y, 1.86 + z, .006, 'steel', 'x') for y in (-.038, .038) for z in (-.09, 0, .09)]
         # Mirror on a stalk with a camera in it
         a = on(-.80, 4, .04); p.tube([(a[0] - .02, a[1], -.80), (a[0] + .07, a[1] + .07, -.80), (a[0] + .12, a[1] + .085, -.79)], .010, 'trim', 8); p.box(a[0] + .165, a[1] + .10, -.785, .135, .080, .055, 'paint', .018, .05); p.box(a[0] + .165, a[1] + .10, -.755, .115, .062, .004, 'reflector', .002); p.cyl(a[0] + .225, a[1] + .062, -.80, .011, .02, 'lens', 12)
-        # Front: twin lamps behind a cover, a strip, an indicator, the corner of the bumper
-        p.box(.47, .445, -2.345, .44, .085, .06, 'black', .012); [p.cyl(.36 + i * .125, .445, -2.366, .036, .03, 'reflector', 24, 'z', .004) for i in range(3)]; [p.cyl(.36 + i * .125, .445, -2.386, .024, .006, 'head', 20, 'z') for i in range(3)]; p.box(.30, .492, -2.372, .50, .008, .010, 'head', 0); p.box(.665, .445, -2.33, .05, .05, .05, 'amber', .008)
+        # Front: blade lamps in a deep slot, one above another, and a thread of light right across
+        p.box(.52, .440, -2.340, .50, .110, .07, 'black', .012)
+        for i in range(3):
+            with p.at(.545 + .010 * i, .472 - i * .032, -2.372 + .010 * i, ry=-.10): p.box(0, 0, 0, .40 - i * .05, .011, .014, 'head', .002); p.box(0, -.012, .004, .43 - i * .05, .008, .026, 'blade', .002)
+        [p.cyl(.31, .468 - i * .046, -2.376, .014, .02, 'lens', 16, 'z', .003) for i in range(2)]; p.box(.40, .512, -2.352, .80, .007, .012, 'head', .001)
         p.box(.40, .285, -2.37, .70, .10, .12, 'trim', .025, .2); p.box(.20, .285, -2.435, .30, .035, .01, 'black', .003); p.cyl(.62, .285, -2.432, .030, .03, 'black', 20, 'z', .004); p.cyl(.62, .285, -2.446, .020, .006, 'amber', 18, 'z')
         [p.tube([(.10 + i * .055, .225, -2.40), (.10 + i * .055, .345, -2.41)], .004, 'gun', 5) for i in range(8)]
-        # Tail: long lamps in a black panel, reversing lamp, mesh, exhausts
-        p.box(.46, .66, 2.285, .54, .115, .06, 'black', .010); [p.box(.255 + i * .102, .66, 2.314, .092, .085, .012, 'tail' if i < 4 else 'tailoff', .006) for i in range(5)]; [p.box(.255 + i * .102, .66 + y, 2.322, .088, .003, .004, 'black', 0) for i in range(5) for y in (-.02, .002, .024)]
-        p.box(.40, .50, 2.300, .66, .16, .04, 'black', .006); [p.box(.40, .44 + i * .022, 2.324, .60, .006, .010, 'gun', .001) for i in range(6)]; p.box(.40, .335, 2.31, .72, .11, .13, 'trim', .022, .2)
-        with p.at(.33, .335, 2.36, rx=pi / 2):
-            p.lathe([(.040, -.05), (.066, -.05), (.070, .06), (.076, .075), (.070, .080), (.060, .075), (.052, .02), (0, .02)], 'burnt', 28); p.lathe([(0, .022), (.045, .022)], 'black', 20)
-        p.box(.645, .335, 2.385, .06, .03, .01, 'tail', .003); p.tube([(.12, .28, 2.38), (.12, .28, 2.44), (.16, .28, 2.44)], .010, 'steel', 8)
+        # Tail: one bar of red from side to side over two engines, in a frame of blades
+        p.box(.44, .665, 2.285, .88, .120, .06, 'black', .010); p.box(.44, .700, 2.320, .86, .016, .012, 'tail', .003); [p.box(.12 + i * .066, .655, 2.316, .050, .040, .010, 'tail' if i > 7 or i % 3 == 0 else 'tailoff', .003) for i in range(12)]
+        p.box(.62, .575, 2.31, .52, .018, .10, 'blade', .005, .2)
+        with p.at(.43, .435, 2.24, rx=pi / 2):
+            p.lathe([(.120, -.05), (.178, -.05), (.184, .06), (.190, .10), (.182, .118), (.166, .112), (.158, .05), (.128, -.01), (0, -.01)], 'burnt', 44); p.lathe([(.192, .045), (.200, .050), (.200, .072), (.192, .078)], 'blade', 44); p.lathe([(.150, .030), (.154, .062), (.160, .062), (.156, .028)], 'core', 44)
+            p.lathe([(.060, -.005), (.118, -.005), (.122, .004), (.056, .004)], 'jet', 40); p.lathe([(0, 0), (.050, 0), (.030, .070), (0, .090)], 'burnt', 24)
+            for i in spin(p, 18): p.box(0, .020, .096, .006, .040, .074, 'gun', .001)
+        for i in range(5): p.box(.10 + i * .175, .235, 2.33, .010, .13, .26, 'carbon', .003, .2)
+        p.box(.45, .175, 2.34, .92, .014, .30, 'carbon', .004, .2); p.box(.45, .185, 2.487, .80, .005, .005, 'tail', 0)
         # Engine cover: slats between two rails, each with light coming up from below
-        for i in range(7):
-            z = .80 + i * .125; y = section(z)[6][1]
-            with p.at(0, y - .004, z, rx=.34): p.box(.205, 0, 0, .41, .012, .125, 'paint', .004, .2)
+        for i in range(9):
+            z = .775 + i * .100; y = section(z)[6][1]
+            with p.at(0, y + .004, z, rx=.52): p.box(.205, 0, 0, .41, .010, .078, 'carbon' if i % 2 else 'paint', .003, .2)
+            p.box(.19, y - .030, z + .045, .36, .006, .030, 'core' if i % 3 else 'copper', 0)
         for i in range(12): a = on(.76 + i * .078, 5, .235, .004); p.box(a[0], a[1], a[2], .030, .022, .078, 'trim', .004) if i % 11 else p.bolt(a[0], a[1], a[2], .014, 'steel')
         # A small fin with a lamp on its end, and an aerial on one side
         a = on(2.02, 5, .06, 0); b = np.array(a)
-        with p.at(a[0] - .02, a[1] + .07, 2.02, rz=-.20): p.box(0, 0, 0, .020, .18, .36, 'paint', .008, .1); p.box(0, .085, .06, .026, .014, .22, 'trim', .005); p.box(0, .05, .184, .016, .05, .008, 'tail', .002)
+        with p.at(a[0] - .03, a[1] + .02, 1.98, rz=-.32):
+            for sx in (-1, 1): p._add([(sx * .010, 0, -.28), (sx * .010, 0, .24), (sx * .004, .27, .29), (sx * .004, .27, .02)], [(sx, 0, 0)] * 4, [(0, 1, 2, 3) if sx < 0 else (3, 2, 1, 0)], 'paint')
+            for A, B in (((0, -.28), (.27, .02)), ((.27, .02), (.27, .29)), ((.27, .29), (0, .24))): p.tube([(0, *A), (0, *B)], .009, 'carbon', 6)
+            p.box(0, .280, .155, .010, .006, .26, 'tail', .001); p.box(.012, .12, .07, .004, .012, .30, 'blade', .001); p.box(0, .02, .0, .036, .03, .58, 'carbon', .008, .2)
         if s < 0: a = on(.40, 5, .12, 0); p.cyl(a[0], a[1] + .015, .40, .018, .03, 'black', 14); p.tube([(a[0], a[1] + .03, .40), (a[0] + .01, a[1] + .30, .46), (a[0] + .02, a[1] + .52, .56)], .0026, 'black', 5)
         # The pod's bracket: two struts and the pipes that feed it
         for z in (-POD, POD):
             q = 1 if z < 0 else -1; x = section(z)[3][0]
             p.box(x - .03, .46, z, .10, .20, .30, 'gun', .015, .1); p.cyl(x + .055, .46, z, .072, .10, 'steel', 28, 'x', .008); [p.bolt(x + .022, .46 + .075 * sin(a), z + .115 * cos(a), .010, 'steel', 'x') for a in np.linspace(0, tau, 7)[:-1]]
             p.hose((x - .02, .58, z + .10), (x + .10, .52, z + .05), .012, 'rubber', -.03, (.04, 0, .02), 7, 9, .2); p.hose((x - .02, .57, z - .09), (x + .10, .53, z - .04), .009, 'copper', -.02, (.03, 0, -.02), 7, 9)
+        # A floating blade down each side with light running behind it, canards at the nose, a line of light along the shoulder
+        for i in range(24):
+            z = -1.02 + i * .0875; x = section(z)[2][0]; k = sin(pi * (i + .5) / 24); w = .055 + .055 * k
+            p.box(x + .050 + .012 * k, .395 - .010 * k, z, .014, w, .0885, 'blade', .002, .3); p.box(x + .020, .395 - .010 * k, z, .008, w * .55, .0885, 'core', 0)
+            if i % 6 == 2: p.box(x + .025, .395, z, .05, .03, .03, 'gun', .004)
+        for za, zb in ((-2.10, -1.64), (-1.36, -.93), (-.90, .60), (.64, 1.34), (1.64, 2.10)): p.tube([np.array(on(z, 4, .012, .002)) for z in np.linspace(za, zb, 14)], .0042, 'cyan', 5)
+        for y, l in ((.30, .30), (.36, .22)):
+            with p.at(.80, y, -2.16, rz=.10, ry=-.12): p.box(0, 0, 0, l, .010, .20, 'carbon', .003); p.box(l * .5, .012, 0, .008, .05, .20, 'blade', .002); p.box(0, 0, -.103, l * .9, .004, .004, 'cyan', 0)
+        # Panels of heat shield behind the glass, a bronze spear, vents with something hot inside
+        for i in range(4): a = on(1.18 + i * .10, 4, .55, .004); p.box(a[0], a[1], a[2], .10, .012, .075, 'carbon', .004); p.box(a[0] + .01, a[1] + .007, a[2], .07, .004, .010, 'core', 0)
+        for i in range(12): z = -1.95 + i * .085; a = on(z, 5, .42, .003); p.box(a[0], a[1], z, .012, .005, .080, 'bronze', .001)
         # Skids it stands on
         for z in (-1.05, 1.10): p.box(.52, .10, z, .05, .16, .07, 'gun', .008); p.box(.54, .018, z, .13, .030, .30, 'black', .010, .1); p.cyl(.52, .13, z + .05, .014, .14, 'steel', 12)
     both(p, side)
+    # A ridge of sensors runs back over the roof
+    for i in range(9): z = -.02 + i * .085; y = section(z)[6][1]; w = .16 - .006 * i; p.box(0, y + .010, z, w, .030, .082, 'carbon', .008); p.box(0, y + .027, z, w * .5, .004, .030, 'cyan' if i % 4 == 1 else 'black', 0)
+    y = section(0)[6][1]; p.box(0, y + .010, -.085, .13, .034, .06, 'lens', .010)
     # Bonnet: a scoop, a hatch, a tow eye; plates front and back; roof: a sensor and its cable; wipers
     y = section(-1.55)[6][1]; p.box(0, y + .004, -1.55, .34, .018, .22, 'trim', .008, .1); p.box(0, y + .013, -1.655, .30, .010, .02, 'black', 0); [p.box(-.12 + i * .06, y + .016, -1.53, .030, .006, .15, 'black', .002) for i in range(5)]
-    p.box(0, .455, -2.372, .20, .07, .010, 'plate', .004); p.box(0, .505, 2.330, .30, .085, .008, 'plate', .004); [p.box(-.10 + i * .040, .505, 2.3355, .024, .050, .002, 'black', 0) for i in (0, 1, 3, 4, 5)]; [p.box(-.07 + i * .035, .455, -2.3785, .02, .042, .002, 'black', 0) for i in range(5)]
+    p.box(0, .442, -2.372, .30, .050, .012, 'carbon', .006); [p.box(x, .442, -2.380, .006, .034, .004, 'head', 0) for x in (-.03, 0, .03)];
     y = section(.26)[6][1]; p.lathe([(0, 0), (.075, 0), (.070, .022), (.05, .040), (.02, .048), (0, .048)], 'gun', 28, x=.16, y=y - .004, z=.26); p.lathe([(.071, .014), (.074, .014), (.072, .020), (.069, .020)], 'ledr', 28, x=.16, y=y - .004, z=.26); p.box(-.18, y + .008, .30, .20, .03, .12, 'trim', .010, .06); p.box(-.18, y + .010, .236, .16, .014, .004, 'lens', 0)
-    for x, l in ((-.42, .62), (.10, .56)):
-        a = section(-1.03); y = float(np.interp(abs(x), [0, a[5][0]], [a[6][1], a[5][1]])); b = section(-.52); yb = float(np.interp(abs(x + l * .55), [0, b[5][0]], [b[6][1], b[5][1]])); p.cyl(x, y + .012, -1.06, .014, .03, 'black', 12); p.tube([(x, y + .022, -1.06), (x + l * .35, (y + yb) / 2 + .016, -.86)], .005, 'black', 6); p.tube([(x + l * .02, y + .018, -1.0), (x + l * .62, yb + .012, -.58)], .0055, 'black', 5)
 def nose_tail(p):
     """closes both ends of the skin"""
     for z, s, m in ((NOSE, -1, 'trim'), (TAIL, 1, 'primer')):
@@ -161,7 +184,7 @@ def cabin(p):
     p.box(0, .215, -.05, 1.50, .03, 2.0, 'mat', 0, .3); p.box(0, .50, .80, 1.42, .62, .06, 'vinyl', .012, .15); [p.box(-.6 + i * .15, .52, .765, .10, .44, .012, 'trim', .008) for i in range(9)]
     for s in (-1, 1):
         p.box(s * .76, .32, -.15, .05, .20, 1.50, 'vinyl', .012, .2); p.box(s * .78, .435, -.15, .09, .03, 1.52, 'trim', .008, .3)
-        with p.at(s * .40, 0, .12):
+        with p.at(s * .40, -.05, .12):
             for i in range(4): p.box((i - 1.5) * .088, .368 + .010 * abs(i - 1.5), -.02, .084, .10, .44, 'leather', .026, .06)
             for q in (-1, 1): p.box(q * .205, .385, -.02, .075, .14, .46, 'leather', .032, .06); p.tube([(q * .170, .440, -.22), (q * .170, .440, .18)], .0028, 'seam', 4)
             p.box(0, .285, 0, .40, .09, .40, 'black', .01); [p.box(q * .19, .24, 0, .03, .03, .5, 'steel', .003) for q in (-1, 1)]
@@ -180,11 +203,10 @@ def cabin(p):
             else:
                 pts = [(-w * .4 + w * .8 * i / 24, h * (.06 + .16 * sin(i * .7) * cos(i * .23)), .0305) for i in range(25)]; p.tube(pts, .0012, m, 4); [p.box(-w * .30, -h * (.12 + i * .09), .0305, w * (.18 + .1 * (i % 2)), .003, .001, m, 0) for i in range(3)]; [p.box(w * .22, -h * (.12 + i * .09), .0305, w * .22 * (1 - i * .25), .005, .001, 'scra' if i == 1 else m, 0) for i in range(3)]
             [p.box(-w / 2 + .012 + i * .021, -h / 2 - .012, .027, .012, .007, .005, ('black', 'grey', 'black', 'amber', 'black', 'led')[i % 6], .001) for i in range(int(w / .021))]
-    tube(-.40, .575, -.685, .25, .115); tube(-.13, .575, -.690, .16, .11, 'scra'); tube(.10, .575, -.690, .16, .11); tube(.42, .575, -.685, .28, .115)
-    [p.cyl(-.56 + (i % 2) * .035, .545 + (i // 2) * .035, -.680, .010, .016, 'black', 12, 'z', .002) for i in range(4)]; [p.box(x, .575, -.685, .06, .07, .02, 'black', .004) for x in (-.655, .655)]; [p.box(x, .55 + i * .013, -.673, .052, .003, .006, 'gun', 0) for x in (-.655, .655) for i in range(5)]
+    tube(-.42, .588, -.682, .44, .130); tube(.02, .588, -.692, .34, .130, 'scra'); tube(.45, .588, -.682, .44, .130); p.box(0, .664, -.688, 1.42, .005, .006, 'cyan', 0); p.box(0, .497, -.690, 1.38, .004, .006, 'cyan', 0)
     # Console between the seats, sloping up to the dash
     with p.at(0, .40, -.30, rx=.12):
-        p.box(0, 0, 0, .23, .22, .86, 'trim', .014, .12); [p.box(-.08 + (i % 5) * .040, .115, -.36 + (i // 5) * .040, .026, .014, .026, rnd.choice(('black', 'black', 'grey', 'dark', 'red', 'amber', 'led', 'white')), .003) for i in range(40)]
+        p.box(0, 0, 0, .23, .22, .86, 'trim', .014, .12); [p.box(-.08 + (i % 5) * .040, .115, -.36 + (i // 5) * .040, .026, .014, .026, rnd.choice(('black', 'black', 'dark', 'black', 'grey', 'black', 'dark', 'cyan')), .003) for i in range(40)]
         for i in range(3): p.cyl(-.06 + i * .06, .125, .02, .018, .022, 'black', 18, bev=.003); p.box(-.06 + i * .06, .137, .012, .003, .002, .012, 'white', 0)
         p.lathe([(0, 0), (.055, 0), (.045, .03), (.03, .05), (.012, .055), (.010, .15), (0, .15)], 'rubber', 20, x=0, y=.11, z=.17); p.lathe([(0, 0), (.018, .004), (.024, .035), (.018, .06), (0, .066)], 'black', 16, x=0, y=.25, z=.17); p.cyl(0, .318, .17, .008, .008, 'red', 10)
         p.lathe([(0, 0), (.034, 0), (.038, .09), (.034, .09), (.031, .01), (0, .01)], 'white', 20, x=.0, y=.11, z=.34)
@@ -192,8 +214,8 @@ def cabin(p):
     p.tube([(-.40, .50, -.72), (-.40, .60, -.50)], .022, 'black', 12); p.box(-.40, .605, -.485, .13, .05, .04, 'black', .012, .04); p.box(-.40, .607, -.462, .06, .02, .004, 'scr', 0)
     for q in (-1, 1): p.tube([(-.40 + q * .05, .605, -.485), (-.40 + q * .115, .595, -.480), (-.40 + q * .135, .64, -.470), (-.40 + q * .125, .705, -.468)], [.013, .015, .017, .015], 'rubber', 12); p.box(-.40 + q * .122, .712, -.462, .022, .012, .022, 'red' if q > 0 else 'grey', .003)
     [p.box(-.46 + i * .10, .30, -.80, .05, .09, .012, 'steel', .003) for i in range(3)]; y = section(.02)[6][1]
-    p.box(0, y - .075, .02, .60, .035, .16, 'trim', .010, .1); [p.box(-.25 + (i % 11) * .050, y - .096, -.03 + (i // 11) * .040, .016, .012, .022, ('black', 'grey', 'black', 'red', 'black', 'amber')[i % 6], .002) for i in range(33)]; p.box(0, y - .096, .085, .10, .006, .03, 'lamp', .002)
-    for i in range(8): x = -.6 + i * .17; p.hose((x, .50, -.76), (x + rnd.uniform(-.2, .2), .48, -.78), .006, rnd.choice(('rubber', 'red', 'blue', 'yellow')), .13, (0, 0, .03), 6, 9)
+    p.box(0, y - .075, .02, .60, .035, .16, 'trim', .010, .1); [p.box(-.25 + (i % 11) * .050, y - .096, -.03 + (i // 11) * .040, .016, .012, .022, ('black', 'dark', 'black', 'grey', 'black', 'cyan')[i % 6], .002) for i in range(33)]; p.box(0, y - .096, .085, .10, .006, .03, 'lamp', .002)
+    for i in range(8): x = -.6 + i * .17; p.hose((x, .50, -.76), (x + rnd.uniform(-.2, .2), .48, -.78), .006, rnd.choice(('rubber', 'rubber', 'gun', 'copper')), .13, (0, 0, .03), 6, 9)
 def door_things(p):
     """inside of the left-hand mould of a door (x positive): lining, pull, speaker, latch, and the edge you see when it is open"""
     ze = REAR - .012
@@ -204,16 +226,20 @@ def door_things(p):
     p.tube([(.70, .50, HINGE + .03), (.66, .62, HINGE + .30)], .013, 'steel', 10); p.tube([(.68, .56, HINGE + .16), (.655, .635, HINGE + .34)], .019, 'black', 12)
 def pod(p):
     """a thruster: made round the upright, mouth at the top, flame at the bottom; car.js tilts it"""
-    p.lathe([(.120, .285), (.140, .300), (.158, .285), (.166, .24), (.166, .16), (.160, .155), (.160, .145), (.170, .140), (.170, -.02), (.162, -.028), (.162, -.044), (.168, -.05), (.160, -.17), (.150, -.18)], 'primer', 48); p.lathe([(.150, -.18), (.152, -.20), (.140, -.27), (.118, -.33), (.112, -.33), (.120, -.27), (.108, -.22), (0, -.22)], 'burnt', 48); p.lathe([(.120, .285), (.112, .22), (.118, .10), (0, .10)], 'black', 40)
+    p.lathe([(.118, .300), (.136, .318), (.156, .306), (.166, .27), (.168, .20)], 'blade', 56); p.lathe([(.168, .20), (.162, .196), (.162, .186), (.172, .180), (.174, .02), (.168, .012), (.168, -.012), (.174, -.02), (.168, -.15), (.158, -.17)], 'carbon', 56)
+    p.lathe([(.158, -.17), (.160, -.19), (.146, -.27), (.120, -.34), (.113, -.34), (.121, -.27), (.108, -.22), (0, -.22)], 'burnt', 56); p.lathe([(.118, .300), (.110, .23), (.118, .10), (0, .10)], 'black', 44); p.lathe([(.1625, .187), (.1665, .187), (.1665, .195), (.1625, .195)], 'cyan', 56); p.lathe([(.104, .212), (.110, .212), (.110, .222), (.104, .222)], 'core', 44)
+    for i in spin(p, 4, pi / 4):                                          # cowling petals with a slot of light, and a guide vane under each
+        with p.at(0, .095, .176): p.box(0, 0, 0, .150, .150, .014, 'paint', .005, .05); p.box(0, -.052, .009, .110, .006, .004, 'cyan', 0); p.box(0, .045, .009, .070, .020, .004, 'blade', .001); [p.bolt(x, .060, .007, .005, 'steel', 'z') for x in (-.062, .062)]
+        p.box(0, -.250, .150, .010, .13, .070, 'blade', .002)
     p.lathe([(0, .235), (.012, .23), (.030, .19), (.036, .11), (0, .11)], 'steel', 20)
     for i in spin(p, 13):
         with p.at(.070, .175, 0, rx=.75): p.box(0, 0, 0, .088, .004, .040, 'steel', .001)
     for i in spin(p, 14): p.box(0, -.255, .136, .022, .10, .006, 'gun', .002)
-    p.lathe([(.062, -.222), (.098, -.222), (.104, -.232), (.058, -.232)], 'jet', 40); p.lathe([(0, -.222), (.040, -.222), (.026, -.27), (0, -.285)], 'burnt', 24); p.lathe([(.1625, -.031), (.1665, -.031), (.1665, -.041), (.1625, -.041)], 'cyan', 48)
+    p.lathe([(.062, -.222), (.098, -.222), (.104, -.232), (.058, -.232)], 'jet', 40); p.lathe([(0, -.222), (.040, -.222), (.026, -.27), (0, -.285)], 'burnt', 24); p.lathe([(.1680, -.006), (.1715, -.006), (.1715, .006), (.1680, .006)], 'cyan', 56)
     for i in spin(p, 8, .2):
-        p.box(0, .06, .172, .040, .11, .010, 'gun' if i % 2 else 'primer', .003); p.bolt(0, .20, .165, .007, 'steel', 'z'); p.bolt(.03, -.12, .163, .006, 'steel', 'z')
+        p.bolt(0, .20, .165, .007, 'steel', 'z'); p.bolt(.03, -.12, .163, .006, 'steel', 'z')
         if i % 2: p.tube([(-.035, .13, .172), (-.040, .02, .180), (-.036, -.10, .172)], .007, ('copper', 'rubber')[i % 4 == 1], 7)
-    p.box(0, .085, .176, .06, .035, .004, 'yellow', 0); p.box(-.172, .0, 0, .03, .14, .14, 'gun', .012, .05); p.cyl(-.200, 0, 0, .060, .05, 'steel', 24, 'x', .006)
+    p.box(-.172, .0, 0, .03, .14, .14, 'gun', .012, .05); p.cyl(-.200, 0, 0, .060, .05, 'steel', 24, 'x', .006)
 PIECES = [('body', outside), ('ends', nose_tail), ('cabin', cabin), ('door', door_things), ('pod', pod)]
 
 def finish(o, p, floor=None):
