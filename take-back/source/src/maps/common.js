@@ -1,0 +1,75 @@
+// Shared pieces for the maps: skies, ground, slabs, stairs and the lighting looks.
+import * as T from 'three'
+import { NOISE, surface } from '../mats.js'
+import { V } from '../kit.js'
+
+export const LOOK = {
+  night: { fog: 0x090c10, fogD: .03, hemi: [0x34445e, 0x0c0b09, .32], sun: [0x8ea4cc, .32, [-.35, 1, .25]], ex: 1.75, exIn: 2.1, wet: .85, sat: .8, motes: [0xc8d0ff, .18], env: .12 },
+  day: { fog: 0x9ea3a2, fogD: .012, hemi: [0xc9d1d8, 0x5c564a, 1.25], sun: [0xeeeeea, 1.1, [.35, 1, .45]], ex: .85, exIn: 1.6, wet: .1, sat: .7, motes: [0xfff0d8, .25], env: .35 },
+  inside: { fog: 0x141412, fogD: .022, hemi: [0x6c7470, 0x24221d, .22], sun: [0xe8edf2, 2.6, [.75, .55, .2]], ex: 1.5, exIn: 1.5, wet: 0, sat: .74, motes: [0xfff0d8, .55], env: .1 },
+  hospital: { fog: 0x07080a, fogD: .028, hemi: [0x2c3648, 0x0a0908, .26], sun: [0x8ea4cc, .3, [-.3, 1, .35]], ex: 1.8, exIn: 1.9, wet: .7, sat: .78, motes: [0xffe2c0, .3], env: .1 },
+}
+
+export function sky(night, o = {}) {
+  const m = new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, fog: false,
+    uniforms: { night: { value: night ? 1 : 0 }, top: { value: new T.Color(o.top ?? (night ? 0x0a0f18 : 0x8e9496)) }, hor: { value: new T.Color(o.hor ?? (night ? 0x1a1f28 : 0xb4b8b6)) }, moon: { value: new T.Vector3(-.35, .55, -.7).normalize() } },
+    vertexShader: 'varying vec3 vD;void main(){vD=normalize(position);vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
+    fragmentShader: `uniform float night;uniform vec3 top,hor,moon;varying vec3 vD;${NOISE}
+      void main(){float y=max(vD.y,0.);vec3 c=mix(hor,top,pow(y,.55));
+        float cl=fbm(vec3(vD.xz/(vD.y+.15)*1.6,1.));c=mix(c,c*(night>.5?1.6:1.08),smoothstep(.45,.8,cl)*.8);
+        c*=mix(1.,.85,smoothstep(.55,.9,fbm(vec3(vD.xz/(vD.y+.2)*4.,3.))));
+        if(night>.5){float md=max(dot(vD,moon),0.);c+=vec3(.12,.14,.18)*pow(md,300.)*.5;}
+        if(vD.y<0.)c=hor*.5;
+        gl_FragColor=vec4(c*(night>.5?1.:1.25),1.);}`,
+  })
+  const s = new T.Mesh(new T.SphereGeometry(400, 32, 16), m); s.renderOrder = -10; s.frustumCulled = false
+  return s
+}
+// A flat slab (floor or ceiling). top = height of its upper face.
+export function slab(w, mat, x0, z0, x1, z1, top, th = .3, o = {}) { return w.box(mat, (x0 + x1) / 2, top - th, (z0 + z1) / 2, Math.abs(x1 - x0), th, Math.abs(z1 - z0), o) }
+// A straight flight of steps along an axis; collision is a ramp.
+export function stairs(w, mat, x0, z0, x1, z1, y0, y1, axis, o = {}) {
+  const n = Math.max(2, Math.round(Math.abs(y1 - y0) / .18)), rise = (y1 - y0) / n
+  for (let i = 0; i < n; i++) {
+    const k0 = i / n, k1 = (i + 1) / n
+    if (axis === 'z') { const za = z0 + (z1 - z0) * k0, zb = z0 + (z1 - z0) * k1; w.box(mat, (x0 + x1) / 2, Math.min(y0, y1) - .2, (za + zb) / 2, Math.abs(x1 - x0), y0 + rise * (i + 1) - Math.min(y0, y1) + .2, Math.abs(zb - za), { collide: false }) }
+    else { const xa = x0 + (x1 - x0) * k0, xb = x0 + (x1 - x0) * k1; w.box(mat, (xa + xb) / 2, Math.min(y0, y1) - .2, (z0 + z1) / 2, Math.abs(xb - xa), y0 + rise * (i + 1) - Math.min(y0, y1) + .2, Math.abs(z1 - z0), { collide: false }) }
+  }
+  w.ramp(x0, z0, x1, z1, y0, y1, axis)
+}
+export function rail(w, m, a, b, h = 1) {
+  const L = a.distanceTo(b), n = Math.max(2, Math.ceil(L / .12))
+  for (let i = 0; i <= n; i++) { const p = a.clone().lerp(b, i / n); w.box(m.metal, p.x, p.y, p.z, .018, h, .018, { collide: false }) }
+  const top = new T.CylinderGeometry(.025, .025, L, 6); top.translate(0, L / 2, 0); top.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())); top.translate(a.x, a.y + h, a.z); w.batch(m.darkwood, top)
+}
+// A bright overexposed view outside interior windows: sky, a tree line and the next building.
+export function outsideCard(w, x, y, z, rot, wd, ht, o = {}) {
+  const m = new T.ShaderMaterial({
+    uniforms: { k: { value: o.k ?? 3.2 } },
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float k;varying vec2 vUv;${NOISE}void main(){vec3 c=mix(vec3(.75,.78,.8),vec3(.9,.92,.93),vUv.y);
+      float tl=.28+.12*fbm(vec3(vUv.x*6.,1.,1.))+.1*fbm(vec3(vUv.x*30.,2.,1.));float tr=smoothstep(tl,tl-.02,vUv.y);
+      float tw=step(.6,fbm(vec3(vUv*vec2(60.,30.),4.)))*smoothstep(tl+.25,tl,vUv.y);
+      c=mix(c,vec3(.32,.33,.3),max(tr,tw*.6));gl_FragColor=vec4(c*k,1.);}`,
+    fog: false,
+  })
+  const ms = new T.Mesh(new T.PlaneGeometry(wd, ht), m); ms.position.set(x, y, z); ms.rotation.y = rot; w.add(ms); return ms
+}
+export function ground(w, mat, size = 300, y = 0) {
+  const g = new T.PlaneGeometry(size, size, 1, 1); g.rotateX(-Math.PI / 2); g.translate(0, y, 0)
+  const ms = new T.Mesh(g, mat); ms.receiveShadow = true; w.add(ms)
+  w.solid(-size / 2, y - 1, -size / 2, size / 2, y, size / 2)
+  return ms
+}
+export const mats = {
+  asphalt: (o = {}) => surface({ kind: 4, base: 'wall.concrete', bump: 'wall.concrete', scale: 3, dirt: o.dirt ?? .6, rough: .8, tint: o.tint ?? 0x6a6a6a }),
+  dirt: (o = {}) => surface({ kind: 4, base: 'floor.concrete', bump: 'floor.concrete', scale: 4, dirt: 1, rough: .95, tint: o.tint ?? 0x8a7c66 }),
+  render: (o = {}) => surface({ kind: 1, base: 'wall.plaster-white', bump: 'wall.plaster-white', upper: o.color ?? 0xcfcbc0, scale: 2, peel: o.peel ?? .5, brick: o.brick ?? .55, stain: .9, dirt: .9, storey: 3.3, floor: o.floor ?? 0 }),
+  paint: (o = {}) => surface({ kind: 0, lower: o.lower ?? 0x52705f, upper: o.upper ?? 0xc8c0a4, dado: o.dado ?? 1.35, floor: o.floor ?? 0, storey: o.storey ?? 3.3, peel: o.peel ?? .45, brick: o.brick ?? .28, stain: o.stain ?? .7, dirt: .8, scale: 1.6 }),
+  ceiling: (o = {}) => surface({ kind: 5, base: 'wall.plaster-white', tint: o.tint ?? 0xb8b2a2, stain: .9, scale: 2 }),
+  floor: (o = {}) => surface({ kind: 2, base: o.base ?? 'wall.concrete', bump: o.base ?? 'floor.concrete', tint: o.tint ?? 0x8a867e, scale: o.scale ?? 2.4, dirt: .8, rough: .8 }),
+  tiles: (o = {}) => surface({ kind: 3, base: 'floor.concrete', bump: 'floor.tile', tileA: o.a ?? 0xcfc8b2, tileB: o.b ?? 0x3e4640, tile: o.tile ?? .5, dirt: .7, rough: .5 }),
+  brick: () => surface({ kind: 6, base: 'wall.brick-red', bump: 'wall.brick-red', tint: 0xb0a090, scale: 1.4, stain: .7 }),
+  timber: (o = {}) => surface({ kind: 6, base: 'timber.grey-oak', bump: 'timber.grey-oak', tint: o.tint ?? 0xd8d2c4, scale: o.scale ?? 1.2, stain: 1, rough: .85 }),
+}

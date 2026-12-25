@@ -1,0 +1,8 @@
+TAKE BACK sound
+
+carbine1-3, carbine-room, carbine-street, guard1-3, guard-far, reload, reload-done, dry, cock, glass:
+  ElevenLabs sound-effect takes from Philip's own account, made for The Dons of London and Nightfall and copied in.
+
+amb-night, amb-day, amb-inside, amb-hospital, pistol, impact1-2, flesh1-2, step-hard, step-dirt,
+hurt1-2, die1-2, shout1-3:
+  ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound", 25 Dec 2026.

@@ -1,0 +1,22 @@
+// Screenshots for checking: node tools/shot.mjs "<query>" out.jpg [steps] [js to run before]
+import { createRequire } from 'module'
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')
+const [q, out, steps = '40', pre = ''] = process.argv.slice(2)
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } })
+const logs = []
+p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text()) })
+p.on('pageerror', e => logs.push('pageerror: ' + e.message))
+await p.goto('http://localhost:3100/?debug&' + q, { waitUntil: 'load' })
+await p.waitForFunction(() => window.__tb && (window.__tb.state === 'play' || window.__tb.state === 'menu'), null, { timeout: 120000 })
+await p.waitForTimeout(1500)
+await p.evaluate(() => { window.__tb.stepping = true })
+if (pre) await p.evaluate(pre)
+const t0 = Date.now()
+await p.evaluate(n => window.__tb.step && window.__tb.step(n), +steps)
+await p.waitForTimeout(200)
+await p.screenshot({ path: out, type: 'jpeg', quality: 85 })
+const info = await p.evaluate(() => { const G = window.__tb, r = G.renderer.info; return { state: G.state, calls: r.render.calls, tris: r.render.triangles, pos: G.player.pos.toArray().map(v => +v.toFixed(2)), hp: G.player.hp, en: G.enemies.filter(e => !e.dead).length } })
+console.log(JSON.stringify(info), 'stepms', Date.now() - t0)
+console.log(logs.slice(0, 12).join('\n'))
+await b.close()
