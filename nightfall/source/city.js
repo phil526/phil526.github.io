@@ -35,7 +35,7 @@ function block(x,y,z,w,h,d,c=0x253440,lit=false,tex=-1){
  if(!batches.has(key))batches.set(key,[])
  sections(z,d,(cz,depth)=>batches.get(key).push([x,y,cz,w,h,depth,c,lit,tex]))
 }
-function texture(w,h,draw){
+export function texture(w,h,draw){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
  draw(canvas.getContext('2d'),w,h)
  const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;return t
