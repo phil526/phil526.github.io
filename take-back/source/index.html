@@ -27,7 +27,7 @@
       <div class="maps" id="maps"></div>
       <div class="row"><label>Time of day</label><div class="seg" data-opt="time"><button data-v="day">Day</button><button data-v="night">Night</button></div></div>
       <div class="row"><label>Squad</label><div class="seg" data-opt="squad"><button data-v="0">Solo</button><button data-v="1">1</button><button data-v="2">2</button></div></div>
-      <div class="row"><label>Difficulty</label><div class="seg" data-opt="diff"><button data-v="easy">Easy</button><button data-v="hard">Hard</button></div></div>
+      <div class="row"><label>Difficulty</label><div class="seg" data-opt="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veteran">Veteran</button></div></div>
       <p class="note" id="diffnote"></p>
       <button class="go" id="start">Deploy</button>
     </div>
@@ -77,6 +77,7 @@
 
   <section id="pause" class="screen dim" hidden>
     <div class="card"><h2>Paused</h2>
+      <div class="row prow"><label>Difficulty</label><div class="seg" data-opt="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veteran">Veteran</button></div></div>
       <button data-act="resume">Resume</button><button data-act="retry">Restart map</button><button data-act="quit">Quit to menu</button><button data-act="arcade" class="arc" hidden>Back to arcade</button>
     </div>
   </section>

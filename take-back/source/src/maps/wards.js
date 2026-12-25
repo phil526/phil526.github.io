@@ -2,7 +2,7 @@
 // falling through the east windows in hard bright slabs, pendant bulbs (a few still burning), radiators, wards
 // off to the west full of iron beds and rubbish. At its end a teal stairwell climbs straight ahead past a barred
 // window and a red arrow sprayed on the wall, up to the first floor, where the corridor runs east past wrecked
-// wards (one open to the sky where the roof fell in) to the far stair door.
+// wards (one open to the sky where the roof fell in) and through into the long day room, to the east stairs.
 import * as T from 'three'
 import { V, kitMats, crate, pallet, drum, radiator, pendant, window_, door, debris, bed, locker, table, chair, graffiti, extinguisher, bottle, rnd, rr } from '../kit.js'
 import { LOOK, sky, slab, stairs, rail, outsideCard, mats } from './common.js'
@@ -62,7 +62,7 @@ export function build(w, opts) {
   for (let z = 3; z > CZ1; z -= 5.5) {
     const k = Math.round(-z / 5.5)
     if (k === 2 || k === 5) pendant(w, m, 0, SH - 1, z, 0, 0, { ceiling: SH, dead: true })
-    else pendant(w, m, 0, SH - 1, z, 0xffcf96, 6, { ceiling: SH, dist: 9, flicker: k === 3 ? .5 : 0, coneI: .035 })
+    else pendant(w, m, 0, SH - 1, z, 0xffdcb4, 6, { ceiling: SH, dist: 9, flicker: k === 3 ? .5 : 0, coneI: .035 })
   }
   debris(w, m, [CX0 + .2, CZ1 + 1, CX1 - .3, CZ0 - 1], 320, { papers: 70 })
   crate(w, m, .6, 0, -7.5, .8, .3); chair(w, m, -.7, -13.2, 2, true); drum(w, m, .75, 0, -19.5); pallet(w, m, -.6, 0, -24, 1.3, 1)
@@ -91,7 +91,7 @@ export function build(w, opts) {
     g.fillStyle = 'rgba(176,22,18,.5)'; for (let i = 0; i < 14; i++) g.fillRect(40 + i * 11, 214 - i * 10 + rr(0, 30), 3, rr(10, 40))
   }, SX0 + .17, 2.4, -34.8, Math.PI / 2, 1.6, 1.6)
   graffiti(w, (g, W, H) => { g.fillStyle = 'rgba(30,30,28,.85)'; g.font = 'bold 120px Arial'; g.fillText('2', 80, 170) }, SX0 + .17, SH + 1.6, -36.5, Math.PI / 2, .8, .8)
-  pendant(w, m, -.7, 2 * SH - 1.1, -35, 0xffcf96, 5, { ceiling: 2 * SH, dist: 9, coneI: .03 })
+  pendant(w, m, -.7, 2 * SH - 1.1, -35, 0xffdcb4, 5, { ceiling: 2 * SH, dist: 9, coneI: .03 })
 
   // ---------------------------------------------------------------- first floor corridor runs east (z -39..-42.4)
   const FY = SH, FZ0 = SZ1, FZ1 = -42.4, FX1 = 28, NZ = -48.6
@@ -125,24 +125,26 @@ export function build(w, opts) {
   for (let i = 0; i < 5; i++) { const g = new T.BoxGeometry(rr(1, 2.6), .06, rr(.5, 1)); g.rotateZ(rr(-.4, .4)); g.rotateY(rr(0, 3)); g.translate(rr(9, 12.4), FY + .15 + rr(0, .3), rr(-47, -44)); w.batch(m.plank, g) }
   debris(w, m, [8.4, -47.8, 13.2, -43.2], 140, { y: FY })
   pallet(w, m, 11.6, FY, -45.2, .5, 1); pallet(w, m, 9.6, FY, -44.4, 1.9, 2)
-  // ward A: beds; ward C: lockers and a table
+  // ward A: beds; ward C: lockers and a table (raised onto this floor)
+  w.lift = FY
   bed(w, m, 2, -46.9, 0); bed(w, m, 4.4, -46.6, .15); locker(w, m, 5.9, -43.2, Math.PI, 2)
   table(w, m, 17.6, -45.6, .2); chair(w, m, 18.6, -44.6, 3); chair(w, m, 16.4, -46.8, 0, true); locker(w, m, 20.9, -47.4, -Math.PI / 2, 3, 0)
+  w.lift = 0
   crate(w, m, 15.4, FY, -47.6, .9, .2)
   debris(w, m, [SX0 + .2, -48.2, 6.3, -42.8], 40, { y: FY, papers: 12 }); debris(w, m, [14.7, -48.2, 21.3, -42.8], 40, { y: FY, papers: 12 })
   debris(w, m, [SX1, FZ1 + .3, FX1 - .3, FZ0 - .3], 260, { y: FY, papers: 60 })
   crate(w, m, 9, FY, -39.8, .9, .1); drum(w, m, 19.5, FY, -41.8); pallet(w, m, 24.4, FY, -40.2, .2, 1)
   // corridor bulbs
-  for (const x of [3, 9.5, 16, 22.5]) pendant(w, m, x, FY + SH - 1, -40.7, x === 9.5 ? 0 : 0xffcf96, x === 9.5 ? 0 : 6, { ceiling: FY + SH, dist: 9, dead: x === 9.5, flicker: x === 16 ? .4 : 0, coneI: .035 })
+  for (const x of [3, 9.5, 16, 22.5]) pendant(w, m, x, FY + SH - 1, -40.7, x === 9.5 ? 0 : 0xffdcb4, x === 9.5 ? 0 : 6, { ceiling: FY + SH, dist: 9, dead: x === 9.5, flicker: x === 16 ? .4 : 0, coneI: .035 })
   // the far end: the stair door, open, white light beyond
   w.wall(paint2, 'z', FZ1, FZ0, FX1, FY, SH, .3, [{ at: -40.7, w: 1.2, y0: 0, y1: 2.2 }])
-  door(w, m, 'z', -40.7, FX1, FY, 1.5, { mat: m.paintMetal })
-  outsideCard(w, FX1 + 2.5, FY + 1.5, -40.7, -Math.PI / 2, 6, 6, { k: 3 })
-  w.solid(FX1 + .1, FY, FZ1, FX1 + 1, FY + 3, FZ0)
+  door(w, m, 'z', -40.7, FX1, FY, -1.5, { mat: m.paintMetal })
+  dayRoom(w, m, { FY, SH, X0: FX1, paint2, outer, floorW, ceil })
   // walls above the ground-floor corridor so nothing shows through
   slab(w, m.concrete, RX - .4, CZ0 + .4, SX1 + .4, CZ1, SH + .6, .3, { collide: false })
 
-  const env = { ...LOOK.inside, ex: 1.0, exIn: 1.0, bloom: .32, bloomT: 2.2 }
+  // cooler and clearer than the other interiors: thin haze, grey-blue daylight, fewer motes, so the walls read
+  const env = { ...LOOK.inside, fog: 0x101214, fogD: .012, hemi: [0x66727c, 0x1e1d1a, .18], sun: [0xdde6f0, 2.7, [.75, .55, .2]], motes: [0xf0f0ea, .28], ex: 1.0, exIn: 1.0, bloom: .3, bloomT: 2.4 }
   return {
     title: 'The Wards', night: false, env, amb: 'amb-inside', startInside: true,
     sky: sky(false),
@@ -158,13 +160,81 @@ export function build(w, opts) {
       { p: V(11, FY, -45.8), yaw: Math.PI, group: 2 },
       { p: V(18, FY, -44.8), yaw: Math.PI * .7, group: 2, crouch: true },
       { p: V(25, FY, -41.4), yaw: Math.PI / 2, group: 2, rush: true },
+      // the day room: yaw -pi/2 faces west, back towards the door
+      { p: V(32.6, FY, -46.4), yaw: -Math.PI * .6, group: 3, crouch: true },
+      { p: V(35.4, FY, -38.2), yaw: -Math.PI / 2, group: 3 },
+      { p: V(38.5, FY, -44.2), yaw: -Math.PI / 2, group: 3, crouch: true },
+      { p: V(41.2, FY, -47.6), yaw: -Math.PI * .7, group: 3, idle: 'radio' },
+      { p: V(42.4, FY, -37.6), yaw: -Math.PI / 2, group: 3, patrol: [V(42.4, FY, -37.6), V(42.4, FY, -45.5)] },
+      { p: V(44.4, FY, -41.6), yaw: -Math.PI / 2, group: 3, rush: true },
     ],
     objectives: [
       { text: 'Clear the ground-floor wards', clear: [1] },
       { text: 'Take the stairs up', reach: [SX0, FZ1, SX1, FZ0 - .3] },
       { text: 'Clear the first floor', clear: [2] },
-      { text: 'Reach the far stair door', reach: [FX1 - 2, FZ1, FX1, FZ0] },
+      { text: 'Go through the far door', reach: [FX1 - 1.5, FZ1, FX1 + 1, FZ0] },
+      { text: 'Clear the day room', clear: [3] },
+      { text: 'Reach the east stairs', reach: [44.2, -43.4, 46.4, -40.2] },
     ],
   }
 }
-export const meta = { title: 'The Wards', blurb: 'Peeling corridors and the teal stairwell', times: ['day'] }
+export const meta = { title: 'The Wards', blurb: 'Peeling corridors, the teal stairwell and the day room', times: ['day'] }
+
+// The day room at the east end of the first floor: tall south windows throwing hard slabs of light across the
+// boards, rows of tables and chairs, wheelchairs, a dead piano, a nurses' counter, curtains in rags and cool
+// tube lights. The east stairs go on from its far corner.
+function dayRoom(w, m, o) {
+  const { FY, SH, X0, paint2, outer, floorW, ceil } = o
+  const X1 = 46.2, Z0 = -35.4, Z1 = -49.2, CY = FY + SH + .3
+  slab(w, floorW, X0, Z0, X1, Z1, FY, .3)
+  slab(w, ceil, X0, Z0, X1, Z1, CY, .3)
+  slab(w, m.concrete, X0 - .3, Z0 + .3, X1 + .3, Z1 - .3, CY + .3, .3, { collide: false })
+  // west wall either side of the old corridor end, the north wall plain, the east wall with the stair door
+  w.wall(paint2, 'z', Z1, -42.4, X0, FY, SH, .3); w.wall(paint2, 'z', -39, Z0, X0, FY, SH, .3)
+  w.wall(paint2, 'x', X0, X1, Z1, FY, SH, .3, [{ at: 36.5, w: 1.1, y0: 0, y1: 2.15 }])
+  door(w, m, 'x', 36.5, Z1, FY, 0, { mat: m.paintMetal })
+  w.wall(paint2, 'z', Z1, Z0, X1, FY, SH, .3, [{ at: -41.8, w: 1.3, y0: 0, y1: 2.3 }])
+  door(w, m, 'z', -41.8, X1, FY, 1.6, { mat: m.paintMetal, w: 1.1 })
+  outsideCard(w, X1 + 3, FY + 1.6, -41.8, -Math.PI / 2, 5, 5, { k: 2.6 })
+  w.solid(X1 + .2, FY, -43, X1 + 1.2, FY + 3, -40.6)
+  // the tall south windows
+  const holes = []; for (let x = 30.4; x < X1 - 1; x += 3.1) holes.push({ at: x, w: 2, y0: .6, y1: 3.0 })
+  w.wall(outer, 'x', X0, X1, Z0, FY, SH, .3, holes)
+  for (const h of holes) {
+    window_(w, m, 'x', h.at, Z0 + .1, FY + .6, 2, 2.4, { glass: rnd() < .35, frame: m.white })
+    radiator(w, m, h.at, FY + .14, Z0 - .16, 'x', 16)
+    // a torn curtain on one side
+    if (rnd() < .7) { const sd = rnd() < .5 ? -1 : 1; w.box(m.cloth, h.at + sd * (1 + rr(.05, .2)), FY + rr(.4, 1.2), Z0 - .22, rr(.3, .5), SH - .4 - rr(.2, .9), .03, { collide: false }) }
+  }
+  w.box(m.darkwood, (X0 + X1) / 2, FY + SH - .25, Z0 - .2, X1 - X0, .05, .05, { collide: false })
+  outsideCard(w, 37, FY + 1, Z0 + 8, Math.PI, 40, 12, { k: 2.3 })
+  // tables in two rows with their chairs, some knocked over
+  w.lift = FY
+  for (const [x, z, r] of [[32, -40.2, .1], [35.6, -40.6, -.15], [39.2, -40, .3], [32.6, -44.6, -.2], [36.4, -45, .05], [40, -44.4, .4]]) {
+    table(w, m, x, z, r)
+    for (const [dx, dz, cr] of [[-.4, .7, Math.PI], [.4, -.7, 0], [.5, .72, Math.PI + .3]]) chair(w, m, x + dx + rr(-.1, .1), z + dz, cr + rr(-.3, .3), rnd() < .3)
+  }
+  locker(w, m, 30, Z1 + .4, 0, 3, 1)
+  w.lift = 0
+  // wheelchairs: frame, seat, two big wheels
+  const wheel = (x, z, r) => {
+    const Y = FY, c = Math.cos(r), s = Math.sin(r)
+    for (const sd of [-1, 1]) { const g = new T.TorusGeometry(.3, .018, 6, 24); g.rotateY(Math.PI / 2 + r); g.translate(x + c * sd * .3, Y + .3, z - s * sd * .3); w.batch(m.metal, g) }
+    w.box(m.cloth, x, Y + .48, z, .5, .05, .45, { rot: r, collide: false }); w.box(m.cloth, x + s * .22, Y + .5, z + c * .22, .5, .45, .04, { rot: r, collide: false })
+    w.solid(x - .35, Y, z - .35, x + .35, Y + .9, z + .35)
+  }
+  wheel(34, -37.2, .4); wheel(43.6, -47.8, 2.2); wheel(30.6, -47.4, -1.1)
+  // the piano against the north wall, lid up
+  w.box(m.darkwood, 40.8, FY, Z1 + .45, 1.5, 1.25, .6); w.box(m.white, 40.8, FY + .72, Z1 + .85, 1.3, .03, .2, { collide: false }); w.box(m.darkwood, 40.8, FY + 1.25, Z1 + .5, 1.5, .03, .55, { rot: .0, collide: false })
+  // nurses' counter by the north door
+  w.box(m.paintMetal, 34.2, FY, -47.4, 2.6, 1.05, .6); w.box(m.plank, 34.2, FY + 1.05, -47.4, 2.8, .05, .75, { collide: false })
+  crate(w, m, 44.6, FY, -36.3, .9, .2); crate(w, m, 44.5, FY + .9, -36.4, .7, -.3); drum(w, m, 31, FY, -36.4)
+  debris(w, m, [X0 + .4, Z1 + .4, X1 - .4, Z0 - .4], 260, { y: FY, papers: 60 })
+  graffiti(w, (g) => { g.strokeStyle = 'rgba(176,22,18,.9)'; g.lineWidth = 14; g.lineCap = 'round'; g.beginPath(); g.moveTo(30, 128); g.lineTo(200, 128); g.moveTo(150, 80); g.lineTo(204, 128); g.lineTo(150, 176); g.stroke() }, X1 - .17, FY + 1.6, -44.2, -Math.PI / 2, 1.1, 1.1)
+  // cool tube lights on chains, one flickering, one dead
+  for (const [x, z, on] of [[32.5, -38.6, 1], [32.5, -45.6, 1], [37.5, -38.6, .6], [37.5, -45.6, 0], [42.5, -38.6, 1], [42.5, -45.6, 1]]) {
+    w.box(on ? m.whiteLamp : m.black, x, FY + SH - .45, z, 1.2, .05, .1, { collide: false }); w.box(m.white, x, FY + SH - .4, z, 1.3, .06, .2, { collide: false })
+    for (const dx of [-.5, .5]) w.box(m.metal, x + dx, FY + SH - .4, z, .01, .4, .01, { collide: false })
+    if (on) w.lamp(V(x, FY + SH - .6, z), 0xe4ecff, 5, 8, { flicker: on < 1 ? .6 : 0 })
+  }
+}

@@ -53,6 +53,9 @@ table.keys th { opacity: .55; font-weight: 600; }
 .card { min-width: 300px; display: flex; flex-direction: column; gap: 6px; padding: 28px 32px; background: rgba(8,8,8,.82); border: 1px solid rgba(233,228,216,.2); }
 .card.wide { min-width: 420px; }
 .card h2 { font-size: 40px; font-weight: 700; margin-bottom: 8px; }
+.prow { flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 10px; }
+.prow .seg button { min-width: 0; flex: 1; font-size: 16px; padding: 8px 10px; }
+.prow .seg { width: 100%; }
 .card button { text-align: left; font-size: 24px; font-weight: 600; padding: 6px 12px; opacity: .65; border-left: 2px solid transparent; }
 .card button.focus, .card button:hover { opacity: 1; border-color: #e9e4d8; background: rgba(233,228,216,.06); }
 .stats { display: grid; grid-template-columns: auto auto; gap: 4px 24px; font-size: 20px; margin-bottom: 12px; font-family: 'IBM Plex Mono', monospace; }
@@ -70,6 +73,9 @@ table.keys th { opacity: .55; font-weight: 600; }
 #ammo span { font-size: 16px; opacity: .7; margin-left: 4px; }
 #ammo em { display: block; font-style: normal; font-size: 12px; letter-spacing: .2em; opacity: .6; text-transform: uppercase; }
 #ammo.low b { color: #e86a4a; }
+#ammo em i { font-style: normal; opacity: .45; margin-left: 10px; }
+#ammo em i.on { opacity: 1; }
+#ammo em kbd { font-family: inherit; font-size: 10px; margin-left: 10px; padding: 1px 5px; border: 1px solid rgba(233,228,216,.5); opacity: .8; }
 #ammo.hide { opacity: 0; }
 #stamp { position: absolute; right: 6vw; top: 5vh; font: 15px 'IBM Plex Mono', monospace; color: #f2efe6; text-shadow: 0 0 3px #000; text-align: right; line-height: 1.4; opacity: .85; }
 
