@@ -1,14 +1,18 @@
 import * as T from 'three'
 import {glow} from './city'
 import {parts} from './detail'
+import {weathered} from './kit'
 import {buildLabs} from './labs'
+import {buildFoyer,buildService} from './halls'
 import panorama from '../assets/skyline-DIMqY45I.webp'
 
 // Every floor shares local coordinates with the camera and its actors: in from
-// the lift at z 26, out by the lift or the stairs at z -28. Spawns are [x,z];
+// the lift at z 28, out by the lift or the stairs at z -28. 6 and 7 are the two
+// ways in from the street. Guards are posts, see squad.js; other spawns are [x,z];
 // islands are [x, z, width, depth, height, kind].
 export const floors=[
- {name:'Ground',exit:[2,-39.8],bots:[[-2,-14],[1,-30],[1,99],[-1,70],[1,48],[-1,18]]},
+ {name:'Shinjuku street',beatDrones:1,bots:[[1.5,3],[1,99],[-1,70],[1,48],[-1,22]],
+ guards:[[-2.9,8.6,'talk'],[-2.3,10.2,'talk'],[2.4,2.4,'stand',null,0],[4.6,12,'walk',[[-4.4,13.6],[-5.2,22],[4.6,21.5]]],[-2.6,-3.6,'radio',null,.4],[-12.9,3.2,'walk',[[-12.4,20.5],[-13,11]]],[-11.6,-3.6,'rest',null,.2]]},
  {name:'Fabrication',jp:'製造',color:0xff9539,exit:[-3.2,-27.2],
   guards:[[-2.6,9.5],[2.4,2.5],[9.6,-3],[-2.2,-9],[2.5,-19]],bots:[[-1.4,12],[1.6,-12]],
   turrets:[[-1.7,4],[1.8,-12]],cabinets:[[5.15,22],[-5.15,12],[5.15,.8],[-5.15,-20.6]],
@@ -25,14 +29,19 @@ export const floors=[
   guards:[[2.4,10],[-9.5,8.4],[-2.4,1.2],[9.5,-5],[2.4,-9.6],[-2.2,-15],[2.4,-23.4]],bots:[[-1.5,9],[1.5,-8]],
   turrets:[[1.7,12],[-1.7,4],[1.7,-12],[-1.7,-20]],cabinets:[[5.15,22],[-5.15,12],[-5.15,-1.6],[5.15,-1.6],[-5.15,-21]],
   islands:[[-1.2,16.4,2.3,.9],[1.4,9.2,2.6,1.2,1.05,'holo'],[-1.6,2,2.3,.9],[1.2,-5.6,2.3,.9],[-1.2,-13,2.6,1.2,1.05,'holo'],[1.2,-20.6,2.3,.9]]},
- {name:'Server vault',jp:'金庫',color:0x54ffca,exit:[0,-20],guards:[],bots:[]}
+ {name:'Server vault',jp:'金庫',color:0x54ffca,exit:[0,-20],guards:[],bots:[]},
+ {name:'Grand foyer',jp:'正面玄関',tag:'GF',color:0xff4a36,
+ guards:[[-1.5,13.2,'stand',null,0],[2,12.8,'radio',null,0],[-9.9,11.6,'talk'],[-11.1,12.7,'talk'],[10.4,13.4,'walk',[[10.4,-3],[5.2,-2],[5.6,13]]],[-2.4,3.4,'rest',null,.2],[2.6,3.2,'stand',null,-.3],[-10.2,3,'walk',[[-10.4,-12],[-5.2,-12.4],[-5.4,2]]],[5.2,-6.6,'talk'],[6.6,-7.1,'talk'],[-3.4,-11.4,'walk',[[3.6,-11.4],[3.2,-18.4],[-3.6,-18.6]]],[10.6,-14,'radio',null,-.6],[-2.6,-22.6,'stand',null,0],[2.6,-22.8,'stand',null,0]],
+ bots:[[-6,6],[6,-3],[0,-16]],turrets:[[-4.6,18.6],[4.6,18.6],[-4.6,-7.8],[4.6,-7.8]],cabinets:[[-10.4,17.6+3.2],[10.4,20.8],[-10.4,-22],[10.4,-22]]},
+ {name:'Goods bay',jp:'搬入口',tag:'B1',color:0xffb13c,
+ guards:[[-1.2,6.2,'walk',[[1.2,-3.6],[-1.4,-11.6],[.6,3.6]]],[4.4,-6.4,'talk'],[5.4,-7.2,'talk'],[-1.6,-13.8,'rest',null,.2]],bots:[[1.4,-6]],turrets:[[0,-1]],cabinets:[]}
 ]
-const sky=new T.TextureLoader().load(panorama)
-sky.colorSpace=T.SRGBColorSpace
+export const skyline=new T.TextureLoader().load(panorama)
+skyline.colorSpace=T.SRGBColorSpace
 const steel=0x242a30
 // The night city behind rain-streaked glass.
 function skyPane(rainTime){
- return new T.ShaderMaterial({uniforms:{sky:{value:sky},t:rainTime},
+ return new T.ShaderMaterial({uniforms:{sky:{value:skyline},t:rainTime},
  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`varying vec2 v;uniform sampler2D sky;uniform float t;
  void main(){
@@ -58,11 +67,13 @@ export function buildFloor(n){
  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
  panel.position.set(x,y,z);panel.rotation.y=ry;signs.push(panel)
  }
- const level=buildLabs(n,floors[n],{pane:skyPane(rainTime),rainTime,sign})
+ const level=(n===6?buildFoyer:n===7?buildService:buildLabs)(n,floors[n],{pane:skyPane(rainTime),rainTime,sign})
  level.root.add(...signs)
  return level
 }
 
+// Drones have been out in the rain: scuffed plates, chipped edges.
+const hide=weathered(new T.MeshStandardMaterial({vertexColors:true,metalness:.45,roughness:.44}),3.1),ring=weathered(new T.MeshStandardMaterial({color:0x636977,metalness:.4,roughness:.5}),3.1)
 export function sentinel(){
  const g=new T.Group(),pods=[]
  parts(g,(b,l,c)=>{
@@ -84,7 +95,7 @@ export function sentinel(){
  }
  })
  for(let s of [-1,1]){
- const shell=new T.Mesh(new T.TorusGeometry(.216,.046,8,22),new T.MeshStandardMaterial({color:0x636977}))
+ const shell=new T.Mesh(new T.TorusGeometry(.216,.046,8,22),ring)
  shell.rotation.x=Math.PI/2;shell.position.set(.502*s,.072,0);g.add(shell)
  const rotor=new T.Group();shell.add(rotor);pods.push(rotor)
  parts(rotor,(b,l)=>{
@@ -120,6 +131,7 @@ export function sentinel(){
  b(.11*Math.cos(a),.11*Math.sin(a),.294,.026,.011,.018,k%3?0x282e34:0xffb24e,a,k%3===0)
  }
  })
+ g.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial&&o.material!==ring)o.material=hide})
  const aura=glow(g,0,0,.377,.9,.9,0xff4518)
  return {g,p:g.position,drone:true,pods,aura,optic}
 }

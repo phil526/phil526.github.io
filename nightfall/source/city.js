@@ -1,4 +1,3 @@
-import {workstations} from './workspace'
 import {roadX,roadMatrix,sections,placeStreet} from './route'
 import {expand} from './expansion'
 import * as T from 'three'
@@ -264,31 +263,8 @@ function street(){
  }
  lamp(-5,3,12,red,72);lamp(5,3,5,ice,48);lamp(5,3,19,red,70)
 }
-function gateway(z,x,name,c){
- for(const s of [-1,1]){
- const a=x+s*1.65,b=(z===-6?8.4:12.4)*s
- solid((a+b)/2,z,Math.abs(b-a),.55,4.6,grey)
- const n=Math.max(1,Math.round(Math.abs(b-a)/3.7)),w=Math.abs(b-a)/n
- for(let j=0;j<n;j++){
- const px=a+s*w*(j+.5)
- block(px,2.15,z+.282,w-.03,4.29,.017,grey,false,j===0?4:0)
- block(px+s*w*.5,2.12,z+.29,.048,4.22,.046,steel)
- }
- block(a,1.7,z,.26,3.4,.87,grey,false,5)
- block(a+s*.47,1.62,z+.32,.6,1.04,.18,0xe4e6ea,false,7)
- block(a+s*.47,1.36,z+.42,.25,.053,.04,c,true)
- for(let i=0;i<5;i++)block(a,.27+i*.15,z+.458,.23,.069,.032,i%2?0xefad37:steel)
- block(a,1.72,z+.45,.052,3,.05,c,true)
- block((a+b)/2,1.05,z,Math.abs(b-a),.22,.6,0x83231c)
- block((a+b)/2,.16,z,Math.abs(b-a),.3,.63,steel)
- }
- block(x,3.92,z,3.52,1.37,.76,grey,false,1)
- block(x,3.21,z,3.27,.06,.7,c,true)
- sign(x,3.81,z+.4,3.36,.84,name,'#ffe3ad')
- glow(scene,x,3.17,z+.56,5,1.42,c)
-}
-function lab(){
- gateway(-6,0,'01   入口   ENTRY',white)
+// The tower above the front entrance; the entrance itself is in approach.js.
+function tower(){
  for(let i=0;i<10;i++){
  const x=(i-4.5)*3.4,h=47-Math.abs(i-4.5)*5
  block(x,4.5+h/2,-17,3.39,h,21,grey,false,0)
@@ -301,83 +277,8 @@ function lab(){
  glow(scene,x,h+4.7,-6,2,2,red)
  }
  block(0,7.36,-6.14,16,4,.68,steel)
+ for(const s of [-1,1])glow(scene,s*6.9,6.4,-5.44,2.5,7,red)
  sign(0,7.35,-5.78,14.7,3.34,'▲  SANEI   LABS','#c8ffff')
- for(let s of [-1,1]){
- block(s*6.9,4,-5.72,.16,8,.3,red,true)
- glow(scene,s*6.9,4,-5.44,2.5,9,red)
- if(s>0){solid(12.3,-24,.8,36,4.6,grey);solid(10,-6,4,.55,4.6,grey)}
- else{
- solid(-12.3,-29,.8,26,4.6,grey);solid(-8.3,-15,.8,2,4.6,grey)
- solid(-8.3,-8,.8,4,4.6,grey)
- }
- for(let i=0;i<9;i++){
- if(s<0&&i===1)continue
- const z=-8-i*4,wing=s>0||z<-16?4:0
- block(s*wing+s*7.86,2,z,.17,4.2,3.97,0xcdd1ce,false,i%3===0?0:4)
- if((i+s)%3===0){
- block(s*wing+s*7.62,2.19,z,.29,2.07,1.68,grey,false,7)
- for(let j=0;j<4;j++){
- block(s*wing+s*7.59,3.58,z-.54+j*.31,.14,.87,.13,grey,false,5)
- block(s*wing+s*7.45,1.39,z-.54+j*.31,.045,.047,.068,j%2?red:ice,true)
- }
- }
- block(s*wing+s*7.68,.48,z,.16,.052,4,steel)
- block(s*wing+s*7.66,3.48,z,.21,.26,4,grey,false,5)
- block(s*wing+s*7.74,1,z,.12,.19,4,0x8b3123)
- block(s*wing+s*7.69,.2,z,.22,.4,4,steel)
- block(s*wing+s*7.66,2,z-2,.24,4,.11,steel)
- for(let k=0;k<3;k++)block(s*(5.7+k*.38),3.85,z,.24,.31,4,k===1?0x852819:steel)
- }
- }
- for(let i=-1;i<5;i++)for(let j=0;j<9;j++){
- if(i===-1&&j<2)continue
- block(-6+i*4,-.1,-8-j*4,4,.2,4,0xeae2d8,false,2)
- block(-6+i*4,4.32,-8-j*4,4,.3,4,grey,false,1)
- }
- for(let z=-7;z>-42;z-=4){
- block(0,3.99,z,24,.13,.22,steel)
- for(let x of (z===-15?[-3]:[-3,3])){
- const c=z<-27?ice:z<-15?red:warm
- block(x,3.8,z,2.65,.15,.6,steel)
- block(x,3.7,z,2.35,.068,.4,c,true)
- glow(scene,x,3.64,z,4,1.1,c).material.opacity=.54
- }
- }
- gateway(-16,4,'02   研究   LAB',red)
- gateway(-27,-3.5,'03   LIFTS',ice)
- solid(0,-42,24,.6,4.5,grey,1)
- solid(-2,-11,6,1.28,1.12,grey,1)
- sign(-2,.65,-10.34,3.24,.73,'受付    RECEPTION','#dddac3')
- sign(-1,2.28,-15.69,5,1.12,'RESEARCH   →','#ffcb89')
- sign(2,2.18,-26.68,5.2,1.16,'←   LIFTS  03','#96fdff')
- for(let x of [-5,0,5]){
- solid(x,-21.5,2.96,1.65,1.09,grey)
- block(x,1.11,-21.5,3.1,.13,1.8,steel)
- for(let j=-1;j<=1;j++){
- block(x+j,1.53,-21.7,.69,.48,.27,steel)
- block(x+j,1.53,-21.54,.56,.38,.07,grey,false,3)
- block(x+j,1.39,-21.49,.42,.025,.04,ice,true)
- }
- }
- for(let x of [-6,-1,4])for(let z of [-31,-35]){
- solid(x,z,2.4,1.56,3.21,grey,1)
- for(let a of [-1,1])for(let i=0;i<2;i++){
- block(x,.8+1.55*i,z+a*.793,2.3,1.52,.039,grey,false,3)
- for(let j=0;j<8;j++)block(x-1+.31*j,.32+1.55*i,z+a*.826,.065,.034,.034,j%3?ice:red,true)
- }
- block(x,3.13,z,2.42,.048,1.67,ice,true)
- }
- lamp(0,3,-6,white,56);lamp(3,3,-13,warm,42);lamp(1,3,-19,red,68)
- lamp(-4,2.7,-25,red,44);lamp(-3,3,-30,ice,52);lamp(2,3,-39,warm,53)
- solid(2,-39.8,1.6,1.25,1.07,grey,1)
- block(2,1.08,-39.8,1.62,.04,1.27,warm,true)
- sign(2,2.43,-41.65,4.4,1.05,'↑    LIFT   01F','#ffd882')
- for(let z of [-12,-23,-32,-39]){
- for(let k=0;k<3;k++){
- const cable=new T.CatmullRomCurve3([new V(-7,3.77,z),new V(-4,3.16+k*.13,z+.5),new V(0,3.91,z+.4),new V(5,3.21+k*.16,z),new V(7,3.72,z)])
- scene.add(new T.Mesh(new T.TubeGeometry(cable,24,.034,6),new T.MeshStandardMaterial({color:k===1?0x722318:0x17161b})))
- }
-}
  chip.visible=false;scene.add(chip)
  box(chip,0,0,0,.48,.48,.075,0x14241c)
  box(chip,0,0,.046,.26,.26,.035,0xffb12b,true)
@@ -416,9 +317,8 @@ export function build(){
  scene.background=new T.Color(0x1d2029);scene.fog=new T.FogExp2(0x262833,.017)
  scene.add(new T.HemisphereLight(0xc8d4ff,0x6a5048,.62))
  const sun=new T.DirectionalLight(0xb4d4e9,1.05);sun.position.set(8,25,10);scene.add(sun)
- ground();street();lab()
- workstations(scene,walls,0,ice,(x,y,z,w,h,d,c,tex=-1,lit=false)=>block(x,y,z,w,h,d,c,lit,tex))
- lamp(8,3,-11,ice,36);lamp(-8,3,-21,warm,28);lamp(8,3,-33,ice,26)
+ ground();street();tower()
+ lamp(0,3.6,-2.6,warm,46);lamp(-12.6,3,-3.4,0xffb24a,34)
  const surroundings=expand(block,solid,sign)
  dressStreet(block,solid)
  pictograms()

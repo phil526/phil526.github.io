@@ -9,7 +9,7 @@ const FILES={
  reload:['reload'],reloadDone:['reload-done'],dry:['dry'],
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  rattle:['drone-rattle'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
- glass:['glass'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],turret:['turret'],frag:['frag'],shock:['shock'],cloak:['cloak'],
+ glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],voiceCaller:['voice-caller'],voiceHunter:['voice-hunter'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],turret:['turret'],frag:['frag'],shock:['shock'],cloak:['cloak'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
@@ -103,6 +103,7 @@ export const cannon=()=>play('cannon',{gain:.95,rate:jitter()})
 export const dash=()=>play('dash',{gain:.42,rate:.92+Math.random()*.2})
 export const cock=()=>play('cock',{gain:.7})
 export const shieldBreak=()=>play('shieldBreak',{gain:.6})
+export const overdrive=on=>play(on?'overdrive':'overdriveOff',{gain:on?.75:.5})
 export const cloak=on=>play('cloak',{gain:.6,rate:on?1:1.35})
 // The parts of a reload, each struck as the hand gets there.
 const HANDLE={magOut:['reload',.6,1],magIn:['reloadDone',.75,.86],slap:['reloadDone',.5,.62],bolt:['reloadDone',.7,1.22],cells:['reload',.45,1.5]}
@@ -164,10 +165,39 @@ export function storyMix(on){
  inStory=on
  if(on){const t=ctx.currentTime;musicGain.gain.setTargetAtTime(.06*musicLevel,t,.3);rainGain.gain.setTargetAtTime(.1,t,.3)}
 }
+// The opening scene. The caller's voice is scrambled on purpose: his recorded
+// lines go through a ring modulator and a thin radio band, and what he says
+// before them is only the scrambler itself, speaking in syllables.
+let humming=null
+export function scene(kind,v){
+ if(!ctx)return
+ const t=ctx.currentTime,line=(...n)=>{n.reduce((a,b)=>a.connect(b));return n[0]}
+ const osc=(type,f,at=t)=>{const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,at);o.start(at);return o},amp=k=>{const g=ctx.createGain();g.gain.value=k;return g}
+ const filter=(type,f,q=1)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b}
+ if(kind==='spark')play('shock',{gain:.34*(v||1),rate:1.5+Math.random()*.5})
+ else if(kind==='form'){play('cloak',{gain:.7,rate:.72});play('overdrive',{gain:.16,rate:.6})}
+ else if(kind==='land'){play('mainRide',{gain:.75,rate:.8});play('dash',{gain:.3,rate:.5,delay:1.7})}
+ else if(kind==='doors'){play('mainDoor',{gain:.8,rate:1.15});play('reload',{gain:.2,rate:.6})}
+ else if(kind==='hunter')play('voiceHunter',{gain:1.05})
+ else if(kind==='caller'){
+ const ring=amp(.62),mod=osc('sine',58),depth=amp(.42),band=filter('bandpass',1250,.55),wet=amp(1.7);mod.connect(depth).connect(ring.gain);line(ring,band,wet,fx);play('voiceCaller',{gain:1,rate:.955,dest:ring});mod.stop(t+9)
+ }else if(kind==='mumble'){
+ const a=osc('sawtooth',84),b=osc('square',43),sub=amp(.5),f1=filter('bandpass',420,5),f2=filter('bandpass',1300,7),g=amp(0),o=amp(1.5);a.connect(f1);a.connect(f2);b.connect(sub).connect(f1);f1.connect(g);f2.connect(g);g.connect(o).connect(fx)
+ for(let s=0;s<v;){const d=.09+Math.random()*.12,at=t+s;a.frequency.setTargetAtTime(70+Math.random()*34,at,.03);f1.frequency.setTargetAtTime(300+Math.random()*420,at,.02);f2.frequency.setTargetAtTime(900+Math.random()*1300,at,.02);g.gain.setTargetAtTime(.5+Math.random()*.4,at,.012);g.gain.setTargetAtTime(.03,at+d*.7,.02);s+=d+(Math.random()<.14?.16:.015)}
+ g.gain.setTargetAtTime(0,t+v,.03);a.stop(t+v+.3);b.stop(t+v+.3)
+ }else if(kind==='hum'){
+ if(humming){humming.g.gain.setTargetAtTime(0,t,.05);for(const o of humming.o)o.stop(t+.4);humming=null}
+ if(v){const g=amp(0),o=[osc('sawtooth',55),osc('sawtooth',110.7),osc('sine',220)],f=filter('lowpass',360,2);o.forEach(x=>x.connect(f));f.connect(g).connect(fx);g.gain.setTargetAtTime(.05,t,.6);humming={g,o}}
+ }else if(kind==='fly'){
+ const b=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
+ const n=ctx.createBufferSource();n.buffer=b;n.loop=true;const f=filter('bandpass',420,.6),g=amp(0),e=osc('sawtooth',62),e2=osc('sawtooth',93.4),l=filter('lowpass',300,3),eg=amp(.1);n.connect(f).connect(g).connect(fx);e.connect(l);e2.connect(l);l.connect(eg).connect(g)
+ f.frequency.linearRampToValueAtTime(900,t+v*.35);f.frequency.linearRampToValueAtTime(380,t+v);g.gain.linearRampToValueAtTime(.5,t+.5);g.gain.setTargetAtTime(.0,t+v-.5,.4);n.start(t);for(const o of [n,e,e2])o.stop(t+v+1.2)
+ }
+}
 export function ambience(outdoors,floor,slow){
  if(!ctx||!rainGain||inStory)return
  const t=ctx.currentTime
- rainGain.gain.setTargetAtTime(outdoors?.5:floor?.07:.16,t,.6)
+ rainGain.gain.setTargetAtTime(outdoors?.5:floor?.05:.16,t,.6)
  rainTone.frequency.setTargetAtTime(outdoors?(slow?2400:18000):floor?700:1300,t,.4)
  musicGain.gain.setTargetAtTime(.42*musicLevel*(outdoors?1:.85),t,.8)
  musicTone.frequency.setTargetAtTime(slow?1800:outdoors?18000:5200,t,.5)

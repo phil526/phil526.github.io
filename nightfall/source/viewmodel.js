@@ -20,7 +20,7 @@ import armsNormal from './models/arms_normal.webp'
 export const SIGHT=[.1662,.1665] // height of the middle of each sight window
 const HAND=[0,-.049,-.2195],MAG=[0,-.115,-.055],DRUM=[0,.058,0]
 let envMap
-function neonEnvironment(renderer){
+export function neonEnvironment(renderer){
  if(envMap)return envMap
  const s=new T.Scene();s.background=new T.Color(0x07090d)
  const panel=(c,x,y,z,w,h,ry=0,rx=0,k=1)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k),side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.set(rx,ry,0);s.add(m)}
@@ -103,6 +103,22 @@ export function hunter(rig,renderer,ready){
  const t=.32+i*.105,m=new T.Mesh(new T.BoxGeometry(.0018,.011,.0085),mats.cyan)
  m.position.set(-.0163,-.006-.19*t,-.080-.030*t*t+.015);m.rotation.x=.3*t;mag.inner.add(m);cells.push(m)
  }
+ // Accelerator rings between the windings: they ripple forward while it idles,
+ // fill from the breech as a shot charges and run orange in overdrive.
+ const rings=[],calm=new T.Color(0x45e6ff),surgeTone=new T.Color(0xff7a1c),violet=new T.Color(0x9a5cff)
+ for(let i=0;i<9;i++){
+ const m=new T.Mesh(new T.TorusGeometry(.0205,.0021,6,20),new T.MeshBasicMaterial());m.position.set(0,.062,-.142-i*.0305);m.tone=calm.clone().lerp(violet,i/11);m.paint=m.material;long.add(m);rings.push(m)
+ }
+ // The link: the rifle only answers to him, and says so.
+ const [linkTex,paintLink]=screen(256,112,(g,w,h,t,state,level)=>{
+ const c=state==='OVERDRIVE'?'#ffb04a':state==='CHARGING'?'#d0a6ff':'#8ff6ff'
+ g.fillStyle='#030d12';g.fillRect(0,0,w,h);g.strokeStyle=c;g.globalAlpha=.5;g.lineWidth=3;g.strokeRect(3,3,w-6,h-6);g.globalAlpha=1
+ g.fillStyle=c;g.font='bold 25px monospace';g.textAlign='left';g.fillText('KIRI-09',14,32);g.font='bold 15px monospace';g.textAlign='right';g.fillText('HUNTER LINK',w-14,29)
+ for(let i=0;i<25;i++){const v=level?(i/25<level?1:.16):.2+.8*Math.abs(Math.sin(t*.9+i*.7)*Math.sin(t*.37+i*1.9));g.globalAlpha=.35+.65*v;g.fillRect(14+i*9.2,74-v*28,6,v*28)}
+ g.globalAlpha=1;g.font='bold 16px monospace';g.textAlign='left';g.fillText(state,14,98);g.textAlign='right';g.fillText('DNA OK',w-14,98)
+ })
+ const link=new T.Mesh(new T.PlaneGeometry(.066,.029),new T.MeshBasicMaterial({map:linkTex}));link.position.set(-.0232,.0165,.0535);link.rotation.y=-Math.PI/2;long.add(link)
+ let linkSaid=''
  // ---- hand cannon: coil that runs from hot orange to cyan, six lit chambers
  const coil=[],hot=new T.Color(0xff5a18),cold=new T.Color(0x45e6ff)
  for(let i=0;i<13;i++){
@@ -149,16 +165,28 @@ export function hunter(rig,renderer,ready){
  return {
  // The laboratories are far brighter than the street, so the metal answers them.
  light(k){for(const m of Object.values(skins))m.envMapIntensity=k},
+ copy:()=>long.clone(),
  show(i){gun=i;long.visible=i===0;short.visible=i===1},
  // s: rounds, loading 0..1 (0 = not reloading), rack 0..1, toss 0..1, kick, slow, t
  update(s){
  const k=s.loading,rifle=gun===0
  const grip=s.toss?track('toss',s.toss):s.rack?track('rack',s.rack):k?track(rifle?'swapMag':'feed',k):track(rifle?'hold':'away',0)
+ if(s.press){
+ // Reach out and push a button, then back to wherever the hand was.
+ const u=s.press,b=track('press',u),w=Math.min(1,u*5,(1-u)*5);for(let i=0;i<7;i++)grip[i]+=(b[i]-grip[i])*w
+ }
  set(hand,grip);if(morph)morph.morphTargetInfluences[0]=grip[6]
  left.visible=rifle||grip[1]>-.42
- view+=((k||s.toss?0:1)-view)*.2;holo.scale.setScalar(Math.max(.001,view));holo.visible=view>.03
+ view+=((k||s.toss||s.press?0:1)-view)*.2;holo.scale.setScalar(Math.max(.001,view));holo.visible=view>.03
  triggers[gun].rotation.x=-.22*Math.min(1,s.kick)
+ mats.cyan.color.setHex(0x5cf0ff).multiplyScalar(1.25);if(s.surge>.01)mats.cyan.color.lerp(surgeTone,s.surge*.9)
  if(rifle){
+ rings.forEach((m,i)=>{
+ const wave=Math.max(0,Math.sin(s.t*(4+9*s.surge)-i*.8)),fill=s.charge?(i/9<s.charge?1.5:.1):0
+ m.paint.color.copy(m.tone).lerp(surgeTone,s.surge).multiplyScalar((k?.25:1)*(.28+.5*wave*wave+fill+1.2*Math.min(1,s.kick)*Math.max(0,1-i*.06)+.5*s.surge))
+ })
+ const state=s.surge>.3?'OVERDRIVE':s.charge?'CHARGING':k?'RELOAD':'LINKED',said=state+Math.floor(s.t*12)
+ if(said!==linkSaid){linkSaid=said;paintLink(s.t*6,state,s.charge?Math.min(1,s.charge):0)}
  set(mag,track('mag',k||0))
  bolt.position.z=(s.rack?track('rackBolt',s.rack):track('bolt',k||0))[0]
  }else{
