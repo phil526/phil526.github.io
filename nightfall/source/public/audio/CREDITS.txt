@@ -10,3 +10,7 @@ Music (music-build + music loop, replaced 24 Dec with an energetic build-up), ra
 and (replaced 24 Dec) metallic drone hits, drone-fail short circuits, robot hits and robot-die failures:
   generated 24 Dec 2026 in Philip's ElevenLabs account
   (eleven_music_v2_5, eleven_text_to_sound_v3), flow "Nightfall sound".
+
+Glass, weapon cocking, android wake-up, hand cannon, dash, shield break, turret,
+frag, shock and cloak: generated 24 Dec 2026 in the same account (eleven_text_to_sound_v3).
+Intro film voices: ElevenLabs library voices, same account.

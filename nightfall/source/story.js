@@ -1,7 +1,7 @@
-// Prelude cutscenes: painted storyboard stills with a slow push-in, letterbox and subtitles.
+// Prelude cutscenes. The intro is one film that ends on the opening view of the
+// street; the ending is painted stills with a slow push-in and subtitles.
 // A / Enter / Space / click shows the next line; B / Esc / Start skips the whole scene.
-import s01 from './story/s01.webp'
-import s02 from './story/s02.webp'
+import film from './story/intro.mp4'
 import s06 from './story/s06.webp'
 import s07 from './story/s07.webp'
 import s08 from './story/s08.webp'
@@ -10,17 +10,14 @@ import s10 from './story/s10.webp'
 
 const CALLER='Unknown caller',HUNTER='The Hunter',BOSS='The Benefactor'
 export const SCENES={
- intro:[
-  {img:s01,from:'52% 40%',lines:[
-   ['','NEO TOKYO  //  2099'],
-   [CALLER,'They tell me you are the best retrieval man left in Neo Tokyo.'],
-   [CALLER,'Sanei Labs. Fifth floor server vault. One microchip, designation K-09.'],
-   [HUNTER,'Who is asking?'],
-   [CALLER,'Your benefactor. Bring me the chip and name your price.']]},
-  {img:s02,from:'50% 60%',lines:[
-   ['','SHINJUKU  //  02:14'],
-   [HUNTER,'One street. Five floors. Then I get paid.']]}
- ],
+ // Subtitles are [from, to, speaker, text] in seconds of film time.
+ intro:{film,subs:[
+  [.5,2.5,CALLER,'Sanei Labs. Fifth floor vault.'],
+  [2.9,4.3,CALLER,'One microchip.'],
+  [4.5,7.4,CALLER,'Bring it to me, and name your price.'],
+  [8.1,10.3,'','NEO TOKYO  //  2099'],
+  [11,13.8,HUNTER,'One street. Five floors.'],
+  [14.1,16,HUNTER,'Then I get paid.']]},
  ending:[
   {img:s06,from:'50% 50%',fx:'alarm',lines:[
    ['SANEI SECURITY','Vault sealed. Target contained. Drop the weapon.'],
@@ -47,6 +44,11 @@ const css=`
 #story{position:fixed;inset:0;z-index:20;background:#000;overflow:hidden;cursor:pointer;touch-action:none}
 #story .img{position:absolute;inset:-2%;background:center/cover no-repeat;opacity:0;transform:scale(1);transition:opacity .9s ease,transform 14s linear}
 #story .img.on{opacity:1;transform:scale(1.09)}
+#story{transition:opacity .45s}
+#story.leaving{opacity:0;pointer-events:none}
+#story video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#story.film .bar{transition:height 1.1s ease}
+#story.film.open .bar{height:0}
 #story .bar{position:absolute;left:0;right:0;height:11vh;background:#000;z-index:2}
 #story .bar.t{top:0}#story .bar.b{bottom:0}
 #story .alarm{position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at center,transparent 40%,#ff1a0a55);opacity:0;mix-blend-mode:screen;pointer-events:none}
@@ -68,6 +70,8 @@ function el(tag,cls,parent){const e=document.createElement(tag);if(cls)e.classNa
 function build(){
  const style=document.createElement('style');style.textContent=css;document.head.appendChild(style)
  root=el('div','',document.body);root.id='story';root.hidden=true
+ root.film=el('video','',root);root.film.playsInline=true;root.film.preload='auto';root.film.hidden=true
+ root.film.setAttribute('playsinline','')
  root.imgs=[el('div','img',root),el('div','img',root)]
  root.alarm=el('div','alarm',root)
  el('div','bar t',root);el('div','bar b',root)
@@ -75,13 +79,13 @@ function build(){
  root.card=el('div','card',root);root.cardTitle=el('b','',root.card);root.cardSub=el('small','',root.card)
  root.flash=el('div','flash',root)
  root.skip=el('div','skip',root)
- root.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target===root.skip)finish();else next()})
+ root.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target===root.skip)finish();else if(!state?.film)next()})
  window.addEventListener('keydown',e=>{
   if(!state)return
   e.preventDefault();e.stopPropagation()
   if(e.repeat)return
-  if(e.code==='Escape'||e.code==='KeyP')finish()
-  else next()
+  if(e.code==='Escape'||e.code==='KeyP'||(state.film&&(e.code==='Enter'||e.code==='Space')))finish()
+  else if(!state.film)next()
  },true)
 }
 
@@ -89,6 +93,8 @@ function build(){
 export function play(name,hooks){
  if(!root)build()
  const shots=SCENES[name]
+ root.classList.remove('leaving','open');root.classList.toggle('film',!!shots.film)
+ if(shots.film){playFilm(shots,hooks);return}
  state={shots,hooks,shot:-1,line:0,t:0,lineT:0,flip:0,padPrev:[true,true,true,true]}
  root.hidden=false
  root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  NEXT     B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'CLICK / ENTER  NEXT     ESC  SKIP'
@@ -97,6 +103,32 @@ export function play(name,hooks){
  shot(0)
 }
 export const playing=()=>!!state
+
+// Fetch the film while the menu is up, so it starts at once.
+export function preload(){if(!root)build();if(!root.film.src){root.film.src=film;root.film.load()}}
+// hooks.ready() runs once the film is on screen, to set up the street behind it.
+function playFilm(scene,hooks){
+ state={film:scene,hooks,sub:null,stall:0,padPrev:[true,true,true,true],armed:0}
+ root.hidden=false;root.who.textContent=root.line.textContent=''
+ root.card.classList.remove('on');root.alarm.classList.remove('on')
+ root.imgs.forEach(i=>i.classList.remove('on'))
+ root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  /  B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'ENTER  /  ESC  SKIP'
+ const v=root.film
+ preload();v.hidden=false;v.currentTime=0;v.muted=!hooks.volume;v.volume=hooks.volume||0
+ v.onended=finish;v.onerror=finish
+ // A controller press does not count as a tap in every browser: play silently then.
+ v.play().catch(()=>{v.muted=true;v.play().catch(finish)})
+ setTimeout(()=>{if(state?.film)hooks.ready?.()},450)
+}
+function tickFilm(dt){
+ const v=root.film,t=v.currentTime,s=state.film.subs.find(q=>t>=q[0]&&t<q[1])||null
+ if(s!==state.sub){state.sub=s;root.who.textContent=s?s[2]:'';root.line.textContent=s?s[3]:''}
+ // The black bars open as he stands up in the street.
+ root.classList.toggle('open',v.duration-t<1.5)
+ // Give up on a film that cannot load rather than leave a black screen.
+ state.stall=t===state.last&&!v.ended?state.stall+dt:0;state.last=t
+ if(state.stall>9)finish()
+}
 
 function shot(i){
  const s=state.shots[i]
@@ -141,25 +173,31 @@ function next(){
 function finish(){
  if(!state)return
  const done=state.hooks.done
- state=null;root.hidden=true;root.alarm.classList.remove('on')
+ if(state.film){
+  const v=root.film
+  v.onended=v.onerror=null;v.pause()
+  root.classList.add('leaving');setTimeout(()=>{if(!state){root.hidden=true;v.hidden=true}},460)
+ }else root.hidden=true
+ state=null;root.alarm.classList.remove('on')
  done?.()
 }
 // Called every frame while playing: auto-advance and controller buttons.
 export function tick(dt){
  if(!state)return
- if(state.wait){
+ if(state.film){tickFilm(dt);if(!state)return}
+ else if(state.wait){
   state.wait-=dt
   if(state.wait<=0){state.wait=0;shot(state.waitShot)}
   return
  }
- state.lineT+=dt
- if(state.lineT>state.lineDur)next()
+ if(!state.film){state.lineT+=dt;if(state.lineT>state.lineDur)next()}
+ if(!state)return
  let g=null
  try{g=[...(globalThis.TrocaderoPad?.read()??navigator.getGamepads?.()??[])].find(p=>p?.connected)}catch{}
  if(g){
   const d=[0,1,9,2].map(i=>g.buttons[i]?.pressed)
   const hit=i=>d[i]&&!state.padPrev[i]
-  if(hit(1)||hit(2)){state.padPrev=d;finish();return}
+  if(hit(1)||hit(2)||(state.film&&hit(0))){state.padPrev=d;finish();return}
   if(hit(0)||hit(3))next()
   if(state)state.padPrev=d
  }

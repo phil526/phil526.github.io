@@ -1,6 +1,6 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader']})
 try{
  const p=await browser.newPage({viewport:{width:640,height:400}})
  p.on('pageerror',console.error)
@@ -8,7 +8,7 @@ try{
  window.g={index:0,connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
  navigator.getGamepads=()=>[g]
  })
- await p.goto('http://localhost:3000')
+ await p.goto('http://127.0.0.1:3000/?debug')
  await p.waitForSelector('#start')
  const tick=(i,pressed)=>p.evaluate(([i,pressed])=>new Promise(resolve=>{
  g.buttons[i].pressed=pressed
@@ -23,18 +23,24 @@ try{
  assert(await p.isVisible('#story')) // contract cutscene plays first
  await tap(1)
  assert(await p.isVisible('#hud'))
+ // Stand on an empty floor, past the cocking pose, and try every button.
+ await p.evaluate(()=>{__nf.enter(1);for(const e of __nf.enemies.slice(1)){e.hp=0;e.g.visible=false}__nf.teleport(0,25,Math.PI/2,0);__nf.tick(.04,60,false)})
+ const go=n=>p.evaluate(n=>__nf.tick(.04,n,false),n),state=()=>p.evaluate(()=>{const {gun,charge,pouch,cloak,drive}=__nf.state;return {gun,charge,pouch:[...pouch],cloak,drive}})
+ await tap(3);await go(14);assert.equal((await state()).gun,1)
+ await tap(7);assert.equal((await state()).charge,5);await go(30)
+ await tap(2);assert.match(await p.innerText('#ammo'),/recharging/i);await go(60);assert.equal((await state()).charge,6)
+ await tap(14);await go(25);await tap(15);await go(25);assert.deepEqual((await state()).pouch,[3,3])
+ await tap(13);assert.equal((await state()).cloak,true);await tap(13);assert.equal((await state()).cloak,false)
+ await tap(4);assert((await state()).drive.charges<2);await go(30)
+ await tap(0);assert((await state()).drive.air);await go(40)
+ await p.evaluate(()=>{__nf.teleport(0,25,0,0);g.axes=[0,-1,0,0]});await tick(10,true);await tick(10,false);await go(3)
+ assert((await state()).drive.speed>10) // sprinting
+ await tap(1);assert((await state()).drive.slide>0)
+ await p.evaluate(()=>g.axes=[0,0,0,0]);await go(40)
  await tap(1);assert.match(await p.innerText('#stance'),/CROUCHED/i)
- await tap(14);assert.match(await p.innerText('#stance'),/LEAN/i)
- await tap(15);assert.equal(await p.getAttribute('#rightLean','aria-pressed'),'true')
- await tap(15);await tap(1);assert.equal(await p.innerText('#stance'),'')
+ await tick(6,true);await tap(14);assert.match(await p.innerText('#stance'),/LEAN/i);await tick(6,false)
  await tap(5);assert.match(await p.innerText('#slow'),/SLOW/i)
- await tap(4)
- assert(await p.isVisible('#intel'))
- assert.match(await p.innerText('#scan'),/LB \/ L1/i)
- await p.evaluate(()=>g.axes=[0,-1,.6,0])
- await tick(6,true);await tap(7)
- assert.doesNotMatch(await p.innerText('#ammo'),/^18/)
- await tap(2);assert.match(await p.innerText('#ammo'),/recharging/i)
+ await tap(12);assert(await p.isVisible('#intel'))
  await tap(9);assert(await p.isVisible('#quit'))
  await tap(9);assert(await p.isVisible('#hud'))
  await p.evaluate(()=>g.connected=false)

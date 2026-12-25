@@ -9,6 +9,7 @@ const FILES={
  reload:['reload'],reloadDone:['reload-done'],dry:['dry'],
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  rattle:['drone-rattle'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
+ glass:['glass'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],turret:['turret'],frag:['frag'],shock:['shock'],cloak:['cloak'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
@@ -93,8 +94,19 @@ export function enemyShot(drone,p,yaw,q,heard){
  const key=drone?(far?'droneGunFar':'droneGun'):(far?'guardFar':'guard')
  return play(key,{gain:level,pan,rate:(drone?1.12:1)*jitter(),tone:heard?16000/(1+d*.05):1400})
 }
-export const reload=()=>play('reload',{gain:.55})
-export const reloadDone=()=>play('reloadDone',{gain:.55})
+// A sound in the world, by name.
+export function at(key,p,yaw,q,gain=.7,fall=.06){
+ const {d,pan}=place(p,yaw,q)
+ return play(key,{gain:gain/(1+d*fall),pan,rate:jitter(),tone:17000/(1+d*.04)})
+}
+export const cannon=()=>play('cannon',{gain:.95,rate:jitter()})
+export const dash=()=>play('dash',{gain:.42,rate:.92+Math.random()*.2})
+export const cock=()=>play('cock',{gain:.7})
+export const shieldBreak=()=>play('shieldBreak',{gain:.6})
+export const cloak=on=>play('cloak',{gain:.6,rate:on?1:1.35})
+// The parts of a reload, each struck as the hand gets there.
+const HANDLE={magOut:['reload',.6,1],magIn:['reloadDone',.75,.86],slap:['reloadDone',.5,.62],bolt:['reloadDone',.7,1.22],cells:['reload',.45,1.5]}
+export const handle=cue=>{const [key,gain,rate]=HANDLE[cue];return play(key,{gain,rate:rate*(.97+Math.random()*.06)})}
 export const dry=()=>play('dry',{gain:.5})
 export function thunder(){return play('thunder',{gain:.95,rate:.94+Math.random()*.12})}
 export function droneHit(p,yaw,q){
