@@ -157,7 +157,7 @@ function scopeLensMat(tex) {
         float sh=smoothstep(.5,.3,length(p+off*.6));
         c*=sh*smoothstep(.5,.44,r);
         // away from the eye the eyepiece is just dark coated glass with a soft sheen
-        vec3 gl=vec3(.012,.014,.016)+vec3(.05,.045,.07)*smoothstep(.45,.0,length(p-vec2(-.12,.16)))+vec3(.02,.03,.025)*smoothstep(.5,.2,r);
+        vec3 gl=vec3(.006,.007,.009)+vec3(.022,.02,.032)*smoothstep(.32,.0,length(p-vec2(-.14,.17)))+vec3(.008,.012,.01)*smoothstep(.5,.25,r);
         c=mix(gl,c,smoothstep(.15,.85,ads));
         gl_FragColor=vec4(c,1.);}`,
   })
