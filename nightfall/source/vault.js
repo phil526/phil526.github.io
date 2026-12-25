@@ -180,7 +180,7 @@ export function machinery(root,{at,recipe,u,fog,where}){
    mat.envMapIntensity=.10+.95*power;mat.mood.value.setRGB(1-.25*heat,1-.86*heat,1-.90*heat)
    if(lazy.chip){lazy.chip.emissiveIntensity=(.9+.5*Math.sin(time*3))*(S.lift>.2?1:0)+(S.lift>.2?.5:0);lazy.chip.envMapIntensity=.5+.8*power}
    light.intensity=open*(2.6+.4*Math.sin(time*3)+7*Math.exp(-Math.max(0,t-.5)*1.4)*(state==='opening'?1:0))*(1-heat);light.position.y=lerp(.5,1.75,S.lift);light.position.z=.95*Math.cos(holder.rotation.y);light.position.x=.95*Math.sin(holder.rotation.y)
-   glowUp.material.uniforms.k.value=open*(1-heat)*(.085+.62*Math.exp(-Math.max(0,t-.6)*1.6)*(state==='opening'?1:0));read.material.uniforms.k.value=S.lift>.9&&chip.visible&&state!=='taken'?.30*ease(t,1.3,1.8):0
+   glowUp.material.uniforms.k.value=open*(1-heat)*(.085+.38*Math.exp(-Math.max(0,t-.6)*1.6)*(state==='opening'?1:0));read.material.uniforms.k.value=S.lift>.9&&chip.visible&&state!=='taken'?.30*ease(t,1.3,1.8):0
    for(const p of panels){p.material.uniforms.k.value=holo;p.material.uniforms.t.value=time;p.visible=holo>.01}ring.material.opacity=holo*.75;ring.rotation.z=time*.5;ring2.rotation.z=-time*.8;ring.visible=ring2.visible=holo>.01
    const g=tube.material.uniforms;g.t.value=time;g.k.value=.35+.65*Math.max(power,heat);g.red.value=heat
   }}

@@ -315,7 +315,7 @@ const machinery_=what=>{
 }
 let lit=-1
 function wakeRoom(p){
- if(p.z<level.half-1.9)level.wakeUp()
+ if(p.z<level.half-3.4)level.wakeUp()
  const t=level.lights(),n=t<0?-1:t>level.LAST?9:Math.floor(t/level.STEP)
  if(n!==lit){lit=n;if(n>=0&&t<level.LAST+.2){const last=n===9,at=new V(0,8,last?level.plinth[1]:level.half-(n+.5)*level.half/3);S.at('liftButton',cam.position,yaw,at,last?2:1.4);beep(last?74:62,38,last?.5:.22,'triangle')}}
  if(level.awake()&&Math.hypot(p.x-level.plinth[0],p.z-level.plinth[1])<11.5)level.vault.open()
