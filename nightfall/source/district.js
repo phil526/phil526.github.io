@@ -26,7 +26,7 @@ export function district(){
  train.visible=Math.abs(z-70)<60
  glowA.material.opacity=.8+.17*Math.sin(t*5)
  lights.forEach((l,i)=>{
- l.position.set(roadX(z-5)+(i?6.3:-6.3),2.39,Math.max(22,z-5))
+ l.position.set(roadX(z-5)+(i?8.1:-8.1),2.39,Math.max(22,z-5))
  l.color.set(i?0x58ecff:0xff582c)
  l.intensity=54*T.MathUtils.smoothstep(z,22,30)
  })

@@ -1,41 +1,40 @@
 import * as T from 'three'
 import {glow} from './city'
-import {parts} from './detail'
-import {weathered} from './kit'
+import {sculpt} from './machines'
 import {buildLabs} from './labs'
 import {buildSummit} from './summit'
 import {buildFoyer,buildService} from './halls'
 import panorama from '../assets/skyline-DIMqY45I.webp'
 
 // Every floor shares local coordinates with the camera and its actors: in from
-// the lift at z 28, out by the lift or the stairs at z -28. 6 and 7 are the two
+// the lift at z 35, out by the lift or the stairs at z -35. 6 and 7 are the two
 // ways in from the street. Guards are posts, see squad.js; other spawns are [x,z];
 // islands are [x, z, width, depth, height, kind].
 export const floors=[
- {name:'Shinjuku street',beatDrones:1,bots:[[1.5,3],[1,99],[-1,70],[1,48],[-1,22]],
- guards:[[-2.9,8.6,'talk'],[-2.3,10.2,'talk'],[2.4,2.4,'stand',null,0],[4.6,12,'walk',[[-4.4,13.6],[-5.2,22],[4.6,21.5]]],[-2.6,-3.6,'radio',null,.4],[-12.9,3.2,'walk',[[-12.4,20.5],[-13,11]]],[-11.6,-3.6,'rest',null,.2]]},
+ {name:'Shinjuku street',beatDrones:1,bots:[[2.06,3],[1.37,99],[-1.37,70],[1.37,48],[-1.37,22]],
+ guards:[[-3.98,8.6,'talk'],[-3.16,10.2,'talk'],[4.05,2.4,'stand',null,0],[6.32,12,'walk',[[-7.6,13.6],[-7.03,22],[8.1,21.5]]],[-3.57,-3.6,'radio',null,.4],[-14.73,3.2,'walk',[[-14.23,20.5],[-14.83,11]]],[-14.1,-3.6,'rest',null,.2]]},
  {name:'Fabrication',jp:'製造',color:0xff9539,gates:[[1,-1],[3,1]],desks:[1,4,5],
-  guards:[[-1.9,15.2,'talk'],[-.9,14.4,'talk'],[-9.6,8.4,'walk',[[-10.2,10.4],[-3.2,8.8]]],[3.1,-2.4,'radio',null,.3],[-2.4,-7.4,'walk',[[2.4,-8.2],[2.2,-14.4]]],[2.2,-17.6,'rest',null,-.3],[-1.6,-23.8,'stand',null,0],[1.8,-23.6,'stand',null,0]],
-  bots:[[-1.4,19],[1.6,-11]],turrets:[[1.7,8.4],[-1.7,-13]],vaults:[[0,20.6],[-2.9,2.2],[2.6,-11.6],[-2.4,-20.2]],
-  islands:[[-.2,17.4,2.6,1.1,1.05,'holo'],[-1.2,-10.6,2.3,.9],[1,-15.6,2.6,1.2,1.05,'holo'],[-.4,-21.8,2.5,.9]]},
+  guards:[[-1.9,19,'talk'],[-.9,18,'talk'],[-9.9,9.8,'walk',[[-10.2,13],[-3.2,11]]],[3.1,-3,'radio',null,.3],[-2.4,-9.25,'walk',[[2.4,-10.25],[2.2,-18]]],[2.2,-22,'rest',null,-.3],[-1.6,-29.75,'stand',null,0],[1.8,-29.5,'stand',null,0]],
+  bots:[[-1.4,23.75],[1.6,-13.75]],turrets:[[1.7,10.5],[-1.7,-16.25]],vaults:[[0,25.75],[-2.9,2.75],[2.6,-14.5],[-2.4,-25.25]],
+  islands:[[-.2,21.75,2.6,1.1,1.05,'holo'],[-1.2,-13.25,2.3,.9],[1,-19.5,2.6,1.2,1.05,'holo'],[-.4,-27.25,2.5,.9]]},
  {name:'Cryogenics',jp:'冷却',color:0x53eaff,gates:[[2,-1],[4,1]],desks:[1,2,3,5],
-  guards:[[2.4,16.8,'walk',[[-2.4,17.4],[-2.6,10.8]]],[-2.2,8.8,'talk'],[-1.2,8,'talk'],[-9.6,-.4,'radio',null,.5],[3.2,1.2,'walk',[[3.4,-8.6],[-3.3,-9.4],[-3.3,1.4]]],[-3.2,-9.8,'stand',null,.3],[1.6,-16.2,'rest',null,-.2],[-1.8,-23.6,'stand',null,0],[1.8,-23.8,'radio',null,0]],
-  bots:[[1.2,12],[-1.4,-17]],turrets:[[-1.7,14],[1.7,-8.6],[-1.7,-19.6]],vaults:[[1.6,21],[2.4,10],[-3.4,-6.4],[2.6,-19.4]],
-  islands:[[-1.2,20,2.3,.9],[.6,13,2.6,1.2,1.05,'holo'],[1.6,6.6,2.3,.9],[-1.2,-15,2.6,1.2,1.05,'holo'],[.8,-20.6,2.3,.9]]},
+  guards:[[2.4,21,'walk',[[-2.4,21.75],[-2.6,13.5]]],[-2.2,11,'talk'],[-1.2,10,'talk'],[-9.6,-.5,'radio',null,.5],[3.2,1.5,'walk',[[3.4,-10.75],[-3.3,-11.75],[-3.3,1.75]]],[-3.2,-12.25,'stand',null,.3],[1.6,-20.25,'rest',null,-.2],[-1.8,-29.5,'stand',null,0],[1.8,-29.75,'radio',null,0]],
+  bots:[[1.2,15],[-1.4,-21.25]],turrets:[[-1.7,17.5],[1.7,-10.75],[-1.7,-24.5]],vaults:[[1.6,26.25],[2.4,12.5],[-3.4,-8],[2.6,-24.25]],
+  islands:[[-1.2,25,2.3,.9],[.6,16.25,2.6,1.2,1.05,'holo'],[1.6,8.25,2.3,.9],[-1.2,-18.75,2.6,1.2,1.05,'holo'],[.8,-25.75,2.3,.9]]},
  {name:'Robotics',jp:'機械',color:0xff4437,gates:[[0,1],[2,-1],[4,1]],desks:[3,5],
-  guards:[[-2.6,21.6,'radio',null,.2],[3.4,15.4,'walk',[[3.6,7.4],[-3.6,7.2],[-3.6,15.6]]],[-3.4,8.2,'talk'],[-2.5,7.5,'talk'],[-9.4,-.2,'walk',[[-9.8,-2],[-3.4,-1.4]]],[2.6,1.6,'rest',null,.2],[-2.8,-8.8,'stand',null,.2],[9.2,-13.2,'radio',null,-.4],[1.6,-17.4,'walk',[[-2.2,-17.8],[-2.6,-22.6]]],[-1.6,-24,'stand',null,0],[1.9,-23.8,'stand',null,0]],
-  bots:[[0,16],[1.6,-19]],turrets:[[1.7,17.4],[-1.7,-9.6],[1.7,-15]],vaults:[[1.8,22.8],[-4,18],[4,7],[2.8,-7.4],[-3.1,1.6],[-2.5,-16]],
-  islands:[[-.4,24,2.3,.9],[-1.8,18,2.2,.9],[1.9,5.8,2.2,.9],[1.2,-14.8,2.3,.9],[-.8,-20.4,2.6,1.2,1.05,'holo']]},
+  guards:[[-2.6,27,'radio',null,.2],[3.4,19.25,'walk',[[3.6,9.25],[-3.6,9],[-3.6,19.5]]],[-3.4,10.25,'talk'],[-2.5,9.38,'talk'],[-9.4,-.25,'walk',[[-10.4,-2.5],[-3.4,-1.75]]],[2.6,2,'rest',null,.2],[-2.8,-11,'stand',null,.2],[9.2,-16.5,'radio',null,-.4],[1.6,-21.75,'walk',[[-2.2,-22.25],[-2.6,-28.25]]],[-1.6,-30,'stand',null,0],[1.9,-29.75,'stand',null,0]],
+  bots:[[0,20],[1.6,-23.75]],turrets:[[1.7,21.75],[-1.7,-12],[1.7,-18.75]],vaults:[[1.8,28.5],[-4,22.5],[4,8.75],[2.8,-9.25],[-3.1,2],[-2.5,-20]],
+  islands:[[-.4,30,2.3,.9],[-1.8,22.5,2.2,.9],[1.9,7.25,2.2,.9],[1.2,-18.5,2.3,.9],[-.8,-25.5,2.6,1.2,1.05,'holo']]},
  {name:'Neural link',jp:'神経',color:0xc27aff,gates:[[1,1],[2,-1],[4,1]],desks:[1,3,5],
-  guards:[[2.4,18.2,'walk',[[-2.4,18.6],[-2.2,14.4]]],[1.4,14.2,'stand',null,.1],[-2.6,9.6,'talk'],[-1.6,8.8,'talk'],[9.6,6.2,'radio',null,-.4],[-9.6,-.6,'walk',[[-9.8,-2],[-3.4,.6]]],[3.4,.6,'rest',null,.2],[-3.4,-8.8,'stand',null,.3],[3.2,-9.8,'radio',null,.1],[-1.4,-16.6,'walk',[[2.4,-16.2],[2.6,-21.4]]],[-1.8,-24,'stand',null,0],[1.8,-24,'stand',null,0]],
-  bots:[[-1.5,16],[1.5,-18]],turrets:[[-1.7,20],[1.7,7.4],[-1.7,-9.4],[1.7,-20]],vaults:[[-2,21.8],[2.6,7],[-3.9,-1],[3.9,-7],[2.7,-18.6],[-2.6,-20.6]],
-  islands:[[-1.2,16.4,2.3,.9],[1.2,20,2.6,1.2,1.05,'holo'],[0,8,2.3,.9],[-1.2,-14.8,2.6,1.2,1.05,'holo'],[1.2,-21,2.3,.9]]},
+  guards:[[2.4,22.75,'walk',[[-2.4,23.25],[-2.2,18]]],[1.4,17.75,'stand',null,.1],[-2.6,12,'talk'],[-1.6,11,'talk'],[10.4,9,'radio',null,-.4],[-9.6,-.75,'walk',[[-9.8,-2.5],[-3.4,.75]]],[3.4,.75,'rest',null,.2],[-3.4,-11,'stand',null,.3],[3.2,-12.25,'radio',null,.1],[-1.4,-20.75,'walk',[[2.4,-20.25],[3.1,-26.75]]],[-1.8,-30,'stand',null,0],[1.8,-30,'stand',null,0]],
+  bots:[[-1.5,20],[1.5,-22.5]],turrets:[[-1.7,25],[1.7,9.25],[-1.7,-11.75],[1.7,-25]],vaults:[[-2,27.25],[2.6,8.75],[-2.7,2.9],[3.9,-8.75],[2.7,-23.25],[-2.6,-25.75]],
+  islands:[[-1.2,20.5,2.3,.9],[1.2,25,2.6,1.2,1.05,'holo'],[0,10,2.3,.9],[-1.2,-18.5,2.6,1.2,1.05,'holo'],[1.2,-26.25,2.3,.9]]},
  {name:'Summit vault',jp:'金庫',color:0x54ffca,exit:[0,-3.4],guards:[],bots:[]},
  {name:'Grand foyer',jp:'正面玄関',tag:'GF',color:0xff4a36,
- guards:[[-1.5,13.2,'stand',null,0],[2,12.8,'radio',null,0],[-9.9,11.6,'talk'],[-11.1,12.7,'talk'],[10.4,13.4,'walk',[[10.4,-3],[5.2,-2],[5.6,13]]],[-2.4,3.4,'rest',null,.2],[2.6,3.2,'stand',null,-.3],[-10.2,3,'walk',[[-10.4,-12],[-5.2,-12.4],[-5.4,2]]],[5.2,-6.6,'talk'],[6.6,-7.1,'talk'],[-3.4,-11.4,'walk',[[3.6,-11.4],[3.2,-18.4],[-3.6,-18.6]]],[10.6,-14,'radio',null,-.6],[-2.6,-22.6,'stand',null,0],[2.6,-22.8,'stand',null,0]],
- bots:[[-6,6],[6,-3],[0,-16]],turrets:[[-4.6,18.6],[4.6,18.6],[-4.6,-7.8],[4.6,-7.8]],vaults:[[-10.4,20.8],[10.4,20.8],[-9.6,-21.4],[9.6,-21.4]]},
+ guards:[[-1.5,16.5,'stand',null,0],[2,16,'radio',null,0],[-9.9,14.5,'talk'],[-11.1,15.88,'talk'],[10.4,16.75,'walk',[[10.4,-3.75],[5.2,-2.5],[5.6,16.25]]],[-2.4,4.25,'rest',null,.2],[2.6,4,'stand',null,-.3],[-10.2,3.75,'walk',[[-10.4,-15],[-5.2,-15.5],[-5.4,2.5]]],[5.2,-8.25,'talk'],[6.6,-8.88,'talk'],[-3.4,-14.25,'walk',[[3.6,-14.25],[3.2,-23],[-3.6,-23.25]]],[10.6,-17.5,'radio',null,-.6],[-2.6,-28.25,'stand',null,0],[2.6,-28.5,'stand',null,0]],
+ bots:[[-6,7.5],[6,-3.75],[0,-20]],turrets:[[-4.6,23.25],[4.6,23.25],[-4.6,-9.75],[4.6,-9.75]],vaults:[[-10.4,26],[10.4,26],[-9.6,-26.75],[9.6,-26.75]]},
  {name:'Goods bay',jp:'搬入口',tag:'B1',color:0xffb13c,
- guards:[[-1.2,6.2,'walk',[[1.2,-3.6],[-1.4,-11.6],[.6,3.6]]],[4.4,-6.4,'talk'],[5.4,-7.2,'talk'],[-1.6,-13.8,'rest',null,.2]],bots:[[1.4,-6]],turrets:[[0,-1]],vaults:[]}
+ guards:[[-1.2,7.75,'walk',[[1.2,-4.5],[-1.4,-14.5],[.6,4.5]]],[4.4,-8,'talk'],[5.4,-9,'talk'],[-1.6,-17.25,'rest',null,.2]],bots:[[1.4,-7.5]],turrets:[[0,-1.25]],vaults:[]}
 ]
 export const skyline=new T.TextureLoader().load(panorama)
 skyline.colorSpace=T.SRGBColorSpace
@@ -73,67 +72,59 @@ export function buildFloor(n){
  return level
 }
 
-// Drones have been out in the rain: scuffed plates, chipped edges.
-const hide=weathered(new T.MeshStandardMaterial({vertexColors:true,metalness:.45,roughness:.44}),3.1),ring=weathered(new T.MeshStandardMaterial({color:0x636977,metalness:.4,roughness:.5}),3.1)
+// Sanei's hunter drone: a wedge of armour hung between two ducted fans, twin coil guns and a gimballed eye under
+// the chin, a tail boom that trims it, and everything that feeds them in plain sight.
+const pale=0xc9ced2,dark=0x20262b,ink=0x0d1013,mid=0x596268,brass=0x9c7434,rust=0xa3401a,amber=0xffb24e,hot=0xff4818,aqua=0x8ffcff
 export function sentinel(){
- const g=new T.Group(),pods=[]
- parts(g,(b,l,c)=>{
- b(0,0,0,.58,.322,.5,steel)
- b(0,.151,0,.42,.091,.4,0x979da0)
- b(0,-.12,.06,.43,.11,.46,0x080b11)
- l(0,0,.248,.24,.08,0x88959b)
- l(0,0,.299,.183,.064,0x08080a)
- l(0,0,.341,.118,.043,0xff4818,true)
- for(let s of [-1,1]){
- for(let k=0;k<4;k++)b(s*.215,.073-.04*k,.255,.108,.016,.018,0x090d14)
- b(s*.277,.002,.116,.071,.279,.272,0x879397,s*.14)
- l(s*.249,-.089,.267,.067,.035,steel)
- l(s*.249,-.089,.29,.033,.012,0xffbf63,true)
- b(s*.174,.182,-.115,.019,.188,.02,steel,-s*.23)
- c([[.16*s,.146,0],[.27*s,.177,-.044],[.36*s,.078,-.02]],.012,0x992c13)
- b(.32*s,.046,0,.26,.102,.15,0x70767a)
- b(.21*s,.054,.257,.095,.022,.04,0xff8631,0,true)
+ const g=new T.Group(),pods=[],up=Math.PI/2
+ sculpt(g,({box,rod,ball,cone,ring,hose,wedge})=>{
+ // Hull: a dark spine with pale armour laid over it in overlapping pieces
+ wedge(dark,.40,.24,.26,.16,.66,0,0,.02);wedge(pale,.36,.12,.22,.07,.40,0,.125,.09,.10);wedge(pale,.30,.10,.34,.13,.24,0,.120,-.21,-.10);box(ink,.24,.012,.02,0,.178,-.085);box(rust,.050,.012,.30,.055,.168,.11,.10);box(ink,.016,.013,.30,.095,.166,.11,.10)
+ for(const s of [-1,1]){
+ wedge(pale,.11,.21,.06,.13,.42,s*.205,.005,.10,0,s*.16);wedge(mid,.05,.15,.03,.09,.26,s*.262,-.005,.06,0,s*.16);for(let i=0;i<5;i++)box(ink,.012,.090,.018,s*.281,0,-.03+i*.040,0,s*.16)
+ box(pale,.14,.05,.24,s*.115,-.120,-.06,0,-s*.30);box(ink,.09,.014,.13,s*.125,-.147,-.06,0,-s*.30)
+ rod(dark,.050,.20,s*.105,.02,-.34,up);cone(mid,.040,.056,.07,s*.105,.02,-.455,up);rod(ink,.043,.012,s*.105,.02,-.486,up);ring(hot,.034,.005,s*.105,.02,-.490,0,0,Math.PI*2,true);for(let i=0;i<4;i++)ring(mid,.052,.006,s*.105,.02,-.28-i*.032)
+ // Arms out to the fans, with their rams and hoses
+ box(dark,.20,.072,.13,s*.30,.052,-.02);box(pale,.15,.024,.15,s*.30,.095,-.02,0,-s*.05);box(rust,.024,.026,.152,s*.345,.0955,-.02,0,-s*.05);rod(mid,.017,.20,s*.30,-.028,.06,0,up-s*.30);rod(pale,.010,.12,s*.36,-.005,.06,0,up-s*.30)
+ hose(rust,.012,[[s*.16,.13,-.12],[s*.25,.20,-.15],[s*.35,.15,-.12],[s*.40,.06,-.06]]);hose(ink,.011,[[s*.14,.13,-.16],[s*.25,.23,-.20],[s*.37,.17,-.17],[s*.42,.06,-.10]]);hose(ink,.009,[[s*.12,-.10,.10],[s*.24,-.16,.10],[s*.33,-.06,.06]])
+ // Nose lamps, screws, steps of the chin
+ rod(dark,.036,.05,s*.105,-.055,.345,up);rod(amber,.024,.006,s*.105,-.055,.372,up,0,true);for(const [x,y,z] of [[.10,.190,.02],[.10,.166,.20],[.13,.176,-.28]])rod(mid,.010,.012,s*x,y,z)
+ rod(mid,.007,.24,s*.09,.255,-.24,-.22,-s*.10);ball(hot,.011,s*.103,.372,-.268)
+ // Skids
+ hose(dark,.014,[[s*.13,-.10,.16],[s*.20,-.24,.20],[s*.21,-.265,.02],[s*.20,-.24,-.20],[s*.13,-.10,-.18]]);box(ink,.030,.016,.16,s*.21,-.272,.0)
+ }
+ // Main eye: hood, stepped barrel, twelve lamps round the glass
+ wedge(pale,.22,.05,.17,.03,.16,0,.092,.335,.10);cone(dark,.098,.115,.07,0,.005,.355,up);ring(mid,.094,.012,0,.005,.392);rod(ink,.082,.03,0,.005,.392,up);ring(pale,.060,.007,0,.005,.408);rod(hot,.044,.012,0,.005,.408,up,0,true)
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;rod(i%3?ink:amber,.0065,.008,Math.cos(a)*.079,.005+Math.sin(a)*.079,.409,up,0,!(i%3))}
+ // Tail boom, fins and a running lamp
+ box(dark,.075,.06,.34,0,.045,-.50);box(pale,.085,.026,.24,0,.082,-.50);for(let i=0;i<4;i++)box(mid,.082,.012,.014,0,.012,-.42-i*.05);wedge(pale,.018,.20,.012,.10,.17,0,.16,-.62,.30);wedge(rust,.020,.045,.014,.030,.10,0,.245,-.66,.30);for(const s of [-1,1])wedge(pale,.20,.016,.11,.012,.13,s*.10,.05,-.62,0,s*.12);ball(hot,.016,0,.055,-.685)
+ // Belly: battery, cooling comb
+ box(mid,.20,.055,.24,0,-.135,-.08);for(let i=0;i<6;i++)box(ink,.21,.026,.012,0,-.166,-.17+i*.036);box(aqua,.05,.008,.10,0,-.164,.055,0,0,true)
+ })
+ for(const s of [-1,1]){
+ // A duct: lip, liner, grille, motor and vanes; the blades turn inside it
+ const duct=new T.Group();duct.position.set(.565*s,.072,0);duct.rotation.x=up;g.add(duct)
+ sculpt(duct,({ring,rod,box,cone,ball})=>{
+ cone(pale,.262,.262,.105,0,0,0,up,0,true,34);cone(ink,.243,.243,.105,0,0,0,-up,Math.PI,true,34);ring(pale,.252,.017,0,0,-.052);ring(dark,.252,.015,0,0,.052);ring(rust,.2645,.006,0,0,-.022)
+ for(const z of [-.056,.060]){for(const q of [.09,.165])ring(dark,q,.0042,0,0,z);for(let i=0;i<4;i++)box(dark,.49,.009,.007,0,0,z,0,i*Math.PI/4)}
+ for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4;box(dark,.030,.036,.075,Math.cos(a)*.267,Math.sin(a)*.267,0,0,a);rod(mid,.007,.012,Math.cos(a)*.284,Math.sin(a)*.284,0,0,a+up)}
+ rod(mid,.052,.05,0,0,.040,up);cone(pale,.018,.048,.04,0,0,-.075,-up);for(let i=0;i<8;i++){const a=i*Math.PI/4;box(brass,.012,.012,.036,Math.cos(a)*.046,Math.sin(a)*.046,.040,0,a)}
+ box(s>0?aqua:hot,.012,.080,.026,s*.281,0,0,0,0,true)
+ })
+ const rotor=new T.Group();duct.add(rotor);pods.push(rotor)
+ sculpt(rotor,({box,rod})=>{rod(mid,.046,.034,0,0,0,up);for(let i=0;i<5;i++){const a=i*Math.PI*.4;box(ink,.185,.036,.007,Math.cos(a)*.135,Math.sin(a)*.135,0,0,a);box(rust,.018,.037,.0075,Math.cos(a)*.215,Math.sin(a)*.215,0,0,a)}})
+ }
+ // Chin gimbal: the second eye with a coil gun either side
+ const optic=new T.Group();g.add(optic);optic.position.set(0,-.205,.15)
+ sculpt(optic,({box,rod,ball,cone,ring,hose,wedge})=>{
+ rod(mid,.060,.05,0,.075,0);ball(dark,.092,0,0,0,1.1,.92,1);wedge(pale,.16,.10,.12,.06,.12,0,.040,.045,.12);rod(ink,.050,.06,0,-.012,.085,up);ring(mid,.049,.007,0,-.012,.114);rod(aqua,.030,.008,0,-.012,.114,up,0,true);rod(hot,.008,.008,.0,-.066,.082,up,0,true)
+ for(const s of [-1,1]){
+ rod(mid,.030,.05,s*.105,0,0,0,up);box(dark,.052,.078,.20,s*.150,0,.02);box(pale,.058,.030,.17,s*.150,.036,.02);box(rust,.060,.032,.022,s*.150,.036,.075);rod(ink,.014,.30,s*.150,-.006,.255,up)
+ for(let i=0;i<5;i++)ring(i%2?brass:mid,.0195,.0062,s*.150,-.006,.135+i*.026);cone(mid,.024,.019,.045,s*.150,-.006,.385,up);rod(ink,.013,.004,s*.150,-.006,.409,up);for(const y of [-1,1])box(pale,.010,.007,.15,s*.150,-.006+y*.026,.20)
+ box(amber,.004,.010,.10,s*.1775,.002,.02,0,0,true);hose(ink,.008,[[s*.150,-.03,-.07],[s*.120,-.085,-.09],[s*.05,-.07,-.06]])
  }
  })
- for(let s of [-1,1]){
- const shell=new T.Mesh(new T.TorusGeometry(.216,.046,8,22),ring)
- shell.rotation.x=Math.PI/2;shell.position.set(.502*s,.072,0);g.add(shell)
- const rotor=new T.Group();shell.add(rotor);pods.push(rotor)
- parts(rotor,(b,l)=>{
- l(0,0,0,.11,.071,steel)
- for(let i=0;i<3;i++)b(0,0,0,.39,.031,.018,0x15181c,i*Math.PI/3)
- })
- }
- const optic=new T.Group();g.add(optic)
- optic.position.set(0,-.182,.15)
- parts(optic,(b,l,c)=>{
- b(0,0,0,.238,.129,.171,steel)
- l(0,0,.092,.122,.061,0xabb6b3)
- l(0,0,.13,.093,.021,0x0d161d)
- l(0,0,.144,.052,.012,0x85fffc,true)
- for(let s of [-1,1]){
- l(.088*s,0,.091,.032,.024,0xfba143,true)
- b(.112*s,.022,0,.032,.142,.128,0x825245)
- }
- })
- parts(g,(b,l,c)=>{
- for(let s of [-1,1]){
- for(let k=0;k<6;k++){
- const a=k*Math.PI/3
- b(.502*s+.215*Math.cos(a),.091,.215*Math.sin(a),.041,.085,.04,0x212833)
- }
- b(.502*s,.073,.214,.109,.034,.048,s>0?0x92ffff:0xff3f1f,0,true)
- c([[.121*s,-.08,-.167],[.26*s,-.194,-.078],[.39*s,.028,.076]],.014,0xb14a22)
- b(.34*s,.104,-.16,.057,.27,.17,0x424955,-s*.51)
- b(.392*s,.207,-.069,.05,.039,.023,0xff6324,-s*.51,true)
- }
- for(let k=0;k<12;k++){
- const a=k*Math.PI/6
- b(.11*Math.cos(a),.11*Math.sin(a),.294,.026,.011,.018,k%3?0x282e34:0xffb24e,a,k%3===0)
- }
- })
- g.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial&&o.material!==ring)o.material=hide})
- const aura=glow(g,0,0,.377,.9,.9,0xff4518)
+ const aura=glow(g,0,.005,.45,.9,.9,0xff4518)
  return {g,p:g.position,drone:true,pods,aura,optic}
 }
 export function fly(e,p,t,dt,visible){

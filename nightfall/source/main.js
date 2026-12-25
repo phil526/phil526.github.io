@@ -98,7 +98,7 @@ function storySfx(kind){
  else if(kind==='shot'){if(!S.carbine(true))noise(1.4,5200,1.6,7);beep(150,38,.5,'sawtooth')}
  else if(kind==='boom'){thunder()}
 }
-let charging=0,trigger=false,rush=0,gun=0,swap=0,rack=0,climb=0,cocked=true,stock=[0,0],pouch=[0,0],throwing=0,trap=0,sprung=false,emp=0,introSeen=false,menuLock=0,inStory=false
+let charging=0,trigger=false,single=false,rush=0,gun=0,swap=0,rack=0,climb=0,cocked=true,stock=[0,0],pouch=[0,0],throwing=0,trap=0,sprung=false,emp=0,introSeen=false,menuLock=0,inStory=false
 $('sound').onclick=()=>{
  muted=!muted;soundInit()
  $('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')
@@ -106,7 +106,7 @@ $('sound').onclick=()=>{
 $('volume').oninput=soundInit;$('music').oninput=soundInit
 {const d=document,el=d.documentElement;if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled))$('full').hidden=true
 $('full').onclick=async e=>{e.stopPropagation();try{if(d.fullscreenElement||d.webkitFullscreenElement)await(d.exitFullscreen||d.webkitExitFullscreen).call(d);else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch{$('full').title='Fullscreen unavailable in this browser'}}}
-$('info').innerHTML=['Move|W A S D','Run|Shift','Overdrive, when charged|Tab','Dash|F','Jump, boost in the air|Space','Look|Mouse / arrows','Fire|Left click','Aim, hold fire to charge|Right click','Swap weapon|1 / 2 / wheel','Frag grenade|G','Shock grenade|H','Cloak on / off|T','Crouch, slide at a run|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Use, lift button|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag the left pad to move, all the way to run. Swipe to look. Hold ◎ to fire.':'')
+$('info').innerHTML=['Move|W A S D','Run|Shift','Overdrive, when charged|Tab','Dash|F','Jump, boost in the air|Space','Look|Mouse / arrows','Fire|Left click','Aim|Right click','Rapid fire / single shots|N','Charged shot, on single|Hold fire','Swap weapon|1 / 2 / wheel','Frag grenade|G','Shock grenade|H','Cloak on / off|T','Crouch, slide at a run|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Use, lift button|E','Wipe lens|V','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag the left pad to move, all the way to run. Swipe to look. Hold ◎ to fire.':'')
 function panel(which){
  $('panel').hidden=!which;$('home').hidden=!!which
  $('info').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings'
@@ -296,7 +296,7 @@ function arrive(){
 // The top floor: what the duel needs to know, and the two scenes either side of it.
 let fight=null
 const arena=()=>({enemies,get player(){return cam.position},yaw:()=>yaw,clear,move,free:q=>canStand(temp.set(q.x,.5,q.z),.6),wound,
- kick:k=>{kick=Math.max(kick,k)},say,sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),fire:(e,spread)=>{launch(level.root,e,cam.position,spread);S.enemyShot(true,cam.position,yaw,e.p,true)},
+ kick:k=>{kick=Math.max(kick,k)},say,sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),fire:(e,spread)=>{launch(level.root,e,cam.position,spread);S.enemyShot('sentry',cam.position,yaw,e.p,true)},
  puffs:(at,k=1)=>{for(let i=0;i<7*k;i++)level.fog.puff(at.x,.2+Math.random()*1.7,at.z,{vy:.3,life:.9,size:1.1,color:0x8a5a5c,wide:.5})},
  life:n=>{life=Math.min(100,life+n)},over:()=>S.overdrive(true),
  // Everything he has goes at once: the arm, the shield, the gun, the picture.
@@ -469,6 +469,7 @@ onkeydown=e=>{
  if(e.code==='KeyZ'||e.code==='KeyX')releaseLean()
  if(e.code==='KeyB')slow()
  if(e.code==='Tab'){e.preventDefault();boost()}
+ if(e.code==='KeyN')selector()
  if(e.code==='KeyV')wipeLens()
  if(e.code==='KeyQ')pulse()
  keys[e.code]=true;if(e.code==='KeyR')reload()
@@ -514,13 +515,14 @@ function clear(a,b){
  const dist=a.distanceTo(b);ray.set(a,temp.subVectors(b,a).normalize())
  return !level.walls.some(w=>!w.glass&&ray.intersectBox(w,struck)&&struck.distanceTo(a)<dist)
 }
-// Hip fire is automatic. Down the sight each pull fires one bolt, and holding
-// it charges a heavy bolt that goes through everything in line.
+// The rifle is automatic from the hip and down the sight. The selector sets it to single
+// shots for careful aim: each pull fires one bolt, and holding it charges a heavy bolt
+// that goes through everything in line.
 function trigger_(){
  const down=(pad.fire||firing)&&!swap&&!rack&&!throwing,aiming=zoom||pad.focus
  if(!down){charging=0;trigger=false;return}
  if(gun){charging=0;if(!trigger){trigger=true;shoot()}return}
- if(!aiming){charging=0;trigger=true;shoot();return}
+ if(!aiming||!single){charging=0;trigger=true;shoot();return}
  if(!trigger){trigger=true;shoot();return}
  if(loading||cool>0)return
  if(charge<4){shoot();return}
@@ -528,6 +530,11 @@ function trigger_(){
  charging+=frameTime/.62
  if(charging>=1){charging=0;shoot(true)}
 }
+function selector(){
+ if(!active||ride||emp||gun)return
+ single=!single;charging=0;trigger=true;S.handle('cells');beep(single?720:1080,single?540:1320,.07,'square');say(single?'SINGLE SHOTS  //  Hold to charge':'RAPID FIRE',1.6)
+}
+$('mode').onclick=selector
 let frameTime=0,blind=false // blind: the debug stepper skips drawing
 function hurt(e,amount,kind){
  if(!e.hp)return
@@ -552,16 +559,17 @@ const cars_=()=>{const c=inCar(cam.position);return !!c&&!!floor&&c.arrive&&!c.e
 // Everything the squads, robots and grenades need to know about the scene.
 function field(){
  return {level,enemies,clear,move,player:cam.position,hidden:cloak.on,vault:()=>{if(elapsed>quietUntil-.5)for(let i=0;i<2;i++)setTimeout(()=>beep(560,300,.3,'sawtooth'),i*330)},sheltered:cars_(),
- curious:()=>{if(elapsed>quietUntil){quietUntil=elapsed+1.2;beep(430,560,.09)}},spotted:()=>{if(elapsed>quietUntil-.8){quietUntil=elapsed+1.6;beep(980,1480,.11,'square')}},time:reflex.clock,floorAt,
+ // Half noticed, then made out. Machines growl and lock on, and a soldier's visor does it for him.
+ curious:e=>{if(elapsed>quietUntil){quietUntil=elapsed+1.2;S.at('droidScan',cam.position,yaw,e.p,.8)}},
+ spotted:e=>{if(elapsed>quietUntil-.6){quietUntil=elapsed+1.6;S.at(e.android?'droidAlert':'droneAlert',cam.position,yaw,e.p,e.android?.95:.8,.04)}},time:reflex.clock,floorAt,
  reach:(from,dir)=>strikeAt(from,dir,level.walls,0).distance,
  sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),
- klaxon:()=>{for(let i=0;i<3;i++)setTimeout(()=>beep(760,430,.36,'sawtooth'),i*460)},
  hum:(e,dt,on)=>S.droneNoise(e,cam.position,yaw,dt,on),
  crash:e=>{S.droneCrash(cam.position,yaw,e.p);burst(e.p,up,20,3)},
  fire:(e,spread)=>{
  // Soldiers have learned to shoot a little ahead of a man who is moving, better on every floor.
- const ahead=e.duty&&floor<5?(.26+.09*floor)*cam.position.distanceTo(e.p)/26:0;launch(level.root,e,ahead?aimAt.set(cam.position.x+drive.vx*ahead,cam.position.y,cam.position.z+drive.vz*ahead):cam.position,spread);S.enemyShot(!!(e.drone||e.turret||e.android),cam.position,yaw,e.p,true)||beep(100,28,.3,'sawtooth')},
- slam:e=>{wound(22,e.p);kick=Math.max(kick,1.2);noise(.3,700,.9,2)}}
+ const ahead=e.duty&&floor<5?(.26+.09*floor)*cam.position.distanceTo(e.p)/26:0;launch(level.root,e,ahead?aimAt.set(cam.position.x+drive.vx*ahead,cam.position.y,cam.position.z+drive.vz*ahead):cam.position,spread);S.enemyShot(e.turret?'sentry':e.drone?'drone':e.android||e.boss?'droid':'soldier',cam.position,yaw,e.p,true)||beep(100,28,.3,'sawtooth')},
+ slam:e=>{wound(22,e.p);S.at('robotHit',cam.position,yaw,e.p,.9);kick=Math.max(kick,1.2);noise(.3,700,.9,2)}}
 }
 // Damage from somewhere: the shield takes it first.
 function wound(amount,from){
@@ -664,13 +672,13 @@ function update(dt){
  if(!loading)charge=w.max
  }
  if(trap>0){
- trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=false
+ trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.mode=pad.fire=pad.focus=false
  // The chip is in his hand for a moment. Then the lights go out, and come back red.
  if(trap<1.95&&!sprung){sprung=true;level.blackout();level.vault.spring();storySfx('alarm');S.at('blastDoor',cam.position,yaw,cam.position,.35);$('alarm').hidden=false}
  if(sprung){damage=.10+.08*Math.sin(elapsed*9);const s=1.95-trap;yaw+=dt*(s<.45?0:s<1.0?1.15:-.95);pitch+=(.20-pitch)*(1-Math.exp(-dt*2.4))}
  if(trap<=0){trap=0;challenged();return}
  }
- if(emp>0){emp+=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=pad.jump=pad.dash=pad.swap=pad.frag=pad.shock=pad.cloak=false;pad.stance=undefined;$('hud').classList.add('burnt')}
+ if(emp>0){emp+=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.mode=pad.fire=pad.focus=pad.jump=pad.dash=pad.swap=pad.frag=pad.shock=pad.cloak=false;pad.stance=undefined;$('hud').classList.add('burnt')}
  const aiming=zoom||pad.focus
  const sensitivity=dt*.7*$('stickSpeed').value*(aiming?.47:1)
  yaw-=pad.turn*Math.abs(pad.turn)*sensitivity
@@ -682,6 +690,7 @@ function update(dt){
  if(pad.stance!==undefined)crouch(pad.stance)
  if(pad.dash)doDash()
  if(pad.swap)swapGun()
+ if(pad.mode)selector()
  if(pad.cloak)toggleCloak()
  if(pad.frag)lob(0)
  if(pad.shock)lob(1)
@@ -712,7 +721,7 @@ function update(dt){
  const outdoors=!floor&&p.z>-6
  lensAmt=updateLens(dt,outdoors?1:0,Math.hypot(p.x-beforeX,p.z-beforeZ)/dt)
  flashV=0
- S.ambience(outdoors,floor,reflex.mix>.5)
+ S.ambience(outdoors,floor,reflex.mix>.5);S.alarm(!outdoors&&level.alarmed()&&!level.hold)
  level.update(worldTime,dt,p)
  if(level.vault&&!trap)wakeRoom(p)
  const use=!!(keys.KeyE||pad.take||take)
@@ -739,7 +748,7 @@ function update(dt){
  if(!floor&&!forked&&p.z<33){forked=true;checkpoint.save({floor:0,z:34,gun,life});say('CHECKPOINT  //  THE FORK')}
  if(life<=0){stop('Signal lost');return}
 
- if(level.stairs&&bodyZ<-38.4){ascend(Math.min(5,floor+2),'STAIRWELL');return}
+ if(level.stairs&&bodyZ<-45.4){ascend(Math.min(5,floor+2),'STAIRWELL');return}
  const final=floor===5,[ex,ez]=final?floors[5].exit:[0,0],near=final&&level.vault.ready&&Math.hypot(bodyX-ex,bodyZ-ez)<2.2
  const prompt=final?near&&!trap?'Take chip':'':lift.prompt
  $('take').hidden=!prompt;$('take').classList.toggle('low',final)
@@ -755,7 +764,7 @@ function update(dt){
  const cell=$('surge'),full=surge.charge>=1&&!surge.left;cell.style.setProperty('--meter',surge.charge*100+'%');cell.classList.toggle('ready',full);cell.classList.toggle('engaged',surge.left>0)
  const word=(pad.using?'R3  ':matchMedia('(pointer:coarse)').matches?'':'TAB  ')+(surge.left?'OVERDRIVE '+surge.left.toFixed(1)+'s':full?'OVERDRIVE READY':'OVERDRIVE '+Math.floor(surge.charge*100)+'%');if(cell.textContent!==word)cell.textContent=word
  watched(dt)
- $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name
+ $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name;$('mode').hidden=!!gun;$('mode').dataset.single=single;const pick=(pad.using?aiming?'D-PAD ↑  ':'':matchMedia('(pointer:coarse)').matches?'':'N  ')+(single?'SINGLE':'RAPID');if($('mode').textContent!==pick)$('mode').textContent=pick
  $('fragN').textContent=pouch[0];$('shockN').textContent=pouch[1];$('hud').classList.toggle('cloaked',cloak.on);$('hud').classList.toggle('arriving',rack>RACK*.25)
  $('hint').textContent=noteLeft>0?note:arrival>0?tag(floor)+'  '+floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'CHECKPOINT'):floor===5?(trap&&sprung?'VAULT SEALED  //  INTRUSION DETECTED':emp?'EMP  //  ALL SYSTEMS LOST':fight.phase==='quiet'?'No guards. No drones. Too quiet.':''):floor?tally():elapsed<5?'Recover K-09 from the 05F server vault':p.z>25&&p.z<38&&p.x>-7.33?'←  BACK ENTRANCE, blast doors    /    FRONT ENTRANCE, heavy guard  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
@@ -800,12 +809,12 @@ function goal(p,ex,ez){
  const c=inCar(p)
  if(c&&!c.arrive&&c.kind!=='tunnel')return [c.x,c.z-c.spec.d,c.kind==='scan'?'Security scan':'Press the button']
  if(!floor){
- if(p.x<-7.33&&p.z<35)return p.z>25&&p.x>-10?[-12.55,30,'Turn into the alley']:[level.doors.at.x,-6,level.doors.shut?'Blast the doors open':'Goods bay']
+ if(p.x<-9.2&&p.z<35)return p.z>25&&p.x>-11.8?[-14.4,30,'Turn into the alley']:[level.doors.at.x,-6,level.doors.shut?'Blast the doors open':'Goods bay']
  return p.z>36?waypoint(p):[0,-6,'Front entrance']
  }
  const g=level.grid,e=level.exits[0]
  if(g){
- if(p.x>7.1&&p.z<-20.3||p.z<-28.6&&p.x>5)return [10.2,-39,'Stairs to '+tag(Math.min(5,floor+2))]
+ if(p.x>7.1&&p.z<-25.3||p.z<-35.6&&p.x>5)return [10.2,-46,'Stairs to '+tag(Math.min(5,floor+2))]
  if(!g.live){const r=g.next;return [...toward(p,r),'Restore power '+(g.on+1)+' / '+g.total,Math.hypot(r.x-p.x,r.z-p.z)]}
  return [...toward(p,{x:e.x,z:e.z+2}),tag(floor)+'  /  Lift to '+tag(e.to)+'   •   Side door: stairs to '+tag(Math.min(5,floor+2)),Math.hypot(e.x-p.x,e.z-p.z)]
  }

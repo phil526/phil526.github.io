@@ -11,6 +11,6 @@ R='tools/raw/viewmodel/'
 for g in ('gun','pistol','arms'):
     for k,q in (('base',88),('orm',86),('normal',90)):
         im=Image.open(f'{R}{g}_{k}.png').convert('RGB')
-        if k=='orm' and g!='pistol': im=im.resize((im.width//2,)*2,Image.LANCZOS)
+        if k=='orm': im=im.resize((im.width//2,)*2,Image.LANCZOS)
         im.save(f'models/{g}_{k}.webp',quality=q,method=4)
 P

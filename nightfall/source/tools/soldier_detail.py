@@ -100,10 +100,8 @@ def armour(name, kind, edge=0x9aa0a6):
     scr = N.ramp(N.noise(N.scale(p, (90, 12, 26)), 1.0, 3, .7), .63, .70); grime = N.noise(p, 14, 5, .65)
     col = N.mix(N.math('MULTIPLY', N.ramp(grime, .42, .75), .42), v, lin(0x14130f)); col = N.mix(N.math('MULTIPLY', scr, .2), col, lin(edge)); col = N.mix(N.math('MULTIPLY', chip, .85), col, lin(edge))
     n = bev.outputs[0]
-    if kind == 'plate':                              # seams, bolts and printed marks for the androids
-        br = N.add('ShaderNodeTexBrick'); N.put(br.inputs['Vector'], N.scale(N.attr('limb', 'Vector'), (1, 1, 1))); xz = N.add('ShaderNodeCombineXYZ'); s = N.split(p); N.put(xz.inputs[0], N.math('ADD', s[0], N.math('MULTIPLY', s[1], .6))); N.put(xz.inputs[1], s[2]); N.put(br.inputs['Vector'], xz.outputs[0])
-        br.inputs['Scale'].default_value = 1.0; br.inputs['Brick Width'].default_value = .115; br.inputs['Row Height'].default_value = .082; br.inputs['Mortar Size'].default_value = .0016; br.inputs['Mortar Smooth'].default_value = .2; br.offset = .37
-        seam = br.outputs['Fac']; col = N.mix(N.math('MULTIPLY', seam, .8), col, lin(0x0b0c0e)); n = N.bump(N.math('SUBTRACT', 1.0, seam), .004, 1, n)
+    if kind == 'plate':                              # soot runs down from the plates' edges, and hands have rubbed the paint thin
+        run = N.math('MULTIPLY', N.ramp(N.noise(N.scale(p, (34, 34, 3.2)), 1.0, 3, .6), .50, .74), .34); col = N.mix(run, col, lin(0x1d1a16)); col = N.mix(N.math('MULTIPLY', N.ramp(N.noise(p, 3.2, 2), .5, .7), .22), col, lin(0x8f979f))
     n = N.bump(N.math('SUBTRACT', 1.0, chip), .0012, .8, n); n = N.bump(N.noise(p, 190, 3), .0005, .5, n)
     return N.done(col, n, .4)
 

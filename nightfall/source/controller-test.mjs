@@ -33,12 +33,19 @@ try{
  await tap(13);assert.equal((await state()).cloak,true);await tap(13);assert.equal((await state()).cloak,false)
  await tap(4);assert((await state()).drive.charges<2);await go(30)
  await tap(0);assert((await state()).drive.air);await go(40)
- await p.evaluate(()=>{__nf.teleport(0,25,0,0);g.axes=[0,-1,0,0]});await tick(10,true);await tick(10,false);await go(3)
+ await p.evaluate(()=>{__nf.teleport(2.4,31,0,0);g.axes=[0,-1,0,0]});await tick(10,true);await tick(10,false);await go(3)
  assert((await state()).drive.speed>7.5) // sprinting
  await tap(1);assert((await state()).drive.slide>0)
  await p.evaluate(()=>g.axes=[0,0,0,0]);await go(40)
  await tap(1);assert.match(await p.innerText('#stance'),/CROUCHED/i)
  await tick(6,true);await tap(14);assert.match(await p.innerText('#stance'),/LEAN/i);await tick(6,false)
+ // The rifle: rapid fire down the sight, single shots once the selector is set with D-pad up.
+ const left=async()=>(await state()).charge
+ await p.evaluate(()=>{for(const e of __nf.enemies){e.hp=0;e.g.visible=false}});if((await state()).gun){await tap(3);await go(14)}
+ await tap(2);await go(60);await tick(6,true);await go(6);const full=await left();await tick(7,true);await go(15);const auto=full-await left();await tick(7,false);assert(auto>=3,'rapid fire '+auto)
+ await tap(12);assert.match(await p.innerText('#mode'),/SINGLE/i);assert(!await p.isVisible('#intel'));await go(8)
+ const before=await left();await tick(7,true);await go(8);assert.equal(before-await left(),1,'one shot a pull');await tick(7,false);await go(4)
+ await tap(12);assert.match(await p.innerText('#mode'),/RAPID/i);await tick(6,false);await go(4)
  await tap(5);assert.match(await p.innerText('#slow'),/SLOW/i)
  await tap(12);assert(await p.isVisible('#intel'))
  await go(700);await tap(11);assert(await p.evaluate(()=>__nf.surge.left>0)) // overdrive on R3

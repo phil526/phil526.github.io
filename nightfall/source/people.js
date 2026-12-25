@@ -101,7 +101,7 @@ function blob(){
 
 // ---------------------------------------------------------------- the noodle stall
 function stall(z,side){
- const x0=roadX(z)+side*5.15,g=new T.Group();g.position.set(x0,0,z);g.rotation.y=side>0?Math.PI/2:-Math.PI/2
+ const x0=roadX(z)+side*6.98,g=new T.Group();g.position.set(x0,0,z);g.rotation.y=side>0?Math.PI/2:-Math.PI/2
  const wood=new T.MeshStandardMaterial({color:0x5a3420,roughness:.7}),dark=new T.MeshStandardMaterial({color:0x1a1210,roughness:.8})
  const add=(geo,mat,x,y,z2)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z2);g.add(m);return m}
  add(new T.BoxGeometry(1.9,.95,.75),wood,0,.475,0)
@@ -184,7 +184,7 @@ function free(x,z,r,self){
 }
 function placeWalker(p,z,dir,side){
  const info=p.info
- p.mode='walk';p.dir=dir;p.side=side;p.lane=4.4+Math.random()*1.9;p.lat=0;p.latGoal=0;p.z=z
+ p.mode='walk';p.dir=dir;p.side=side;p.lane=5.7+Math.random()*2.4;p.lat=0;p.latGoal=0;p.z=z
  p.clip=info.walk[Math.floor(Math.random()*info.walk.length)]
  p.pace=(info.pace||1)*(.92+Math.random()*.16)
  equip(p)
@@ -210,7 +210,7 @@ function spots(){
  const out=[]
  for(let z=40;z<120;z+=4.3){
  for(const side of [-1,1]){
- for(const off of [6.7,6.2,5.6]){
+ for(const off of [8.53,8.03,7.43]){
  const x=roadX(z)+side*off
  if(!free(x,z,.45))continue
  // a wall close behind to lean on, if there is one
@@ -266,7 +266,7 @@ export function streetPeople(){
  if(i%5===0){
  const m=person(names[(i*3+5)%names.length]);placeWalker(m,p.z+.4,dir,side);p.lead=true
  m.lane=p.lane+.8*(side);m.pace=p.pace;m.clip=m.clip==='walkCarry'?'walk':m.clip;equip(m);play(m,m.clip,0,m.pace);m.speed=(gait[m.name][m.clip]||1.2)*m.pace;m.buddy=p
- if(m.lane>6.5)m.lane=p.lane-.8;people.push(m)
+ if(m.lane>8.3)m.lane=p.lane-.8;people.push(m)
  }
  }
  ready=true
@@ -282,7 +282,7 @@ export function alarm(at){
  p.flee=4+Math.random()*4;p.fleeDelay=Math.random()*.35+d*.012
  p.cower=d<15?.45+Math.random()*.8:0;p.runClip=Math.random()<.45&&p.actions.runCover?'runCover':'run';p.seat=false
  p.dir=Math.sign(p.root.position.z-at.z)||1
- if(p.mode==='stand'){p.z=p.root.position.z;p.side=Math.sign(p.root.position.x-roadX(p.z))||1;p.lane=Math.min(6.3,Math.abs(p.root.position.x-roadX(p.z)));p.lat=0;p.latGoal=0}
+ if(p.mode==='stand'){p.z=p.root.position.z;p.side=Math.sign(p.root.position.x-roadX(p.z))||1;p.lane=Math.min(8.1,Math.abs(p.root.position.x-roadX(p.z)));p.lat=0;p.latGoal=0}
  p.mode='flee'
  }
 }
@@ -362,7 +362,7 @@ function update(t,dt,cam){
  if(blocked(p.lat)){for(const o of [-.85,.85,-1.7,1.7,-2.4])if(!blocked(o)){goal=o;break}}
  else if(Math.abs(p.lat)>.05&&!blocked(0))goal=0
  else goal=p.lat
- if(p.lane+goal>7.1)goal=7.1-p.lane
+ if(p.lane+goal>8.9)goal=8.9-p.lane
  p.latGoal=goal
  p.lat+=(p.latGoal-p.lat)*Math.min(1,dt*2.2)
  // slow down rather than walk into the player

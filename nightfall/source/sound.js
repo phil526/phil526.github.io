@@ -1,15 +1,19 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
 // a driving synth score that builds into the fight, metal drone clanks and metallic robot hits and failures. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
-const V='?v=1'
+const V='?v=2'
 const FILES={
  carbine:['carbine1','carbine2','carbine3'],carbineStreet:['carbine-street'],carbineRoom:['carbine-room'],
  guard:['guard1','guard2','guard3'],guardFar:['guard-far'],
- droneGun:['drone-gun1','drone-gun2'],droneGunFar:['drone-gun-far'],
+ droneGun:['drone-gun1','drone-gun2','drone-gun3'],droneGunFar:['drone-gun-far'],
+ droidGun:['droid-gun1','droid-gun2','droid-gun3'],droidGunFar:['droid-gun-far1','droid-gun-far2'],droidCharge:['droid-charge1','droid-charge2'],
+ sentryGun:['sentry-gun1','sentry-gun2','sentry-gun3'],sentryLock:['sentry-lock'],klaxon:['klaxon'],
+ droidAlert:['droid-alert1','droid-alert2','droid-alert3','droid-alert4'],droidScan:['droid-scan1','droid-scan2'],droneAlert:['drone-alert1','drone-alert2','drone-alert3'],
+ droidStep:['droid-step1','droid-step2','droid-step3','droid-step4'],droidSwing:['droid-swing1','droid-swing2'],
  reload:['reload'],reloadDone:['reload-done'],dry:['dry'],
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
- rattle:['drone-rattle'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
- glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],voiceCaller:['voice-caller'],voiceHunter:['voice-hunter'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],turret:['turret'],frag:['frag'],shock:['shock'],cloak:['cloak'],
+ hover:['drone-hover'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
+ glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],voiceCaller:['voice-caller'],voiceHunter:['voice-hunter'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],frag:['frag'],shock:['shock'],cloak:['cloak'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
@@ -88,11 +92,11 @@ export function carbine(indoors){
  play(indoors?'carbineRoom':'carbineStreet',{gain:indoors?.42:.5,rate:jitter(),delay:.012})
  return true
 }
-export function enemyShot(drone,p,yaw,q,heard){
- const {d,pan}=place(p,yaw,q),far=d>16
- const muffle=heard?1:.45,level=(drone?.5:.58)*muffle/(1+d*.085)
- const key=drone?(far?'droneGunFar':'droneGun'):(far?'guardFar':'guard')
- return play(key,{gain:level,pan,rate:(drone?1.12:1)*jitter(),tone:heard?16000/(1+d*.05):1400})
+// Who is shooting: a drone's coil gun, an android's energy rifle, a ceiling gun or a soldier's rifle.
+const GUNS={drone:['droneGun','droneGunFar',.6],droid:['droidGun','droidGunFar',.72],sentry:['sentryGun','droidGunFar',.7],soldier:['guard','guardFar',.58]}
+export function enemyShot(who,p,yaw,q,heard){
+ const {d,pan}=place(p,yaw,q),[near,far,loud]=GUNS[who]
+ return play(d>16?far:near,{gain:loud*(heard?1:.45)/(1+d*.075),pan,rate:jitter(),tone:heard?16000/(1+d*.05):1400})
 }
 // A sound in the world, by name.
 export function at(key,p,yaw,q,gain=.7,fall=.06){
@@ -132,29 +136,41 @@ export function droneCrash(p,yaw,q){
  const {d,pan}=place(p,yaw,q)
  return play('crash',{gain:.8/(1+d*.07),pan,rate:jitter(),tone:15000/(1+d*.04)})
 }
-// Each live drone carries a rattling loop and knocks out random metal clanks.
+// Each live drone carries the hover of its fans, which strain as it banks and climb in pitch once
+// it has seen him; now and then its gimbal looks about.
 const hums=new Map()
 export function droneNoise(e,p,yaw,dt,live){
- if(!ctx||!buf.rattle?.length)return
+ if(!ctx||!buf.hover?.length)return
  let h=hums.get(e)
  if(!live){if(h){h.g.gain.setTargetAtTime(0,ctx.currentTime,.08);h.on=false}return}
  if(!h){
  const s=ctx.createBufferSource(),g=ctx.createGain(),pn=ctx.createStereoPanner()
- s.buffer=buf.rattle[0];s.loop=true;s.playbackRate.value=.92+Math.random()*.18
+ s.buffer=buf.hover[0];s.loop=true;s.playbackRate.value=1
  g.gain.value=0;s.connect(g).connect(pn).connect(fx)
- s.start(ctx.currentTime,Math.random()*buf.rattle[0].duration)
- h={s,g,pn,next:Math.random()*1.5,on:true};hums.set(e,h)
+ s.start(ctx.currentTime,Math.random()*buf.hover[0].duration)
+ h={s,g,pn,base:.9+Math.random()*.16,next:1+Math.random()*4,on:true};hums.set(e,h)
  }
  const {d,pan}=place(p,yaw,e.p)
  h.on=true
- h.g.gain.setTargetAtTime(.36/(1+d*.22),ctx.currentTime,.1)
+ h.g.gain.setTargetAtTime((e.alert?.5:.36)/(1+d*.22),ctx.currentTime,.1)
+ h.s.playbackRate.setTargetAtTime(h.base*(e.alert?1.22:1)*(1+Math.min(.12,Math.abs(e.bank||0)*.3)),ctx.currentTime,.12)
  h.pn.pan.setTargetAtTime(pan,ctx.currentTime,.05)
  if((h.next-=dt)<0&&d<22){
- h.next=.55+Math.random()*1.7
- play('clank',{gain:.4/(1+d*.16),pan,rate:.9+Math.random()*.25})
+ h.next=5+Math.random()*7
+ if(!e.alert)play('droidScan',{gain:.2/(1+d*.16),pan,rate:1.25+Math.random()*.2})
  }
 }
-export function quietDrones(){if(ctx)for(const h of hums.values())h.g.gain.setTargetAtTime(0,ctx.currentTime,.05)}
+// The klaxon sounds hard when the alarm is given and then sits back under the fight.
+let siren=null
+export function alarm(on){
+ if(!ctx||!buf.klaxon?.length||!on&&!siren)return
+ const t=ctx.currentTime
+ if(on&&!siren){
+ const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf.klaxon[0];s.loop=true;s.connect(g).connect(out)
+ g.gain.setValueAtTime(.34,t);g.gain.setTargetAtTime(.07,t+4.6,2.2);s.start();siren={s,g}
+ }else if(!on){siren.g.gain.cancelScheduledValues(t);siren.g.gain.setTargetAtTime(0,t,.25);siren.s.stop(t+1.4);siren=null}
+}
+export function quietDrones(){alarm(false);if(ctx)for(const h of hums.values())h.g.gain.setTargetAtTime(0,ctx.currentTime,.05)}
 export function resetDrones(){for(const h of hums.values()){try{h.s.stop()}catch{}}hums.clear()}
 // Rain is loud on the street, a muffled patter inside the lab. The score
 // stays quiet underneath and closes in a little indoors.

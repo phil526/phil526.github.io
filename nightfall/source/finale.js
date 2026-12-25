@@ -77,21 +77,21 @@ export function verdict(level,duel,ctx){
  tick(t,dt){
   clock+=dt;level.update(clock,dt,me);duel.tick(dt,me,clock);tickSparks(dt)
   if(t>4.4)once('door',()=>{level.release(1);ctx.sound('blastDoor',{x:0,z:level.far},1.2)});if(t>4.6&&t<8)steam(level,level.far,dt*18)
-  const go=clamp((t-5.4)/7,0,1);boss.g.visible=t>4.6;boss.p.set(.35*ease(t,8,12),0,lerp(level.far-3.6,HALT,go));boss.g.rotation.y=Math.atan2(me.x-boss.p.x,me.z-boss.p.z)*ease(t,9,12.4)
-  if(t<12.3)boss.travel('patrol',(HALT-level.far+3.6)/7);else if(t<28)boss.play('talk',{fade:.5});else once('gun',()=>{boss.play('level',{fade:.35});ctx.sound('serviceDoor',boss.p,.25)})
+  const go=clamp((t-5.4)/7,0,1);boss.g.visible=t>4.6;boss.p.set(.35*ease(t,8,12),0,lerp(level.far-.8,HALT,go));boss.g.rotation.y=Math.atan2(me.x-boss.p.x,me.z-boss.p.z)*ease(t,9,12.4)
+  if(t<12.3)boss.travel('patrol',(HALT-level.far+.8)/7);else if(t<28)boss.play('talk',{fade:.5});else once('gun',()=>{boss.play('level',{fade:.35});ctx.sound('serviceDoor',boss.p,.25)})
   boss.tick(dt)
   // His eyes keep failing: static, then the picture steadies.
   let glitch=.9*(1-ease(t,.4,3.4))+.05+.3*Math.max(0,Math.sin(t*1.9)-.93)*14*(t<24?1:0)
   const blink=Math.max(1-ease(t,.15,1),Math.exp(-((t-1.7)**2)*26),Math.exp(-((t-3.1)**2)*40)*.9)
-  const sway=.012*Math.sin(t*1.1),face=1.62
+  const sway=.012*Math.sin(t*1.1),face=1.71
   let own=true
   if(t<8.6)lens(me,look.set(.1+sway*8,lerp(.55,1.45,ease(t,1.4,4.6)),-16),64,.12*(1-ease(t,.8,4))+sway)
   else if(t<10.2){own=false;lens(at.set(1.5,.22,boss.p.z+2.6),look.set(boss.p.x,.7,boss.p.z),44)}
   else if(t<13.4)lens(me,look.set(lerp(-1.4,boss.p.x*.6,ease(t,11.4,12.8)),lerp(1.05,1.4,ease(t,11.2,12.8)),-12.4),52,sway)
   else if(t<16.6)lens(me,look.set(boss.p.x,1.42,boss.p.z),46,sway)
-  else if(t<20.3){own=false;const s=(t-16.6)/3.7;lens(at.set(-.62+.25*s,1.5,boss.p.z+1.5-.12*s),look.set(boss.p.x-.02,face-.04,boss.p.z),34)}
+  else if(t<20.3){own=false;const s=(t-16.6)/3.7;lens(at.set(-.62+.25*s,1.5,boss.p.z+1.5-.12*s),look.set(boss.p.x-.02,face-.05,boss.p.z),34)}
   else if(t<23.9)lens(me,look.set(boss.p.x-.15,1.36,boss.p.z),lerp(50,42,(t-20.3)/3.6),sway)
-  else if(t<27.6){own=false;const s=(t-23.9)/3.7;lens(at.set(.95-.14*s,1.44,boss.p.z+1.02),look.set(boss.p.x,face-.03,boss.p.z),32,.02)}
+  else if(t<27.6){own=false;const s=(t-23.9)/3.7;lens(at.set(.95-.14*s,1.52,boss.p.z+1.02),look.set(boss.p.x,face-.03,boss.p.z),32,.02)}
   else lens(me,look.set(boss.p.x+.03,1.38,boss.p.z),lerp(48,34,ease(t,28,32.6)),sway)
   if(!own)glitch=0
   ctx.hands(false);ctx.cam.rotation.set(0,0,0);lamp(ctx,boss.p.x-1.1,2.05,boss.p.z+1.7);ctx.film(clock,{black:blink,glitch,damage:own?.12:0})

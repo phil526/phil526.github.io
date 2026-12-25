@@ -199,6 +199,8 @@ export function duel(level,ctx){
    }else if(phase==='emp'){emp+=dt;march(dt,time,p);if(Math.random()<dt*16)fork(a.set(p.x+(Math.random()-.5)*1.6,.3+Math.random()*.9,p.z-.5-Math.random()*1.2).clone(),.5,0x9fe8ff);if(emp>3.1){phase='over';ctx.done()}}
    else if(phase==='over'&&men)march(dt,time,p)
    k.tick(dt);k.g.updateMatrixWorld(true)
+   // The stacks on his back breathe: a wisp while he waits, hard steam as a blow builds, black smoke once he is beaten.
+   if(k.spine&&k.g.visible&&ghost<.5&&Math.random()<dt*(act==='down'?9:4+12*hot)){k.spine.getWorldPosition(a);root.worldToLocal(a);const h=k.g.rotation.y,s=Math.random()<.5?-.17:.17,o=-.30;level.fog.puff(a.x+Math.cos(h)*s+Math.sin(h)*o,a.y+.42,a.z-Math.sin(h)*s+Math.cos(h)*o,{vx:0,vy:1.1+hot,vz:0,life:1.1,size:.5,color:act==='down'?0x2a2224:0x6e5852,wide:.05})}
    ghost=T.MathUtils.damp(ghost,ghostTo,8,dt);if(skin){for(const m of skin.all){m.opacity=1-.965*ghost;m.depthWrite=ghost<.5}
     // His lamps burn with the fight: low when he waits, hard before a blow, guttering when he is beaten.
     burn=T.MathUtils.damp(burn,phase==='fight'?(act==='stun'?.25+.5*Math.random():1+.8*stage*.5+1.2*hot):act==='down'?.12+.35*Math.max(0,Math.sin(time*9)*Math.sin(time*3.7)):1,9,dt);skin.led.color.setRGB(1.5*burn,.09*burn,.05*burn);skin.p_eyes.color.setRGB(1.7*burn,.16*burn,.09*burn)}k.shade.visible=ghost<.5;e.g.visible=true;e.alert=ghost<.5

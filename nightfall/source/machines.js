@@ -22,13 +22,21 @@ export function sculpt(parent,draw){
  cap:(c,r,l,x,y,z,sx=1,sz=1,rx=0,rz=0)=>add(new T.CapsuleGeometry(r,l,5,14).scale(sx,1,sz),c,x,y,z,rx,0,rz),
  ball:(c,r,x,y,z,sx=1,sy=1,sz=1,rx=0)=>add(new T.SphereGeometry(r,18,14).scale(sx,sy,sz),c,x,y,z,rx),
  box:(c,w,h,d,x,y,z,rx=0,rz=0,lit=false)=>add(new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.28),c,x,y,z,rx,0,rz,lit),
- rod:(c,r,l,x,y,z,rx=0,rz=0,lit=false)=>add(new T.CylinderGeometry(r,r,l,14),c,x,y,z,rx,0,rz,lit)
+ rod:(c,r,l,x,y,z,rx=0,rz=0,lit=false)=>add(new T.CylinderGeometry(r,r,l,14),c,x,y,z,rx,0,rz,lit),
+ cone:(c,r0,r1,l,x,y,z,rx=0,rz=0,open=false,seg=20)=>add(new T.CylinderGeometry(r0,r1,l,seg,1,open),c,x,y,z,rx,0,rz),
+ ring:(c,R,r,x,y,z,rx=0,rz=0,arc=Math.PI*2,lit=false)=>add(new T.TorusGeometry(R,r,8,30,arc),c,x,y,z,rx,0,rz,lit),
+ hose:(c,r,pts)=>add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>new V(...p))),14,r,7),c,0,0,0),
+ // A slab with its front corners cut away: w0 x h0 at the back, w1 x h1 at the front, l long
+ wedge:(c,w0,h0,w1,h1,l,x,y,z,rx=0,rz=0,cut=.24)=>{const g=new T.CylinderGeometry(1,1,1,8,1).toNonIndexed(),p=g.attributes.position
+ for(let i=0;i<p.count;i++){const a=Math.atan2(p.getX(i),p.getZ(i)),k=p.getY(i)>0?1:0,w=(k?w1:w0)/2,h=(k?h1:h0)/2,on=Math.hypot(p.getX(i),p.getZ(i))>.5,q=Math.round(a/(Math.PI/4)*1)/1
+ const o=[[0,1],[1-cut,1],[1,0],[1-cut,-1],[0,-1],[cut-1,-1],[-1,0],[cut-1,1]][((q%8)+8)%8];p.setXYZ(i,on?o[0]*w:0,on?(o[1]*h):0,(k-.5)*l)}
+ g.computeVertexNormals();add(g,c,x,y,z,rx,0,rz)}
  })
  layers.forEach((g,i)=>{if(g.length)parent.add(new T.Mesh(mergeGeometries(g),i?bright:shell))})
 }
 const group=(parent,name,x,y,z)=>{const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);return g}
 export function resetAndroid(e,i,cabinet){
- Object.assign(e,{cabinet,dormant:true,hp:3,max:3,down:0,weight:0,lean:0,duck:0,burst:0,seed:i*1.7,alert:false,timer:1.2+i*.3,flinch:0,wake:0,strike:0,recoil:0,stun:0,phase:i,rusher:i%3!==2,weave:i})
+ Object.assign(e,{cabinet,dormant:true,hp:3,max:3,down:0,weight:0,lean:0,duck:0,burst:0,seed:i*1.7,alert:false,timer:1.2+i*.3,flinch:0,wake:0,strike:0,recoil:0,stun:0,phase:i,rusher:i%3!==2,weave:i,called:false,stride:0})
  e.g.rotation.set(0,0,0);e.body.rotation.set(0,0,0);e.p.set(cabinet.x,-3,cabinet.z)
  e.aura.visible=true;e.pulse.visible=false;e.g.visible=false
 }
@@ -88,7 +96,7 @@ export function turret(){
  const yoke=new T.Group();g.add(yoke)
  sculpt(yoke,({box,rod})=>{for(const s of [-1,1]){box(white,.09,.46,.2,s*.35,.24,0);rod(joint,.09,.14,s*.35,0,0,0,Math.PI/2)}box(joint,.76,.09,.22,0,.44,0)})
  const head=new T.Group();yoke.add(head)
- sculpt(head,({ball,box,rod})=>{
+ sculpt(head,({ball,box,rod,cone,hose,wedge})=>{
  ball(white,.29,0,0,0,1,.9,1.06);rod(black,.17,.12,0,.02,.24,Math.PI/2);rod(grey,.185,.05,0,.02,.27,Math.PI/2);rod(black,.13,.03,0,.02,.31,Math.PI/2)
  for(const s of [-1,1]){rod(joint,.05,.5,s*.13,-.21,.24,Math.PI/2);rod(black,.034,.16,s*.13,-.21,.54,Math.PI/2);rod(grey,.058,.05,s*.13,-.21,.44,Math.PI/2);box(white,.12,.12,.26,s*.13,-.2,.08)}
  box(joint,.2,.08,.3,0,-.2,.05);
@@ -98,6 +106,18 @@ export function turret(){
  for(let i=0;i<5;i++)box(joint,.3,.012,.05,0,.05+i*.035,-.29+i*.012)
  for(const s of [-1,1]){for(let i=0;i<4;i++)rod(grey,.056,.014,s*.13,-.21,.24+i*.045,Math.PI/2);box(0xffa030,.012,.012,.12,s*.196,-.2,.1,0,0,true);box(0xe0a21c,.052,.03,.06,s*.272,.06,.06)}
  box(joint,.12,.05,.14,0,.27,-.02);rod(black,.03,.05,0,.27,.07,Math.PI/2)
+ // Brow plate and cheek armour, a rangefinder, ammunition boxes with belts, vented barrel shrouds and flash hiders
+ wedge(white,.40,.10,.30,.05,.30,0,.215,.12,.16);wedge(0xe0a21c,.30,.012,.24,.012,.05,0,.236,.235,.16)
+ for(const s of [-1,1]){
+ wedge(white,.13,.30,.07,.20,.36,s*.315,-.02,.09,0,s*.10);box(joint,.02,.16,.16,s*.375,-.03,.02,0,s*.1);rod(grey,.032,.03,s*.385,-.03,.02,0,Math.PI/2);for(let i=0;i<6;i++){const a=i*Math.PI/3;rod(black,.006,.036,s*.388,-.03+Math.sin(a)*.022,.02+Math.cos(a)*.022,0,Math.PI/2)}
+ box(0x39424a,.13,.17,.20,s*.30,-.27,-.10);box(0xe0a21c,.134,.022,.204,s*.30,-.215,-.10);box(black,.10,.012,.16,s*.30,-.18,-.10)
+ for(let i=0;i<7;i++){const k=i/6,a=k*1.5;box(i%2?0xb98a3c:0x8d6a30,.052,.020,.030,s*(.30-.17*k),-.165+.05*Math.sin(a*2),-.07+.17*k,-.6*k)}
+ rod(white,.066,.20,s*.13,-.21,.40,Math.PI/2);for(let i=0;i<6;i++)for(const a of [.6,2.1,3.7,5.2])ball(black,.013,s*.13+Math.cos(a)*.061,-.21+Math.sin(a)*.061,.325+i*.028)
+ cone(grey,.044,.034,.07,s*.13,-.21,.66,Math.PI/2);for(let i=0;i<3;i++)box(black,.094,.012,.012,s*.13,-.21,.645+i*.018);rod(black,.020,.02,s*.13,-.21,.69,Math.PI/2)
+ hose(black,.013,[[s*.10,.20,-.22],[s*.22,.26,-.30],[s*.33,.10,-.26],[s*.31,-.10,-.20]]);hose(0x9c3a18,.010,[[s*.06,.21,-.22],[s*.20,.32,-.24],[s*.36,.18,-.16],[s*.35,.02,-.08]])
+ }
+ rod(joint,.045,.09,.105,.175,.24,Math.PI/2);rod(black,.036,.012,.105,.175,.288,Math.PI/2);rod(red,.016,.006,.105,.175,.296,Math.PI/2,0,true);rod(joint,.030,.08,-.10,.18,.24,Math.PI/2);rod(0x58f0d0,.016,.006,-.10,.18,.283,Math.PI/2,0,true)
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;box(white,.05,.026,.05,Math.sin(a)*.178,.02+Math.cos(a)*.178,.285,0,-a)}
 box(grey,.05,.16,.3,.27,.04,-.05);box(grey,.05,.16,.3,-.27,.04,-.05)
  })
  const lens=new T.Mesh(new T.SphereGeometry(.1,16,12),new T.MeshBasicMaterial({color:red}));lens.position.set(0,.02,.29);lens.scale.z=.6;head.add(lens)
