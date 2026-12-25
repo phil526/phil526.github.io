@@ -23,7 +23,7 @@ export function entrance(level,duel,ctx){
   [6.1,8.7,SWORD,'They sent for me to find out what you can do.'],
   [9.3,11.6,SWORD,'So show me. All of it.']],
  tick(t,dt){
-  clock+=dt;level.update(clock,dt)
+  clock+=dt;level.update(clock,dt,p)
   if(t>.35)level.release(1);if(t>.4)once('door',()=>ctx.sound('blastDoor',{x:0,z:level.far},1.4))
   if(t>.4&&t<4.5)steam(level,level.far,dt*26)
   k.g.visible=true;k.p.set(0,0,lerp(z0,z1,clamp((t-1.6)/7.6,0,1)));k.g.rotation.y=0
@@ -35,17 +35,17 @@ export function entrance(level,duel,ctx){
    // His own eyes: red light, and the far door grinding open.
    ctx.hands(true);ctx.aim(at.set(0,2.3,level.far),dt,t<.1);ctx.film(clock,{black:1-ease(t,.05,.7)+ease(t,2.55,2.7)*.6});return
   }
-  ctx.hands(false);ctx.cam.rotation.set(0,0,0);lamp(ctx,1.1,2.1,k.p.z+1.9)
+  ctx.hands(false);ctx.cam.rotation.set(0,0,0);lamp(ctx,1.2,2.95,k.p.z+1.7)
   if(t<4.5){
    // Low on the floor beside the blade as it drags.
    lens(at.set(-1.15,.16,k.p.z+1.9),look.set(.2,.75,k.p.z-.3),46,.05)
   }else if(t<6){
    // Out through the steam, the whole of him.
-   lens(at.set(.9,1.05,k.p.z+4.4-(t-4.5)*.5),look.set(0,1.12,k.p.z),42)
+   lens(at.set(.9,.75,k.p.z+4.3-(t-4.5)*.5),look.set(0,1.22,k.p.z),43)
   }else if(t<8.9){
-   const s=(t-6)/2.9;lens(at.set(.42-.3*s,1.62,k.p.z+1.35-.22*s),look.set(0,1.63,k.p.z),36,-.02)
+   const s=(t-6)/2.9;lens(at.set(.46-.34*s,1.78,k.p.z+1.55-.26*s),look.set(0,1.95,k.p.z),36,-.02)
   }else{
-   const s=ease(t,8.9,11);lens(at.set(-2.5+.9*s,1.15,k.p.z+4.3-.5*s),look.set(0,1.2,k.p.z),44)
+   const s=ease(t,8.9,11);lens(at.set(-2.5+.9*s,.85,k.p.z+4.2-.5*s),look.set(0,1.28,k.p.z),44)
   }
   ctx.film(clock,{black:ease(t,12.1,12.4)*.9})
  },
@@ -60,7 +60,7 @@ export function verdict(level,duel,ctx){
  boss.g.visible=false;level.root.add(boss.g);boss.p.set(0,0,level.far-4)
  // Everyone on their marks behind the black.
  k.p.set(-2.35,0,-12.7);k.g.rotation.y=.75;k.play('kneel',{fade:0})
- const row=[[-3.6,-10.4],[3.6,-10.6],[-4.6,-8.4],[4.6,-8.2],[-2.7,-14.4],[2.7,-14.2],[-3.4,-6],[3.4,-6]]
+ const row=[[-3.6,-10.4],[3.6,-10.6],[-4.6,-8.4],[4.6,-8.2],[-4.7,-13.4],[2.7,-14.2],[-3.4,-6],[3.4,-6]]
  men.forEach((m,i)=>{m.hp=3;m.down=0;m.way=[];m.wait=0;m.p.set(row[i][0],0,row[i][1]);m.g.rotation.y=Math.atan2(me.x-m.p.x,me.z-m.p.z);m.duck=0})
  level.release(0);level.storm(1)
  const HALT=-11.05
@@ -75,7 +75,7 @@ export function verdict(level,duel,ctx){
   [24.1,27.2,BOSS,'What I came for is in your blood.'],
   [30.2,32.4,BOSS,'Goodnight.']],
  tick(t,dt){
-  clock+=dt;level.update(clock,dt);duel.tick(dt,me,clock);tickSparks(dt)
+  clock+=dt;level.update(clock,dt,me);duel.tick(dt,me,clock);tickSparks(dt)
   if(t>4.4)once('door',()=>{level.release(1);ctx.sound('blastDoor',{x:0,z:level.far},1.2)});if(t>4.6&&t<8)steam(level,level.far,dt*18)
   const go=clamp((t-5.4)/7,0,1);boss.g.visible=t>4.6;boss.p.set(.35*ease(t,8,12),0,lerp(level.far-3.6,HALT,go));boss.g.rotation.y=Math.atan2(me.x-boss.p.x,me.z-boss.p.z)*ease(t,9,12.4)
   if(t<12.3)boss.travel('patrol',(HALT-level.far+3.6)/7);else if(t<28)boss.play('talk',{fade:.5});else once('gun',()=>{boss.play('level',{fade:.35});ctx.sound('serviceDoor',boss.p,.25)})

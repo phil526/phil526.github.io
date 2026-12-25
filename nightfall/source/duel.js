@@ -37,10 +37,10 @@ function marks(root){
  return {line,ring,wave}
 }
 function bubble(){
- const m=new T.Mesh(new T.SphereGeometry(1.22,40,26),new T.ShaderMaterial({uniforms:{t:{value:0},k:{value:0},hit:{value:0}},transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
+ const m=new T.Mesh(new T.SphereGeometry(1.42,40,26),new T.ShaderMaterial({uniforms:{t:{value:0},k:{value:0},hit:{value:0}},transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
   vertexShader:'varying vec3 n,e,p;void main(){vec4 m=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-m.xyz;p=position;gl_Position=projectionMatrix*m;}',
   fragmentShader:`uniform float t,k,hit;varying vec3 n,e,p;void main(){float rim=pow(1.-abs(dot(normalize(n),normalize(e))),2.2);vec2 q=vec2(atan(p.x,p.z)*5.,p.y*6.);q.x+=.5*mod(floor(q.y),2.);vec2 g=abs(fract(q)-.5);float cell=smoothstep(.40,.5,max(g.x,g.y));float sweep=pow(.5+.5*sin(p.y*7.-t*4.),6.);
-  gl_FragColor=vec4(mix(vec3(1.,.08,.16),vec3(1.,.6,.6),hit)*(rim*.85+cell*(.10+.35*sweep)+hit*.5)*k,1.);}`}));m.scale.y=1.05;m.position.y=1.02;m.visible=false;return m
+  gl_FragColor=vec4(mix(vec3(1.,.08,.16),vec3(1.,.6,.6),hit)*(rim*.85+cell*(.10+.35*sweep)+hit*.5)*k,1.);}`}));m.scale.y=1.02;m.position.y=1.16;m.visible=false;return m
 }
 
 let men=null
@@ -48,10 +48,10 @@ let men=null
 const POSTS=[[-.62,4.4],[.62,4.4],[-1.15,4.2],[1.15,4.2],[-.3,6],[.3,6],[-1.75,3.7],[1.75,3.7]] // bearing off the line to Kurogane, distance
 
 export function duel(level,ctx){
- const root=level.root,k=actor('mercenary'),fx=marks(root),shell=bubble(),blade=ribbon(root);k.g.add(shell);k.g.position.set(0,0,level.far-4);k.g.visible=false;root.add(k.g)
+ const root=level.root,k=actor('kurogane'),fx=marks(root),shell=bubble(),blade=ribbon(root);k.g.add(shell);k.g.scale.set(1.12,1.05,1.12);k.g.position.set(0,0,level.far-4);k.g.visible=false;root.add(k.g)
  const e=Object.assign(k,{boss:true,hp:0,max:HP,down:0,flinch:0,duck:0,alert:true,timer:2,power:7,stun:0,look:null,pulse:new T.Object3D(),aura:new T.Object3D(),head:new T.Object3D(),memory:9})
  cast('owner')
- let phase='quiet',act='stand',t=0,left=0,stage=0,turnTo=0,step=0,hit=false,ghost=0,ghostTo=0,shield=0,shieldMax=0,combo=0,waveAt=null,waveR=0,circle=1,swap=2,hot=0,speech=0,guard=0,skin=null,rush=0,emp=0,since=0
+ let phase='quiet',act='stand',t=0,left=0,stage=0,turnTo=0,step=0,hit=false,ghost=0,ghostTo=0,shield=0,shieldMax=0,combo=0,waveAt=null,waveR=0,circle=1,swap=2,hot=0,speech=0,guard=0,skin=null,burn=1,rush=0,emp=0,since=0
  const from=new V(),to=new V(),dir=new V()
  const facing=()=>{const h=k.g.rotation.y;return dir.set(Math.sin(h),0,Math.cos(h))}
  const go=(name,clip,o)=>{act=name;t=0;hit=false;if(clip)k.play(clip,o)}
@@ -191,7 +191,7 @@ export function duel(level,ctx){
   tick(dt,p,time){
    if(phase==='quiet')return
    if(k.muzzle&&e.pulse.parent!==k.muzzle)k.muzzle.add(e.pulse)
-   if(k.root&&!skin){k.root.traverse(o=>{if(o.isMesh)skin=o.material});skin.transparent=true}
+   if(k.coat&&!skin)skin=k.coat
    k.last.copy(k.p);if(phase==='fight')fight(dt,p,time)
    if(phase==='storm'){
     if(rush<=0&&dt)soldiers(),level.storm(1),ctx.sound('blastDoor',{x:0,z:5},1.2),ctx.say('SECURITY  //  All units, take him now',3)
@@ -199,7 +199,9 @@ export function duel(level,ctx){
    }else if(phase==='emp'){emp+=dt;march(dt,time,p);if(Math.random()<dt*16)fork(a.set(p.x+(Math.random()-.5)*1.6,.3+Math.random()*.9,p.z-.5-Math.random()*1.2).clone(),.5,0x9fe8ff);if(emp>3.1){phase='over';ctx.done()}}
    else if(phase==='over'&&men)march(dt,time,p)
    k.tick(dt);k.g.updateMatrixWorld(true)
-   ghost=T.MathUtils.damp(ghost,ghostTo,8,dt);if(skin){skin.opacity=1-.955*ghost;skin.depthWrite=ghost<.5}k.shade.visible=ghost<.5;e.g.visible=true;e.alert=ghost<.5
+   ghost=T.MathUtils.damp(ghost,ghostTo,8,dt);if(skin){for(const m of skin.all){m.opacity=1-.965*ghost;m.depthWrite=ghost<.5}
+    // His lamps burn with the fight: low when he waits, hard before a blow, guttering when he is beaten.
+    burn=T.MathUtils.damp(burn,phase==='fight'?(act==='stun'?.25+.5*Math.random():1+.8*stage*.5+1.2*hot):act==='down'?.12+.35*Math.max(0,Math.sin(time*9)*Math.sin(time*3.7)):1,9,dt);skin.led.color.setRGB(1.5*burn,.09*burn,.05*burn);skin.p_eyes.color.setRGB(1.7*burn,.16*burn,.09*burn)}k.shade.visible=ghost<.5;e.g.visible=true;e.alert=ghost<.5
    if(k.hilt){k.hilt.getWorldPosition(a);k.tip.getWorldPosition(b);root.worldToLocal(a);root.worldToLocal(b);blade.tick(a,b,hot*(1-ghost));if((act==='stand'||act==='chase')&&phase==='fight'&&b.y<.12&&Math.random()<dt*20)burst(b.setY(.03),up,2,2.4,0xffb060)}
    const u=shell.material.uniforms;u.t.value=time;u.k.value=T.MathUtils.damp(u.k.value,shield>0?(1-ghost):0,8,dt);u.hit.value=Math.max(0,u.hit.value-dt*4);shell.visible=u.k.value>.01
    fx.wave.visible=!!waveAt;if(waveAt){fx.wave.position.set(waveAt.x,.02,waveAt.z);fx.wave.scale.set(waveR,1,waveR);fx.wave.material.opacity=.75*(1-waveR/9)}

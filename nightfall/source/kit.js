@@ -103,6 +103,19 @@ function stickerMap(){
  cell(15,()=>{for(let i=0;i<14;i++){const x=20+i*16,l=60+(i*53)%150,b=g.createLinearGradient(0,0,0,l);b.addColorStop(0,'#1c1a1788');b.addColorStop(1,'#1c1a1700');g.fillStyle=b;g.fillRect(x,0,5+(i%3)*4,l)}})
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
 }
+// What every room's light recipe is written with; needs a global float shine.
+export const LIGHTS=`
+ // Light from a long tube running along z at x, y.
+ float strip(vec3 p,vec3 n,float x,float y,float k){
+ vec2 d=vec2(x-p.x,y-p.y);float r=length(d)+.35;
+ return k*(max(0.,dot(n.xy,d/r))+.24*abs(n.z)+.1)/(r+.8);
+ }
+ // The same tube seen in a polished surface.
+ float sheen(vec3 p,vec3 r,float x,float y,float w){
+ float l=length(r.xy)+.0001;vec2 d=r.xy/l,q=vec2(x,y)-p.xy;
+ float t=dot(q,d),miss=q.x*d.y-q.y*d.x;w+=(1.-shine)*.22*max(t,0.);
+ return step(0.,t)*exp(-miss*miss/(w*w))*l*l*(.05+.05*shine)/(w+.05);
+ }`
 // Painted concrete, stone, steel or raw concrete. Joints, bevels and grime come
 // from world position, the fine relief from the texture array, and the light
 // from `recipe`, GLSL that answers the room's own strip lights.
@@ -121,17 +134,7 @@ export function surface(u,recipe){
  uniform sampler2D grime;uniform sampler2DArray relief;uniform vec3 accent,origin,room;uniform float dim,alarm,clock;
  varying vec3 wp,wn,lp,sz,ln;varying vec2 sm;
  vec3 tilted;float shine;
- // Light from a long tube running along z at x, y.
- float strip(vec3 p,vec3 n,float x,float y,float k){
- vec2 d=vec2(x-p.x,y-p.y);float r=length(d)+.35;
- return k*(max(0.,dot(n.xy,d/r))+.24*abs(n.z)+.1)/(r+.8);
- }
- // The same tube seen in a polished surface.
- float sheen(vec3 p,vec3 r,float x,float y,float w){
- float l=length(r.xy)+.0001;vec2 d=r.xy/l,q=vec2(x,y)-p.xy;
- float t=dot(q,d),miss=q.x*d.y-q.y*d.x;w+=(1.-shine)*.22*max(t,0.);
- return step(0.,t)*exp(-miss*miss/(w*w))*l*l*(.05+.05*shine)/(w+.05);
- }
+ ${LIGHTS}
  ${recipe}`).replace('#include <color_fragment>',`#include <color_fragment>
  vec3 flatN=normalize(wn),an=abs(flatN);
  vec2 guv=an.y>.5?wp.xz:an.x>.5?wp.zy:wp.xy;
@@ -171,7 +174,8 @@ export function surface(u,recipe){
  return m
 }
 // Wet-look polished floor: the reflection grows towards the horizon.
-export function polish(root,w,d,strength,x=0,z=0){
+// skip: what is not worth drawing a second time in the reflection.
+export function polish(root,w,d,strength,x=0,z=0,skip){
  const sh=Reflector.ReflectorShader
  const floor=new Reflector(new T.PlaneGeometry(w,d),{textureWidth:512,textureHeight:300,multisample:0,shader:{...sh,
  vertexShader:sh.vertexShader.replace('varying vec4 vUv;','varying vec4 vUv;varying vec3 vW;').replace('vUv = textureMatrix','vW=(modelMatrix*vec4(position,1.)).xyz;vUv = textureMatrix'),
@@ -185,6 +189,7 @@ export function polish(root,w,d,strength,x=0,z=0){
  }
  gl_FragColor=vec4(c,${strength.toFixed(2)}*(.16+.62*pow(1.-abs(view.y),2.6)));`)}})
  floor.material.transparent=true;floor.material.depthWrite=false
+ if(skip){const mirror=floor.onBeforeRender;floor.onBeforeRender=function(...a){for(const o of skip)o.visible=false;mirror.apply(this,a);for(const o of skip)o.visible=true}}
  floor.rotation.x=-Math.PI/2;floor.position.set(x,.006,z);root.add(floor)
  return floor
 }
@@ -221,7 +226,7 @@ export function kit(root,{recipe,accent=0xffffff,dim=.36,origin=[0,0,0],room=[1,
  const geo=plain.clone();geo.setAttribute('seam',new T.InstancedBufferAttribute(new Float32Array(solid.flatMap(b=>[b.s,b.k])),2))
  batch(solid,geo,m)
  }
- batch(lit,plain,new T.MeshBasicMaterial())
+ this.lit=batch(lit,plain,new T.MeshBasicMaterial())?.material
  batch(shades,plane,new T.MeshBasicMaterial({map:blob,transparent:true,depthWrite:false,opacity:shadeAlpha}))
  for(let k=0;k<2;k++)if(screens[k].length){
  const src=monitor(k?0x7fefff:color,n);src.transparent=true;src.opacity=.86;src.blending=T.AdditiveBlending;src.side=T.DoubleSide;src.depthWrite=false
