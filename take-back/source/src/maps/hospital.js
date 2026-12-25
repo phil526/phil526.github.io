@@ -56,8 +56,8 @@ export function build(w, opts) {
 
   // ---------------------------------------------------------------- the hall (x -9..9, z 10..-8)
   const LX0 = -9, LX1 = 9, LZ1 = -8
-  const hallPaint = mats.paint({ lower: 0x6f8176, upper: 0xcfc7b0, dado: 1.4, storey: 99, peel: .62, brick: .3, stain: .9 })
-  slab(w, mats.tiles({ a: 0xcfc8b2, b: 0x2f3431, tile: .5 }), LX0, FZ, LX1, LZ1, 0, .3)
+  const hallPaint = mats.paint({ lower: 0x667a70, upper: 0xa9ad9c, dado: 1.4, storey: 99, peel: .62, brick: .3, stain: .9 })
+  slab(w, mats.tiles({ a: 0xb3a88e, b: 0x3a342c, tile: .5 }), LX0, FZ, LX1, LZ1, 0, .3)
   slab(w, mats.ceiling(), LX0, FZ, LX1, LZ1, H + .3, .3)
   w.wall(hallPaint, 'z', LZ1, FZ - .2, LX0, 0, H, .3, [{ at: 6, w: 1.4, y0: 1, y1: 2.7 }])
   w.wall(hallPaint, 'z', LZ1, FZ - .2, LX1, 0, H, .3, [{ at: 6, w: 1.4, y0: 1, y1: 2.7 }])
@@ -76,7 +76,7 @@ export function build(w, opts) {
   crate(w, m, -2.6, 0, -5.8, .9, .2); crate(w, m, -2.4, .9, -5.9, .7, .6); pallet(w, m, 3.2, 0, -6.6, .1, 2)
   bottle(w, 1.4, .77, 2.2); extinguisher(w, LX1 - .2, .9, 7.4)
   radiator(w, m, LX0 + .14, .2, 6, 'z', 12); radiator(w, m, LX1 - .14, .2, 6, 'z', 12)
-  debris(w, m, [LX0 + .4, LZ1 + .4, LX1 - .4, FZ - .5], 160, { papers: 40 })
+  debris(w, m, [LX0 + .4, LZ1 + .4, LX1 - .4, FZ - .5], 300, { papers: 60 })
   pendant(w, m, -3, H - 1, 1.5, 0xffc68a, 11, { ceiling: H, dist: 11, coneI: .04 })
   pendant(w, m, 3.5, H - 1, -4.5, 0xffc68a, 9, { ceiling: H, dist: 10, flicker: .45, coneI: .04 })
   pendant(w, m, 3, H - 1, 6, 0, 0, { ceiling: H, dead: true })
@@ -85,7 +85,7 @@ export function build(w, opts) {
 
   // ---------------------------------------------------------------- the ward (x 1..13, z -8..-22)
   const WX0 = 1, WX1 = 13, WZ1 = -22, WH = 3.4
-  const wardPaint = mats.paint({ lower: 0x7d8f86, upper: 0xd0cab4, dado: 1.3, storey: 99, peel: .5, brick: .5, stain: 1 })
+  const wardPaint = mats.paint({ lower: 0x6f8379, upper: 0xadb09f, dado: 1.3, storey: 99, peel: .5, brick: .5, stain: 1 })
   slab(w, mats.floor({ base: 'floor.tile', tint: 0x8e8a80, scale: 2 }), WX0, LZ1, WX1, WZ1, 0, .3)
   slab(w, mats.ceiling(), WX0, LZ1, WX1, WZ1, WH + .3, .3)
   const HZ = -18

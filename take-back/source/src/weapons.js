@@ -4,6 +4,32 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { NOISE } from './mats.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+
+// The modelled weapons and hands (tools/make_gun.py, baked in Blender) replace the simple
+// shapes below as soon as they have loaded.
+const files = import.meta.glob('../models/*', { query: '?url', import: 'default', eager: true })
+const file = n => files['../models/' + n]
+function bakedMat(set) {
+  const tl = new T.TextureLoader()
+  const load = (n, srgb) => { const t = tl.load(file(`${set}_${n}.webp`)); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t }
+  const orm = load('orm')
+  const m = new T.MeshStandardMaterial({ map: load('base', true), normalMap: load('normal'), aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 1, envMapIntensity: 1.2 })
+  // no mirror-like spots up close: keep a little roughness everywhere
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,.34);') }
+  return m
+}
+// red dot glass: faint blue tint, a soft lit dot in the middle
+function dotGlassMat() {
+  return new T.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { on: { value: 1 } },
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float on;varying vec2 vUv;void main(){vec2 p=(vUv-.5)*vec2(1.25,1.);float d=length(p);
+      float dot_=smoothstep(.035,.0,d)*on;float halo=smoothstep(.12,.0,d)*.25*on;
+      vec3 c=vec3(1.,.08,.04)*(dot_*5.+halo);float a=clamp(.10+dot_+halo,0.,1.);gl_FragColor=vec4(c+vec3(.05,.1,.14)*.3,a);}`,
+  })
+}
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 
@@ -156,6 +182,45 @@ export class Weapons {
     this.casings = []
     this.casingGeo = new T.CylinderGeometry(.0045, .0045, .022, 8); this.casingGeo.rotateZ(Math.PI / 2)
     this.torchOn = false
+    // where the weapon sits: at the hip and aimed (z of the aimed eyepiece), tilt at the hip
+    this.pose = { cHip: V(.08, -.13, -.24), cAimZ: -.30, pHip: V(.075, -.105, -.25), pAimZ: -.34, cTilt: V(-.02, .06, -.05), pTilt: V(-.02, .09, -.10) }
+    this.loadModels()
+  }
+  loadModels() {
+    const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder)
+    loader.loadAsync(file('viewmodel.glb')).then(g => this.useModels(g.scene)).catch(e => console.warn('viewmodel', e))
+  }
+  useModels(root) {
+    const sets = { gun: bakedMat('gun'), pistol: bakedMat('pistol'), arms: bakedMat('arms') }
+    const glow = new T.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2a10, emissiveIntensity: 3 })
+    const byName = {}
+    root.traverse(o => { if (o.name && !byName[o.name]) byName[o.name] = o })
+    const take = (n, set) => {
+      const o = byName[n]; if (!o) return null
+      o.traverse(m => { if (m.isMesh) { m.material = n.endsWith('_red') ? glow : sets[set]; m.castShadow = false; m.frustumCulled = false } })
+      o.removeFromParent(); return o
+    }
+    const morphMesh = o => { let f = null; o && o.traverse(m => { if (!f && m.isMesh && m.morphTargetInfluences) f = m }); return f }
+    // carbine
+    const c = this.c, cg = new T.Group()
+    for (const n of ['frame', 'frame_red', 'trigger', 'armR']) { const o = take(n, n.startsWith('arm') ? 'arms' : 'gun'); if (o) cg.add(o) }
+    c.bolt = take('bolt', 'gun'); c.magM = take('mag', 'gun'); cg.add(c.bolt, c.magM)
+    c.armL = new T.Group(); for (const n of ['armL', 'armL_hand']) { const o = take(n, 'arms'); if (o) c.armL.add(o) }
+    c.handL = morphMesh(byName.armL_hand); cg.add(c.armL)
+    const eye = c.scope; eye.geometry = new T.CircleGeometry(.0160, 40); eye.position.set(0, .069, .0702); cg.add(eye)
+    const obj = new T.Mesh(new T.CircleGeometry(.0215, 32), MAT.lens); obj.position.set(0, .069, -.0915); obj.rotation.y = Math.PI; cg.add(obj)
+    const tl = new T.Mesh(new T.CircleGeometry(.0128, 24), MAT.torchLens); tl.position.set(-.0395, 0, -.4025); tl.rotation.y = Math.PI; cg.add(tl)
+    c.g.clear(); c.g.add(cg)
+    c.muzzle.set(0, 0, -.522); c.eject.set(.016, .006, -.018); c.torch.set(-.0395, 0, -.41); c.aimY = .069
+    // pistol
+    const p = this.p, pg = new T.Group()
+    for (const n of ['pframe', 'parmL', 'parmR']) { const o = take(n, n.startsWith('parm') ? 'arms' : 'pistol'); if (o) pg.add(o) }
+    p.slide = new T.Group(); for (const n of ['pslide', 'pslide_red']) { const o = take(n, 'pistol'); if (o) p.slide.add(o) }
+    const glass = new T.Mesh(new T.PlaneGeometry(.0185, .0150), dotGlassMat()); glass.position.set(0, .0525, -.0165); glass.rotation.x = -.06; glass.renderOrder = 2; p.slide.add(glass)
+    p.trig = take('ptrigger', 'pistol'); pg.add(p.slide, p.trig)
+    p.g.clear(); p.g.add(pg)
+    p.muzzle.set(0, .022, -.170); p.eject.set(.012, .038, -.046); p.aimY = .0525
+    this.modelled = true
   }
   makeFlash() {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')
@@ -215,8 +280,9 @@ export class Weapons {
     this.sway.x += (-st.look.x * 2.2 - this.sway.x) * Math.min(1, dt * 10); this.sway.y += (-st.look.y * 2.2 - this.sway.y) * Math.min(1, dt * 10)
     const ads = t.ads, sp = t.sprint, mv = Math.min(1, (st.speed || 0) / 4)
     const pistol = this.cur === 'pistol'
-    const hip = pistol ? V(.03, -.2, -.48) : V(.085, -.235, -.5)
-    const aim = pistol ? V(0, -.04, -.42) : V(0, -.085, -.34)
+    const P = this.pose
+    const hip = (pistol ? P.pHip : P.cHip).clone()
+    const aim = pistol ? V(0, -(this.p.aimY ?? .04), P.pAimZ) : V(0, -(this.c.aimY ?? .085), P.cAimZ)
     const pos = hip.lerp(aim, ads)
     pos.x += Math.sin(t.bob) * .012 * mv * (1 - ads * .7) + this.sway.x * .02
     pos.y += -Math.abs(Math.cos(t.bob)) * .012 * mv * (1 - ads * .7) + this.sway.y * .02 - reloadDip * .07 - (t.swap > 0 ? Math.sin(Math.min(1, t.swap / .5) * Math.PI) * .25 : 0)
@@ -226,9 +292,23 @@ export class Weapons {
     const br = performance.now() / 1000
     pos.y += Math.sin(br * 1.4) * .002 * (1 - ads * .5)
     this.rig.position.copy(pos)
-    this.rig.rotation.set(-.06 * (1 - ads) + this.kickRot.x * (1 - ads * .3) + reloadDip * .5 + sp * -.55 + this.sway.y * .1, (pistol ? .02 : .05) * (1 - ads) + this.kickRot.y + sp * .6 + this.sway.x * .12, reloadDip * .6 + sp * .35 + Math.sin(t.bob) * .01 * mv, 'XYZ')
-    // magazine leaves during the reload
-    if (this.cur === 'carbine') { const mg = this.c.g; mg.position.y = 0 }
+    const tl = pistol ? P.pTilt : P.cTilt
+    this.rig.rotation.set(tl.x * (1 - ads) + this.kickRot.x * (1 - ads * .3) + reloadDip * (pistol ? .45 : .3) + sp * -.55 + this.sway.y * .1, tl.y * (1 - ads) + this.kickRot.y + reloadDip * (pistol ? 0 : .12) + sp * .6 + this.sway.x * .12, reloadDip * (pistol ? .6 : .32) + sp * .35 + Math.sin(t.bob) * .01 * mv + tl.z * (1 - ads), 'XYZ')
+    // moving parts: bolt and slide cycle with each shot, the magazine drops and the left hand fetches a new one
+    if (this.modelled) {
+      const c = this.c, p = this.p, kk = Math.max(0, t.kick)
+      c.bolt.position.z = kk * .055; p.slide.position.z = (this.cur === 'pistol' && this.ammo.ammo === 0 ? 1 : kk) * .022
+      t.kick = Math.max(0, t.kick - dt * 22)
+      if (this.cur === 'carbine') {
+        const k = t.reload > 0 ? 1 - t.reload / this.reloadLen : 0
+        const out = k > .18 && k < .62 ? Math.min(1, (k - .18) * 7) : 0, back = k > .62 ? Math.max(0, 1 - (k - .62) * 6) : out
+        c.magM.position.y = -.28 * out * (k < .5 ? 1 : 0) - .02 * back * (k >= .5 ? 1 : 0)
+        c.magM.visible = !(k > .3 && k < .5)
+        const reach = Math.sin(Math.min(1, k * 1.05) * Math.PI)
+        c.armL.position.set(.01 * reach, -.11 * reach, .19 * reach)
+        if (c.handL && c.handL.morphTargetInfluences) c.handL.morphTargetInfluences[0] = Math.min(1, reach * 1.6) * (k > .4 && k < .62 ? .2 : 1)
+      }
+    }
     this.flash.visible = t.flash > 0; t.flash -= dt
     if (this.flash.visible) { this.flash.position.copy(this.model.muzzle).applyMatrix4(this.model.g.matrix).add(V(0, 0, -.02)); this.flash.material.rotation = Math.random() * 6; this.flash.scale.setScalar(.09 + Math.random() * .08) }
     for (let i = this.casings.length; i--;) {

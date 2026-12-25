@@ -7,6 +7,42 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+
+// Contact shadows: occlusion worked out from the depth of the world picture alone (no extra scene draw),
+// so corners, skirting lines, the undersides of beds and the joints of stairs go dark like the clip.
+class AOPass extends Pass {
+  constructor(camera) {
+    super(); this.camera = camera; this.samples = 10
+    this.mat = new T.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, projInv: { value: new T.Matrix4() }, py: { value: 1 }, res: { value: new T.Vector2(1, 1) }, radius: { value: .85 }, strength: { value: 2.1 }, N: { value: 10 } },
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `uniform sampler2D tDiffuse,tDepth;uniform mat4 projInv;uniform vec2 res;uniform float py,radius,strength;uniform int N;varying vec2 vUv;
+        vec3 vpos(vec2 uv){float d=texture2D(tDepth,uv).x;vec4 v=projInv*vec4(uv*2.-1.,d*2.-1.,1.);return v.xyz/v.w;}
+        void main(){
+          vec4 c=texture2D(tDiffuse,vUv);float d=texture2D(tDepth,vUv).x;
+          if(d>=.99999){gl_FragColor=c;return;}
+          vec3 P=vpos(vUv);vec3 n=normalize(cross(dFdx(P),dFdy(P)));if(dot(n,P)>0.)n=-n;
+          float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          float rs=min(.12,radius*py*.5/max(.1,-P.z));float ao=0.;
+          for(int i=0;i<16;i++){if(i>=N)break;
+            float t=(float(i)+ign)/float(N);float a=float(i)*2.39996+ign*6.2832;
+            vec2 o=vec2(cos(a),sin(a))*rs*(.15+.85*t*t);o.x*=res.y/res.x;
+            vec3 v=vpos(vUv+o)-P;float vv=dot(v,v);
+            ao+=max(0.,dot(v,n)*inversesqrt(vv+1e-4)-.12)*(1.-smoothstep(0.,radius*radius,vv));}
+          ao=clamp(ao/float(N)*strength,0.,.8)*smoothstep(45.,12.,-P.z);
+          gl_FragColor=vec4(c.rgb*(1.-ao),c.a);}`,
+    })
+    this.quad = new FullScreenQuad(this.mat)
+  }
+  setSize(w, h) { this.mat.uniforms.res.value.set(w, h) }
+  render(renderer, writeBuffer, readBuffer) {
+    const u = this.mat.uniforms
+    u.tDiffuse.value = readBuffer.texture; u.tDepth.value = readBuffer.depthTexture
+    u.projInv.value.copy(this.camera.projectionMatrixInverse); u.py.value = this.camera.projectionMatrix.elements[5]; u.N.value = this.samples
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad.render(renderer)
+  }
+}
 
 export const MAXFACES = 8
 const Bodycam = {
@@ -74,15 +110,17 @@ void main(){
 export function makePipeline(renderer, scene, vmScene, camera) {
   const size = renderer.getDrawingBufferSize(new T.Vector2())
   const rt = new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples: 0 })
+  rt.depthTexture = new T.DepthTexture(size.x, size.y, T.FloatType)
   const composer = new EffectComposer(renderer, rt)
   const main = new RenderPass(scene, camera)
+  const ao = new AOPass(camera)
   const vm = new RenderPass(vmScene, camera); vm.clear = false; vm.clearDepth = true
   const bloom = new UnrealBloomPass(new T.Vector2(size.x / 2, size.y / 2), .55, .7, 1.6)
   const cam = new ShaderPass(Bodycam)
-  composer.addPass(main); composer.addPass(vm); composer.addPass(bloom); composer.addPass(cam)
+  composer.addPass(main); composer.addPass(ao); composer.addPass(vm); composer.addPass(bloom); composer.addPass(cam)
   const u = cam.material.uniforms
   return {
-    composer, u, bloom,
+    composer, u, bloom, ao,
     setSize(w, h) { composer.setSize(w, h); u.res.value.set(w, h); bloom.resolution.set(w / 2, h / 2) },
     render() { composer.render() },
   }

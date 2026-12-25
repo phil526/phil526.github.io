@@ -1,0 +1,633 @@
+# TAKE BACK: the first-person carbine, pistol and gloved hands, modelled after the Sanatorium clip.
+# An M4-pattern carbine (flat-top upper, quad rail with ladder covers, A-frame front sight, birdcage,
+# weapon light on the left rail, a 4x prism scope with rubber armour and a red fibre tip, ribbed
+# polymer magazine, A2-style grip, six-position stock) and a polymer pistol with a slide-mounted red dot.
+# Hands are the CC0 MakeHuman base mesh posed round the grips: fingerless black gloves, bare finger ends,
+# black jacket sleeves. Colour, edge wear, roughness, metal, occlusion and rounded edges are baked with
+# Cycles into three texture sets (gun, pistol, arms). Game space: x right, y up, -z forward, metres.
+# The carbine's bore is at y = 0, the pistol's at y = .022.
+# Run: /tmp/bvenv/bin/python tools/make_gun.py [--look view,view] [--bake] [--size 2048]
+#   needs: pip install bpy (5.x) and a sparse clone of mpfb2 at /tmp/ext/mpfb2 (see make_people.py)
+# Helper code (surfaces, solids, the hand poser, the baker) is copied from NIGHTFALL's make_viewmodel.py.
+import sys, os, math, random
+import numpy as np
+import bpy, bmesh
+from mathutils import Vector, Matrix, Quaternion
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
+SIZE = int(sys.argv[sys.argv.index('--size') + 1]) if '--size' in sys.argv else 2048
+random.seed(4)
+if __name__ == '__main__':
+    _argv = sys.argv; sys.argv = sys.argv[:1]
+    import make_people as mp
+    sys.argv = _argv
+bpy.ops.wm.read_factory_settings(use_empty=True)
+SC = bpy.context.scene
+V = Vector
+PARTS = {}          # part name -> list of objects
+
+# ------------------------------------------------------------------ materials (procedural, baked later)
+def nodes(name):
+    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree
+    return m, t, t.nodes, t.links
+def surface(name, base, rough, metal, wear=0.0, wearcol=(.42, .44, .46), grime=.35, bump=.0, bscale=300, radius=.0011, tone=.18, scratch=.5, wearrough=.3):
+    """a painted or bare surface with chipped edges, scratches, grime in the corners and a fine grain"""
+    m, t, N, L = nodes(name); b = N['Principled BSDF']
+    geo = N.new('ShaderNodeNewGeometry'); bev = N.new('ShaderNodeBevel'); bev.samples = 6; bev.inputs['Radius'].default_value = radius
+    wide = N.new('ShaderNodeBevel'); wide.samples = 6; wide.inputs['Radius'].default_value = radius * 1.9
+    dot = N.new('ShaderNodeVectorMath'); dot.operation = 'DOT_PRODUCT'; L.new(wide.outputs[0], dot.inputs[0]); L.new(geo.outputs['Normal'], dot.inputs[1])
+    co = N.new('ShaderNodeNewGeometry')
+    n1 = N.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 60; n1.inputs['Detail'].default_value = 6; L.new(co.outputs['Position'], n1.inputs['Vector'])
+    n2 = N.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 14; n2.inputs['Detail'].default_value = 5; L.new(co.outputs['Position'], n2.inputs['Vector'])
+    def math_(op, a, b_=None, c=None):
+        q = N.new('ShaderNodeMath'); q.operation = op
+        for i, x in enumerate((a, b_, c)):
+            if x is None: continue
+            if isinstance(x, (int, float)): q.inputs[i].default_value = x
+            else: L.new(x, q.inputs[i])
+        return q.outputs[0]
+    def smooth(x, a, b_):
+        q = N.new('ShaderNodeMapRange'); q.interpolation_type = 'SMOOTHSTEP'; L.new(x, q.inputs['Value']); q.inputs['From Min'].default_value = a; q.inputs['From Max'].default_value = b_; return q.outputs[0]
+    edge = math_('SUBTRACT', 1.0, dot.outputs['Value'])
+    chip = math_('MULTIPLY', smooth(edge, .035, .16), smooth(n1.outputs[0], .36, .62))
+    # scratches: stretched noise along two directions
+    sc = []
+    for k, (sx, sy, sz) in enumerate(((900, 40, 25), (30, 700, 60))):
+        mp_ = N.new('ShaderNodeMapping'); mp_.inputs['Scale'].default_value = (sx, sy, sz); mp_.inputs['Rotation'].default_value = (.5 + k, .3, .7 * k); L.new(co.outputs['Position'], mp_.inputs['Vector'])
+        q = N.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value = 1; q.inputs['Detail'].default_value = 1; L.new(mp_.outputs[0], q.inputs['Vector']); sc.append(smooth(q.outputs[0], .70, .74))
+    scr = math_('MULTIPLY', math_('MULTIPLY', math_('MAXIMUM', sc[0], sc[1]), smooth(n2.outputs[0], .52, .66)), scratch)
+    worn = math_('MINIMUM', 1.0, math_('MULTIPLY', math_('MAXIMUM', chip, scr), wear))
+    ao = N.new('ShaderNodeAmbientOcclusion'); ao.samples = 8; ao.inputs['Distance'].default_value = .02
+    dirt = math_('MULTIPLY', smooth(math_('SUBTRACT', 1.0, ao.outputs['AO']), .25, .85), grime)
+    var = N.new('ShaderNodeMix'); var.data_type = 'RGBA'; L.new(smooth(n2.outputs[0], .3, .7), var.inputs['Factor'])
+    var.inputs[6].default_value = tuple(c * (1 - tone) for c in base) + (1,); var.inputs[7].default_value = tuple(min(1, c * (1 + tone)) for c in base) + (1,)
+    ew = N.new('ShaderNodeMix'); ew.data_type = 'RGBA'; L.new(worn, ew.inputs['Factor']); L.new(var.outputs[2], ew.inputs[6]); ew.inputs[7].default_value = wearcol + (1,)
+    dk = N.new('ShaderNodeMix'); dk.data_type = 'RGBA'; L.new(dirt, dk.inputs['Factor']); L.new(ew.outputs[2], dk.inputs[6]); dk.inputs[7].default_value = (.008, .008, .009, 1)
+    L.new(dk.outputs[2], b.inputs['Base Color'])
+    ro = math_('ADD', math_('ADD', rough - .09, math_('MULTIPLY', n1.outputs[0], .18)), math_('ADD', math_('MULTIPLY', dirt, .3), math_('MULTIPLY', worn, wearrough - rough)))
+    L.new(ro, b.inputs['Roughness'])
+    L.new(math_('MAXIMUM', metal, math_('MULTIPLY', worn, .95 if wear else 0)), b.inputs['Metallic'])
+    if bump:
+        n3 = N.new('ShaderNodeTexNoise'); n3.inputs['Scale'].default_value = bscale; n3.inputs['Detail'].default_value = 3; L.new(co.outputs['Position'], n3.inputs['Vector'])
+        bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = .0007
+        L.new(n3.outputs[0], bp.inputs['Height']); L.new(bev.outputs[0], bp.inputs['Normal']); L.new(bp.outputs[0], b.inputs['Normal'])
+    else: L.new(bev.outputs[0], b.inputs['Normal'])
+    return m
+    return m
+def flat(name, col, strength=1.0):
+    m, t, N, L = nodes(name); b = N['Principled BSDF']; b.inputs['Base Color'].default_value = col + (1,); b.inputs['Emission Color'].default_value = col + (1,); b.inputs['Emission Strength'].default_value = strength; return m
+MAT = {
+    'anod': surface('anod', (.030, .031, .033), .46, .55, wear=.85, wearcol=(.46, .47, .49), radius=.0009, scratch=.6, tone=.14),
+    'park': surface('park', (.022, .023, .022), .62, .7, wear=.6, wearcol=(.30, .31, .31), radius=.0008, grime=.5),
+    'poly': surface('poly', (.024, .025, .026), .66, .0, wear=.22, wearcol=(.075, .078, .08), bump=.45, bscale=520, radius=.0012),
+    'stipple': surface('stipple', (.022, .023, .024), .78, .0, wear=.15, wearcol=(.07, .07, .075), bump=1.4, bscale=900, radius=.0012),
+    'rubber': surface('rubber', (.016, .016, .017), .85, .0, bump=.8, bscale=600, radius=.0015, grime=.5),
+    'edge': surface('edge', (.20, .205, .21), .30, .95, wear=.5, wearcol=(.55, .56, .57)),
+    'black': surface('black', (.006, .006, .007), .5, .3, grime=.2),
+    'white_w': surface('white_w', (.55, .55, .52), .5, .0, grime=.6),
+    'glove': surface('glove', (.017, .0175, .0185), .70, .0, bump=1.0, bscale=260, tone=.3, radius=.002),
+    'skin': surface('skin', (.42, .235, .165), .5, .0, grime=.42, bump=.5, bscale=620, tone=.15, radius=.002),
+    'nail': surface('nail', (.47, .31, .24), .32, .0, grime=.35),
+    'cloth': surface('cloth', (.021, .022, .025), .9, .0, bump=1.2, bscale=900, tone=.3, grime=.45),
+    'velcro': surface('velcro', (.03, .032, .035), .95, .0, bump=1.5, bscale=1400, tone=.2),
+    'red': flat('red', (1.0, .08, .03)), 'glass': flat('glass', (.05, .08, .1), 0),
+}
+GLOW = ('red', 'glass')
+# ------------------------------------------------------------------ solid modelling helpers
+def add(part, bm, mat, smooth=False, mods=()):
+    me = bpy.data.meshes.new(part); bm.normal_update(); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(part, me); SC.collection.objects.link(ob); me.materials.append(MAT[mat])
+    for kind, kw in mods:
+        md = ob.modifiers.new(kind, kind)
+        for k, v in kw.items(): setattr(md, k, v)
+    if smooth:
+        for p in me.polygons: p.use_smooth = True
+    PARTS.setdefault(part, []).append(ob); return ob
+def bevel(w, seg=2, ang=32): return ('BEVEL', dict(width=w, segments=seg, limit_method='ANGLE', angle_limit=math.radians(ang), harden_normals=False))
+def poly(points, w, x=0.0, taper=1.0):
+    """extrude a side profile [(z,y)...] to width w about x"""
+    bm = bmesh.new(); a = [bm.verts.new((x - w / 2, y, z)) for z, y in points]; b = [bm.verts.new((x + w / 2, y, z)) for z, y in points]
+    bm.faces.new(a); bm.faces.new(list(reversed(b)))
+    for i in range(len(a)): bm.faces.new((a[i], b[i], b[(i + 1) % len(a)], a[(i + 1) % len(a)]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
+def front(points, z0, z1):
+    """extrude a front section [(x,y)...] from z0 to z1"""
+    bm = bmesh.new(); a = [bm.verts.new((x, y, z0)) for x, y in points]; b = [bm.verts.new((x, y, z1)) for x, y in points]
+    bm.faces.new(a); bm.faces.new(list(reversed(b)))
+    for i in range(len(a)): bm.faces.new((a[i], b[i], b[(i + 1) % len(a)], a[(i + 1) % len(a)]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
+def cube(x, y, z, w, h, d, rot=(0, 0, 0)):
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
+    M = Matrix.Translation((x, y, z)) @ (Matrix.Rotation(rot[2], 4, 'Z') @ Matrix.Rotation(rot[1], 4, 'Y') @ Matrix.Rotation(rot[0], 4, 'X')) @ Matrix.Diagonal((w, h, d, 1))
+    bm.transform(M); return bm
+def rod(a, b, r1, r2=None, seg=24, caps=True):
+    a, b = V(a), V(b); r2 = r1 if r2 is None else r2; bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=caps, segments=seg, radius1=r1, radius2=r2, depth=(b - a).length)
+    bm.transform(Matrix.Translation((a + b) / 2) @ (b - a).to_track_quat('Z', 'Y').to_matrix().to_4x4()); return bm
+def tube(pts, r, seg=8, sub=6):
+    """a smooth cable through points"""
+    P = [V(p) for p in pts]; Q = []
+    for i in range(len(P) - 1):
+        p0, p1, p2, p3 = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
+        for k in range(sub):
+            t = k / sub; Q.append(.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    Q.append(P[-1]); bm = bmesh.new(); rings = []; u = None
+    for i, p in enumerate(Q):
+        d = (Q[min(i + 1, len(Q) - 1)] - Q[max(i - 1, 0)]).normalized(); u = d.orthogonal().normalized() if u is None else (u - d * u.dot(d)).normalized(); v = d.cross(u)
+        rings.append([bm.verts.new(p + (u * math.cos(a) + v * math.sin(a)) * r) for a in [2 * math.pi * j / seg for j in range(seg)]])
+    for i in range(len(rings) - 1):
+        for j in range(seg): bm.faces.new((rings[i][j], rings[i][(j + 1) % seg], rings[i + 1][(j + 1) % seg], rings[i + 1][j]))
+    bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1]); return bm
+def oval(z, y, l, h, x0, x1, tilt=0.0, n=8):
+    """a rounded slot cutter running along z, cutting from x0 to x1"""
+    pts = []
+    for s, c0 in ((1, l / 2 - h / 2), (-1, -l / 2 + h / 2)):
+        for k in range(n + 1):
+            a = -math.pi / 2 + math.pi * k / n; a = a if s > 0 else a + math.pi
+            u, v = c0 + math.cos(a) * h / 2, math.sin(a) * h / 2
+            pts.append((z + u * math.cos(tilt) - v * math.sin(tilt), y + u * math.sin(tilt) + v * math.cos(tilt)))
+    return poly(pts, abs(x1 - x0), (x0 + x1) / 2)
+def cut(ob, *cutters):
+    for bm in cutters:
+        me = bpy.data.meshes.new('cut'); bm.normal_update(); bm.to_mesh(me); bm.free(); c = bpy.data.objects.new('cut', me); SC.collection.objects.link(c)
+        md = ob.modifiers.new('b', 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.object = c; md.solver = 'EXACT'
+        bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier=md.name); bpy.data.objects.remove(c)
+    return ob
+def screw(part, x, y, z, s=1, r=.0042):
+    """a hex socket screw head on a side face; s = +1 right side, -1 left"""
+    o = add(part, rod((x, y, z), (x + s * .0022, y, z), r, r * .86, 18), 'edge'); cut(o, rod((x + s * .0006, y, z), (x + s * .004, y, z), r * .5, None, 6))
+FONT = next((p for p in ('/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf', '/usr/share/fonts/truetype/fonts-japanese-gothic.ttf') if os.path.exists(p)), None)
+def text(part, words, x, y, z, size, mat, s=-1, turn=0.0, bold=.0, about=None, spin=0.0):
+    """inlaid lettering on a side face, centred on (y, z); s = -1 left, 1 right. about + spin swing it round an axis along z"""
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body = words; cu.size = size; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 2; cu.offset = bold * size
+    if FONT: cu.font = bpy.data.fonts.load(FONT, check_existing=True)
+    ob = bpy.data.objects.new('t', cu); SC.collection.objects.link(ob); me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob)
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=size * .004); c, w = math.cos(turn), math.sin(turn)
+    for v in bm.verts: a, b = v.co.x * c - v.co.y * w, v.co.x * w + v.co.y * c; v.co = V((x, y + b, z - s * a))
+    if about: bm.transform(Matrix.Translation((*about, 0)) @ Matrix.Rotation(spin, 4, 'Z') @ Matrix.Translation((-about[0], -about[1], 0)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); out = V((s, 0, 0)) if not about else V((math.cos(spin) * s, math.sin(spin) * s, 0))
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.dot(out) < 0]); return add(part, bm, mat)
+def stripes(part, s, x, z0, z1, y0, y1, n, mat='amber', lean=.8):
+    """painted hazard bars across a side face"""
+    w = (z1 - z0) / (2 * n - 1); k = (y1 - y0) * lean
+    for i in range(n): a = z0 + i * 2 * w; add(part, poly([(a, y0), (a + w, y0), (a + w + k, y1), (a + k, y1)], .0008, x), mat)
+def mirror(f):
+    for s in (-1, 1): f(s)
+
+# ------------------------------------------------------------------ carbine
+RAIL_W = .0212
+def rail(part, axis_pos, z0, z1, side='top', mat='anod', base=True):
+    """a Picatinny rail: base strip plus dovetail teeth every 10 mm. side: top, left, right, bottom"""
+    def place(bm):
+        if side == 'top': return bm
+        a = {'left': math.pi / 2, 'right': -math.pi / 2, 'bottom': math.pi}[side]
+        bm.transform(Matrix.Rotation(a, 4, 'Z')); return bm
+    h = axis_pos
+    if base: add(part, place(front([(-RAIL_W / 2 + .001, h), (RAIL_W / 2 - .001, h), (RAIL_W / 2 - .001, h + .0035), (-RAIL_W / 2 + .001, h + .0035)], z0, z1)), mat, mods=[bevel(.0005, 1)])
+    n = int((z1 - z0) / .010)
+    for i in range(n):
+        za = z1 - .0012 - i * .010; zb = za - .0050
+        if zb < z0: break
+        tooth = [(-RAIL_W / 2 + .0035, h + .0035), (RAIL_W / 2 - .0035, h + .0035), (RAIL_W / 2, h + .0062), (RAIL_W / 2 - .0018, h + .0080), (-RAIL_W / 2 + .0018, h + .0080), (-RAIL_W / 2, h + .0062)]
+        add(part, place(front(tooth, zb, za)), mat, mods=[bevel(.0004, 1, 40)])
+    # the continuous spine between the teeth
+    add(part, place(front([(-RAIL_W / 2 + .0035, h + .0035), (RAIL_W / 2 - .0035, h + .0035), (RAIL_W / 2 - .0040, h + .0058), (-RAIL_W / 2 + .0040, h + .0058)], z0 + .001, z1 - .001)), mat)
+
+def knurl_ring(part, a, b, r, n, mat):
+    """a knurled knob: a cylinder with n raised ribs"""
+    add(part, rod(a, b, r * .9, None, 32), mat, True)
+    A, B = V(a), V(b); d = (B - A).normalized(); u = d.orthogonal().normalized(); w = d.cross(u)
+    for i in range(n):
+        t = 2 * math.pi * i / n; o = (u * math.cos(t) + w * math.sin(t)) * r * .93
+        add(part, rod(A + o, B + o, r * .1, None, 6), mat)
+
+def rifle():
+    P = 'frame'
+    # ---- upper receiver: flat-top, its rear sight rail, ejection port, forward assist, brass deflector
+    up_sec = [(-.0118, -.0120), (.0118, -.0120), (.0118, .0090), (.0104, .0150), (.0080, .0200), (-.0080, .0200), (-.0104, .0150), (-.0118, .0090)]
+    up = add(P, front(up_sec, -.100, .085), 'anod', mods=[bevel(.0011, 2)])
+    cut(up, cube(.0125, .0045, -.0175, .006, .0125, .058))                         # ejection port
+    cut(up, cube(0, .006, .088, .010, .010, .012))                                  # charging handle slot
+    for s in (-1, 1): cut(up, cube(s * .0122, -.0035, -.060, .0016, .0080, .060))  # long relief flutes
+    add(P, cube(.0098, -.0040, -.0175, .0035, .0040, .056), 'park', mods=[bevel(.0006)])        # dust cover, open, hanging below the port
+    add(P, cube(.0112, -.0076, -.0175, .0018, .0040, .054, (0, 0, .5)), 'park', mods=[bevel(.0005)])
+    rail(P, .0200, -.098, .083, 'top')
+    # brass deflector and forward assist on the right
+    add(P, poly([(.012, .000), (.040, .000), (.044, .010), (.040, .018), (.020, .018), (.012, .012)], .006, .0132), 'anod', mods=[bevel(.0015, 2)])
+    add(P, rod((.0130, .0060, .045), (.0185, .0110, .080), .0068, None, 24), 'anod', True)
+    knurl_ring(P, (.0185, .0110, .080), (.0205, .0128, .088), .0062, 18, 'park')
+    # bolt carrier seen through the port (moves when firing)
+    add('bolt', rod((.0030, .0045, -.048), (.0030, .0045, .040), .0098, None, 28), 'edge', True)
+    add('bolt', cube(.0098, .0045, -.030, .0040, .0060, .014), 'park', mods=[bevel(.0006)])
+    # charging handle
+    add(P, cube(0, .0225, .093, .016, .0055, .018), 'anod', mods=[bevel(.0012, 2)])
+    add(P, poly([(.084, .0200), (.100, .0200), (.103, .0250), (.098, .0275), (.086, .0275)], .040, 0), 'anod', mods=[bevel(.0015, 2)])
+    add(P, cube(-.0215, .0245, .097, .010, .0050, .010), 'anod', mods=[bevel(.0012, 2)])
+    # ---- lower receiver
+    lo = add(P, poly([(-.098, -.0120), (-.100, -.064), (-.103, -.071), (-.098, -.078), (-.022, -.078), (-.019, -.071), (-.021, -.032), (.032, -.032), (.040, -.028), (.090, -.028), (.098, -.020), (.100, -.0120), (.104, .016), (.094, .018), (.088, -.0120)], .0250), 'anod', mods=[bevel(.0016, 2)])
+    cut(lo, cube(0, -.074, -.060, .0195, .020, .068))                              # mag well mouth
+    for s in (-1, 1):
+        add(P, poly([(-.094, -.020), (-.096, -.060), (-.090, -.066), (-.034, -.066), (-.028, -.060), (-.028, -.020)], .0012, s * .0128), 'anod', mods=[bevel(.0005)])   # raised magwell panel
+        for z in (-.086, .078): add(P, rod((s * .0118, -.0080, z), (s * .0138, -.0080, z), .0034, None, 20), 'park'); add(P, rod((s * .0136, -.0080, z), (s * .0141, -.0080, z), .0024, None, 16), 'edge')   # takedown pins
+    # selector (left), bolt catch (left), magazine release (right), trigger pin heads
+    add(P, rod((-.0125, -.0190, .052), (-.0142, -.0190, .052), .0052, None, 24), 'park')
+    add(P, poly([(.052, -.0175), (.032, -.0160), (.028, -.0185), (.032, -.0215), (.052, -.0210)], .0026, -.0152), 'park', mods=[bevel(.0007)])
+    add(P, poly([(-.030, -.045), (-.018, -.030), (-.012, -.032), (-.016, -.050), (-.026, -.052)], .0024, -.0136), 'park', mods=[bevel(.0006)])
+    add(P, rod((.0125, -.036, -.018), (.0150, -.036, -.018), .0042, None, 20), 'park')
+    add(P, poly([(-.028, -.028), (-.008, -.028), (-.008, -.046), (-.028, -.046)], .0018, .0132), 'anod', mods=[bevel(.0004)])
+    for s in (-1, 1):
+        for z in (.006, .030): add(P, rod((s * .0124, -.0225, z), (s * .0134, -.0225, z), .0021, None, 12), 'edge')
+    # trigger guard (a U strip) and trigger
+    add(P, poly([(-.020, -.031), (-.018, -.048), (-.010, -.054), (.030, -.054), (.037, -.046), (.038, -.031), (.033, -.031), (.031, -.042), (.027, -.049), (-.008, -.049), (-.013, -.045), (-.015, -.031)], .0110), 'anod', mods=[bevel(.0012, 2)])
+    add('trigger', poly([(.0040, -.031), (.0085, -.031), (.0060, -.040), (.0010, -.0475), (-.0010, -.0465), (.0030, -.038)], .0042), 'park', mods=[bevel(.0008, 2)])
+    # ---- pistol grip: raked, finger bump, stippled sides
+    add(P, poly([(.030, -.030), (.066, -.030), (.074, -.045), (.082, -.075), (.090, -.105), (.094, -.120), (.088, -.131), (.060, -.132), (.054, -.124), (.050, -.105), (.046, -.086), (.044, -.074), (.039, -.065), (.041, -.057), (.037, -.046), (.032, -.038)], .0270), 'stipple', mods=[bevel(.0075, 4)])
+    # ---- buffer tube, castle nut, end plate, stock
+    add(P, rod((0, .0050, .096), (0, .0050, .285), .0146, None, 32), 'anod', True)
+    for i in range(6): add(P, cube(0, -.0094, .135 + i * .0182, .006, .0012, .0040), 'anod')   # adjustment notches under the tube
+    cn = add(P, rod((0, .0050, .103), (0, .0050, .112), .0172, None, 32), 'park', True)
+    cut(cn, *[cube(.0172 * math.cos(a), .0050 + .0172 * math.sin(a), .1075, .005, .005, .012, (0, 0, a)) for a in (0.4, 1.97, 3.54, 5.11)])
+    add(P, poly([(.100, -.008), (.104, -.008), (.106, .028), (.100, .030)], .0300), 'park', mods=[bevel(.0008)])   # end plate
+    add(P, rod((-.0175, .0050, .112), (-.0175, .0050, .120), .0050, None, 16), 'edge')                     # QD socket
+    st = add(P, poly([(.172, .0215), (.326, .0235), (.334, .0150), (.336, -.056), (.324, -.064), (.302, -.058), (.266, -.026), (.222, -.0155), (.174, -.0110)], .0340), 'poly', mods=[bevel(.0045, 3)])
+    cut(st, oval(.300, -.040, .040, .010, -.03, .03, .55))                          # sling slot through the butt
+    add(P, poly([(.330, .022), (.344, .022), (.346, -.058), (.332, -.066)], .0380), 'rubber', mods=[bevel(.0030, 3)])  # butt pad
+    for i in range(6): add(P, cube(0, .0180 - i * .014, .3455, .0360, .0040, .0012), 'rubber', mods=[bevel(.0005)])
+    add(P, poly([(.188, -.016), (.232, -.026), (.236, -.032), (.190, -.024)], .012), 'poly', mods=[bevel(.0018)])    # adjustment lever
+    # ---- quad rail handguard and its ladder covers
+    oct_ = [(math.cos(a) * .0225, math.sin(a) * .0225) for a in [math.pi / 8 + i * math.pi / 4 for i in range(8)]]
+    hg = add(P, front(oct_, -.358, -.104), 'anod', mods=[bevel(.0010)])
+    cut(hg, *[cube(s * .0135, .0135, -.130 - i * .028, .012, .012, .014, (0, 0, s * .785)) for s in (-1, 1) for i in range(8)])   # vents on the upper corners
+    add(P, rod((0, 0, -.112), (0, 0, -.100), .0250, None, 32), 'park', True)        # barrel nut / delta ring
+    for side, (z0, z1) in (('top', (-.355, -.108)), ('left', (-.355, -.108)), ('right', (-.355, -.108)), ('bottom', (-.355, -.108))):
+        rail(P, .0225, z0, z1, side)
+    # ladder covers: right side full length, left side behind the light, bottom
+    def ladder(side, z0, z1):
+        a = {'left': math.pi / 2, 'right': -math.pi / 2, 'bottom': math.pi}[side]
+        for k in range(int((z1 - z0) / .010)):
+            za = z1 - .0012 - k * .010; zb = za - .0050
+            bm = front([(-.0118, .0262), (.0118, .0262), (.0118, .0318), (-.0118, .0318)], zb - .0026, za + .0026); bm.transform(Matrix.Rotation(a, 4, 'Z')); add(P, bm, 'poly', mods=[bevel(.0008, 1)])
+        for x in (-.0090, 0, .0090):
+            bm = front([(x - .0016, .0318), (x + .0016, .0318), (x + .0012, .0335), (x - .0012, .0335)], z0 + .004, z1 - .004); bm.transform(Matrix.Rotation(a, 4, 'Z')); add(P, bm, 'poly', mods=[bevel(.0005, 1)])
+    ladder('right', -.330, -.120); ladder('left', -.270, -.120); ladder('bottom', -.330, -.120)
+    # ---- barrel, gas block / front sight, birdcage
+    add(P, rod((0, 0, -.358), (0, 0, -.470), .0096, None, 28), 'park', True)
+    add(P, rod((0, 0, -.104), (0, 0, -.358), .0115, None, 24), 'park', True)
+    add(P, rod((0, 0, -.362), (0, 0, -.392), .0128, None, 28), 'park', True)
+    fs = add(P, poly([(-.392, -.010), (-.362, -.010), (-.366, .022), (-.374, .044), (-.382, .044), (-.388, .022)], .0120), 'park', mods=[bevel(.0012, 2)])
+    for s in (-1, 1): add(P, poly([(-.384, .036), (-.372, .036), (-.373, .058), (-.383, .058)], .0028, s * .0072), 'park', mods=[bevel(.0008, 2)])   # sight ears
+    add(P, rod((0, .044, -.378), (0, .057, -.378), .0013, .0010, 10), 'park')        # post
+    add(P, poly([(-.398, -.014), (-.380, -.014), (-.378, -.024), (-.396, -.026)], .0060), 'park', mods=[bevel(.0008)])   # bayonet lug
+    add(P, rod((0, -.024, -.366), (0, -.024, -.358), .0060, None, 16), 'edge')       # sling swivel stud
+    bc = add(P, rod((0, 0, -.470), (0, 0, -.522), .0110, None, 32), 'park', True)
+    cut(bc, rod((0, 0, -.49), (0, 0, -.53), .0066, None, 20), *[cube(.0110 * math.cos(a), .0110 * math.sin(a), -.5015, .0050, .0050, .030, (0, 0, a)) for a in (.52, 1.57, 2.62, 3.67, 5.76)])
+    # ---- weapon light on the left rail: clamp, body, crenellated bezel, tailcap switch and its cable
+    LX, LY = -.0395, .0
+    add(P, poly([(-.352, -.004), (-.312, -.004), (-.312, .004), (-.352, .004)], .010, -.031), 'anod', mods=[bevel(.0010)])
+    knurl_ring(P, (-.0325, .0, -.330), (-.0325, .0, -.320), .0045, 10, 'anod')
+    add(P, rod((LX, LY, -.300), (LX, LY, -.378), .0120, None, 32), 'anod', True)
+    for i in range(9): add(P, rod((LX, LY, -.322 - i * .0045), (LX, LY, -.3245 - i * .0045), .0126, None, 32), 'anod', True)   # grip rings
+    bz = add(P, rod((LX, LY, -.376), (LX, LY, -.402), .0160, .0150, 40), 'anod', True)
+    cut(bz, *[cube(LX + .016 * math.cos(a), LY + .016 * math.sin(a), -.401, .006, .006, .006, (0, 0, a)) for a in [i * math.pi / 3 for i in range(6)]])
+    add(P, rod((LX, LY, -.300), (LX, LY, -.288), .0105, None, 24), 'rubber', True)
+    add(P, tube([(LX, LY - .004, -.288), (LX + .002, LY - .012, -.278), (-.026, -.024, -.262), (-.012, -.031, -.240)], .0022), 'rubber', True)
+    add(P, cube(-.0060, -.0315, -.232, .010, .0060, .026), 'rubber', mods=[bevel(.0015)])    # pressure pad on the bottom rail
+    # ---- 4x prism scope on a flat-top mount with two thumb nuts
+    AY = .0690
+    add(P, front([(-.0150, .0280), (.0150, .0280), (.0150, .0365), (.0105, .0420), (-.0105, .0420), (-.0150, .0365)], -.040, .030), 'anod', mods=[bevel(.0012, 2)])
+    for z in (-.026, .016):
+        add(P, rod((-.0150, .0300, z), (-.0215, .0300, z), .0040, None, 16), 'park'); knurl_ring(P, (-.0215, .0300, z), (-.0285, .0300, z), .0062, 16, 'anod')
+        add(P, rod((.0150, .0300, z), (.0175, .0300, z), .0034, None, 6), 'park')
+    add(P, poly([(-.030, .0420), (.022, .0420), (.020, .0500), (-.028, .0500)], .0240), 'anod', mods=[bevel(.0020, 2)])
+    housing = [(-.0185, AY - .0175), (.0185, AY - .0175), (.0200, AY - .0060), (.0200, AY + .0130), (.0150, AY + .0215), (-.0150, AY + .0215), (-.0200, AY + .0130), (-.0200, AY - .0060)]
+    add(P, front(housing, -.046, .030), 'anod', mods=[bevel(.0035, 3)])
+    add(P, rod((0, AY, -.046), (0, AY, -.062), .0210, .0240, 40), 'anod', True)
+    add(P, rod((0, AY, -.062), (0, AY, -.094), .0262, None, 48), 'rubber', True)     # rubber-armoured objective bell
+    for i in range(5): add(P, rod((0, AY, -.066 - i * .0058), (0, AY, -.0685 - i * .0058), .0270, None, 48), 'rubber', True)
+    ob = add(P, rod((0, AY, -.094), (0, AY, -.098), .0268, .0262, 48), 'rubber', True); cut(ob, rod((0, AY, -.092), (0, AY, -.10), .0215, None, 40))
+    add(P, rod((0, AY, .030), (0, AY, .060), .0158, .0168, 40), 'anod', True)
+    ey = add(P, rod((0, AY, .060), (0, AY, .080), .0195, .0205, 40), 'rubber', True); cut(ey, rod((0, AY, .070), (0, AY, .086), .0160, None, 36))
+    add(P, rod((0, AY + .0195, -.012), (0, AY + .0290, -.012), .0085, None, 32), 'anod', True); add(P, rod((0, AY + .0290, -.012), (0, AY + .0310, -.012), .0078, None, 32), 'park', True)   # elevation cap
+    add(P, rod((.0195, AY, -.012), (.0290, AY, -.012), .0080, None, 32), 'anod', True); add(P, rod((.0290, AY, -.012), (.0308, AY, -.012), .0074, None, 32), 'park', True)       # windage cap
+    add(P, cube(0, AY + .0230, .012, .0080, .0040, .030), 'anod', mods=[bevel(.0012, 2)])       # fibre channel
+    add(P, rod((0, AY + .0255, -.002), (0, AY + .0255, .026), .0016, None, 12), 'red', True)
+    add(P, rod((0, AY + .0230, -.050), (0, AY + .0262, -.044), .0024, None, 12), 'red')            # lit tip at the front
+    for s in (-1, 1): add(P, cube(s * .0205, AY + .0040, -.008, .0012, .010, .040), 'anod', mods=[bevel(.0005)])
+    # markings
+    text(P, 'S', -.0136, -.0300, .046, .0032, 'white_w', -1); text(P, 'F', -.0136, -.0145, .068, .0032, 'white_w', -1)
+    text(P, '5.56', -.0141, -.042, -.058, .0040, 'white_w', -1)
+    # ---- magazine: curved, ribbed polymer, wide base plate (its own part, it drops on a reload)
+    M = 'mag'
+    prof = [(-.096, -.064), (-.026, -.064)]
+    for i in range(1, 9): t = i / 8; prof.append((-.026 - .026 * t * t - .006 * t, -.064 - .146 * t))
+    for i in range(8, 0, -1): t = i / 8; prof.append((-.096 - .030 * t * t - .004 * t, -.064 - .146 * t))
+    add(M, poly(prof, .0215), 'poly', mods=[bevel(.0020, 2)])
+    for s in (-1, 1):
+        for i in range(6):
+            t = .18 + i * .1; z0 = -.096 - .030 * t * t - .004 * t; z1 = -.026 - .026 * t * t - .006 * t
+            add(M, poly([(z0 + .010, -.064 - .146 * t), (z1 - .010, -.064 - .146 * t), (z1 - .011, -.068 - .146 * t), (z0 + .011, -.068 - .146 * t)], .0012, s * .0110), 'poly', mods=[bevel(.0004)])
+        add(M, poly([(-.112, -.164), (-.054, -.162), (-.056, -.198), (-.120, -.200)], .0010, s * .0110), 'stipple')
+    add(M, poly([(-.134, -.206), (-.054, -.206), (-.050, -.216), (-.056, -.224), (-.132, -.224), (-.138, -.216)], .0260), 'poly', mods=[bevel(.0030, 2)])   # base plate
+    add(M, poly([(-.094, -.060), (-.032, -.060), (-.032, -.064), (-.094, -.064)], .0150), 'park')   # feed lips
+    add(M, poly([(-.090, -.056), (-.040, -.056), (-.040, -.060), (-.090, -.060)], .0080), 'edge')
+
+# ------------------------------------------------------------------ pistol with a slide-mounted red dot
+def pistol():
+    S, F = 'pslide', 'pframe'
+    sl = add(S, poly([(-.168, .0110), (.020, .0110), (.0215, .0370), (.0170, .0395), (-.158, .0395), (-.168, .0340)], .0225), 'anod', mods=[bevel(.0016, 2)])
+    cut(sl, cube(.0040, .0395, -.046, .0110, .008, .032))                            # ejection port
+    cut(sl, rod((0, .022, -.175), (0, .022, -.150), .0068, None, 24))
+    for s in (-1, 1):
+        cut(sl, *[cube(s * .0113, .026, .0145 - i * .0026, .0016, .022, .0011, (.0, .0, 0)) for i in range(8)])
+        cut(sl, *[cube(s * .0113, .028, -.136 - i * .0026, .0016, .016, .0011) for i in range(5)])
+    add(S, cube(.0035, .0360, -.045, .0110, .0060, .030), 'park', mods=[bevel(.0008)])            # barrel hood in the port
+    b = add(S, rod((0, .022, -.169), (0, .022, -.150), .0066, None, 28), 'park', True); cut(b, rod((0, .022, -.175), (0, .022, -.152), .0046, None, 20))
+    add(S, cube(0, .0420, -.156, .0030, .0050, .0045), 'park', mods=[bevel(.0007)])                 # front sight
+    add(S, poly([(.010, .0395), (.019, .0395), (.019, .0465), (.012, .0465)], .0180), 'park', mods=[bevel(.0010)])   # rear sight
+    # red dot: housing with a window, glass, emitter
+    hs = add(S, front([(-.0118, .0395), (.0118, .0395), (.0118, .0500), (.0090, .0590), (.0040, .0620), (-.0040, .0620), (-.0090, .0590), (-.0118, .0500)], -.018, .006), 'anod', mods=[bevel(.0014, 2)])
+    cut(hs, front([(-.0090, .0455), (.0090, .0455), (.0090, .0525), (.0062, .0580), (.0025, .0598), (-.0025, .0598), (-.0062, .0580), (-.0090, .0525)], -.030, .020))
+    add(S, cube(0, .0420, .002, .022, .0050, .010), 'anod', mods=[bevel(.0012)])
+    add(S, rod((.0118, .0480, -.006), (.0130, .0480, -.006), .0030, None, 16), 'park')      # brightness button
+    add(S, rod((0, .0445, -.002), (0, .0452, -.002), .0012, None, 10), 'red')               # emitter
+    # frame: dust cover rail, squared guard, raked grip with grooves, beavertail
+    fr = add(F, poly([(-.166, .0105), (.012, .0105), (.026, .0060), (.031, -.0020), (.030, -.0100), (.040, -.050), (.050, -.096), (.048, -.104), (.020, -.104), (.016, -.096), (.010, -.070), (.006, -.060), (.008, -.052), (.003, -.044), (.006, -.038), (.000, -.031), (-.044, -.031), (-.052, -.027), (-.055, -.016), (-.054, -.004), (-.062, -.002), (-.164, -.001), (-.168, .006)], .0215), 'poly', mods=[bevel(.0030, 3)])
+    cut(fr, poly([(-.046, -.006), (-.004, -.006), (-.002, -.012), (-.006, -.025), (-.042, -.025), (-.048, -.018), (-.048, -.010)], .04))
+    cut(fr, *[cube(0, -.0020, -.140 + i * .012, .03, .0030, .0040) for i in range(5)])
+    for s in (-1, 1):
+        add(F, poly([(.006, -.016), (.028, -.012), (.042, -.066), (.046, -.094), (.022, -.096), (.012, -.064)], .0010, s * .0109), 'stipple', mods=[bevel(.0004)])
+        add(F, cube(s * .0109, .0040, -.088, .0010, .0050, .040), 'poly', mods=[bevel(.0004)])
+    add(F, cube(-.0112, .0070, -.030, .0016, .0035, .016), 'park', mods=[bevel(.0005)])          # slide stop
+    add(F, cube(-.0112, .0020, -.060, .0016, .0030, .006), 'park', mods=[bevel(.0005)])          # takedown
+    add(F, poly([(.016, -.104), (.052, -.104), (.054, -.112), (.014, -.112)], .0230), 'poly', mods=[bevel(.0015, 2)])   # magazine base
+    add('ptrigger', poly([(-.022, -.006), (-.016, -.006), (-.018, -.016), (-.024, -.024), (-.027, -.023), (-.023, -.014)], .0060), 'poly', mods=[bevel(.0008, 2)])
+def rot(axis, ang): return np.array(Quaternion(V(axis).normalized(), ang).to_matrix())
+class Hand:
+    """the left MakeHuman hand, posed by bending each joint about its own hinge"""
+    def __init__(self):
+        spec = dict(gender='male', age='young', race=dict(caucasian=.6, asian=.4), muscle='max', weight='average')
+        vs = mp.body(spec); self.P = np.array([list(mp.to_b(v)) for v in vs])
+        def joint(n):
+            idx = sorted({i for f in mp.OBJ_G[n] for i in f}); return self.P[idx].mean(0)
+        self.J = {b: joint(d['head']['cube_name']) for b, d in mp.RIG.items() if b.endswith('_l') and d['head'].get('cube_name') in mp.OBJ_G}
+        self.T = {b: joint(d['tail']['cube_name']) for b, d in mp.RIG.items() if b.endswith('_l') and d['tail'].get('cube_name') in mp.OBJ_G}
+        self.faces = [f for f in mp.OBJ_G['body'] if all(any(b.startswith(mp.HANDS) and b.endswith('_l') for b in mp.VW.get(i, {})) for i in f)]
+        J = self.J; self.fwd = J['middle_01_l'] - J['hand_l']; self.fwd /= np.linalg.norm(self.fwd)
+        ac = J['index_01_l'] - J['pinky_01_l']; ac -= self.fwd * ac.dot(self.fwd); self.across = ac / np.linalg.norm(ac)
+        self.palm = np.cross(self.fwd, self.across)
+        tip = J['middle_03_l'] - J['middle_01_l']
+        if tip.dot(self.palm) < 0: self.palm = -self.palm           # relaxed fingers already bend towards the palm
+    def bones(self, bend, thumb, spread=0.0):
+        """bend: finger -> (a1, a2, a3) radians added; thumb: list of (axis in hand frame, angle) per joint"""
+        X = {'hand_l': (np.eye(3), np.zeros(3))}
+        for k, fn in enumerate(mp.FINGERS):
+            R, t = np.eye(3), np.zeros(3)
+            for j in range(3):
+                b = f'{fn}_0{j+1}_l'; o = self.J[b]; e = self.J.get(f'{fn}_0{j+2}_l', self.T.get(b, o + self.fwd * .02)); d = e - o; d /= np.linalg.norm(d)
+                ax = np.cross(d, self.palm); r = rot(ax, bend[fn][j]) @ (rot(self.palm, spread * (k - 1.4)) if j == 0 else np.eye(3))
+                t = R @ (o - r @ o) + t; R = R @ r; X[b] = (R, t)
+        R, t = np.eye(3), np.zeros(3); fr = np.array([self.fwd, self.across, self.palm])
+        for j in range(3):
+            b = f'thumb_0{j+1}_l'; o = self.J[b]; r = np.eye(3)
+            for ax, an in thumb[j]: r = rot(np.array(ax) @ fr, an) @ r
+            t = R @ (o - r @ o) + t; R = R @ r; X[b] = (R, t)
+        return X
+    def pose(self, bend, thumb, spread=0.0):
+        X = self.bones(bend, thumb, spread); out = {}
+        for f in self.faces:
+            for i in f:
+                if i in out: continue
+                p = self.P[i]; q = np.zeros(3); wsum = 0
+                for b, w in mp.VW[i].items():
+                    r, t = X.get(b, X['hand_l']); q += w * (r @ p + t); wsum += w
+                out[i] = q / wsum
+        return out, X
+    def reach(self, put, bend, thumb, index=None, tip=None, mid=None):
+        """search small joint angles until the first finger or the thumb ends where it should on the weapon"""
+        rnd = random.Random(7); fn = 'index' if index is not None else 'thumb'
+        goal, half = V(index if index is not None else tip), V(mid) if mid is not None else None
+        def make(q):
+            if fn == 'index': return dict(bend, index=q[:3]), thumb
+            return bend, [[((0, 0, 1), q[0]), ((1, 0, 0), q[1]), ((0, 1, 0), q[2])], [((0, 0, 1), q[3]), ((0, 1, 0), q[4])], [((0, 0, 1), q[5]), ((0, 1, 0), q[6])]]
+        def cost(q):
+            X = self.bones(*make(q)); r, t = X[fn + '_03_l']; e = (put(r @ self.T[fn + '_03_l'] + t) - goal).length
+            c = e + .0035 * sum(x * x for x in q)
+            if half is not None: r, t = X[fn + '_02_l']; c += .6 * (put(r @ self.T[fn + '_02_l'] + t) - half).length
+            return c
+        best = [.5, .5, .3] if fn == 'index' else [0.0] * 7; bc = cost(best)
+        for k in range(1500):
+            s_ = .5 * (1 - k / 1500) + .02; q = [x + rnd.gauss(0, s_) * (rnd.random() < .5) for x in best]
+            if fn == 'index': q = [min(1.5, max(-.1, x)) for x in q]
+            else: q = [min(1.35, max(-1.35, x)) for x in q]
+            c = cost(q)
+            if c < bc: best, bc = q, c
+        print(fn, 'off by', round(bc, 4), [round(x, 2) for x in best]); return make(best)
+def fingers(a, b, c, **over):
+    d = {f: (a, b, c) for f in mp.FINGERS}; d.update(over); return d
+
+def hand_mesh(part, H, posed, place, open_pose=None):
+    """glove, bare finger ends and nails from the posed vertices; an optional second pose becomes a shape key"""
+    ids = sorted({i for f in H.faces for i in f}); at = {i: k for k, i in enumerate(ids)}
+    def tip(i):   # how far along the finger: 0 hand, 1..3 phalanges
+        w = mp.VW[i]; return sum((int(b[-3]) if b[:5] != 'thumb' else (0, 0, 1.2, 3)[int(b[-3])]) * v for b, v in w.items() if b[:-5] in ('index', 'middle', 'ring', 'pinky', 'thumb'))
+    bare = {i: tip(i) for i in ids}
+    def build(pts, off):
+        bm = bmesh.new(); vs = []
+        for i in ids:
+            p = np.array(pts[i]); back = -(p - H.J['hand_l']) @ H.fwd      # distance behind the wrist joint
+            if back > -.012:
+                k = smooth(-.012, .012, back); c = H.J['hand_l'] - H.fwd * min(back, .022); r = p - H.J['hand_l'] + H.fwd * back; p = c + r * (1 - .30 * k)
+            vs.append(bm.verts.new(place(p)))
+        for f in H.faces:
+            try: bm.faces.new([vs[at[i]] for i in f])
+            except ValueError: pass
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
+        return bm, vs
+    for layer, matname, push in (('skin', 'skin', 0.0), ('glove', 'glove', .0021)):
+        bm, vs = build(posed, 0); no = [v.normal.copy() for v in vs]
+        for v, n in zip(vs, no): v.co += n * push
+        me = bpy.data.meshes.new(part); bm.to_mesh(me); bm.free()
+        ob = bpy.data.objects.new(part, me); SC.collection.objects.link(ob); me.materials.append(MAT[matname])
+        if open_pose is not None:
+            b2, v2 = build(open_pose, 0); n2 = [v.normal.copy() for v in v2]; ob.shape_key_add(name='Basis'); k = ob.shape_key_add(name='open')
+            for j, v in enumerate(v2): k.data[j].co = v.co + n2[j] * push
+            b2.free()
+        # drop the faces of the other layer after the shape keys exist
+        bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bm.verts.index_update()
+        dead = [f for f in bm.faces if (lambda m: (layer == 'skin' and m < 1.45) or (layer == 'glove' and m > 1.86))(sum(bare[ids[v.index]] for v in f.verts) / len(f.verts))]
+        bmesh.ops.delete(bm, geom=dead, context='FACES')
+        if layer == 'glove':   # rolled hem where the glove ends
+            edges = [e for e in bm.edges if e.is_boundary]
+            r = bmesh.ops.extrude_edge_only(bm, edges=edges); nv = {v for v in r['geom'] if isinstance(v, bmesh.types.BMVert)}
+            for v in nv:
+                c = v.normal if v.normal.length else V((0, 1, 0)); v.co -= c * .0026
+        bm.to_mesh(me); bm.free()
+        md = ob.modifiers.new('sub', 'SUBSURF'); md.levels = md.render_levels = 1
+        for p in me.polygons: p.use_smooth = True
+        PARTS.setdefault(part, []).append(ob)
+
+def circle(points, axis):
+    """centre and radius of the curl the finger joints make, seen along the grip"""
+    a = V(axis).normalized(); u = a.orthogonal().normalized(); v = a.cross(u); Q = np.array([[V(p).dot(u), V(p).dot(v)] for p in points]); A = np.c_[2 * Q, np.ones(len(Q))]
+    s = np.linalg.lstsq(A, (Q ** 2).sum(1), rcond=None)[0]; mid = sum((V(p).dot(a) for p in points)) / len(points)
+    return u * s[0] + v * s[1] + a * mid, math.sqrt(s[2] + s[0] ** 2 + s[1] ** 2)
+
+THUMB = [[((0, 0, 1), .15)], [((0, 0, 1), .15)], [((0, 0, 1), .1)]]
+GROW = 1.10     # a big man's hands
+def frame_of(up, fwd):
+    up = V(up).normalized(); f = V(fwd); f = (f - up * f.dot(up)).normalized(); return Matrix((f, up, f.cross(up))).transposed()
+
+def seat(H, posed, X, centre, axis, fwd, flip):
+    """rigid placement: the curl of the fingers lands on the grip; index finger towards +axis. flip mirrors to a right hand"""
+    def jt(b): r, t = X[b]; return r @ H.J[b] + t
+    pts = [jt(f'{f}_0{j}_l') for f in ('index', 'middle', 'ring', 'pinky') for j in (1, 2, 3)]
+    ax = V(jt('index_01_l') - jt('pinky_01_l')).normalized(); c, r = circle(pts, ax)
+    src = frame_of(ax, H.fwd); dst = frame_of(axis, fwd)
+    S_ = Matrix.Scale(-1, 3, V((0, 0, 1))) if flip else Matrix.Identity(3)
+    R = dst @ S_ @ src.transposed()
+    print('grip radius', round(r, 4))
+    return lambda p: V(centre) + GROW * (R @ (V(p) - c))
+
+
+# ------------------------------------------------------------------ arms: fingerless gloves and jacket sleeves
+def smooth(a, b, x): x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
+def sleeve(part, wrist, elbow, seed, back=(0, 1, 0)):
+    """a black jacket sleeve from the wrist to past the elbow, with folds and a velcro cuff"""
+    rnd = random.Random(seed); W, E = V(wrist), V(elbow); d = (E - W); L = d.length; d.normalize()
+    u = (V(back) - d * V(back).dot(d)).normalized(); w = d.cross(u)
+    bm = bmesh.new(); rings = []; segs = 28; n = 26
+    ph = [rnd.uniform(0, 6.28) for _ in range(6)]
+    for i in range(n + 1):
+        t = i / n; r = .0355 + .0125 * smooth(0, .75, t) + .003 * t; ring = []
+        for j in range(segs):
+            a = 2 * math.pi * j / segs
+            fold = .0035 * math.sin(a * 3 + ph[0] + t * 9) * smooth(.08, .3, t) + .0028 * math.sin(a * 5 + ph[1] + t * 23) + .0022 * math.sin(t * 40 + ph[2] + a)
+            rr = r + fold
+            ring.append(bm.verts.new(W + d * (t * L) + (u * math.cos(a) + w * math.sin(a)) * rr))
+        rings.append(ring)
+    for i in range(n):
+        for j in range(segs): bm.faces.new((rings[i][j], rings[i][(j + 1) % segs], rings[i + 1][(j + 1) % segs], rings[i + 1][j]))
+    bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    add(part, bm, 'cloth', True, mods=[('SUBSURF', dict(levels=1, render_levels=1))])
+    # cuff band and its tab
+    c = W + d * .016; add(part, rod(c - d * .011, c + d * .011, .0385, .0395, 32), 'cloth', True, mods=[bevel(.003, 3)])
+    tab = W + d * .017 + u * .0392
+    bm = cube(0, 0, 0, .020, .0024, .024); bm.transform(Matrix.Translation(tab) @ Matrix((w, u, d)).transposed().to_4x4()); add(part, bm, 'velcro', mods=[bevel(.0010, 2)])
+
+def arms():
+    H = Hand()
+    # Carbine, right hand: round the grip, first finger on the trigger, thumb by the selector
+    curl = fingers(.93, 1.04, .60); posed, X = H.pose(curl, THUMB)
+    put = seat(H, posed, X, (.0, -.080, .0665), (0, .968, -.25), V((.16, .10, -1)), True)
+    curl, thumb = H.reach(put, curl, THUMB, index=(.0, -.040, .0010))
+    posed, X = H.pose(*H.reach(put, curl, thumb, tip=(-.0175, -.020, .036), mid=(-.0185, -.020, .058)))
+    hand_mesh('armR', H, posed, put); w = put(H.J['hand_l'])
+    sleeve('armR', w + V((.02, -.02, .03)) * .3, w + V((.50, -.38, .70)).normalized() * .40, 3, (-.1, .9, .3))
+    # Carbine, left hand: under the handguard, thumb up the left side; "open" for the reload
+    curl = fingers(.80, .95, .55); posed, X = H.pose(curl, THUMB)
+    put = seat(H, posed, X, (.0, -.004, -.240), (0, 0, -1), V(eval(os.environ.get('LFWD', '(.92, .34, -.22)'))), os.environ.get('LFLIP') == '1')
+    posed, X = H.pose(*H.reach(put, curl, THUMB, tip=(-.0240, .0150, -.272), mid=(-.0270, .0050, -.252)))
+    openp, _ = H.pose(fingers(.30, .42, .30), [[((0, 0, 1), -.18)], [], []], .05)
+    hand_mesh('armL', H, posed, put, openp); w = put(H.J['hand_l'])
+    sleeve('armL', w, w + V((-.55, -.42, .70)).normalized() * .40, 5, (-.4, .8, .3))
+    # Pistol: right hand on the grip, left hand wrapped over it, thumbs forward along the frame
+    curl = fingers(.95, 1.06, .62); posed, X = H.pose(curl, THUMB)
+    put = seat(H, posed, X, (.0, -.047, .033), (0, .978, -.208), V((.16, .10, -1)), True)
+    curl, thumb = H.reach(put, curl, THUMB, index=(.0, -.016, -.0225))
+    posed, X = H.pose(*H.reach(put, curl, thumb, tip=(-.0165, .002, -.040), mid=(-.0175, -.004, -.016)))
+    hand_mesh('parmR', H, posed, put); w = put(H.J['hand_l'])
+    sleeve('parmR', w, w + V((.30, -.40, .80)).normalized() * .40, 7, (-.1, .9, .3))
+    curl = fingers(.85, 1.0, .6); posed, X = H.pose(curl, THUMB)
+    put = seat(H, posed, X, (-.004, -.054, .008), (0, .978, -.208), V((.55, -.10, -.85)), False)
+    posed, X = H.pose(*H.reach(put, curl, THUMB, tip=(-.0170, .000, -.060), mid=(-.0190, -.008, -.036)))
+    hand_mesh('parmL', H, posed, put); w = put(H.J['hand_l'])
+    sleeve('parmL', w, w + V((-.35, -.42, .80)).normalized() * .40, 9, (-.3, .85, .3))
+def finish():
+    out = []
+    for o in bpy.data.objects: o.name = 'piece'
+    for m in bpy.data.meshes: m.name = 'piece'
+    for part, obs in PARTS.items():
+        for o in obs:
+            bpy.context.view_layer.objects.active = o
+            for md in list(o.modifiers):
+                if o.data.shape_keys: continue
+                bpy.ops.object.modifier_apply(modifier=md.name)
+        glow = [o for o in obs if o.data.materials[0].name in GLOW]; solid = [o for o in obs if o not in glow and not o.data.shape_keys]; keyed = [o for o in obs if o.data.shape_keys]
+        for tag, group in (('', solid), ('_hand', keyed)) + tuple(('_' + g, [o for o in glow if o.data.materials[0].name == g]) for g in GLOW):
+            if not group: continue
+            bpy.ops.object.select_all(action='DESELECT')
+            for o in group: o.select_set(True)
+            bpy.context.view_layer.objects.active = group[0]
+            if len(group) > 1: bpy.ops.object.join()
+            o = bpy.context.view_layer.objects.active; o.name = part + tag if not (part.endswith('glass')) else part; o.data.name = o.name; out.append(o)
+    return out
+def bake(name, obs, keep=False):
+    """base colour, occlusion/roughness/metal and normals for one group of parts, on one shared layout"""
+    import time
+    size = SIZE; t0 = time.time()
+    for o in bpy.data.objects: o.hide_render = o not in obs; o.select_set(o in obs)
+    bpy.context.view_layer.objects.active = obs[0]
+    for o in obs if not keep else ():
+        while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
+        o.data.uv_layers.new(name='UVMap')
+    if not keep: bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0012, area_weight=.2); bpy.ops.object.mode_set(mode='OBJECT')
+    mats = {m for o in obs for m in o.data.materials if m}; SC.render.engine = 'CYCLES'; SC.cycles.device = 'CPU'; SC.render.bake.margin = 5
+    def run(tag, wire, samples, colour, kind='EMIT'):
+        im = bpy.data.images.new(name + tag, size, size, alpha=False); im.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'; undo = []
+        for m in mats:
+            N, L = m.node_tree.nodes, m.node_tree.links; q = N.new('ShaderNodeTexImage'); q.image = im; N.active = q; undo.append((m, q, None, None))
+            if wire:
+                out = next(n for n in N if n.type == 'OUTPUT_MATERIAL'); old = out.inputs[0].links[0].from_socket; e = N.new('ShaderNodeEmission'); wire(m, N, L, e); L.new(e.outputs[0], out.inputs[0]); undo[-1] = (m, q, e, (old, out))
+        SC.cycles.samples = samples; SC.cycles.use_denoising = False; bpy.ops.object.bake(type=kind)
+        im.filepath_raw = f'{RAW}/{name}_{tag}.png'; im.file_format = 'PNG'; im.save()
+        for m, q, e, back in undo:
+            if e: m.node_tree.links.new(back[0], back[1].inputs[0]); m.node_tree.nodes.remove(e)
+            m.node_tree.nodes.remove(q)
+        print(name, tag, round(time.time() - t0), flush=True)
+    def socket(L, N, b, key, to):
+        i = b.inputs[key]
+        if i.links: L.new(i.links[0].from_socket, to)
+        else: to.default_value = i.default_value
+    def colour(m, N, L, e): socket(L, N, N['Principled BSDF'], 'Base Color', e.inputs[0])
+    def orm(m, N, L, e):
+        c = N.new('ShaderNodeCombineColor'); a = N.new('ShaderNodeAmbientOcclusion'); a.samples = 10; a.inputs['Distance'].default_value = .035
+        L.new(a.outputs['AO'], c.inputs[0]); socket(L, N, N['Principled BSDF'], 'Roughness', c.inputs[1]); socket(L, N, N['Principled BSDF'], 'Metallic', c.inputs[2]); L.new(c.outputs[0], e.inputs[0])
+    run('base', colour, 6, True); run('orm', orm, 5, False); run('normal', None, 5, False, 'NORMAL')
+def look(names):
+    SC.render.engine = 'CYCLES'; SC.cycles.samples = 12; SC.cycles.use_denoising = True; SC.render.resolution_x, SC.render.resolution_y = (960, 540)
+    w = bpy.data.worlds.new('w'); SC.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.55, .58, .6, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .6
+    for loc, e, c in (((-1.2, 1.3, .6), 30, (1, .97, .92)), ((1.4, .9, -1.4), 22, (.8, .9, 1)), ((.6, 1.6, 1.0), 14, (1, 1, 1))):
+        l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); l.data.energy = e; l.data.size = .8; l.data.color = c; SC.collection.objects.link(l); l.location = loc; l.rotation_euler = (V((0, 0, -.1)) - V(loc)).to_track_quat('-Z', 'Y').to_euler()
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.clip_start = .01
+    views = dict(left=((-1.0, .05, -.12), (0, -.02, -.12), 52, 'r'), right=((1.0, .05, -.12), (0, -.02, -.12), 52, 'r'),
+                 hip=((-.10, .21, .48), (-.03, .03, -.30), 62, 'r'), ads=((0, .069, .32), (0, .069, -1), 52, 'r'), top=((-.05, .9, -.1), (0, 0, -.1001), 50, 'r'),
+                 handR=((-.25, .02, .25), (0, -.06, .05), 55, 'r'), handL=((-.32, -.06, -.08), (0, -.01, -.24), 55, 'r'), under=((.05, -.6, -.15), (0, 0, -.15), 55, 'r'),
+                 pleft=((-.55, .02, -.05), (0, -.02, -.05), 52, 'p'), pright=((.55, .02, -.05), (0, -.02, -.05), 52, 'p'), phip=((-.06, .17, .36), (-.01, .02, -.2), 62, 'p'), pads=((0, .051, .30), (0, .051, -1), 52, 'p'))
+    for n in names:
+        p, t, fov, which = views[n]
+        for o in bpy.data.objects:
+            if o.type != 'MESH': continue
+            b = o.name.split('_')[0]
+            o.hide_render = (b in ('frame', 'bolt', 'trigger', 'mag', 'armL', 'armR')) if which == 'p' else (b in ('pframe', 'pslide', 'ptrigger', 'parmL', 'parmR'))
+            if o.data.shape_keys and 'open' in o.data.shape_keys.key_blocks: o.data.shape_keys.key_blocks['open'].value = float('--open' in sys.argv)
+        cam.location = p; d = V(t) - V(p); f = -d.normalized(); r = V((0, 1, 0)).cross(f).normalized(); cam.matrix_world = Matrix.Translation(p) @ Matrix((r, f.cross(r), f)).transposed().to_4x4()
+        cam.data.angle = math.radians(fov); SC.render.filepath = f'/tmp/tb/vm_{n}.png'; SC.view_settings.view_transform = 'Standard'; bpy.ops.render.render(write_still=True)
+ATLAS = dict(gun=('frame', 'bolt', 'trigger', 'mag'), pistol=('pframe', 'pslide', 'ptrigger'), arms=('armL', 'armL_hand', 'armR', 'parmL', 'parmR'))
+RAW = os.path.join(HERE, 'raw', 'gun')
+def export(obs):
+    for o in bpy.data.objects: o.select_set(o in obs); o.hide_render = False
+    for g, names in ATLAS.items():
+        m = bpy.data.materials.new(g)
+        for o in obs:
+            if o.name in names: o.data.materials.clear(); o.data.materials.append(m)
+    bpy.ops.export_scene.gltf(filepath=f'{RAW}/viewmodel.glb', export_format='GLB', use_selection=True, export_yup=False, export_materials='PLACEHOLDER', export_apply=False, export_morph=True, export_morph_normal=True, export_animations=False, export_skins=False)
+if __name__ == '__main__':
+    only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else ('rifle', 'pistol', 'arms')
+    if 'rifle' in only: rifle()
+    if 'pistol' in only: pistol()
+    if 'arms' in only: arms()
+    obs = finish(); os.makedirs(RAW, exist_ok=True)
+    for o in obs: print(o.name, len(o.data.vertices), sum(len(p.vertices) - 2 for p in o.data.polygons), flush=True)
+    if '--look' in sys.argv: look(sys.argv[sys.argv.index('--look') + 1].split(','))
+    if '--bake' in sys.argv:
+        for g, names in ATLAS.items(): bake(g, [o for o in obs if o.name in names])
+        export(obs)
