@@ -12,8 +12,8 @@ export function resetStance(){
 }
 export function releaseLean(){side=0}
 export function body(cam){return cam.position.sub(offset)}
-export function posture(keys){
- const held=Number(!!keys.KeyX)-Number(!!keys.KeyZ)
+// held: -1 or 1 while a lean key is down
+export function posture(held){
  return {low,side:held||side}
 }
 export function peek(cam,yaw,dt,pose,canStand){

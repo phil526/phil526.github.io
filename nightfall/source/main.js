@@ -19,6 +19,8 @@ import {place,ridden,tickLifts,lift,within,inCar,outlook,survey,cars} from './li
 import {droneDetail,reflect,animateTroop} from './troops'
 import {pad,poll,swallowPad} from './controller'
 import './style.css'
+import {turn,flip,grab} from './settings'
+import {action,held,tag as keyOf,leaveKeys} from './keybinds'
 import * as T from 'three'
 import {scene,build,V,box,walls,glow,facadeMat,roadTime} from './city'
 import {lensMap,updateLens,wipeLens} from './lens'
@@ -107,13 +109,13 @@ $('sound').onclick=()=>{
 $('volume').oninput=soundInit;$('music').oninput=soundInit
 {const d=document,el=d.documentElement;if(!(d.fullscreenEnabled||d.webkitFullscreenEnabled))$('full').hidden=true
 $('full').onclick=async e=>{e.stopPropagation();try{if(d.fullscreenElement||d.webkitFullscreenElement)await(d.exitFullscreen||d.webkitExitFullscreen).call(d);else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch{$('full').title='Fullscreen unavailable in this browser'}}}
-$('info').innerHTML=['Move|W A S D','Run|Shift','Overdrive, when charged|Tab','Charged punch, when close|V','Dash|F','Jump, boost in the air|Space','Look|Mouse / arrows','Fire|Left click','Aim|Right click','Rapid fire / single shots|N','Charged shot, on single|Hold fire','Swap weapon|1 / 2 / wheel','Frag grenade|G','Shock grenade|H','Cloak on / off|T','Crouch, slide at a run|C','Lean left / right|Hold Z / X','Threat pulse|Q','Bullet time|B','Recharge|R','Use, lift button|E','Wipe lens|L','Pause|Esc / P'].map(x=>'<label>'+x.replace('|','<span>')+'</span></label>').join('')+(matchMedia('(pointer:coarse)').matches?'Drag the left pad to move, all the way to run. Swipe to look. Hold ◎ to fire.':'')
 function panel(which){
+ leaveKeys()
  $('panel').hidden=!which;$('home').hidden=!!which
- $('info').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings'
+ $('info').hidden=$('keyNote').hidden=which!=='Controls';$('keyTools').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings';$('panel').scrollTop=0
  document.querySelector('h2').textContent=which||''
 }
-$('controls').onclick=()=>panel('Controls');$('settings').onclick=()=>panel('Settings');$('back').onclick=()=>panel()
+$('controls').onclick=$('keys').onclick=()=>panel('Controls');$('settings').onclick=()=>panel('Settings');$('back').onclick=()=>panel()
 function init(){
  renderer=new T.WebGLRenderer({antialias:false})
  document.body.prepend(renderer.domElement)
@@ -360,7 +362,7 @@ function deploy(controller=false,skipIntro=false,from=null){
  soundInit();beep(170,540,.32)
  if(!paused&&!skipIntro&&!introSeen&&!from){
  introSeen=true
- if(!controller&&matchMedia('(pointer:fine)').matches)document.body.requestPointerLock?.()?.catch(()=>{})
+ if(!controller&&matchMedia('(pointer:fine)').matches)grab()
  story.playLive({...film,tick:(t,d)=>opening.tick(t,d)},{wait:prologueReady,ready:()=>{stage();opening.start()},done:()=>{opening?.stop();deploy(controller||pad.using,true)}})
  return
  }
@@ -371,7 +373,7 @@ function deploy(controller=false,skipIntro=false,from=null){
  staged=false
  }
  take=false;$('take').hidden=true;active=true;paused=false;document.body.className='play';$('hud').hidden=false
- if(!controller&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)document.body.requestPointerLock?.()?.catch(()=>{})
+ if(!controller&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)grab()
 }
 // After he goes down the red button restarts the last checkpoint; the other one
 // starts again from the beginning. On the main menu it is the other way round.
@@ -406,7 +408,7 @@ function slow(){
  if(active&&!ride&&!emp&&engage())beep(560,48,.65,'triangle')
 }
 $('slow').onclick=slow
-const heading=()=>{const k=c=>keys[c]?1:0,x=k('KeyD')-k('KeyA')+joy[0]+pad.x,z=k('KeyS')-k('KeyW')+joy[1]+pad.z;return [x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw)]}
+const heading=()=>{const k=a=>held(keys,a),x=k('right')-k('left')+joy[0]+pad.x,z=k('back')-k('forward')+joy[1]+pad.z;return [x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw)]}
 function doDash(){
  if(!active||ride||trap||emp||lift.busy)return
  if(dash(...heading(),yaw)){S.dash?.()||(noise(.24,2600,.5,1.4),beep(190,820,.17,'sawtooth'))}
@@ -463,49 +465,54 @@ function letGo(){
  toss(cam.position.clone().addScaledVector(aimed,.45).add(temp.set(-.22*Math.cos(yaw),-.12,.22*Math.sin(yaw))),aimed,temp.set(drive.vx*.5,0,drive.vz*.5),holding===1)
 }
 $('swap').onclick=()=>swapGun();$('cloak').onclick=toggleCloak;$('frag').onclick=()=>lob(0);$('shock').onclick=()=>lob(1)
-onwheel=e=>{if(active&&Math.abs(e.deltaY)>4)swapGun()}
 $('sight').onclick=()=>{if(active){zoom=!zoom;$('sight').setAttribute('aria-pressed',zoom)}}
-onkeydown=e=>{
- if(e.repeat)return
- if(e.code==='Escape'||e.code==='KeyP'){if(active)stop();else panel();return}
- if(!active){if(e.code==='Enter'&&$('panel').hidden&&document.activeElement!==$('full')&&document.activeElement!==$('sound')&&document.activeElement!==$('settings')&&document.activeElement!==$('controls')&&document.activeElement!==$('quit')){e.preventDefault();deploy()}return}
- if(e.code==='KeyC'&&!ride)crouch(0)
- if(e.code==='KeyF')doDash()
- if(e.code==='KeyT')toggleCloak()
- if(e.code==='KeyG')lob(0)
- if(e.code==='KeyH')lob(1)
- if(e.code==='Digit1')swapGun(0)
- if(e.code==='Digit2')swapGun(1)
- if(e.code==='Space'){e.preventDefault();doJump()}
- if(e.code==='KeyZ'||e.code==='KeyX')releaseLean()
- if(e.code==='KeyB')slow()
- if(e.code==='Tab'){e.preventDefault();boost()}
- if(e.code==='KeyN')selector()
- if(e.code==='KeyL')wipeLens()
- if(e.code==='KeyV')punch()
- if(e.code==='KeyQ')pulse()
- keys[e.code]=true;if(e.code==='KeyR')reload()
+// Everything a key, a mouse button or the wheel can do; keybinds.js says which does what.
+const DO={jump:doJump,dash:doDash,crouch:()=>{if(!ride)crouch(0)},leanLeft:releaseLean,leanRight:releaseLean,fire:()=>{firing=true},aim:()=>{zoom=true},reload,mode:selector,swap:()=>swapGun(),rifle:()=>swapGun(0),cannon:()=>swapGun(1),frag:()=>lob(0),shock:()=>lob(1),punch,surge:boost,cloak:toggleCloak,pulse,slow,wipe:wipeLens,pause:()=>stop()}
+function press(code){keys[code]=true;DO[action(code)]?.()}
+function unpress(code){
+ keys[code]=false;const a=action(code)
+ if(a==='fire')firing=false
+ if(a==='aim')zoom=false
 }
-onkeyup=e=>keys[e.code]=false
+let turned=0
+onwheel=e=>{if(active&&Math.abs(e.deltaY)>4&&e.timeStamp-turned>180){turned=e.timeStamp;press('Wheel');keys.Wheel=false}}
+onkeydown=e=>{
+ if(e.repeat){if(active&&action(e.code))e.preventDefault();return}
+ if(!active){
+ if(e.code==='Enter'){if($('panel').hidden&&!['full','sound','settings','controls','quit'].includes(document.activeElement?.id)){e.preventDefault();deploy()}}
+ else if(e.code==='Escape'||e.code!=='Space'&&action(e.code)==='pause')panel()
+ return
+ }
+ if(e.code==='Escape'){stop();return}
+ if(!e.ctrlKey&&!e.metaKey&&(action(e.code)||e.code.startsWith('Arrow')))e.preventDefault()
+ press(e.code)
+}
+onkeyup=e=>unpress(e.code)
 oncontextmenu=e=>e.preventDefault()
 function look(dx,dy){
- const s=.00043*$('speed').value*(zoom?.56:1)
+ const s=turn(zoom)
  yaw-=dx*s;pitch=T.MathUtils.clamp(pitch-dy*s,-1.25,1.25)
 }
 for(const [id,action] of [['duck',0],['leftLean',-1],['rightLean',1]]){
  $(id).onclick=()=>{if(active&&!ride)crouch(action)}
 }
-const touches={}
+const touches={},SCREEN=['take','surge','pause','reload','scan','slow','duck','leftLean','rightLean','sight','leap','burst','swap','cloak','frag','shock','punch']
+let pointer='mouse'
 onpointerdown=e=>{
- if(!active||['take','surge','pause','reload','scan','slow','duck','leftLean','rightLean','sight','leap','burst','swap','cloak','frag','shock','punch'].includes(e.target.id))return
- if(e.pointerType==='touch'){
+ pointer=e.pointerType
+ if(!active||pointer!=='touch'||SCREEN.includes(e.target.id))return
  touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
  if(e.target.id==='fire')firing=true
- }else{
- if(!document.pointerLockElement)document.body.requestPointerLock?.()?.catch(()=>{})
- if(e.button===0)firing=true;if(e.button===2)zoom=true
- }
 }
+// Mouse events and not pointer events: with one button already down (aiming), a second
+// press (firing) only ever comes as a mousedown.
+onmousedown=e=>{
+ if(!active||pointer==='touch'||SCREEN.includes(e.target.id))return
+ if(e.button)e.preventDefault()
+ if(!document.pointerLockElement)grab()
+ press('Mouse'+e.button)
+}
+onmouseup=e=>{if(pointer==='touch')return;if(e.button>2)e.preventDefault();unpress('Mouse'+e.button)}
 onpointermove=e=>{
  if(!active)return
  const t=touches[e.pointerId]
@@ -513,13 +520,12 @@ onpointermove=e=>{
  let x=e.clientX-t.x,y=e.clientY-t.y
  if(t.id==='move')joy=[x/36,y/36]
  else{look(x*2,y*2);t.x=e.clientX;t.y=e.clientY}
- }else if(e.pointerType==='mouse')look(e.movementX,e.movementY)
+ }else if(e.pointerType==='mouse')look(e.movementX,e.movementY*flip('invert'))
 }
 onpointercancel=onpointerup=e=>{
  const t=touches[e.pointerId]
  if(t?.id==='move')joy=[0,0]
- if(t?.id==='fire'||(!t&&e.button===0))firing=false
- if(e.button===2)zoom=false
+ if(t?.id==='fire')firing=false
  delete touches[e.pointerId]
 }
 const struck=new V()
@@ -695,10 +701,10 @@ function update(dt){
  const aiming=(zoom||pad.focus)&&!fist.act
  const sensitivity=dt*.7*$('stickSpeed').value*(aiming?.47:1)
  yaw-=pad.turn*Math.abs(pad.turn)*sensitivity
- pitch=T.MathUtils.clamp(pitch-pad.tilt*Math.abs(pad.tilt)*sensitivity*.78,-1.25,1.25)
- const k=code=>keys[code]?1:0
- look((k('ArrowRight')-k('ArrowLeft'))*dt*800,(k('ArrowDown')-k('ArrowUp'))*dt*600)
- const free=lift.busy?0:fighting?(fist.target?0:.5):1,x=free*(k('KeyD')-k('KeyA')+joy[0]+pad.x),z=free*(k('KeyS')-k('KeyW')+joy[1]+pad.z)
+ pitch=T.MathUtils.clamp(pitch-flip('stickInvert')*pad.tilt*Math.abs(pad.tilt)*sensitivity*.78,-1.25,1.25)
+ const k=a=>held(keys,a),glance=c=>keys[c]&&!action(c)?1:0
+ look((glance('ArrowRight')-glance('ArrowLeft'))*dt*800,(glance('ArrowDown')-glance('ArrowUp'))*dt*600)
+ const free=lift.busy?0:fighting?(fist.target?0:.5):1,x=free*(k('right')-k('left')+joy[0]+pad.x),z=free*(k('back')-k('forward')+joy[1]+pad.z)
  if(pad.surge)boost()
  if(pad.stance!==undefined)crouch(pad.stance)
  if(pad.dash)doDash()
@@ -709,10 +715,10 @@ function update(dt){
  if(pad.shock)lob(1)
  const rise=climb*(1-Math.exp(-dt*22));climb-=rise;pitch=Math.min(1.25,pitch+rise)
  if(pad.jump&&$('take').hidden)doJump()
- const stanceNow=posture(keys)
+ const stanceNow=posture(k('leanRight')-k('leanLeft'))
  if(drive.slide>0){stanceNow.low=true;stanceNow.side=0}
  // Pushing the touch pad all the way sprints.
- const run=!stanceNow.low&&!stanceNow.side&&!aiming&&z<.1&&(pad.sprint||k('ShiftLeft')||k('ShiftRight')||Math.hypot(...joy)>1.45)
+ const run=!stanceNow.low&&!stanceNow.side&&!aiming&&z<.1&&(pad.sprint||k('run')||Math.hypot(...joy)>1.45)
  const top=pace(run?'run':stanceNow.low?'crouch':aiming||stanceNow.side?'aim':'walk')
  const p=body(cam),shake=$('shake').value/5
  const beforeX=p.x,beforeZ=p.z
@@ -743,7 +749,7 @@ function update(dt){
  S.ambience(outdoors,floor,reflex.mix>.5||fist.mix>.4);S.alarm(!outdoors&&level.alarmed()&&!level.hold)
  level.update(worldTime,dt*pinch,p)
  if(level.vault&&!trap)wakeRoom(p)
- const use=!!(keys.KeyE||pad.take||take)
+ const use=!!(k('use')||pad.take||take)
  tickLifts(dt,p,use&&!trap,lifts);if(level.grid)grid(dt,p,use,worldTime);if(use&&lift.press)take=false
  flash.visible=kick>.54
  arms.update({rounds:charge,max:weapons[gun].max,loading:loading?1-loading/weapons[gun].load:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,kick,slow:reflex.mix,t:elapsed,press:lift.press,punch:fist,grab:lift.grab,surge:surge.mix,charge:charging})
@@ -771,7 +777,7 @@ function update(dt){
  const final=floor===5,[ex,ez]=final?floors[5].exit:[0,0],near=final&&level.vault.ready&&Math.hypot(bodyX-ex,bodyZ-ez)<2.2
  const prompt=final?near&&!trap?'Take chip':'':lift.prompt
  $('take').hidden=!prompt;$('take').classList.toggle('low',final)
- if(prompt)$('take').textContent=(pad.using?'A / ×  ':matchMedia('(pointer:coarse)').matches?'':'[E]  ')+prompt
+ if(prompt)$('take').textContent=(pad.using?'A / ×  ':matchMedia('(pointer:coarse)').matches?'':'['+keyOf('use')+']  ')+prompt
  if(near&&!trap&&use){beep(340,1060,.65);trap=2.7;fight.start();level.changed();level.vault.take(p);sprung=false;$('take').hidden=true;return}
  take=false
  const [tx,tz,label,far]=goal(p,ex,ez)
@@ -781,10 +787,10 @@ function update(dt){
  $('hp').textContent='+ '+life;$('shield').style.setProperty('--shield',shield.value+'%');$('shield').classList.toggle('empty',shield.value<=0)
  $('dashes').dataset.n=drive.charges
  const cell=$('surge'),full=surge.charge>=1&&!surge.left;cell.style.setProperty('--meter',surge.charge*100+'%');cell.classList.toggle('ready',full);cell.classList.toggle('engaged',surge.left>0)
- const word=(pad.using?'R3  ':matchMedia('(pointer:coarse)').matches?'':'TAB  ')+(surge.left?'OVERDRIVE '+surge.left.toFixed(1)+'s':full?'OVERDRIVE READY':'OVERDRIVE '+Math.floor(surge.charge*100)+'%');if(cell.textContent!==word)cell.textContent=word
+ const word=(pad.using?'R3  ':matchMedia('(pointer:coarse)').matches?'':keyOf('surge')+'  ')+(surge.left?'OVERDRIVE '+surge.left.toFixed(1)+'s':full?'OVERDRIVE READY':'OVERDRIVE '+Math.floor(surge.charge*100)+'%');if(cell.textContent!==word)cell.textContent=word
  watched(dt)
- const jab=$('punch');jab.hidden=!fist.near||lift.busy||!!trap||!!emp||!$('take').hidden;if(!jab.hidden){const key=pad.using?'X':matchMedia('(pointer:coarse)').matches?'':'V';if(jab.firstElementChild.textContent!==key)jab.firstElementChild.textContent=key}
- $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name;$('mode').hidden=!!gun;$('mode').dataset.single=single;const pick=(pad.using?aiming?'D-PAD ↑  ':'':matchMedia('(pointer:coarse)').matches?'':'N  ')+(single?'SINGLE':'RAPID');if($('mode').textContent!==pick)$('mode').textContent=pick
+ const jab=$('punch');jab.hidden=!fist.near||lift.busy||!!trap||!!emp||!$('take').hidden;if(!jab.hidden){const key=pad.using?'X':matchMedia('(pointer:coarse)').matches?'':keyOf('punch');if(jab.firstElementChild.textContent!==key)jab.firstElementChild.textContent=key}
+ $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name;$('mode').hidden=!!gun;$('mode').dataset.single=single;const pick=(pad.using?aiming?'D-PAD ↑  ':'':matchMedia('(pointer:coarse)').matches?'':keyOf('mode')+'  ')+(single?'SINGLE':'RAPID');if($('mode').textContent!==pick)$('mode').textContent=pick
  $('fragN').textContent=pouch[0];$('shockN').textContent=pouch[1];$('hud').classList.toggle('cloaked',cloak.on);$('hud').classList.toggle('arriving',rack>RACK*.25)
  $('hint').textContent=noteLeft>0?note:arrival>0?tag(floor)+'  '+floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'CHECKPOINT'):floor===5?(trap&&sprung?'VAULT SEALED  //  INTRUSION DETECTED':emp?'EMP  //  ALL SYSTEMS LOST':fight.phase==='quiet'?'No guards. No drones. Too quiet.':''):floor?tally():elapsed<5?'Recover K-09 from the 05F server vault':p.z>25&&p.z<38&&p.x>-7.33?'←  BACK ENTRANCE, blast doors    /    FRONT ENTRANCE, heavy guard  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
