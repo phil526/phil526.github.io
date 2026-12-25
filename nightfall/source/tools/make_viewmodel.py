@@ -716,16 +716,16 @@ def look(names):
         p, t, fov = views[n]; cam.location = p; d = V(t) - V(p); f = -d.normalized(); r = V((0, 1, 0)).cross(f).normalized(); cam.matrix_world = Matrix.Translation(p) @ Matrix((r, f.cross(r), f)).transposed().to_4x4()
         cam.data.angle = math.radians(fov); SC.render.filepath = f'/tmp/nf/vm_{n}.png'; SC.view_settings.view_transform = 'Standard'; bpy.ops.render.render(write_still=True)
 ATLAS = dict(gun=('frame', 'trigger', 'bolt', 'mag'), pistol=('pframe', 'ptrigger', 'drum'), arms=('armL', 'armL_hand', 'armR', 'armR_hand'))
-def bake(name, obs):
+def bake(name, obs, keep=False):
     """base colour, occlusion/roughness/metal and normals for one group of parts, on one shared layout"""
     import time
     size = SIZE // 2 if name == 'pistol' else SIZE; t0 = time.time()
     for o in bpy.data.objects: o.hide_render = o not in obs; o.select_set(o in obs)
     bpy.context.view_layer.objects.active = obs[0]
-    for o in obs:
+    for o in obs if not keep else ():
         while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
         o.data.uv_layers.new(name='UVMap')
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0012, area_weight=.2); bpy.ops.object.mode_set(mode='OBJECT')
+    if not keep: bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0012, area_weight=.2); bpy.ops.object.mode_set(mode='OBJECT')
     mats = {m for o in obs for m in o.data.materials if m}; SC.render.engine = 'CYCLES'; SC.cycles.device = 'CPU'; SC.render.bake.margin = 5
     def run(tag, wire, samples, colour, kind='EMIT'):
         im = bpy.data.images.new(name + tag, size, size, alpha=False); im.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'; undo = []

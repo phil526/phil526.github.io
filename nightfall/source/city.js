@@ -116,7 +116,6 @@ function ground(){
  `)}})
  road.name="wetRoad";road.position.z=66;road.rotation.x=-Math.PI/2;scene.add(road)
 }
-export const chip=new T.Group()
 const warm=0xffdfac,white=0xdafaff,grey=0xb7bfc1
 function neon(x,z,text,col){
  const map=texture(160,768,g=>{
@@ -279,14 +278,6 @@ function tower(){
  block(0,7.36,-6.14,16,4,.68,steel)
  for(const s of [-1,1])glow(scene,s*6.9,6.4,-5.44,2.5,7,red)
  sign(0,7.35,-5.78,14.7,3.34,'▲  SANEI   LABS','#c8ffff')
- chip.visible=false;scene.add(chip)
- box(chip,0,0,0,.48,.48,.075,0x14241c)
- box(chip,0,0,.046,.26,.26,.035,0xffb12b,true)
- for(let i=-3;i<=3;i++)for(let s of [-1,1]){
- box(chip,i*.062,.26*s,0,.022,.1,.022,warm,true)
- box(chip,.26*s,i*.062,0,.1,.022,.022,warm,true)
- }
- glow(chip,0,0,.09,1.8,1.8,0xffa528)
 }
 // Picture signs in bent tube: noodle bowl, eye, cat, koi, sake bottle, arrows.
 const icons={

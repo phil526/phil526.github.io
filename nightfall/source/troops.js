@@ -32,8 +32,24 @@ function skinOf(name){
  const m=new T.MeshStandardMaterial({map:load('base',true),normalMap:load('normal'),normalScale:new T.Vector2(1.15,1.15),roughness:.78,metalness:0})
  m.rest={value:restScale.value};m.onBeforeCompile=dress(m.rest,{value:new T.Vector4(...EDGE[name]||[0,0,0,1])});m.customProgramCacheKey=()=>'troop';return skins[name]=m
 }
+// Kurogane (tools/make_boss.py) is painted the way the hunter's gun is: his own full set of maps for skin and for
+// metal, a room to reflect in his armour, hair cards, and red lamps that burn as hard as he is fighting.
+const PAINTED=['kurogane'],coats={}
+function coat(name){
+ if(coats[name])return coats[name]
+ const load=(k,srgb)=>{const t=paint.load(file(`${name}_${k}.webp`));t.flipY=false;t.anisotropy=8;if(srgb)t.colorSpace=T.SRGBColorSpace;return t}
+ const rim=(m,red,cold,fill='.15,.16,.18')=>{m.transparent=true;m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);vec3 upw=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+  outgoingLight+=(vec3(${red})*(.45+.55*max(0.,-normal.x))+vec3(${cold})*(.5+.5*dot(normal,upw)))*rim+diffuseColor.rgb*vec3(${fill})*(.55+.6*dot(normal,upw));
+  #include <opaque_fragment>`)};return m}
+ const full=(part,o)=>{const orm=load(part+'_orm');return new T.MeshStandardMaterial({map:load(part+'_base',true),roughnessMap:orm,metalnessMap:orm,aoMap:orm,normalMap:load(part+'_normal'),roughness:1,metalness:1,...o})}
+ const hair=load('hair',true),c={p_body:rim(full('body',{normalScale:new T.Vector2(1.5,1.5),aoMapIntensity:1.3}),'.36,.04,.05','.10,.15,.20','.04,.04,.045'),p_gear:rim(full('gear',{envMapIntensity:1.25}),'.46,.04,.05','.20,.28,.36'),p_hair:rim(new T.MeshStandardMaterial({map:hair,alphaTest:.42,side:T.DoubleSide,roughness:.46}),'.30,.03,.04','.12,.15,.18'),
+  led:new T.MeshBasicMaterial({color:0xff2418,transparent:true}),p_eyes:new T.MeshBasicMaterial({color:0xff3020,transparent:true})}
+ c.all=Object.values(c);return coats[name]=c
+}
+// The room they stand in, for anything polished to reflect.
+export function reflect(map){for(const n of PAINTED)for(const m of coat(n).all)if(m.isMeshStandardMaterial)m.envMap=map}
 // edge: a rim light of a person's own (colour), and how much of the usual one they catch (w).
-const EDGE={mercenary:[.62,.07,.09,1.3],owner:[.05,.06,.08,.12],chemist:[0,0,0,.25],analyst:[0,0,0,.25]}
+const EDGE={owner:[.05,.06,.08,.12],chemist:[0,0,0,.25],analyst:[0,0,0,.25]}
 const dress=(rest,edge)=>s=>{
  s.uniforms.time=time;s.uniforms.edge=edge;s.uniforms.restScale=rest;s.uniforms.relief={value:detailMaps()}
  // A close weave from the shared detail maps, laid over the body where it stood in its rest
@@ -81,22 +97,23 @@ export const troopsReady=Promise.all(CAST.map(n=>loader.loadAsync(file(n+'.glb')
 
 function rig(name){
  const root=skClone(src[name].scene.getObjectByName(name))
- root.traverse(o=>{if(o.isMesh){o.material=skinOf(name);o.frustumCulled=false;o.castShadow=false}})
+ const own=PAINTED.includes(name)&&coat(name)
+ root.traverse(o=>{if(o.isMesh){o.material=own?own[o.material.name]||own.p_gear:skinOf(name);o.frustumCulled=false;o.castShadow=false}})
  // Drawn only when in view: a ball big enough for any pose, lying down included.
  root.updateMatrixWorld(true)
- root.traverse(o=>{if(o.isSkinnedMesh){const k=new T.Matrix4().copy(o.matrixWorld).invert();o.boundingSphere=new T.Sphere(new T.Vector3(0,.95,0),2.1).applyMatrix4(k);o.frustumCulled=true}})
+ root.traverse(o=>{if(o.isSkinnedMesh){const k=new T.Matrix4().copy(o.matrixWorld).invert();o.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),2.4).applyMatrix4(k);o.frustumCulled=true}})
  const mixer=new T.AnimationMixer(root),actions={}
  for(const c of src[name].animations)if(c.name.startsWith(name+'|')){
   const a=mixer.clipAction(c),k=c.name.split('|')[1];a.w=0;actions[k]=a
   if(/^(die1|die2|die3|hit|slam|signal)$/.test(k)){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true}
  }
- return {root,mixer,actions,head:bone(root,'head'),neck:bone(root,'neck_01'),spine:bone(root,'spine_03'),back:['spine_01','spine_02','spine_03'].map(n=>bone(root,n)),muzzle:node(root,name+'_muzzle'),glow:node(root,name+'_aura')}
+ return {root,mixer,actions,head:bone(root,'head'),neck:bone(root,'neck_01'),spine:bone(root,'spine_03'),back:['spine_01','spine_02','spine_03'].map(n=>bone(root,n)),muzzle:node(root,name+'_muzzle'),glow:node(root,name+'_aura'),coat:own||null}
 }
 // Everyone else built the same way (tools/make_elite.py): loaded when first asked for. An actor plays its clips by
 // name, one fading into the next, and is told where to stand; whoever owns it decides what it does.
-const EXTRA=['mercenary','owner','chemist','analyst'],wanted={}
+const wanted={}
 export function cast(name){
- return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x});measure(name)}).catch(e=>console.warn(name,e))
+ return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;if(!PAINTED.includes(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name)}).catch(e=>console.warn(name,e))
 }
 export function actor(name){
  const g=new T.Group(),shade=blob();g.add(shade)
@@ -111,7 +128,7 @@ export function actor(name){
    a.cur=n;a.clip=clip
   },
   // Walks or runs at v metres a second without skating.
-  travel(clip,v,o={}){a.play(clip,{...o,rate:v/(gait[name]?.[clip]||1.4)})},
+  travel(clip,v,o={}){a.play(clip,{...o,rate:v/(gait[name]?.[clip]||1.4)/g.scale.z})},
   length:clip=>a.actions[clip]?.getClip().duration||1,
   tick(dt){a.mixer?.update(dt)}}
  cast(name).then(()=>{if(!src[name])return;const m=rig(name);Object.assign(a,m,{g,ready:true});a.hilt=node(m.root,name+'_hilt');a.tip=node(m.root,name+'_tip');g.add(m.root)

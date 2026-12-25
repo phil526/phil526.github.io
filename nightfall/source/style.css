@@ -64,6 +64,7 @@ h1{margin-bottom:.22em}
 @keyframes rideIn{from{opacity:0}}
 @keyframes rise{from{transform:scaleX(0)}}
 #take{white-space:nowrap}
+#take.low{top:74%}
 #scan{bottom:5.3%;left:50%;transform:translateX(-50%);width:auto;height:2.35em;padding:0 1em;border:1px solid #ff7159;background:#170808bd;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';color:#ffe9db;letter-spacing:.08em;pointer-events:auto;white-space:pre}
 #scan.charging{color:#ffab91;border-color:#ff56388a}
 #intel{left:3.6%;top:19%;background:linear-gradient(110deg,#1a0303ed,#210505ad);border-left:3px solid #ff4631;padding:.7em 1em;font:500 clamp(11px,1.05vw,17px)/1.65 'IBM Plex Mono';letter-spacing:.04em;white-space:pre}
@@ -88,7 +89,7 @@ h1{margin-bottom:.22em}
 @media(pointer:coarse) and (max-height:390px){#touch #duck,#touch #leftLean,#touch #rightLean{bottom:45%}}
 @media(max-height:620px){#panel:has(#info:not([hidden])){width:min(86vw,560px);padding:12px 18px}#panel #info label{gap:4px;letter-spacing:0}#panel #info label span{margin-left:0}}
 @media(max-width:570px){#panel #info{display:block}}
-#alarm{inset:0;background:radial-gradient(ellipse at center,#ff1a0a38 25%,#ff1a0ad0);mix-blend-mode:hard-light;animation:alarm .55s infinite alternate}
+#alarm{inset:0;background:radial-gradient(ellipse at center,#ff1a0a00 45%,#ff1a0a80);mix-blend-mode:hard-light;animation:alarm .55s infinite alternate}
 @keyframes alarm{from{opacity:.25}to{opacity:1}}
 
 #shield{left:4%;bottom:4.7%;width:clamp(96px,11vw,190px);height:5px;background:#0b2a40b0;box-shadow:0 0 0 1px #58c8ff40}

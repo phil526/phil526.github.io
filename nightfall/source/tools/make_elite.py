@@ -1,9 +1,10 @@
-"""The people of the upper floors, built with the parts in make_people.py and make_troops.py: the cybernetic mercenary
-who guards the chip, the owner of Sanei, and the laboratory staff. Each gets painted maps like the troops.
-Clips: legs, backs and heads from the recordings (human_clips.py); sword work and gestures are keyed here.
+"""The people of the upper floors, built with the parts in make_people.py and make_troops.py: the owner of
+Sanei and the laboratory staff. Each gets painted maps like the troops.
+Clips: legs, backs and heads from the recordings (human_clips.py); gestures are keyed here, and so is the
+sword work of the man on the top floor (merc_clips), who is built in make_boss.py.
 
 /tmp/bvenv/bin/python tools/make_elite.py --only NAME [--render NAME clip frames [--q] [--face] [--strip]]
-pack_troops.sh packs them with the soldiers (names: mercenary owner chemist analyst)."""
+pack_troops.sh packs them with the soldiers (names: owner chemist analyst)."""
 import sys, os, math, random, textwrap
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import bpy, bmesh
@@ -13,8 +14,6 @@ from human_clips import Bench, turn, frame, window, ease, W2, ID
 from mathutils import Vector, Matrix, Quaternion
 
 SK = mp.SK
-MERC = dict(gender='male', race={'caucasian': 0.6, 'asian': 0.4}, weight='min', muscle='max', height='max', hw=0.6, tall=1.90, seed=11, budget=30000, kind='merc', gun='none',
-    cols=dict(skin=SK['pale'], hair=0xd9dde2, brow=0xb8bcc2, plate=0x24272d, trim=0x5b1420, under=0x0d0e11, led=0xff2a4a, iris=0xff2a4a), style=dict(stride=1.05))
 OWNER = dict(gender='male', age='old', race={'caucasian': 1.0}, weight='min', muscle='average', height='max', hw=0.6, tall=1.86, seed=4, budget=22000, kind='coat', gun='none',
     cols=dict(skin=0xf0dac8, hair=0xd5d8dc, brow=0xa5a7aa, top=0xe9e9e6, legs=0xdcdcd8, shoes=0xc4c2bc, outer=0xe6e6e2, skirt=0xe6e6e2, shirt=0xf2f2ef, tie=0xb9bcc0, eyeglow=0xff2a1e, eyeside='l', iris=0x4a5a66),
     look=dict(outer='suit', skirt='coat', flare=.020, closed=1, hair='short'), style=dict(stride=0.95))
@@ -24,7 +23,7 @@ CHEMIST = dict(gender='female', race={'asian': 0.7, 'caucasian': 0.3}, weight='m
 ANALYST = dict(gender='male', race={'african': 0.6, 'caucasian': 0.4}, weight='average', height='max', hw=0.3, tall=1.79, seed=9, budget=15000, kind='coat', gun='none',
     cols=dict(skin=SK['brown'], hair=0x120e0c, top=0x8a8f7c, legs=0x33363d, shoes=0x1a1613, outer=0xdfe3e4, skirt=0xdfe3e4, shirt=0x9fb4c4, tie=0x27324a, stubble=0x1a1414, badge=0xffb03a),
     look=dict(outer='suit', skirt='coat', flare=.020, closed=1, hair='buzz'), gear=('glasses',), style=dict(stride=1.0))
-PEOPLE = {'mercenary': MERC, 'owner': OWNER, 'chemist': CHEMIST, 'analyst': ANALYST}
+PEOPLE = {'owner': OWNER, 'chemist': CHEMIST, 'analyst': ANALYST}
 mt.GUNS['none'] = dict(butt=(0, 0, 0), fore=(0, 0, 0), muzzle=(0, 0, 0), parts=[])
 
 # ------------------------------------------------------------------ materials
@@ -49,12 +48,6 @@ def like(c, h):
 
 def chooser(spec):
     C = spec['cols']; hx = {k: hexcol(v) for k, v in C.items() if isinstance(v, int)}
-    def merc(c, metal, glow, at, body):
-        if glow: return 'hard'
-        if metal > .55: return 'metal'
-        if metal > .2: return 'plate'
-        if like(c, hx['hair']): return 'hair'
-        return 'rubber' if metal > .05 else 'skin' if body else 'hard'
     def coat(c, metal, glow, at, body):
         if glow or metal > .2: return 'metal' if metal > .5 else 'hard'
         if like(c, hx['hair']): return 'hair'
@@ -62,7 +55,7 @@ def chooser(spec):
         for k in ('outer', 'skirt', 'top', 'legs', 'shirt', 'tie'):
             if k in hx and like(c, hx[k]): return 'cloth'
         return 'skin' if body else 'hard'
-    return merc if spec['kind'] == 'merc' else coat
+    return coat
 
 # ------------------------------------------------------------------ dress
 def tufts(p, colour, count, long=.030, short=.016, lift=.12, seed=7, style='short', width=.0085, part=0.0):
@@ -104,137 +97,8 @@ def eyes(p, iris, glow=0.0):
             if fwd > .93: p.face(f, hexcol(0x050505) if fwd > .985 and not glow else hexcol(iris), keep=True, glow=glow if fwd > .945 else 0)
             else: p.face(f, hexcol(0xd8d4cc, .8), keep=True)
 
-def merc_dress(p):
-    """black segmented armour over a ribbed undersuit, red light in the seams, a bare pale face above a breathing mask"""
-    C = p.spec['cols']; W = hexcol(C['plate']); T = hexcol(C['trim']); K = hexcol(C['under']); K2 = hexcol(0x1b1d22); L = hexcol(C['led'])
-    pel = p.cube('joint-pelvis').z; sp1 = p.cube('joint-spine-1'); sp2 = p.cube('joint-spine-2'); neck = p.cube('joint-neck'); sh = p.cube('joint-l-shoulder').z
-    J = {n: p.cube('joint-' + n) for n in ('l-shoulder', 'r-shoulder', 'l-elbow', 'r-elbow', 'l-hand', 'r-hand', 'l-knee', 'r-knee', 'l-ankle', 'r-ankle')}
-    face = mp.skin_face_colour(p, p.spec, C); rib = lambda c, w=.013: K2 if int(c.z / w) % 2 else K
-    for f in OBJ_G['body']:
-        r, rs = freg(f); c = p.centroid(f)
-        if all(x in ('head', 'neck') for x in rs):
-            dz, dy, ax = c.z - p.M.z, c.y - p.M.y, abs(c.x)
-            if r == 'neck' or (dz < -.045 and dy < .085): p.face(f, rib(c, .010), keep=True, grp='body', push=.003, metal=.1); continue
-            if mp.hair_mask(p, c, 'short'): p.face(f, scale(hexcol(C['hair']), .55), keep=True, grp='body', push=.002); continue
-            p.face(f, face, keep=True); continue
-        if r == 'hand':
-            sd = 'l' if c.x > 0 else 'r'; back = (c - J[sd + '-hand']).length < .07 and c.y < J[sd + '-hand'].y + .008
-            p.face(f, W if back else K, keep=True, grp='body', push=.004 if back else .002, metal=.35 if back else .6)
-    layer = {}
-    for fi, f in enumerate(TF):
-        r, rs = freg(f); c = p.centroid(f); ax = abs(c.x); sd = 'l' if c.x > 0 else 'r'
-        if r in ('head', 'hand'): continue
-        soft = lambda w=.013: (rib(c, w), .004, 0, .1)
-        if r == 'neck': layer[fi] = soft(.010); continue
-        if r == 'foot': layer[fi] = (K, .032, 0, .1) if c.z < .035 else (W, .024, 0, .35); continue
-        if r in ('arm', 'forearm'):
-            S, E, H = J[sd + '-shoulder'], J[sd + '-elbow'], J[sd + '-hand']; v = (H - S).normalized(); t = (c - S).dot(v) / (H - S).length
-            if (c - E).length < .05 or (c - H).length < .035: layer[fi] = soft(); continue
-            out = (c - S - v * (c - S).dot(v)); inner = out.x * (1 if sd == 'l' else -1) < -.012
-            line = abs(t - .30) < .010 or abs(t - .74) < .009
-            layer[fi] = soft() if inner and r == 'arm' else (L if line else W, .012 if line else .021, .8 if line else 0, .35); continue
-        if r in ('leg', 'calf'):
-            Kn, A = J[sd + '-knee'], J[sd + '-ankle']
-            if (c - Kn).length < .058 or (c - A).length < .045: layer[fi] = soft(); continue
-            if r == 'leg':
-                if c.z > pel - .06 or c.y > Kn.y + .055 or (c.x - Kn.x) * (1 if sd == 'l' else -1) < -.035: layer[fi] = soft(.016); continue
-                line = abs(c.z - (Kn.z + .17)) < .008; layer[fi] = (L if line else W, .013 if line else .024, .8 if line else 0, .35); continue
-            if c.y > Kn.y + .03: layer[fi] = (rib(c, .02), .008, 0, .6); continue
-            layer[fi] = (W, .024, 0, .35); continue
-        front = c.y < sp2.y - .03; back = c.y > sp2.y + .05
-        if ax > .14 and c.z < sh - .03: layer[fi] = soft(); continue
-        if c.z > sp1.z - .15:
-            if c.z > neck.z - .035 and ax < .075: layer[fi] = soft(.010); continue
-            vee = front and abs(ax - max(0, (c.z - (sp1.z - .15)) * .55)) < .008
-            if back and ax < .035: layer[fi] = (K, .004, 0, .6); continue
-            layer[fi] = (L, .020, .8, 0) if vee else (W, .036 if front and ax < .11 else .030, 0, .35); continue
-        if front and ax < .085:                                                    # belly in four overlapping plates
-            k = (c.z - pel) / .045; layer[fi] = (W if (k % 1) > .22 else K, .017 if (k % 1) > .22 else .008, 0, .35); continue
-        if c.z < pel + .075 and ax > .05: layer[fi] = (W if ax > .09 else T, .026, 0, .35); continue
-        layer[fi] = soft()
-    shell(p, layer, wallk=.5); eyes(p, C['iris'], .9)
 
-def merc_gear(p, arm):
-    C = p.spec['cols']; W = hexcol(C['plate']); T = hexcol(C['trim']); K = hexcol(0x101114); L = hexcol(C['led']); S9 = hexcol(0x8d949c); pc = p.piece; M = p.M
-    hc = p.cube('joint-head'); hy = hc.y + .01; neck = p.cube('joint-neck'); sp1, sp2, pel = p.cube('joint-spine-1'), p.cube('joint-spine-2'), p.cube('joint-pelvis')
-    tufts(p, C['hair'], 1100, long=.052, short=.024, lift=.42, width=.0080, part=.25)
-    # breathing mask: a wedge over nose and jaw with vents, side canisters and a lit slot
-    def wedge(b):
-        bmesh.ops.create_uvsphere(b, u_segments=28, v_segments=18, radius=1.0)
-        for v in b.verts:
-            if v.co.y < 0: v.co.y *= 1.0 + .22 * max(0, 1 - abs(v.co.x) * 1.8)
-        bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.y > .28 or v.co.z > .62 or v.co.z < -.92], context='VERTS')
-    pc(wedge, W, (0, M.y + .055, M.z - .073), (.064, .088, .060), metal=.35)
-    for sx in (-1, 1):
-        pc(cyl(16, .5, .5, 1.0), K, (sx * .052, M.y + .012, M.z - .088), (.036, .036, .024), rot=(math.pi / 2, 0, sx * .75), metal=.6)
-        pc(cyl(12, .5, .5, 1.0), L, (sx * .0565, M.y + .0035, M.z - .088), (.016, .016, .016), rot=(math.pi / 2, 0, sx * .75), glow=1.0)
-        for k in range(3): pc(box, K, (sx * (.020 + .007 * k), M.y - .036 + .006 * k, M.z - .083), (.0035, .010, .026), rot=(0, sx * .2, sx * .5), metal=.6)
-        pc(box, W, (sx * .074, hy - .012, M.z - .030), (.010, .060, .014), rot=(-.25, 0, sx * .12), metal=.35)                    # strap to the ear
-        pc(cyl(14, .5, .5, 1.0), S9, (sx * .080, hy + .012, M.z - .018), (.034, .034, .012), rot=(0, math.pi / 2, 0), metal=.7)
-        pc(cyl(10, .5, .5, 1.0), L, (sx * .087, hy + .012, M.z - .018), (.012, .012, .004), rot=(0, math.pi / 2, 0), glow=1.0)
-        for k in (0, 1): p.tube([(sx * (.022 + .020 * k), neck.y - .02 + .035 * k, neck.z + .07), (sx * (.032 + .02 * k), neck.y - .028 + .035 * k, neck.z), (sx * (.055 + .02 * k), neck.y - .02 + .035 * k, neck.z - .07)], .006, K if k else T, 'neck_01', metal=.6)
-    # high collar, chest core, spine
-    pc(cyl(24, .112, .090, .06, caps=False), W, (0, neck.y + .014, neck.z - .022), (1.05, .95, 1), rot=(-.16, 0, 0), bone='spine_03', metal=.35)
-    pc(cyl(24, .091, .091, .004, caps=False), L, (0, neck.y + .009, neck.z + .007), (1.05, .95, 1), rot=(-.16, 0, 0), bone='spine_03', glow=.9)
-    zc = sp1.z - .085; yc = surface(p, 0, zc) - .036
-    pc(chamfered((.085, .022, .070), .006), K, (0, yc - .004, zc), rot=(-.08, 0, 0), bone='spine_03', metal=.6); pc(cyl(6, .5, .5, 1.0), L, (0, yc - .016, zc), (.046, .046, .008), rot=(math.pi / 2, 0, 0), bone='spine_03', glow=1.0)
-    for k, (bn, z) in enumerate((('spine_03', sp1.z + .03), ('spine_03', sp1.z - .04), ('spine_03', sp1.z - .11), ('spine_02', sp2.z + .04), ('spine_02', sp2.z - .03), ('spine_01', sp2.z - .10))):
-        yb = surface(p, 0, z, 'back'); pc(chamfered((.052, .030, .050), .005), W, (0, yb + .014, z), rot=(.12, 0, 0), bone=bn, metal=.35); pc(box, L, (0, yb + .031, z), (.010, .004, .030), bone=bn, glow=1.0)
-    # shoulders: three lapped plates on the left, a single cap on the sword arm
-    for sd, sx, n in (('l', 1, 3), ('r', -1, 1)):
-        S = p.cube(f'joint-{sd}-shoulder')
-        for k in range(n): pc(cap(.5, -.10, 20, 12), W if k % 2 == 0 else T, (S.x + sx * (.022 + .016 * k), S.y, S.z + .016 - .030 * k), (.165 - .010 * k, .155, .105), rot=(0, sx * (.42 + .16 * k), 0), bone='upperarm_' + sd, metal=.35)
-        pc(box, L, (S.x + sx * .086, S.y - .012, S.z + .004), (.005, .085, .006), rot=(0, sx * .5, 0), bone='upperarm_' + sd, glow=1.0)
-        E = p.cube(f'joint-{sd}-elbow'); pc(cyl(14, .5, .5, 1.0), S9, E, (.058, .058, .060), rot=(0, math.pi / 2, 0), bone='lowerarm_' + sd, metal=.8)
-        Kn = p.cube(f'joint-{sd}-knee'); pc(cap(.5, -.05, 16, 10), W, (Kn.x, Kn.y - .050, Kn.z + .004), (.088, .125, .056), rot=(math.pi / 2, 0, 0), bone='calf_' + sd, metal=.35)
-        pc(box, L, (Kn.x, Kn.y - .080, Kn.z + .004), (.030, .005, .006), bone='calf_' + sd, glow=1.0); pc(cyl(12, .5, .5, 1.0), S9, (Kn.x, Kn.y + .052, Kn.z - .13), (.020, .020, .21), bone='calf_' + sd, metal=.8)
-    # wrist cannon on the left forearm
-    E, H = p.cube('joint-l-elbow'), p.cube('joint-l-hand'); v = (H - E).normalized(); side = v.cross(Vector((0, 1, 0))).normalized(); up = Vector((0, -1, 0)); up = (up - v * up.dot(v)).normalized(); R = Matrix((v.cross(up), v, up)).transposed()
-    at = lambda t, h, s=0: E + v * ((H - E).length * t) + up * h + v.cross(up) * s
-    mpiece(p, chamfered((.058, .165, .040), .006), W, TRS(at(.52, .052), R), 'lowerarm_l', metal=.35); mpiece(p, chamfered((.036, .10, .020), .004), K, TRS(at(.45, .078), R), 'lowerarm_l', metal=.6)
-    for s in (-.014, .014): mpiece(p, lambda b: bmesh.ops.create_cone(b, cap_ends=True, segments=12, radius1=.009, radius2=.009, depth=.13), S9, TRS(at(.92, .056, s), R @ Matrix.Rotation(math.pi / 2, 3, 'X')), 'lowerarm_l', metal=.8)
-    for k in range(3): mpiece(p, box, L, TRS(at(.36 + .14 * k, .0735 if k else .090), R, (.040 if k else .024, .008, .003)), 'lowerarm_l', glow=1.0)
-    p.cannon = at(1.12, .056)
-    # sheath across the small of the back, short split tails from the belt
-    R2 = Matrix.Rotation(1.12, 3, 'Y') @ Matrix.Rotation(.1, 3, 'X'); yb = surface(p, 0, pel.z + .12, 'back') + .055
-    mpiece(p, chamfered((.044, .022, .80), .006), K, TRS((.05, yb, pel.z + .11), R2), 'pelvis', metal=.35)
-    for z in (-.38, .06, .36): mpiece(p, chamfered((.050, .028, .030), .004), T if z else S9, TRS(Vector((.05, yb, pel.z + .11)) + R2 @ Vector((0, 0, z)), R2), 'pelvis', metal=.6)
-    for sx, sd in ((1, 'l'), (-1, 'r')):
-        for back in (0, 1):
-            def tail(b, sx=sx, back=back):
-                rows = []
-                for k in range(6):
-                    t = k / 5; row = []
-                    for j in range(5):
-                        a = math.radians((-8 + j * 14) if not back else (52 + j * 8)); a = a if sx > 0 else math.pi - a; r = .158 + .05 * t
-                        row.append(b.verts.new((r * 1.05 * math.cos(a) + sx * .012 * t, pel.y + .012 + (r - .02) * math.sin(a), pel.z + .055 - t * (.34 if back else .26) + (.03 * abs(j - 2) if k == 5 else 0))))
-                    rows.append(row)
-                for k in range(5):
-                    for j in range(4): b.faces.new((rows[k][j], rows[k][j + 1], rows[k + 1][j + 1], rows[k + 1][j]))
-                bmesh.ops.solidify(b, geom=b.faces[:], thickness=.007)
-            o = pc(tail, scale(W, .8) if not back else T, (0, 0, 0), bone='pelvis', metal=.12, weights={'pelvis': 1.0}); g = o.vertex_groups.new(name='thigh_' + sd)
-            for q in o.data.vertices:
-                t = max(0, min(1, (pel.z + .055 - q.co.z) / .34)); w = min(.8, t * 1.3) * (.5 if back else 1); o.vertex_groups['pelvis'].add([q.index], 1 - w, 'REPLACE'); g.add([q.index], w, 'REPLACE')
 
-def katana(p, arm, palms, into):
-    """in the right hand's own space: the blade runs out past the thumb, edge forward"""
-    hf = mt.hand_frames(arm, palms)['r']; R = hf['R0'] @ hf['G']; at = lambda q: hf['ML'] @ (hf['o'] + hf['G'] @ Vector(q)); L = hexcol(p.spec['cols']['led']); K = hexcol(0x111215); S9 = hexcol(0xb9c0c8)
-    mpiece(p, chamfered((.024, .034, .27), .006), K, TRS(at((0, 0, -.045)), R), 'hand_r', metal=.12, into=into)
-    for k in range(9): mpiece(p, box, hexcol(p.spec['cols']['trim']), TRS(at((0, 0, -.155 + k * .026)), R @ Matrix.Rotation(.5 * (-1) ** k, 3, 'X'), (.027, .037, .006)), 'hand_r', metal=.12, into=into)
-    mpiece(p, chamfered((.062, .074, .012), .004), S9, TRS(at((0, 0, .098)), R), 'hand_r', metal=.8, into=into)
-    def blade(w0, w1, y0, y1, thick):
-        def fn(b):
-            n = 14; rows = []
-            for k in range(n + 1):
-                t = k / n; z = .105 + .80 * t; bow = -.050 * t * t; w = 1 if k < n else .25
-                rows.append([b.verts.new((s * thick * (.5 if e else 1), bow + (y1 if e else y0) * w + (0 if k < n else -.012), z)) for s, e in ((-1, 0), (1, 0), (1, 1), (-1, 1))])
-            for k in range(n):
-                for j in range(4): b.faces.new((rows[k][j], rows[k][(j + 1) % 4], rows[k + 1][(j + 1) % 4], rows[k + 1][j]))
-            b.faces.new(rows[0][::-1]); b.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
-        return fn
-    base = Matrix.Translation(at((0, 0, 0))) @ R.to_4x4()
-    mpiece(p, blade(0, 0, -.016, .010, .0040), hexcol(0x2a2d33), base, 'hand_r', metal=.8, into=into); mpiece(p, blade(0, 0, .009, .018, .0022), L, base, 'hand_r', glow=1.0, into=into)
-    return at((0, 0, .12)), at((0, -.045, .90))
 
 def pistol(p, arm, palms, into):
     hf = mt.hand_frames(arm, palms)['r']; R = hf['R0'] @ hf['G']; at = lambda q: hf['ML'] @ (hf['o'] + hf['G'] @ Vector(q)); S9 = hexcol(0xb4bac0); K = hexcol(0x15161a)
@@ -269,16 +133,15 @@ def coat_gear(p, arm):
 
 # ------------------------------------------------------------------ build
 def make(name, spec):
-    random.seed(spec['seed']); p = mp.Person(name, spec); arm = mt.make_rig(p, name); merc = spec['kind'] == 'merc'
-    (merc_dress if merc else mp.dress)(p); a, b = mt.to_object(p, name, None); spec = dict(spec, name=name); mats = materials(name, spec); pick = chooser(spec)
+    random.seed(spec['seed']); p = mp.Person(name, spec); arm = mt.make_rig(p, name)
+    mp.dress(p); a, b = mt.to_object(p, name, None); spec = dict(spec, name=name); mats = materials(name, spec); pick = chooser(spec)
     for o in (a, b): o['rig'] = arm.name; sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, True))
     if not merc:
         for o in (a, b):                                                            # tailored cloth hangs clear of the body
             me = o.data; cloth = [i for i, m in enumerate(me.materials) if m == mats['cloth']]; mine = {v for f in me.polygons if f.material_index in cloth for v in f.vertices}; ns = [v.normal.copy() for v in me.vertices]
             for v in mine:
                 q = me.vertices[v]; z = q.co.z; q.co += ns[v] * ((.012 if z < .55 else .004) + .006 * sd_.noise.noise(Vector((q.co.x * 14, q.co.y * 14, z * 3))))
-    p.gear = []; (merc_gear if merc else coat_gear)(p, arm); palms = {sd: mt.rest_palm(arm, sd) for sd in 'lr'}; held = []; marks = {}
-    if merc: marks['hilt'], marks['tip'] = katana(p, arm, palms, held); marks['muzzle'] = p.cannon
+    p.gear = []; coat_gear(p, arm); palms = {sd: mt.rest_palm(arm, sd) for sd in 'lr'}; held = []; marks = {}
     elif name == 'owner': marks['muzzle'] = pistol(p, arm, palms, held)
     for o in p.gear + held: sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, False))
     fixed = sum(tris(o) for o in p.gear + held); room = spec['budget'] - min(fixed, spec['budget'] * .6); print(name, 'clothes', tris(a), 'skin', tris(b), 'gear', fixed)
@@ -289,7 +152,7 @@ def make(name, spec):
     mt.sharpen(ob); marks['aura'] = Vector((0, p.M.y - .02, p.M.z)); marks.setdefault('muzzle', Vector((0, -.3, 1.2)))
     for k, at in marks.items():
         e = bpy.data.objects.new(name + '_' + k, None); bpy.context.scene.collection.objects.link(e); e.parent = arm; e.parent_type = 'BONE'
-        e.parent_bone = 'head' if k == 'aura' else 'lowerarm_l' if merc and k == 'muzzle' else 'hand_r'; bpy.context.view_layer.update(); e.matrix_world = Matrix.Translation(at)
+        e.parent_bone = 'head' if k == 'aura' else 'hand_r'; bpy.context.view_layer.update(); e.matrix_world = Matrix.Translation(at)
     print(name, 'tris', tris(ob), flush=True)
     if '--render' in sys.argv: sd_.store(ob)
     if '--nobake' not in sys.argv: sd_.bake_maps(ob, name, os.path.join(mt.ROOT, 'tools/raw/troops'), size=1024, head=2.3, shadow=.4)
@@ -413,7 +276,7 @@ if __name__ == '__main__':
     mp.reset(); want = sys.argv[sys.argv.index('--render') + 1].split(',') if '--render' in sys.argv else [sys.argv[sys.argv.index('--only') + 1]]; rigs = []; only = want
     for name in want:
         spec = PEOPLE[name]; arm, palms = make(name, spec)
-        if '--noanim' not in sys.argv: merc_clips(arm, palms, spec['style']) if spec['kind'] == 'merc' else people_clips(arm, palms, spec['style'], name)
+        if '--noanim' not in sys.argv: people_clips(arm, palms, spec['style'], name)
         rigs.append(arm)
     # Material, stills and export are the same as for the troops.
     tail = open(os.path.join(HERE, 'make_troops.py')).read().split("if __name__ == '__main__':", 1)[1]; tail = textwrap.dedent('    ' + tail[tail.index("mt = bpy.data"):])
