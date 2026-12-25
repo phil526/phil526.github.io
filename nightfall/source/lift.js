@@ -244,7 +244,7 @@ export function tickLifts(dt,p,act,ctx){
  if(c.kind==='tunnel'){
  if(inside&&dz<-d*.52){ctx.load(c.to,c);near.want=near.open=0;far.want=far.open=1;c.state='leave';return}
  }else{
- const by=Math.abs(dx)<4&&dz<6.2&&dz>-d
+ const by=!c.level.sealed?.()&&Math.abs(dx)<4&&dz<6.2&&dz>-d
  if(by&&!near.want){near.want=1;say(0)}
  if(!by&&near.want&&dz>8){near.want=0;say(0)}
  if(deep&&near.open>.9){

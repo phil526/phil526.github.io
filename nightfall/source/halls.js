@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {V,glow} from './city'
 import {ring} from './exhibits'
-import {kit,cabinet,pathing,polish,room,glazing,white,bone,steel,ink,duct,STONE,STEEL,RAW,PAINT} from './kit'
+import {floorVault} from './vaults'
+import {mist} from './mist'
+import {kit,pathing,polish,room,glazing,white,bone,steel,ink,duct,STONE,STEEL,RAW,PAINT} from './kit'
 
 // The two ways into the tower. The front is Sanei's grand foyer: marble, light
 // and a small army. The back is the goods bay: bare concrete and a few guards.
@@ -111,11 +113,11 @@ export function buildFoyer(n,f,helpers){
  block(s*12.4,2.4,FH-.2,3.4,3.6,.08,ink);screen(s*12.4,2.4,FH-.26,3.2,3.2,Math.PI,s>0?1:0)
  }
  sign(0,5.2,FH-.2,7,1.1,'BEYOND HUMAN',0xffe9c8,Math.PI)
- const cabinets=f.cabinets.map(([x,z])=>cabinet(k,glass,x,z))
+ const cabinets=f.vaults.map(([x,z])=>floorVault(k,x,z)),fog=mist(root)
  k.finish({n:0,color:c,shadeAlpha:.5});glass.finish();polish(root,2*FS,2*FH,1)
  const nav=pathing(k.walls,{x0:-FS-.5,x1:FS+.5,z0:-FH-.5,z1:FH+.5,region:(x,z)=>Math.abs(x)<FS-.5&&Math.abs(z)<FH-.5})
- return room({world,root,k,glass,nav,cabinets,beacons,ceiling:FT,half:FH,hall:6.4,entry:{x:0,z:FH,kind:'scan'},exits:[{x:0,z:-FH,kind:'main',to:1}],
- inside:(x,z)=>Math.abs(x)<FS-.2&&Math.abs(z)<FH-.35,update(t,dt){rainTime.value=t;this.tick(t,dt)}})
+ return room({world,root,k,glass,nav,cabinets,beacons,fog,ceiling:FT,half:FH,hall:6.4,entry:{x:0,z:FH,kind:'scan'},exits:[{x:0,z:-FH,kind:'main',to:1}],
+ inside:(x,z)=>Math.abs(x)<FS-.2&&Math.abs(z)<FH-.35,update(t,dt){rainTime.value=t;fog.time.value=t;this.tick(t,dt)}})
 }
 
 const SH=17,SS=8.4,ST=5.7

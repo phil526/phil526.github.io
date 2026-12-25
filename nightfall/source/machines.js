@@ -4,12 +4,12 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {glow,V} from './city'
 import {weathered,STEEL} from './kit'
 
-// Sanei's own machines: how the combat androids kept in glass cabinets behave,
+// Sanei's own machines: how the combat androids kept in vaults under the floor behave,
 // and the camera turrets that hang from the ceiling.
 const shell=weathered(new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.34}),1.5,STEEL)
 const bright=new T.MeshBasicMaterial({vertexColors:true})
 const white=0xe9edee,grey=0x9ea8ad,black=0x14171a,joint=0x2b3136,red=0xff2a12
-function sculpt(parent,draw){
+export function sculpt(parent,draw){
  const layers=[[],[]]
  const add=(geo,color,x,y,z,rx=0,ry=0,rz=0,lit=false)=>{
  geo=geo.index?geo.toNonIndexed():geo
@@ -29,8 +29,8 @@ function sculpt(parent,draw){
 const group=(parent,name,x,y,z)=>{const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);return g}
 export function resetAndroid(e,i,cabinet){
  Object.assign(e,{cabinet,dormant:true,hp:3,max:3,down:0,weight:0,lean:0,duck:0,burst:0,seed:i*1.7,alert:false,timer:1.2+i*.3,flinch:0,wake:0,strike:0,recoil:0,stun:0,phase:i,rusher:i%3!==2,weave:i})
- e.g.rotation.set(0,cabinet.x>0?-Math.PI/2:Math.PI/2,0);e.body.rotation.set(0,0,0);e.p.set(cabinet.x,.2,cabinet.z)
- e.aura.visible=true;e.pulse.visible=false;e.g.visible=true
+ e.g.rotation.set(0,0,0);e.body.rotation.set(0,0,0);e.p.set(cabinet.x,-3,cabinet.z)
+ e.aura.visible=true;e.pulse.visible=false;e.g.visible=false
 }
 const step=new V(),look=new V()
 // Rushers sprint in and strike; the others keep their distance and shoot.
@@ -40,7 +40,7 @@ export function think(e,p,seen,dt,level,move,hooks){
  if(e.dormant)return 0
  if(e.wake>0){
  e.wake-=dt;e.p.y=Math.max(0,e.p.y-dt*.5)
- const s=-Math.sign(e.cabinet.x);move(e.p,s*dt*2.3,0);return 2.3*dt
+ move(e.p,Math.sin(e.cabinet.yaw)*dt*2.1,Math.cos(e.cabinet.yaw)*dt*2.1);return 2.1*dt
  }
  e.p.y=0;e.alert=seen
  const dx=p.x-e.p.x,dz=p.z-e.p.z,d=Math.hypot(dx,dz)||1

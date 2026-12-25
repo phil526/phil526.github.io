@@ -33,6 +33,8 @@ def hexcol(h, k=1.0):
 def mix(a, b, t): return tuple(a[i] * (1 - t) + b[i] * t for i in range(3)) + (1.0,)
 def scale(a, k): return (a[0] * k, a[1] * k, a[2] * k, 1.0)
 
+EXACT_COLOUR = False
+
 # ------------------------------------------------------------------ MakeHuman data
 OBJ_V, OBJ_G = [], {}
 def load_obj():
@@ -99,7 +101,8 @@ class Person:
         vs = body(spec)
         self.P = [to_b(v) for v in vs]
         self.bm = bmesh.new()
-        self.col = self.bm.loops.layers.color.new('Col')
+        # Byte colours come out far darker than they were mixed; the street crowd was tuned to that, the troops use exact ones.
+        self.col = (self.bm.loops.layers.float_color if EXACT_COLOUR else self.bm.loops.layers.color).new('Col')
         self.uv = self.bm.loops.layers.uv.new('UVMap')
         self.vmap = {}
         self.keep = set()      # bmesh verts protected from decimation (face, hands)
@@ -363,11 +366,11 @@ def dress(p):
             if sk in ('coat', 'apron') and c.z < knee_z - 0.08: continue
             if sk == 'midi' and c.z < knee_z - 0.18: continue
             if sk == 'apron' and c.y > sp3.y - 0.0: continue
-            if sk == 'coat' and c.y < sp3.y - 0.07 and abs(c.x) < 0.012: continue   # open split at the front
+            if sk == 'coat' and not L.get('closed') and c.y < sp3.y - 0.07 and abs(c.x) < 0.012: continue   # open split at the front
             col = skc
             if sk == 'coat' and abs(c.x) < 0.02 and c.y < sp3.y: col = scale(skc, 0.7)
             if C.get('hem') and c.z < knee_z + 0.02: col = hexcol(C['hem'])
-            p.face(f, col, grp='helper-skirt', push=0.012 if sk != 'apron' else 0.03)
+            p.face(f, col, grp='helper-skirt', push=(0.012 if sk != 'apron' else 0.03) + L.get('flare', 0))
     # -------- eyes
     for eye, E in (('helper-l-eye', p.El), ('helper-r-eye', p.Er)):
         for f in OBJ_G[eye]:

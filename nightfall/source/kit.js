@@ -237,19 +237,6 @@ export function kit(root,{recipe,accent=0xffffff,dim=.36,origin=[0,0,0],room=[1,
  }
  return {root,u,material:m,block,lamp,wall,walls,cover,shade,screen,sticker,updates,batch,finish,dummy}
 }
-// A glass case with one of Sanei's androids inside; e.front is the way it faces.
-export function cabinet(k,glass,x,z){
- const s=Math.sign(x),{block,lamp}=k
- block(x,.09,z,1.36,.18,1.36,steel);block(x,2.72,z,1.36,.34,1.36,white);block(x,2.52,z,1.3,.07,1.3,ink)
- lamp(x,2.47,z,1.0,.03,1.0,0xdffcff);lamp(x,.19,z,1.02,.025,1.02,0x8ff4ff)
- for(const a of [-1,1])for(const b of [-1,1]){block(x+a*.62,1.35,z+b*.62,.07,2.35,.07,ink);lamp(x+a*.6,1.35,z+b*.655,.02,2.2,.012,0x8ff4ff)}
- lamp(x-s*.69,2.72,z,.02,.08,.9);k.sticker('hazard',x-s*.69,.09,z,.14,.14,-s*Math.PI/2)
- const box=k.wall(x-.66,x+.66,0,2.5,z-.66,z+.66)
- for(const a of [-1,1]){glass.pane(x+a*.63,1.35,z,1.18,2.3,true,box);glass.pane(x,1.35,z+a*.63,1.18,2.3,false,box)}
- k.shade(x,z,1.5,1.5)
- const aura=glow(k.root,x,1.5,z,2.3,3.1,0x59e2ff);aura.material.opacity=.3
- return {x,z,box,aura}
-}
 // Walkable grid, half a metre to a cell. region says where guards may go.
 export function pathing(walls,{x0,x1,z0,z1,region}){
  const CELL=.5,COLS=Math.ceil((x1-x0)/CELL),ROWS=Math.ceil((z1-z0)/CELL)
@@ -346,7 +333,7 @@ export function room({world,root,k,glass,nav,cabinets=[],beacons,...rest}){
  }
  return Object.assign(level,{world,root,walls:k.walls,glass,cabinets,flow:nav.flow,downhill:nav.downhill,free:nav.free,route:nav.route,spots:nav.spots,changed:nav.changed,
  heightAt:()=>0,tick,raise(){alarm=1},calm(){alarm=0},alarmed:()=>alarm>0,
- reset(){glass?.reset();cabinets.forEach(c=>c.aura.visible=true);nav.changed();alarm=0;k.u.alarm.value=0},
+ reset(){glass?.reset();cabinets.forEach(c=>c.reset());rest.grid?.reset();rest.fog?.clear();nav.changed();alarm=0;k.u.alarm.value=0},
  update:tick},rest)
 }
 export {glazing}

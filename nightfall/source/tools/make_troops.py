@@ -11,12 +11,14 @@
 # arm cannon on the right forearm.
 # Clips (soldier): idle patrol aimWalk sprint aim crouchIdle crouchAim crouchWalk strafeL strafeR hit
 # stunned die1 die2 signal.  (android): idle walk run aim slam hit stunned die1 die2 dormant.
-# Output: tools/raw/troops.glb -> gltfpack -> models/troops.glb (see README "Troops").
-# Run: /tmp/bvenv/bin/python tools/make_troops.py [--render names clip frames [--side] [--face]]
+# Output: tools/raw/troops/NAME.glb and its paint; tools/pack_troops.sh builds everyone and packs them into models/.
+# Run: /tmp/bvenv/bin/python tools/make_troops.py --only NAME, or [--render names clip frames [--side] [--face]]
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_people import *          # bpy, bmesh, Vector, Matrix, Quaternion, MakeHuman data, Person, painting, poses
 import make_people as mp
+import soldier_detail as sd_
+mp.EXACT_COLOUR = True
 
 TF = OBJ_G['helper-tights']
 
@@ -180,14 +182,38 @@ def hand_frames(arm, palms):
                        o=h_l * 0.072 + pf * 0.026, ol=h_l * 0.066 + pf * 0.044)
     return out
 
+def gun_fittings(kind):
+    """rail teeth, trigger guard, ejection port, bolt, mag ribs, vents and screws, sized to each gun"""
+    G = GUNS[kind]; steel, black, pale = 0x3c4249, 0x0c0d0f, 0x8d9399; out = []; body = G['parts'][0]
+    (bx, by, bz), (bw, bl, bh) = body[1], body[2]; top = bz + bh / 2; back, front = by - bl / 2, G['fore'][1] + .06
+    n = int((front - back) / .021)
+    for k in range(n): out.append(('box', (0, back + .012 + k * .021, top + .0175 if kind != 'lmg' else top + .003), (.022, .011, .007), steel, 0, .6, 0))
+    for sx in (-1, 1):
+        for k in range(5): out.append(('box', (sx * .0262, G['fore'][1] - .05 + k * .024, bz - .002), (.004, .013, .010), black, 0, .5, 0))
+        for y in (back + .03, by + .02, by + bl * .4): out.append(('box', (sx * (bw / 2 + .0005), y, bz - .018), (.003, .008, .008), pale, 0, .8, 0))
+    out += [('box', (bw / 2, by + .01, bz + .012), (.003, .062, .020), black, 0, .5, 0), ('box', (bw / 2 + .002, by + .004, bz + .013), (.003, .036, .012), pale, 0, .9, 0),
+            ('box', (-bw / 2 - .006, by - .07, bz + .022), (.014, .016, .010), steel, 0, .7, 0), ('box', (0, .052, .005), (.010, .055, .004), black, 0, .6, 0), ('box', (0, .078, .018), (.010, .004, .028), black, 0, .6, 0),
+            ('box', (0, .034, .018), (.006, .006, .022), pale, 0, .8, .3)]
+    mag = min((q for q in G['parts'] if q[1][2] < 0 and q[1][1] > .05), key=lambda q: q[1][2]); (mx, my, mz), (mw, ml, mh) = mag[1], mag[2]
+    for k in range(4): out.append(('box', (0, my + (.02 if mag[6] else 0) * (.5 - k / 3), mz + mh * (.28 - .19 * k)), (mw + .004, ml + .003, .006), black, 0, .35, mag[6]))
+    out.append(('box', (0, G['butt'][1] - .002, G['butt'][2]), (.046, .012, .118), black, 0, .1, 0)); return out
+
+def chamfered(s, c=0.0035):
+    def fn(b):
+        bmesh.ops.create_cube(b, size=1.0)
+        for v in b.verts: v.co = Vector((v.co.x * s[0], v.co.y * s[1], v.co.z * s[2]))
+        bmesh.ops.bevel(b, geom=b.edges[:], offset=min(c, min(s) * .25), segments=1, affect='EDGES')
+    return fn
+
 def build_gun(p, arm, palms, kind, into, name):
     hf = hand_frames(arm, palms)['r']; G = GUNS[kind]
     Rg = hf['R0'] @ hf['G']                          # gun axes in world at rest
     def at(q): return hf['ML'] @ (hf['o'] + hf['G'] @ Vector(q))
-    for shape, c, s, col, glow, metal, tilt in G['parts']:
+    for shape, c, s, col, glow, metal, tilt in G['parts'] + gun_fittings(kind):
         R = Rg @ Matrix.Rotation(tilt, 3, 'X')
-        if shape == 'box': M = TRS(at(c), R, s); fn = box
-        else: M = TRS(at(c), R) @ Matrix.Diagonal(Vector((s[0], s[1], s[2], 1))) @ CYL_Y; fn = cyl(10)
+        if shape == 'box' and min(s) > .02: M = TRS(at(c), R); fn = chamfered(s)
+        elif shape == 'box': M = TRS(at(c), R, s); fn = box
+        else: M = TRS(at(c), R) @ Matrix.Diagonal(Vector((s[0], s[1], s[2], 1))) @ CYL_Y; fn = cyl(10 if max(s[0], s[2]) > .012 else 6)
         mpiece(p, fn, hexcol(col), M, 'hand_r', glow=float(glow), metal=metal, into=into)
     return at(G['muzzle'])
 
@@ -283,7 +309,15 @@ AIM = dict(pitch=0, yaw=0, cant=0)
 PORT = dict(pitch=38, yaw=62, cant=-35, drop=(0.02, -0.1, -0.3))
 
 def soldier_clips(arm, st, palms, HF, gk):
-    B = lambda name, poses, step, loop=True: bake2(arm, name, poses, step, palms, HF, gk, loop)
+    """real movement first (human_clips.py), then the reactions and kneeling poses drawn here"""
+    from human_clips import Bench, human_clips
+    P = TP(); stand_base(P, st, 0); P.gun = dict(LOW); apply_troop(arm, P, palms, HF, gk); bpy.context.view_layer.update()
+    grips = {pb.name: pb.matrix_basis.to_quaternion() for pb in arm.pose.bones if pb.name.startswith(('index', 'middle', 'ring', 'pinky', 'thumb'))}
+    human_clips(Bench(arm, palms, HF, GUNS[gk], grips, st))
+    machine_clips(arm, st, palms, HF, gk, only=('crouchIdle', 'crouchAim', 'hit', 'stunned', 'signal'))
+
+def machine_clips(arm, st, palms, HF, gk, only=None):
+    B = lambda name, poses, step, loop=True: bake2(arm, name, poses, step, palms, HF, gk, loop) if not only or name in only else None
     # Standing about: weight on one hip then the other, shoulders tipped against it, eyes wandering.
     # w is where the weight sits (-1 right leg, 1 left leg); feet stay planted while the hips travel.
     def stand(P, w, breath, look=(0, 0), lean=0.07, twist=0.0):
@@ -438,10 +472,14 @@ def soldier_clips(arm, st, palms, HF, gk):
     B('signal', ps, 5, loop=False)
 
 # ------------------------------------------------------------------ soldiers
+def breast(p):
+    """the middle of the chest, where a carrier's front plate sits"""
+    return Vector((0, p.cube('joint-spine-3').y, p.cube('joint-spine-1').z - 0.06))
+
 def soldier_dress(p):
     spec = p.spec; C = spec['cols']
     pelvis_z = p.cube('joint-pelvis').z; knee_z = p.cube('joint-l-knee').z
-    sp3 = p.cube('joint-spine-3'); neck = p.cube('joint-neck'); sh_z = p.cube('joint-l-shoulder').z
+    sp3 = breast(p); neck = p.cube('joint-neck'); sh_z = p.cube('joint-l-shoulder').z
     face_fn = skin_face_colour(p, spec, C)
     hc = p.cube('joint-head'); hy = hc.y + 0.01
     Hc = Vector((0, hy + 0.005, p.M.z + 0.035)); rad = Vector((0.125, 0.136, 0.12))
@@ -483,6 +521,7 @@ def soldier_dress(p):
         # torso: shirt underneath, the carrier on top
         front = c.y < sp3.y - 0.02; back = c.y > sp3.y + 0.05
         top = sp3.z + (0.12 if vest != 'light' else 0.06)
+        if (front or back) and ax < 0.125: top = max(top, neck.z - 0.045 - (0.03 if front and ax < 0.05 else 0))
         armhole = ax > 0.13 and c.z > sp3.z - 0.06
         if pelvis_z + 0.09 < c.z < top and not armhole and (front or back or vest in ('plates', 'heavy', 'officer')):
             d = {'plates': 0.05, 'heavy': 0.066, 'light': 0.04, 'officer': 0.042}[vest]
@@ -507,7 +546,7 @@ def soldier_dress(p):
 
 def soldier_gear(p, arm):
     spec = p.spec; C = spec['cols']; M = p.M; hc = p.cube('joint-head'); hy = hc.y + 0.01
-    sp3 = p.cube('joint-spine-3'); sp2 = p.cube('joint-spine-2'); pel = p.cube('joint-pelvis')
+    sp3 = breast(p); sp2 = p.cube('joint-spine-2'); pel = p.cube('joint-pelvis')
     vd = {'plates': 0.05, 'heavy': 0.066, 'light': 0.04, 'officer': 0.042}[spec['vest']]
     hcol = hexcol(C['helmet']); dark = hexcol(0x141518); strap = hexcol(C['strap']); lit = hexcol(C['light'])
     pc = p.piece
@@ -565,7 +604,7 @@ def soldier_gear(p, arm):
         y = surface(p, -0.07, sp3.z + 0.03) - vd - 0.02
         pc(box, hexcol(0x18191b), (-0.075, y, sp3.z + 0.03), (0.05, 0.04, 0.08), bone='spine_03')     # radio
         pc(box, lit, (-0.075, y - 0.021, sp3.z + 0.06), (0.012, 0.004, 0.008), bone='spine_03', glow=1.0)
-        p.tube([(-0.075, y + 0.005, sp3.z + 0.07), (-0.08, y + 0.02, sp3.z + 0.2), (-0.075, y + 0.03, sp3.z + 0.33)], 0.0035, dark, 'spine_03', seg=4)
+        p.tube([(-0.092, y + 0.008, sp3.z + 0.07), (-0.108, y + 0.022, sp3.z + 0.13), (-0.128, y + 0.045, sp3.z + 0.19)], 0.0035, dark, 'spine_03', seg=4)
     else:
         y = surface(p, 0.06, sp3.z + 0.0) - vd - 0.004
         pc(box, hexcol(0xc8a040), (0.065, y, sp3.z + 0.0), (0.04, 0.004, 0.022), bone='spine_03', metal=0.8)                    # rank tab
@@ -594,23 +633,87 @@ def soldier_gear(p, arm):
             E = p.cube(f'joint-{sd}-elbow')
             pc(cap(0.5, -0.05, 12, 8), dark, (E.x, E.y + 0.045, E.z), (0.08, 0.09, 0.04), rot=(-math.pi / 2, 0, 0), bone='lowerarm_' + sd, metal=0.25)
 
+    soldier_extras(p, vd)
+
+def soldier_extras(p, vd):
+    """the small things: sling, patches, magazines, grenades, cables, buckles, laces, a watch, tape"""
+    spec = p.spec; C = spec['cols']; M = p.M; pc = p.piece; hc = p.cube('joint-head'); hy = hc.y + 0.01
+    sp3 = breast(p); sp2 = p.cube('joint-spine-2'); pel = p.cube('joint-pelvis'); neck = p.cube('joint-neck')
+    strap = hexcol(C['strap']); vcol = hexcol(C['vest']); dark = hexcol(0x1a1b1e); lit = hexcol(C['light']); brass = hexcol(0x8a7440); pz = sp2.z - 0.05
+    fy = lambda x, z, off=0.0: surface(p, x, z) - vd - off
+    # rifle sling, over the left shoulder and down across the chest
+    pts = [(0.115, sp3.y + 0.11, sp3.z + 0.05), (0.095, sp3.y + 0.05, sp3.z + 0.165), (0.075, fy(0.075, sp3.z + 0.09, 0.012), sp3.z + 0.1), (0.0, fy(0, sp3.z, 0.012), sp3.z - 0.015), (-0.1, fy(-0.1, sp2.z + 0.03, 0.012), sp2.z + 0.03)]
+    p.tube(pts, 0.0105, strap, 'spine_03', seg=5)
+    pc(box, dark, (0.045, fy(0.045, sp3.z + 0.05, 0.022), sp3.z + 0.05), (0.03, 0.012, 0.04), rot=(0, 0.6, 0), bone='spine_03', metal=0.5)
+    if spec['vest'] != 'officer':
+        for k, x in enumerate((-0.07, 0.0, 0.07)):       # magazines standing out of their pouches, with pull tabs
+            y = fy(x, pz, 0.024)
+            pc(box, dark, (x, y + 0.003, pz + 0.074), (0.046, 0.028, 0.03), bone='spine_02', metal=0.35)
+            pc(box, strap, (x, y - 0.031, pz + 0.02), (0.022, 0.004, 0.075), bone='spine_02')
+            pc(box, dark, (x, y - 0.034, pz - 0.012), (0.026, 0.006, 0.014), bone='spine_02', metal=0.5)
+        for sx, z in ((1, sp3.z - 0.015), (1, sp3.z - 0.085)):   # grenades
+            x = 0.088 * sx; y = fy(x, z, 0.022)
+            pc(cyl(9, 0.42, 0.5, 1.0), hexcol(0x4b5238), (x, y, z), (0.042, 0.042, 0.062), bone='spine_03', metal=0.35)
+            pc(cyl(8, 0.5, 0.4, 1.0), brass, (x, y, z + 0.038), (0.02, 0.02, 0.018), bone='spine_03', metal=0.8)
+            pc(box, hexcol(0x9a9c98), (x + 0.012, y - 0.012, z + 0.014), (0.006, 0.007, 0.055), bone='spine_03', metal=0.8)
+        # admin panel: name tape, a flash of colour, chem light, scissors
+        z = sp3.z + 0.075; pc(box, strap, (0.0, fy(0, z, 0.004), z), (0.1, 0.006, 0.022), bone='spine_03')
+        pc(box, hexcol(0xd8d4c8), (0.0, fy(0, z, 0.0075), z), (0.07, 0.002, 0.008), bone='spine_03')
+        pc(cyl(7, 0.5, 0.5, 1.0), lit, (-0.028, fy(-0.028, sp3.z + 0.03, 0.008), sp3.z + 0.03), (0.009, 0.009, 0.06), bone='spine_03', glow=0.7)
+    # headset lead down to the radio
+    p.tube([(-0.1, hy + 0.01, M.z - 0.06), (-0.085, neck.y + 0.03, neck.z + 0.02), (-0.1, sp3.y - 0.02, sp3.z + 0.17), (-0.08, fy(-0.08, sp3.z + 0.1, 0.006), sp3.z + 0.09)], 0.0042, dark, 'spine_03', seg=5)
+    if spec['head'].startswith('helmet'):
+        hcol = hexcol(C['helmet'])
+        for sx in (-1, 1):                               # screws, loop patches, a torch on one side
+            pc(cyl(6, 0.5, 0.5, 1.0), dark, (sx * 0.122, hy - 0.04, M.z + 0.03), (0.014, 0.014, 0.008), rot=(0, math.pi / 2, 0), metal=0.7)
+            pc(box, scale(hcol, 0.55), (sx * 0.088, hy + 0.05, M.z + 0.122), (0.055, 0.06, 0.008), rot=(-0.38, sx * 0.72, 0))
+            p.tube([(sx * 0.107, hy + 0.07, M.z + 0.07), (sx * 0.123, hy + 0.0, M.z + 0.073), (sx * 0.095, hy - 0.09, M.z + 0.078), (sx * 0.03, hy - 0.128, M.z + 0.08)], 0.0036, strap, 'head', seg=4)
+        pc(cyl(9, 0.5, 0.5, 1.0), dark, (0.134, hy - 0.05, M.z + 0.052), (0.024, 0.024, 0.07), rot=(math.pi / 2, 0, 0), metal=0.6)
+        pc(cyl(9, 0.5, 0.5, 1.0), hexcol(0xdfeaf2), (0.134, hy - 0.086, M.z + 0.052), (0.019, 0.019, 0.004), rot=(math.pi / 2, 0, 0), glow=0.8)
+        if spec['head'] == 'helmet':                     # goggles pushed up on the brow
+            pc(cyl(16, 0.5, 0.5, 1.0), dark, (0, hy - 0.112, M.z + 0.106), (0.15, 0.062, 0.03), rot=(math.pi / 2 - 0.55, 0, 0), metal=0.4)
+            pc(cyl(16, 0.5, 0.5, 1.0), hexcol(0x1c3a48), (0, hy - 0.127, M.z + 0.115), (0.134, 0.047, 0.008), rot=(math.pi / 2 - 0.55, 0, 0), metal=0.95)
+    for sd, sx in (('l', 1), ('r', -1)):
+        S, E, H, K, A = (p.cube(f'joint-{sd}-{j}') for j in ('shoulder', 'elbow', 'hand', 'knee', 'ankle'))
+        ax = (E - S).normalized(); out = (Vector((sx, 0, 0.25)) - ax * Vector((sx, 0, 0.25)).dot(ax)).normalized(); R = Matrix((ax.cross(out), -ax, out)).transposed()
+        r = 0.062 if spec.get('weight') != 'max' else 0.075
+        c = S + ax * 0.115 + out * (r + 0.012)           # shoulder patch with the company's mark
+        mpiece(p, box, strap, TRS(c, R, (0.066, 0.076, 0.007)), 'upperarm_' + sd); mpiece(p, box, hexcol(0xb9bec2), TRS(c + out * 0.004 - ax * 0.012, R, (0.042, 0.008, 0.003)), 'upperarm_' + sd)
+        mpiece(p, box, hexcol(0xc8382a if sd == 'l' else 0xb9bec2), TRS(c + out * 0.004 + ax * 0.012, R, (0.026, 0.022, 0.003)), 'upperarm_' + sd)
+        # knee pad straps and buckle, thigh rig strap, boot sole lip
+        for z in (0.035, -0.055): p.tube([(K.x - 0.055, K.y - 0.02, K.z + z), (K.x - 0.05, K.y + 0.045, K.z + z), (K.x, K.y + 0.066, K.z + z), (K.x + 0.05, K.y + 0.045, K.z + z), (K.x + 0.055, K.y - 0.02, K.z + z)], 0.0075, strap, 'calf_' + sd if z < 0 else 'thigh_' + sd, seg=4)
+        if sd == 'l':                                     # a lit wrist display
+            f = (H - E).normalized(); o2 = (Vector((0.3, 0.2, 1)) - f * Vector((0.3, 0.2, 1)).dot(f)).normalized(); R2 = Matrix((f.cross(o2), f, o2)).transposed(); w = H - f * 0.05 + o2 * 0.043
+            mpiece(p, box, dark, TRS(w, R2, (0.05, 0.062, 0.014)), 'lowerarm_l', metal=0.4); mpiece(p, box, hexcol(0x59d8ff), TRS(w + o2 * 0.0075, R2, (0.036, 0.044, 0.002)), 'lowerarm_l', glow=0.55)
+    for sd in 'lr':                                       # laces, a cuff strap and a proper sole
+        A = p.cube(f'joint-{sd}-ankle'); toe = lambda z: min([p.centroid(f).y for f in TF if freg(f)[0] in ('foot', 'calf') and abs(p.centroid(f).z - z) < 0.02 and abs(p.centroid(f).x - A.x) < 0.035] or [A.y - 0.05])
+        for k in range(7):
+            z = A.z + 0.02 + 0.021 * k; y = toe(z) - 0.036
+            pc(box, strap, (A.x, y, z), (0.044, 0.007, 0.006), rot=(0, 0.35 if k % 2 else -0.35, 0), bone='calf_' + sd if z > A.z + 0.05 else 'foot_' + sd)
+        z = A.z + 0.185; p.tube([(A.x + 0.066 * math.cos(q), A.y + 0.016 + 0.076 * math.sin(q), z) for q in (x * math.pi / 5 for x in range(11))], 0.009, strap, 'calf_' + sd, seg=4)
+    # belt: buckle, first-aid pouch, cable ties, water at the back
+    bz = pel.z + 0.06; by = surface(p, 0, bz) if surface(p, 0, bz) else pel.y - 0.1
+    pc(box, dark, (0, by - 0.036, bz), (0.05, 0.014, 0.034), bone='pelvis', metal=0.7)
+    pc(box, scale(vcol, 0.9), (0.135, pel.y + 0.075, bz - 0.02), (0.085, 0.06, 0.1), rot=(0, 0, 0.9), bone='pelvis'); pc(box, hexcol(0xc8382a), (0.162, pel.y + 0.1, bz + 0.0), (0.024, 0.024, 0.024), rot=(0, 0, 0.9), bone='pelvis')
+    for k in range(3): p.tube([(0.05 + 0.012 * k, pel.y + 0.135, bz + 0.03), (0.06 + 0.012 * k, pel.y + 0.15, bz - 0.06), (0.05 + 0.012 * k, pel.y + 0.135, bz - 0.14)], 0.003, hexcol(0x8a8d90), 'pelvis', seg=4)
+
 SKN = mp.SK
 SOLDIERS = {
  'rifleman': dict(tall=1.82, gender='male', race={'asian': 0.6, 'caucasian': 0.4}, weight='average', muscle='max', height='max', hw=0.4, seed=3,
-    cols=dict(skin=SKN['asian'], hair=0x141210, stubble=0x2a2a2e, glove=0x1b1c1f, boots=0x151516, strap=0x17181b, vest=0x2a2e33, helmet=0x3a4048, light=0xff3a2a,
-              camo=(0x5d646c, 0x3b4148, 0x767c83, 0x24282e)),
+    cols=dict(skin=SKN['asian'], hair=0x141210, stubble=0x2a2a2e, glove=0x232427, boots=0x201d1b, strap=0x33373c, vest=0x363c43, helmet=0x48515a, light=0xff3a2a,
+              camo=(0x59626b, 0x3a4149, 0x7d868d, 0x20252a)),
     head='helmet', vest='plates', gun='carbine', elbow=True, style=dict(stride=1.0)),
  'heavy': dict(tall=1.9, gender='male', race={'caucasian': 0.6, 'african': 0.4}, weight='max', muscle='max', height='max', hw=0.8, seed=11,
-    cols=dict(skin=SKN['light'], hair=0x2a2420, glove=0x161719, boots=0x111112, strap=0x141517, vest=0x23262a, helmet=0x2c3036, light=0xff2a1a,
-              camo=(0x4e5256, 0x303438, 0x63676b, 0x1e2124)),
+    cols=dict(skin=SKN['light'], hair=0x2a2420, glove=0x222326, boots=0x1c1b1b, strap=0x26282b, vest=0x25282c, helmet=0x33383e, light=0xff2a1a,
+              camo=(0x474a4d, 0x2e3135, 0x66696b, 0x1a1c1f)),
     head='helmet_heavy', face='gasmask', vest='heavy', gun='lmg', elbow=True, style=dict(stride=0.92)),
  'scout': dict(tall=1.74, gender='female', race={'asian': 0.5, 'caucasian': 0.5}, weight='min', muscle='max', height='max', hw=0.5, seed=21,
-    cols=dict(skin=SKN['pale'], hair=0x1a1410, lips=0x8a5a58, glove=0x1e1f1c, boots=0x1a1916, strap=0x1c1d1a, vest=0x3a3f34, helmet=0x444a3e, light=0x6aff7a,
-              camo=(0x5a624c, 0x3b4234, 0x747a62, 0x252922)),
+    cols=dict(skin=SKN['pale'], hair=0x1a1410, lips=0x8a5a58, glove=0x3a3527, boots=0x4a3c2a, strap=0x4d4a36, vest=0x544f39, helmet=0x5f5d47, light=0x6aff7a,
+              camo=(0x6b674d, 0x434834, 0x8b8569, 0x2a2a21)),
     head='helmet_nvg', vest='light', gun='smg', style=dict(stride=1.05, spread=0.03, sway=1.1)),
  'officer': dict(tall=1.77, gender='male', race={'asian': 0.8, 'caucasian': 0.2}, weight='average', muscle='average', height='max', hw=0.3, age='old', seed=31,
-    cols=dict(skin=SKN['asian'], hair=0x6a6a6e, stubble=0x5a5a5e, glove=0x1a1a1c, boots=0x0e0e0f, strap=0x151619, vest=0x1e2229, helmet=0x2a2e36, cap=0x262b34, light=0xffb43a,
-              camo=(0x2c323c, 0x232830, 0x363d48, 0x1b1f26)),
+    cols=dict(skin=SKN['asian'], hair=0x6a6a6e, stubble=0x5a5a5e, glove=0x1a1a1c, boots=0x141313, strap=0x1f232b, vest=0x272d38, helmet=0x2a2e36, cap=0x262b34, light=0xffb43a,
+              camo=(0x4a586c, 0x343e50, 0x66758b, 0x222834)),
     head='cap', vest='officer', gun='compact', holster=True, style=dict(stride=0.98)),
 }
 
@@ -727,7 +830,7 @@ ANDROIDS = {
 }
 
 def android_clips(arm, st, palms, HF):
-    soldier_clips(arm, st, palms, HF, 'acarbine')
+    machine_clips(arm, st, palms, HF, 'acarbine')
     B = lambda name, poses, step, loop=True: bake2(arm, name, poses, step, palms, HF, 'acarbine', loop)
     # slam: 0.5 s, rifle and fist raised overhead, smashed down at 0.34 s, recover
     ps = []
@@ -802,6 +905,27 @@ def join(objs, active):
     if len(objs) > 0: bpy.ops.object.join()
     return active
 
+def picker(spec, kind):
+    """which material a colour in the paint box stands for"""
+    C = spec['cols']; refs = []
+    if kind == 'soldier':
+        refs += [(hexcol(t), 'cloth') for t in C['camo']] + [(hexcol(C['vest']), 'vest'), (hexcol(C['strap']), 'web'), (hexcol(C['boots']), 'leather'), (hexcol(0x0c0c0d), 'leather'), (hexcol(C['glove']), 'leather'), (hexcol(C['helmet']), 'hard')]
+        if 'cap' in C: refs.append((hexcol(C['cap']), 'web'))
+    table = [([min(1, r[i] * k) for i in range(3)], nm) for r, nm in refs for k in (1, .62, .7, .7 * .62, 1.6, 1.6 * .62, .9, 1.1, .85, .8, .55, .6)]
+    def pick(c, metal, glow, at, body):
+        if kind != 'soldier': return 'plate' if c[0] > .3 and not glow else 'metal' if metal > .55 else 'rubber'
+        if metal >= .3: return 'metal' if metal >= .5 else 'hard'
+        for r, nm in table:
+            if all(abs(c[i] - r[i]) < 1e-4 for i in range(3)): return 'web' if nm == 'vest' and not body else nm
+        return 'skin' if body else 'hard'
+    return pick
+
+def sharpen(ob):
+    """hard edges stay hard on gear, soft everywhere else"""
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    for e in bm.edges: e.smooth = not (len(e.link_faces) == 2 and e.link_faces[0].normal.angle(e.link_faces[1].normal, 0) > math.radians(48))
+    bm.to_mesh(ob.data); bm.free()
+
 def build_troop(name, spec, kind):
     random.seed(len(name) * 977 + spec.get('seed', 1))
     p = Person(name, spec)
@@ -809,25 +933,35 @@ def build_troop(name, spec, kind):
     if kind == 'soldier': soldier_dress(p)
     else: android_dress(p)
     a, b = to_object(p, name, None)
+    spec = dict(spec, name=name); mats = sd_.palette(spec, kind != 'soldier'); pick = picker(spec, kind)
+    for o in (a, b): o['rig'] = arm.name; sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, True))
+    if kind == 'soldier':
+        md = a.modifiers.new('fine', 'SUBSURF'); md.levels = md.render_levels = 1; md.subdivision_type = 'SIMPLE'; bpy.context.view_layer.objects.active = a; bpy.ops.object.modifier_apply(modifier='fine')
+        for o in (a, b): sd_.loosen(o, mats, lambda c: 0.006 if c.z > 1.0 else 0.013)
     gear = []
     p.gear = gear
     if kind == 'soldier': soldier_gear(p, arm)
     else: android_gear(p, arm)
-    budget = spec.get('budget', 11600)
+    budget = spec.get('budget', 21000 if kind == 'soldier' else 15000)
     palms = {sd: rest_palm(arm, sd) for sd in ('l', 'r')}
     gun = []
     muzzle_at = build_gun(p, arm, palms, spec['gun'], gun, name)
+    for o in gear: sd_.tag(o, mats, lambda c, m, g, at: pick(c, m, g, at, False))
+    for o in gun: sd_.tag(o, mats, lambda c, m, g, at: 'metal')
+    if kind == 'soldier':
+        md = a.modifiers.new('dec', 'DECIMATE'); md.ratio = min(1.0, spec.get('cloth', 9500) / tris(a)); bpy.context.view_layer.objects.active = a; bpy.ops.object.modifier_apply(modifier='dec')
+        print(name, 'clothes', tris(a), 'gear', sum(tris(o) for o in gear), 'gun', sum(tris(o) for o in gun), 'skin', tris(b))
     fixed = tris(a) + sum(tris(o) for o in gear + gun)
     nb = tris(b)
     if nb:
         md = b.modifiers.new('dec', 'DECIMATE'); md.ratio = min(1.0, max(0.12, (budget - fixed) / nb))
         bpy.context.view_layer.objects.active = b; bpy.ops.object.modifier_apply(modifier='dec')
     ob = join([b] + gear, a)
-    bake_ao(ob, spec.get('ao', 0.55))
     if gun: ob = join(gun, ob)
     ob.name = name + '_body'
     ob.parent = arm; mo = ob.modifiers.new('arm', 'ARMATURE'); mo.object = arm
     for poly in ob.data.polygons: poly.use_smooth = True
+    sharpen(ob)
     # empties on the bones for the muzzle and the helmet strobe / visor glow
     for en, bone, pos in ((name + '_muzzle', 'hand_r', muzzle_at),
                           (name + '_aura', 'head', (Vector((0, p.cube('joint-head').y + 0.095, p.M.z + 0.135)) if kind == 'soldier' else Vector((0, p.cube('joint-head').y + 0.005 - 0.104 - 0.004, p.M.z + 0.02))))):
@@ -835,6 +969,8 @@ def build_troop(name, spec, kind):
         e.parent = arm; e.parent_type = 'BONE'; e.parent_bone = bone
         bpy.context.view_layer.update(); e.matrix_world = Matrix.Translation(pos)
     print(name, 'tris', tris(ob), flush=True)
+    if '--render' in sys.argv: sd_.store(ob)
+    if '--nobake' not in sys.argv: sd_.bake_maps(ob, name, os.path.join(ROOT, 'tools/raw/troops'), size=int(spec.get('map', 1024)))
     return arm, ob, palms
 
 ORDER_ALL = list(SOLDIERS) + list(ANDROIDS)
@@ -844,6 +980,7 @@ if __name__ == '__main__':
     only = None
     if '--render' in sys.argv:
         k = sys.argv.index('--render'); only = sys.argv[k + 1].split(',')
+    if '--only' in sys.argv: only = [sys.argv[sys.argv.index('--only') + 1]]
     rigs = []
     for nm in ORDER_ALL:
         if only and nm not in only and only != ['all']: continue
@@ -868,16 +1005,17 @@ if __name__ == '__main__':
     bsdf.inputs['Roughness'].default_value = 0.5
     for o in bpy.data.objects:
         if o.type == 'MESH':
+            if '--render' in sys.argv and '--strip' not in sys.argv: continue          # stills show the real materials
             o.data.materials.clear(); o.data.materials.append(mt)
             ca = o.data.color_attributes
             for a_ in [a_ for a_ in ca if a_.name != 'Col']: ca.remove(a_)
             if 'Col' in ca: ca.active_color = ca['Col']; ca.render_color_index = ca.active_color_index
-            for u in [u for u in o.data.uv_layers if u.name != 'UVMap']: o.data.uv_layers.remove(u)
+            for u in [u for u in o.data.uv_layers if u.name not in ('UVMap', 'Paint')]: o.data.uv_layers.remove(u)
     if '--render' in sys.argv:
         k = sys.argv.index('--render'); clipname = sys.argv[k + 2] if len(sys.argv) > k + 2 else 'idle'
         sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
-        closeup = '--face' in sys.argv
-        sc.render.resolution_x, sc.render.resolution_y = (1400, 760) if not closeup else (1200, 560)
+        closeup = '--face' in sys.argv; n_look = len(rigs)
+        sc.render.resolution_x, sc.render.resolution_y = ((1400, 760) if n_look != 1 else (760, 1100)) if not closeup else (1200, 560)
         n = len(rigs)
         for i, a_ in enumerate(rigs):
             a_.location = ((i - (n - 1) / 2) * 0.95, 0, 0) if '--side' not in sys.argv else (0, (i - (n - 1) / 2) * 1.3, 0)
@@ -889,13 +1027,26 @@ if __name__ == '__main__':
             cam.location = (1.4, -7.5, 1.1); cam.rotation_euler = (math.radians(89), 0, math.radians(10)); cam.data.lens = 36
             if '--side' in sys.argv: cam.location = (7.5, 0, 1.0); cam.rotation_euler = (math.radians(89), 0, math.radians(90)); cam.data.lens = 30
             if '--q' in sys.argv:
-                cam.location = (-2.6, -3.4, 1.75); cam.data.lens = 50
-                cam.rotation_euler = (Vector((0, 0, 1.15)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
-        for loc, e in (((2, -3, 4), 900), ((-3, -2, 2), 300), ((0, 3, 3), 500), ((5, 1, 3), 700)):
+                cam.location = (-2.6, -3.4, 1.55); cam.data.lens = 62 if n == 1 else 50
+                cam.rotation_euler = (Vector((0, 0, 1.15 if n > 1 else .93)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        for loc, e in (((2, -3, 4), 500), ((-3, -2, 2), 180), ((0, 3, 3), 300), ((5, 1, 3), 300)):
             l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); l.data.energy = e; l.data.size = 2; sc.collection.objects.link(l); l.location = loc
             l.rotation_euler = (Vector((0, 0, 1.0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = 0.25
-        sc.cycles.samples = 8
+        sc.cycles.samples = 24; sc.cycles.use_denoising = True
+        if '--strip' in sys.argv:                       # nine moments of each clip in a row, seen from the front and side
+            sc.render.resolution_x, sc.render.resolution_y = 1600, 300; sc.cycles.samples = 4; cam.data.type = 'ORTHO'; cam.data.ortho_scale = 11.4
+            cam.location = (-9, -13, 1.4); cam.rotation_euler = (Vector((0, 0, 1.0)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+            src = rigs[0]; body = [c for c in src.children if c.type == 'MESH'][0]; dg = bpy.context.evaluated_depsgraph_get
+            for clip in clipname.split(','):
+                for t in src.animation_data.nla_tracks: t.mute = not t.name.endswith('|' + clip)
+                last = next(t for t in src.animation_data.nla_tracks if t.name.endswith('|' + clip)).strips[0].frame_end; made = []
+                for k in range(10):
+                    sc.frame_set(round(1 + (last - 1) * k / 9)); me = bpy.data.meshes.new_from_object(body.evaluated_get(dg()))
+                    o = bpy.data.objects.new('s', me); sc.collection.objects.link(o); o.matrix_world = Matrix.Translation(((k - 4.5) * 1.12, 0, 0)) @ body.matrix_world; made.append(o)
+                body.hide_render = True; sc.render.filepath = '/tmp/nft/strip_%s_%s.png' % (src.name, clip); bpy.ops.render.render(write_still=True); body.hide_render = False
+                for o in made: bpy.data.objects.remove(o)
+            sys.exit()
         for clip in clipname.split(','):
             for a_ in rigs:
                 if a_.animation_data:
@@ -909,8 +1060,8 @@ if __name__ == '__main__':
         for a_ in rigs:
             a_.select_set(True)
             for c in a_.children_recursive: c.select_set(True)
-        os.makedirs(os.path.join(ROOT, 'tools/raw'), exist_ok=True)
-        bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, 'tools/raw/troops.glb'), export_format='GLB', use_selection=True, export_yup=True,
-            export_materials='EXPORT', export_vertex_color='ACTIVE', export_normals=True, export_texcoords=True, export_skins=True, export_animations=True,
+        os.makedirs(os.path.join(ROOT, 'tools/raw/troops'), exist_ok=True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, 'tools/raw/troops', (only[0] if only else 'troops') + '.glb'), export_format='GLB', use_selection=True, export_yup=True,
+            export_materials='EXPORT', export_vertex_color='NONE', export_normals=True, export_texcoords=True, export_skins=True, export_animations=True,
             export_animation_mode='NLA_TRACKS', export_extras=False, export_def_bones=False, export_optimize_animation_size=True)
         print('exported troops', flush=True)

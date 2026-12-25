@@ -127,3 +127,13 @@ body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:non
 @media(pointer:coarse){#surge{height:44px;bottom:calc(3.5% + 50px)}#hint{bottom:calc(3.5% + 106px)}}
 @media(max-width:570px){#surge{font-size:10px;min-width:0}}
 #hud:has(#take:not([hidden])) #hint{display:none}
+
+/* The mercenary's own bar: three stages, with his shield over the top. */
+#boss{top:5.2%;left:50%;transform:translateX(-50%);width:min(46vw,640px);height:9px;background:linear-gradient(90deg,#ff2a26 var(--hp,100%),#1a0708d0 0);box-shadow:0 0 0 1px #ff5a4a70,0 0 18px #ff20205c}
+#boss::after{content:'';position:absolute;inset:-4px auto auto 0;height:3px;width:var(--guard,0);background:#ffd2c8;box-shadow:0 0 8px #ff8a7a;transition:width .15s}
+#boss span{position:absolute;top:15px;left:0;font:500 clamp(10px,.95vw,15px) 'IBM Plex Mono';letter-spacing:.2em;color:#ffb8ae;white-space:nowrap}
+#boss i{position:absolute;top:15px;right:0;width:20px;height:4px;background:#ff3a30}#boss i:nth-of-type(2){right:26px}#boss i:nth-of-type(3){right:52px}
+#boss[data-stage="1"] i:nth-of-type(3),#boss[data-stage="2"] i:nth-of-type(n+2),#boss.beaten i{background:#4a1a18}
+/* The EMP takes his display down with everything else. */
+#hud.burnt>*{animation:burnt .9s steps(5) forwards}@keyframes burnt{0%{opacity:1}20%{opacity:.1}38%{opacity:.8;transform:translateX(9px)}55%{opacity:.05}72%{opacity:.5;transform:translateX(-14px)}100%{opacity:0}}
+@media(max-width:570px),(max-height:480px){#boss{height:7px;width:40vw}#boss span{letter-spacing:.08em}}

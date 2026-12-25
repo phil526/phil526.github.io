@@ -24,6 +24,9 @@ import {lensMap,updateLens,wipeLens} from './lens'
 import {storm} from './storm'
 import {manholes,burn} from './debris'
 import * as story from './story'
+import {shift,staff,people} from './staff'
+import {duel as makeDuel,NAME} from './duel'
+import {entrance,verdict,lensEye} from './finale'
 import {drive,resetDrive,dash,slide,jump,advance,surge,pace,overdrive,jolt,tickSurge,resetSurge} from './drive'
 import {shield,resetShield,absorb,tickShield,shieldShader,uniforms as shieldUniforms} from './shield'
 import {setupShots,resetShots,fireBolt,strikeAt,tickShots,chip as scrap} from './shots'
@@ -90,7 +93,7 @@ function storySfx(kind){
  else if(kind==='shot'){if(!S.carbine(true))noise(1.4,5200,1.6,7);beep(150,38,.5,'sawtooth')}
  else if(kind==='boom'){thunder()}
 }
-let charging=0,trigger=false,rush=0,gun=0,swap=0,rack=0,climb=0,cocked=true,stock=[0,0],pouch=[0,0],throwing=0,trap=0,introSeen=false,menuLock=0,inStory=false
+let charging=0,trigger=false,rush=0,gun=0,swap=0,rack=0,climb=0,cocked=true,stock=[0,0],pouch=[0,0],throwing=0,trap=0,emp=0,introSeen=false,menuLock=0,inStory=false
 $('sound').onclick=()=>{
  muted=!muted;soundInit()
  $('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')
@@ -112,10 +115,10 @@ function init(){
  rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  post=new T.Scene()
  quad=new T.ShaderMaterial({
- uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},rush:{value:0},aspect:{value:1},cloak:{value:0},wave,...shieldUniforms},
+ uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},rush:{value:0},aspect:{value:1},cloak:{value:0},emp:{value:new T.Vector2()},wave,...shieldUniforms},
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
- uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect,cloak;uniform vec4 wave;varying vec2 v;
+ uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect,cloak;uniform vec4 wave;uniform vec2 emp;varying vec2 v;
  ${shieldShader}
  ${pulseShader}
  float depthM(vec2 uv){
@@ -148,6 +151,11 @@ function init(){
  uv-=w/far*exp(-pow((far-wave.z)*4.2,2.))*wave.w*.05;
  }
  if(cloak>.002)uv+=cloak*.0035*smoothstep(.35,1.5,r)*vec2(sin(q.y*21.+time*3.),cos(q.x*17.-time*2.6));
+ // Burnt-out optics: the picture tears into bands.
+ if(emp.x>.002){
+ float band=floor(v.y*46.),n=fract(sin(band*91.7+floor(time*22.)*17.3)*4375.5),m=fract(sin(floor(v.y*7.)*37.1+floor(time*13.)*5.3)*437.5);
+ uv.x+=emp.x*(step(.8,n)*(n-.9)*.42+step(.78,m)*(m-.89)*.5);
+ }
  float dist=depthM(uv);
  // Distance haze blur and a shallow focus when aiming; the weapon stays crisp.
  float coc=smoothstep(16.,75.,dist)*1.5+focus*smoothstep(2.5,14.,dist)*1.4;
@@ -179,6 +187,11 @@ function init(){
  float line=smoothstep(.4,.5,max(dot(g,vec2(.5,.8660254)),g.x)),seed=fract(sin(dot(cell.zw,vec2(12.98,78.23)))*4375.5);
  col+=cloak*vec3(.04,.26,.33)*smoothstep(.55,1.55,r)*(line*(.35+.65*sin(time*1.7+seed*6.3)*sin(time*1.7+seed*6.3))+.12);
  }
+ if(emp.x>.002){
+ float lum=dot(col,vec3(.24,.65,.11)),snow=fract(sin(dot(floor(v*vec2(420.,240.)),vec2(12.99,78.2))+floor(time*30.)*1.7)*4375.5);
+ col=mix(col,vec3(lum)*vec3(.82,.98,1.1),min(1.,emp.x*.85));col*=1.-emp.x*.3*step(.5,fract(v.y*170.));col+=emp.x*(snow-.45)*.12;
+ }
+ col+=emp.y*vec3(.72,.92,1.);
  if(scan>0.)col=analyse(col,uv);
  col+=shieldGlow(q,aspect,r);
  col+=vec3(.7,.018,.003)*damage*smoothstep(.35,1.5,r);
@@ -211,9 +224,10 @@ function init(){
 const homeBrief=$('brief').textContent
 let opening
 // One frame of the opening scene, through the same lens as the game.
-function show(world,eye,{time,black=0,lens=0,rush:streak=0}){
+function show(world,eye,{time,black=0,lens=0,rush:streak=0,glitch=0,damage:hurtBy=0}){
+ if(blind){story.veil(black);return}
  const u=quad.uniforms
- u.depthFrame.value=rt.depthTexture;u.rush.value=streak;u.cloak.value=0;u.aspect.value=eye.aspect;u.slowMo.value=0;u.time.value=time;u.damage.value=0;u.lensAmt.value=lens;u.flash.value=0;u.focus.value=0
+ u.depthFrame.value=rt.depthTexture;u.rush.value=streak;u.cloak.value=0;u.aspect.value=eye.aspect;u.slowMo.value=0;u.time.value=time;u.damage.value=hurtBy;u.emp.value.set(glitch,0);u.lensAmt.value=lens;u.flash.value=0;u.focus.value=0
  renderer.setRenderTarget(rt);renderer.render(world,eye);renderer.setRenderTarget(null);renderer.render(post,eye);story.veil(black)
 }
 // Everything that moves in the street whether he is there or not.
@@ -243,8 +257,10 @@ function enter(n,{car,kind,z}={}){
  if(chip.visible)level.root.add(chip)
  enemies.length=0
  level.reset()
- level.broken=pane=>{S.at('glass',cam.position,yaw,pane,.8);const c=level.cabinets.find(c=>c.box===pane.box);if(c?.unit)release(c.unit,field())}
- muster(data,level,bots,enemies)
+ level.broken=pane=>S.at('glass',cam.position,yaw,pane,.8)
+ muster(data,level,bots,enemies);shift(level,n)
+ emp=0;fight?.clear();if(n===5)(fight??=makeDuel(level,arena())).clear()
+ $('boss').hidden=true;$('hud').classList.remove('burnt')
  const from=car&&{x:car.x,z:car.z}
  if(level.entry)level.entry.kind=car?.kind||kind||'main'
  place(level,n,car)
@@ -257,12 +273,34 @@ function enter(n,{car,kind,z}={}){
  arrival=0
  if(n){life=Math.min(100,life+30);stock=weapons.map(w=>w.max);charge=stock[gun];if(!car&&!kind)arrive()}
  loading=damage=kick=cool=hit=0
- take=false;trap=0;$('alarm').hidden=true
+ take=false;trap=0;handle=null;$('alarm').hidden=true
  $('take').hidden=true
 }
 // The doors open on a new level: tell him where he is and remember it.
 function arrive(){
  arrival=2.7;checkpoint.save({floor,kind:level.entry?.kind,gun,life})
+}
+// The top floor: what the duel needs to know, and the two scenes either side of it.
+let fight=null
+const arena=()=>({enemies,get player(){return cam.position},yaw:()=>yaw,clear,move,free:q=>canStand(temp.set(q.x,.5,q.z),.6),wound,
+ kick:k=>{kick=Math.max(kick,k)},say,sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),fire:(e,spread)=>{launch(level.root,e,cam.position,spread);S.enemyShot(true,cam.position,yaw,e.p,true)},
+ puffs:(at,k=1)=>{for(let i=0;i<7*k;i++)level.fog.puff(at.x,.2+Math.random()*1.7,at.z,{vy:.3,life:.9,size:1.1,color:0x8a5a5c,wide:.5})},
+ life:n=>{life=Math.min(100,life+n)},over:()=>S.overdrive(true),
+ // Everything he has goes at once: the arm, the shield, the gun, the picture.
+ pulse:()=>{emp=.001;cloak.on=false;shield.value=0;S.shieldBreak();S.at('shock',cam.position,yaw,cam.position,1.4,.02);S.overdrive(false);$('boss').hidden=true;firing=zoom=false},
+ done:()=>judged()})
+const stage5=()=>({cam,clock:()=>reflex.clock,hands:v=>{rig.visible=v},sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),
+ aim(at,dt,now){const dx=at.x-cam.position.x,dz=at.z-cam.position.z,k=now?1:1-Math.exp(-dt*5),turn=Math.atan2(-dx,-dz)-yaw;yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*k;pitch+=(Math.atan2(at.y-cam.position.y,Math.hypot(dx,dz))-pitch)*k;cam.rotation.set(pitch,yaw,0,'YXZ');this.own=true},
+ film(time,o){show(level.world,this.own?cam:lensEye,{time,...o});this.own=false}})
+function curtain(){active=false;releaseLean();keys={};joy=[0,0];firing=zoom=false;S.quietDrones();$('hud').hidden=true;$('alarm').hidden=true}
+function challenged(){
+ let film_;curtain();const back=()=>{film_?.end();rig.visible=true;active=true;$('hud').hidden=false;$('boss').hidden=false;fight.fight();S.restartMusic();yaw=Math.atan2(cam.position.x-fight.k.p.x,cam.position.z-fight.k.p.z);pitch=0;resetStance();take=false}
+ story.playLive({length:12.4,subs:[],tick:(t,dt)=>film_.tick(t,dt)},{ready(){resetShots(level.root);film_=entrance(level,fight,stage5());story.subtitles(film_.subs,film_.length)},done:back})
+}
+function judged(){
+ curtain();document.exitPointerLock?.();let film_
+ story.playLive({length:40,subs:[],tick:(t,dt)=>film_.tick(t,dt)},{ready(){resetShots(level.root);film_=verdict(level,fight,stage5());story.subtitles(film_.subs,film_.length)},done(){
+  film_?.end();rig.visible=true;story.play('ending',{sfx:storySfx,done:()=>{active=true;stop('Prelude complete');menuLock=performance.now()+1500}})}})
 }
 let bound=1
 const tag=n=>floors[n].tag||(n?'0'+n+'F':'ST')
@@ -317,7 +355,7 @@ function offers(){
 offers()
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get staff(){return people()},get fight(){return fight},challenge(){fight.start();level.changed();chip.visible=false;challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -333,16 +371,16 @@ $('quit').onclick=()=>stop('Aborted');$('pause').onclick=()=>stop()
 onblur=()=>{if(active)stop()}
 document.onpointerlockchange=()=>{if(active&&!document.pointerLockElement)stop()}
 function slow(){
- if(active&&!ride&&engage())beep(560,48,.65,'triangle')
+ if(active&&!ride&&!emp&&engage())beep(560,48,.65,'triangle')
 }
 $('slow').onclick=slow
 const heading=()=>{const k=c=>keys[c]?1:0,x=k('KeyD')-k('KeyA')+joy[0]+pad.x,z=k('KeyS')-k('KeyW')+joy[1]+pad.z;return [x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw)]}
 function doDash(){
- if(!active||ride||trap||lift.busy)return
+ if(!active||ride||trap||emp||lift.busy)return
  if(dash(...heading(),yaw)){S.dash?.()||(noise(.24,2600,.5,1.4),beep(190,820,.17,'sawtooth'))}
 }
 function doJump(){
- if(!active||ride||trap||lift.busy)return
+ if(!active||ride||trap||emp||lift.busy)return
  const n=jump(yaw)
  if(n===1)noise(.09,700,.28,2)
  else if(n===2){noise(.3,1900,.5,1.6);beep(140,520,.24,'sawtooth')}
@@ -353,7 +391,7 @@ function crouch(action){
 }
 $('leap').onclick=doJump;$('burst').onclick=doDash
 function boost(){
- if(!active||ride||trap)return
+ if(!active||ride||trap||emp)return
  if(overdrive()){S.overdrive(true);kick=Math.max(kick,.5)}else if(!surge.left)beep(210,150,.12,'square')
 }
 $('surge').onclick=boost
@@ -368,13 +406,13 @@ function swapGun(to=1-gun){
  swap=.44;loading=charging=0;zoom=false;$('sight').setAttribute('aria-pressed',false);beep(300,620,.1,'triangle')
 }
 function toggleCloak(){
- if(!active||trap)return
+ if(!active||trap||emp)return
  cloak.on=!cloak.on;S.cloak(cloak.on);$('cloak').setAttribute('aria-pressed',cloak.on)
 }
 const aimed=new V(),THROW=.62,LETGO=.27
 let holding=0
 function lob(kind){
- if(!active||ride||trap||rack||swap||throwing)return
+ if(!active||ride||trap||emp||rack||swap||throwing)return
  if(!pouch[kind]){S.dry();return}
  pouch[kind]--;throwing=THROW;loading=charging=0;holding=kind
 }
@@ -460,9 +498,9 @@ function trigger_(){
  if(charging>=1){charging=0;shoot(true)}
 }
 let frameTime=0,blind=false // blind: the debug stepper skips drawing
-function hurt(e,amount){
+function hurt(e,amount,kind){
  if(!e.hp)return
- if(e.dormant)release(e,field())
+ if(e.boss){if(e.take(amount,kind)>.4)S.robotHit(cam.position,yaw,e.p);return}
  e.flinch=.16
  if(e.memory!==undefined)e.memory=Math.max(e.memory,6)
  e.hp=Math.max(0,e.hp-amount)
@@ -477,19 +515,21 @@ function hurt(e,amount){
  if(e.turret){e.beam.visible=e.aura.visible=e.spot.visible=e.pulse.visible=false;burst(e.p,up,34,4.4);scrap(e.p,up,12)}
  if(e.android){burst(temp.set(e.p.x,1.3,e.p.z).clone(),up,22,3.6,0x7fdcff);scrap(temp,up,7)}
 }
-const up=new V(0,1,0),muzzleAt=new V()
+const up=new V(0,1,0),muzzleAt=new V(),aimAt=new V()
 let quietUntil=0
 const cars_=()=>{const c=inCar(cam.position);return !!c&&!!floor&&c.arrive&&!c.ends[1].open}
 // Everything the squads, robots and grenades need to know about the scene.
 function field(){
- return {level,enemies,clear,move,hidden:cloak.on,sheltered:cars_(),
+ return {level,enemies,clear,move,player:cam.position,hidden:cloak.on,vault:()=>{if(elapsed>quietUntil-.5)for(let i=0;i<2;i++)setTimeout(()=>beep(560,300,.3,'sawtooth'),i*330)},sheltered:cars_(),
  curious:()=>{if(elapsed>quietUntil){quietUntil=elapsed+1.2;beep(430,560,.09)}},spotted:()=>{if(elapsed>quietUntil-.8){quietUntil=elapsed+1.6;beep(980,1480,.11,'square')}},time:reflex.clock,floorAt,
  reach:(from,dir)=>strikeAt(from,dir,level.walls,0).distance,
  sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),
  klaxon:()=>{for(let i=0;i<3;i++)setTimeout(()=>beep(760,430,.36,'sawtooth'),i*460)},
  hum:(e,dt,on)=>S.droneNoise(e,cam.position,yaw,dt,on),
  crash:e=>{S.droneCrash(cam.position,yaw,e.p);burst(e.p,up,20,3)},
- fire:(e,spread)=>{launch(level.root,e,cam.position,spread);S.enemyShot(!!(e.drone||e.turret||e.android),cam.position,yaw,e.p,true)||beep(100,28,.3,'sawtooth')},
+ fire:(e,spread)=>{
+ // Soldiers have learned to shoot a little ahead of a man who is moving, better on every floor.
+ const ahead=e.duty&&floor<5?(.26+.09*floor)*cam.position.distanceTo(e.p)/26:0;launch(level.root,e,ahead?aimAt.set(cam.position.x+drive.vx*ahead,cam.position.y,cam.position.z+drive.vz*ahead):cam.position,spread);S.enemyShot(!!(e.drone||e.turret||e.android),cam.position,yaw,e.p,true)||beep(100,28,.3,'sawtooth')},
  slam:e=>{wound(22,e.p);kick=Math.max(kick,1.2);noise(.3,700,.9,2)}}
 }
 // Damage from somewhere: the shield takes it first.
@@ -506,14 +546,14 @@ function detonate(g){
  const hit=enemies.filter(e=>e.hp&&e.g.visible&&Math.hypot(e.p.x-at.x,e.p.z-at.z)<8.5)
  shock(at,hit);S.at('shock',cam.position,yaw,at,1.1,.03)
  // The charge burns out every machine in reach and leaves people twitching.
- for(const e of hit){stunned(e);if(e.drone||e.turret||e.android)hurt(e,99);else{e.stun=3.6;hurt(e,1)}}
+ for(const e of hit){stunned(e);if(e.drone||e.turret||e.android)hurt(e,99);else{e.stun=3.6;hurt(e,1,'shock')}}
  }else{
  blast(at);S.at('frag',cam.position,yaw,at,1.25,.025);level.glass?.blast(at,6.4)
  for(const e of enemies){
  if(!e.hp||!e.g.visible)continue
  const c=temp.copy(e.p).clone();if(!e.drone&&!e.turret)c.y=1
  const d=c.distanceTo(at)
- if(d<6.6&&(d<2.2||clear(c,at.clone().setY(at.y+.5))))hurt(e,Math.ceil(7*(1-d/7.4)))
+ if(d<6.6&&(d<2.2||clear(c,at.clone().setY(at.y+.5))))hurt(e,Math.ceil(7*(1-d/7.4)),'blast')
  }
  if(far<4)wound(Math.round(34*(1-far/4.6)),at)
  kick=Math.max(kick,2.6*Math.max(0,1-far/22))
@@ -553,8 +593,8 @@ function shoot(heavy=false){
  const last=through?null:found[0],reach=last?last.dist:wall.distance
  level.glass?.shoot(cam.position,dir,reach)
  for(const f of found){
- hit=.13;hurt(f.e,heavy?4:w.damage)
- if(gun&&!f.e.drone&&!f.e.turret)move(f.e.p,dir.x*.7,dir.z*.7)
+ hit=.13;hurt(f.e,heavy?4:w.damage,heavy?'heavy':gun?'cannon':'')
+ if(gun&&!f.e.drone&&!f.e.turret&&!f.e.boss)move(f.e.p,dir.x*.7,dir.z*.7)
  }
  if(!last&&level.doors?.shut&&level.doors.box.distanceToPoint(temp.copy(dir).multiplyScalar(wall.distance).add(cam.position))<.12)breach(heavy?3:gun?1:0,temp.clone())
  const to=last?last.point:dir.clone().multiplyScalar(wall.distance).add(cam.position)
@@ -595,9 +635,9 @@ function update(dt){
  if(trap>0){
  trap-=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=false
  damage=.45+.4*Math.sin(elapsed*9);yaw+=dt*.35*Math.sin(elapsed*1.3)
- if(trap<=0){trap=0;active=false;releaseLean();document.exitPointerLock?.();$('hud').hidden=true
- story.play('ending',{sfx:storySfx,done:()=>{active=true;stop('Prelude complete');$('alarm').hidden=true;menuLock=performance.now()+1500}})}
+ if(trap<=0){trap=0;challenged();return}
  }
+ if(emp>0){emp+=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.fire=pad.focus=pad.jump=pad.dash=pad.swap=pad.frag=pad.shock=pad.cloak=false;pad.stance=undefined;$('hud').classList.add('burnt')}
  const aiming=zoom||pad.focus
  const sensitivity=dt*.7*$('stickSpeed').value*(aiming?.47:1)
  yaw-=pad.turn*Math.abs(pad.turn)*sensitivity
@@ -629,7 +669,7 @@ function update(dt){
  }
  const power=tickSurge(dt);if(power==='full')beep(520,1560,.3,'triangle');if(power==='spent')S.overdrive(false)
  const flat=1-Math.abs(swap/.22-1)
- arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick,damage,shake,drive,charging,gun,stow:swap?flat:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,press:lift.press,surge:surge.mix})
+ arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick,damage,shake,drive,charging,gun,stow:emp?Math.min(1,emp*1.5):swap?flat:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,press:lift.press,surge:surge.mix})
  if(lift.shake>.004){cam.rotation.z+=.0035*lift.shake*Math.sin(elapsed*31);p.y+=.006*lift.shake*Math.sin(elapsed*47)}
  arms.tick(dt,elapsed)
  rush=T.MathUtils.damp(rush,drive.dash>0?1:drive.slide>0?.62:drive.speed>9?.34+.2*surge.mix:0,drive.dash>0?26:7,dt)
@@ -642,7 +682,7 @@ function update(dt){
  S.ambience(outdoors,floor,reflex.mix>.5)
  level.update(worldTime,dt)
  const use=!!(keys.KeyE||pad.take||take)
- tickLifts(dt,p,use&&!trap,lifts);if(use&&lift.press)take=false
+ tickLifts(dt,p,use&&!trap,lifts);if(level.grid)grid(dt,p,use,worldTime);if(use&&lift.press)take=false
  flash.visible=kick>.54
  arms.update({rounds:charge,max:weapons[gun].max,loading:loading?1-loading/weapons[gun].load:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,kick,slow:reflex.mix,t:elapsed,press:lift.press,surge:surge.mix,charge:charging})
  flash.position.copy(arms.muzzles[gun]);flash.scale.setScalar(gun?1.15:.5)
@@ -662,20 +702,22 @@ function update(dt){
  touching:q=>enemies.some(e=>e.hp&&!e.dormant&&e.g.visible&&Math.hypot(e.p.x-q.x,e.p.z-q.z)<.55&&Math.abs((e.drone||e.turret?e.p.y:.95)-q.y)<(e.drone||e.turret?.6:.95)),
  clink:g=>{if(g.v.length()>1.5)S.at('clank',cam.position,yaw,g.position,.35)},boom:detonate})
  battle(deltaWorld,p,worldTime,field())
+ staff(deltaWorld,p,worldTime,{level,hidden:cloak.on,clear,shout:at=>noiseAt(at,9,field())})
+ if(floor===5){fight.tick(deltaWorld,p,worldTime);if(!active)return;bossBar()}
  if(!floor&&!forked&&p.z<33){forked=true;checkpoint.save({floor:0,z:34,gun,life});say('CHECKPOINT  //  THE FORK')}
  if(life<=0){stop('Signal lost');return}
 
  if(level.stairs&&bodyZ<-38.4){ascend(Math.min(5,floor+2),'STAIRWELL');return}
- const final=floor===5,[ex,ez]=final?floors[5].exit:[0,0],near=final&&Math.hypot(bodyX-ex,bodyZ-ez)<1.98
+ const final=floor===5,[ex,ez]=final?floors[5].exit:[0,0],near=final&&chip.visible&&Math.hypot(bodyX-ex,bodyZ-ez)<1.98
  const prompt=final?near&&!trap?'Take chip':'':lift.prompt
  $('take').hidden=!prompt
  if(prompt)$('take').textContent=(pad.using?'A / ×  ':matchMedia('(pointer:coarse)').matches?'':'[E]  ')+prompt
- if(near&&!trap&&use){beep(340,1060,.65);trap=2.4;chip.visible=false;storySfx('alarm');$('alarm').hidden=false;$('take').hidden=true;return}
+ if(near&&!trap&&use){beep(340,1060,.65);trap=1.5;fight.start();level.changed();chip.visible=false;storySfx('alarm');$('alarm').hidden=false;$('take').hidden=true;return}
  take=false
- const [tx,tz,label]=goal(p,ex,ez)
+ const [tx,tz,label,far]=goal(p,ex,ez)
  const angle=Math.atan2(tx-p.x,p.z-tz)+yaw
  const arrow=Math.cos(angle)>.88?'↑':Math.sin(angle)>0?'→':'←'
- $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(Math.hypot(tx-p.x,tz-p.z))+' m'
+ $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(far??Math.hypot(tx-p.x,tz-p.z))+' m'
  $('hp').textContent='+ '+life;$('shield').style.setProperty('--shield',shield.value+'%');$('shield').classList.toggle('empty',shield.value<=0)
  $('dashes').dataset.n=drive.charges
  const cell=$('surge'),full=surge.charge>=1&&!surge.left;cell.style.setProperty('--meter',surge.charge*100+'%');cell.classList.toggle('ready',full);cell.classList.toggle('engaged',surge.left>0)
@@ -683,31 +725,69 @@ function update(dt){
  watched(dt)
  $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name
  $('fragN').textContent=pouch[0];$('shockN').textContent=pouch[1];$('hud').classList.toggle('cloaked',cloak.on);$('hud').classList.toggle('arriving',rack>RACK*.25)
- $('hint').textContent=noteLeft>0?note:arrival>0?tag(floor)+'  '+floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'CHECKPOINT'):floor===5?(trap?'VAULT SEALED  //  INTRUSION DETECTED':'No guards. No drones. Too quiet.'):floor?tally():elapsed<5?'Recover K-09 from the 05F server vault':p.z>25&&p.z<38&&p.x>-7.33?'←  BACK ENTRANCE, blast doors    /    FRONT ENTRANCE, heavy guard  ↑':!charge?'Recharge':''
+ $('hint').textContent=noteLeft>0?note:arrival>0?tag(floor)+'  '+floors[floor].name+'  //  '+(floor===5?'K-09 LOCATED':'CHECKPOINT'):floor===5?(trap?'VAULT SEALED  //  INTRUSION DETECTED':emp?'EMP  //  ALL SYSTEMS LOST':fight.phase==='quiet'?'No guards. No drones. Too quiet.':''):floor?tally():elapsed<5?'Recover K-09 from the 05F server vault':p.z>25&&p.z<38&&p.x>-7.33?'←  BACK ENTRANCE, blast doors    /    FRONT ENTRANCE, heavy guard  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
  quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.cloak.value=cloak.mix;quad.uniforms.aspect.value=cam.aspect
  quad.uniforms.slowMo.value=reflex.mix;quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
- quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
+ quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.emp.value.set(emp?.35+.65*Math.exp(-emp*.8):0,emp?1.6*Math.exp(-emp*3.2):0);quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
  if(blind)return
- renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad,reflex.left);renderer.setRenderTarget(null);renderer.render(post,cam)
+ const sink=emp?.62*T.MathUtils.smoothstep(emp,.25,1.5):0;cam.position.y-=sink;if(sink)cam.rotation.z+=.1*sink;cam.updateMatrixWorld()
+ renderer.setRenderTarget(rt);renderer.render(level.world,cam);analyse(renderer,cam,rt,enemies,elapsed,pad,reflex.left);renderer.setRenderTarget(null);renderer.render(post,cam);cam.position.y+=sink
 }
 const lifts={load:(to,car)=>{enter(to,{car});if(car.kind==='tunnel')arrive()},
  sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),
  opened:c=>{beep(880,1320,.16);arrive();if(c.kind==='scan'&&!cloak.on){noiseAt(new V(c.x,1,c.z-c.spec.d),17,field());say('SCANNER  //  UNKNOWN PERSON')}else if(c.kind==='scan')say('SCANNER  //  NOBODY THERE')},
  scanned:()=>beep(300,1500,1.5,'sawtooth')}
+// Throwing a relay: he takes the handle and pushes it home, and the floor wakes up.
+let handle=null
+function grid(dt,p,use,t){
+ const g=level.grid,at=g.near(p)
+ level.alive?.here(p)
+ g.tick(dt,t,(event,door)=>{
+ if(event==='start')S.at(door===g.vault?'blastDoor':'serviceDoor',cam.position,yaw,door===g.vault?door:p,door===g.vault?1:.8)
+ else if(door===g.vault){say('LIFT VAULT OPEN',3);beep(520,1560,.3,'triangle')}
+ level.changed()})
+ if(handle){
+ handle.t+=dt;lift.busy=true;lift.press=Math.min(1,handle.t/.95);lift.facing=[handle.r.x+.1,1.5,handle.r.z-.9]
+ const k=1-Math.exp(-dt*7);p.x+=(handle.r.x+.36-p.x)*k;p.z+=(handle.r.z-.12-p.z)*k
+ if(!handle.r.on&&handle.t>.46){
+ g.throw(handle.r);S.at('liftButton',cam.position,yaw,handle.r,1);S.overdrive(true);kick=Math.max(kick,.9)
+ say(g.live?'MAIN POWER ON  //  LIFT VAULT AND STAIRS UNLOCKING':'POWER '+g.on+' / '+g.total+'  //  SHUTTER OPENING',4)
+ noiseAt(new V(handle.r.x,1,handle.r.z),16,field())
+ // The surge trips the vaults on the far side of the wall.
+ const next=level.cabinets.filter(c=>!c.called&&c.z<handle.r.z+(g.live?9:0)&&c.unit?.hp).sort((a,b)=>b.z-a.z).slice(0,2)
+ next.forEach((c,i)=>{c.unit.wakeIn=1.6+i*1.1})
+ }
+ if(handle.t>.95)handle=null
+ }else if(at&&!lift.prompt){lift.prompt='Restore power';if(use)handle={r:at,t:0}}
+}
 let forked=false
 // Which way next, for the line at the top of the screen.
 function goal(p,ex,ez){
- if(floor===5)return [ex,ez,'05F  /  Recover K-09']
+ if(floor===5)return fight.phase==='fight'?[fight.k.p.x,fight.k.p.z,NAME]:fight.phase==='storm'?[level.gates[0].x,level.gates[0].z,'SECURITY INBOUND']:[ex,ez,'05F  /  Recover K-09']
  const c=inCar(p)
  if(c&&!c.arrive&&c.kind!=='tunnel')return [c.x,c.z-c.spec.d,c.kind==='scan'?'Security scan':'Press the button']
  if(!floor){
  if(p.x<-7.33&&p.z<35)return p.z>25&&p.x>-10?[-12.55,30,'Turn into the alley']:[level.doors.at.x,-6,level.doors.shut?'Blast the doors open':'Goods bay']
  return p.z>36?waypoint(p):[0,-6,'Front entrance']
  }
- if(level.stairs&&p.z<-28.5&&p.x>1)return [3.2,-39,'Stairs to '+tag(Math.min(5,floor+2))]
- const e=level.exits[0]
- return [e.x,e.z,tag(floor)+'  /  '+(e.kind==='service'?'Service lift':'Lift')+' to '+tag(e.to)+(level.stairs?'   •   Stairs to '+tag(Math.min(5,floor+2)):'')]
+ const g=level.grid,e=level.exits[0]
+ if(g){
+ if(p.x>7.1&&p.z<-20.3||p.z<-28.6&&p.x>5)return [10.2,-39,'Stairs to '+tag(Math.min(5,floor+2))]
+ if(!g.live){const r=g.next;return [...toward(p,r),'Restore power '+(g.on+1)+' / '+g.total,Math.hypot(r.x-p.x,r.z-p.z)]}
+ return [...toward(p,{x:e.x,z:e.z+2}),tag(floor)+'  /  Lift to '+tag(e.to)+'   •   Side door: stairs to '+tag(Math.min(5,floor+2)),Math.hypot(e.x-p.x,e.z-p.z)]
+ }
+ return [e.x,e.z,tag(floor)+'  /  '+(e.kind==='service'?'Service lift':'Lift')+' to '+tag(e.to)]
+}
+// The next corner on the way there, looked up a few times a second.
+let bend=null,bendIn=0
+function toward(p,at){
+ if((bendIn-=frameTime)<=0||!bend){bendIn=.25;const way=level.route(p,at);bend=way?.find(q=>Math.hypot(q.x-p.x,q.z-p.z)>1.6)||at}
+ return [bend.x,bend.z]
+}
+function bossBar(){
+ const el=$('boss');if(el.hidden)return
+ el.style.setProperty('--hp',fight.hp()*100+'%');el.style.setProperty('--guard',fight.shield()*100+'%');el.dataset.stage=fight.stage;el.classList.toggle('beaten',fight.phase!=='fight')
 }
 // Has anyone made him out? Shown under the goal so he can choose his moment.
 let watch=''
@@ -718,7 +798,7 @@ function watched(){
  if(now!==watch){watch=now;const el=$('seen');el.className=now;el.textContent={'':'',unseen:'Unseen',wary:'They heard something',hunted:'Spotted'}[now]}
 }
 function tally(){
- const left=k=>enemies.filter(e=>e.hp&&k(e)).length
+ const left=k=>enemies.filter(e=>e.hp&&!e.dormant&&k(e)).length
  return 'Soldiers '+left(e=>!e.drone&&!e.turret&&!e.android)+'   •   Robots '+left(e=>e.android)+'   •   Drones '+left(e=>e.drone)+'   •   Turrets '+left(e=>e.turret)
 }
 let last=performance.now(),frozen=false

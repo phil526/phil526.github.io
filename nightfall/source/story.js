@@ -1,26 +1,14 @@
 // Prelude cutscenes. The intro is played live by prologue.js and hands over to
-// the street; the ending is painted stills with a slow push-in and subtitles.
+// the street; the last fight's two scenes by finale.js;
+// what follows the shot is painted stills with a slow push-in and subtitles.
 // A / Enter / Space / click shows the next line; B / Esc / Start skips the whole scene.
-import s06 from './story/s06.webp'
-import s07 from './story/s07.webp'
-import s08 from './story/s08.webp'
 import s09 from './story/s09.webp'
 import s10 from './story/s10.webp'
 
-const HUNTER='The Hunter',BOSS='The Benefactor'
+const BOSS='The Benefactor'
 export const SCENES={
  ending:[
-  {img:s06,from:'50% 50%',fx:'alarm',lines:[
-   ['SANEI SECURITY','Vault sealed. Target contained. Drop the weapon.'],
-   [HUNTER,'No guards on the top floor. No alarms. It was a setup.']]},
-  {img:s07,from:'40% 45%',lines:[
-   [BOSS,'You really are the best. That is exactly why I had you called.'],
-   [HUNTER,'So you are the one who does not give names.'],
-   [BOSS,'I own Sanei Labs. Every floor you just fought through.'],
-   [BOSS,'I never wanted the chip, hunter.']]},
-  {img:s08,from:'50% 40%',lines:[
-   [BOSS,'Goodnight.']],after:'shot'},
-  {img:s09,from:'50% 50%',lines:[
+  {img:s09,from:'50% 50%',enter:'shot',lines:[
    [BOSS,'Seal him. Keep the gene alive, whatever it takes.'],
    ['Lab technician','Subject stable. Beginning cryo-storage.']]},
   {card:'50 YEARS LATER',lines:[['','']],hold:3.2},
@@ -111,6 +99,8 @@ export function playLive(scene,hooks){
  // Let the black reach the screen before the heavy work starts.
  setTimeout(()=>{if(!state?.film)return;try{hooks.ready();state.go=true}catch(e){console.error(e);finish()}},60)
 }
+// A scene that is put together behind the black says what it holds once it is ready.
+export const subtitles=(subs,length)=>{if(state?.film)Object.assign(state.film,{subs,length})}
 export const veil=k=>{root.veil.style.opacity=Math.max(0,Math.min(1,k))}
 function tickFilm(dt){
  if(!state.go)return
@@ -127,6 +117,10 @@ function shot(i){
  const s=state.shots[i]
  if(!s){finish();return}
  state.shot=i;state.line=0;state.t=0
+ if(s.enter==='shot'){
+  state.hooks.sfx?.('shot');root.flash.style.transition='none';root.flash.style.opacity=1;void root.flash.offsetWidth
+  root.flash.style.transition='opacity 2.2s ease-in';root.flash.style.opacity=0
+ }
  const cur=root.imgs[state.flip],old=root.imgs[1-state.flip]
  old.classList.remove('on')
  if(s.img){
@@ -151,16 +145,6 @@ function next(){
  if(!state)return
  const s=state.shots[state.shot]
  if(state.line+1<s.lines.length){state.line++;showLine();return}
- if(s.after==='shot'){
-  state.hooks.sfx?.('shot')
-  root.flash.style.transition='none';root.flash.style.opacity=1
-  root.imgs.forEach(i=>i.classList.remove('on'))
-  root.who.textContent=root.line.textContent=''
-  requestAnimationFrame(()=>{root.flash.style.transition='opacity 1.6s';root.flash.style.opacity=0})
-  const at=state.shot+1
-  state.wait=1.8;state.waitShot=at
-  return
- }
  shot(state.shot+1)
 }
 function finish(){
@@ -177,11 +161,6 @@ function finish(){
 export function tick(dt){
  if(!state)return
  if(state.film){tickFilm(dt);if(!state)return}
- else if(state.wait){
-  state.wait-=dt
-  if(state.wait<=0){state.wait=0;shot(state.waitShot)}
-  return
- }
  if(!state.film){state.lineT+=dt;if(state.lineT>state.lineDur)next()}
  if(!state)return
  let g=null
