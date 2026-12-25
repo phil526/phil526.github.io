@@ -7,12 +7,22 @@ import {kit,pathing,polish,room,glazing,white,bone,steel,ink,duct,STONE,STEEL,RA
 
 // The two ways into the tower. The front is Sanei's grand foyer: marble, light
 // and a small army. The back is the goods bay: bare concrete and a few guards.
+// Big soft leaves for the planters: arching blades with a lighter rib, each its own size and lean.
+function greenery(root,beds){
+ const leaf=new T.PlaneGeometry(1,1,4,9).translate(0,.5,0),p=leaf.attributes.position,shade=new Float32Array(p.count*3)
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),w=.16*Math.pow(Math.sin(Math.PI*Math.min(1,.06+y*.94)),.75)*(1-.25*y),k=.30+.70*y;p.setXYZ(i,x*w*2,y*(1-.30*y*y),.62*y*y+Math.abs(x)*w*.55);shade.set([k*(1+.5*Math.exp(-x*x*300)),k*(1+.4*Math.exp(-x*x*300)),k*(1+.3*Math.exp(-x*x*300))],i*3)}
+ leaf.setAttribute('color',new T.BufferAttribute(shade,3));leaf.computeVertexNormals()
+ const put=[],o=new T.Object3D(),c=new T.Color(),tones=[0x1d3f1c,0x2c5a28,0x3d6b2c,0x244a30,0x55702c]
+ beds.forEach(([x,z,w,d],b)=>{const long=Math.max(w,d),stems=Math.round(long*2.6);for(let s=0;s<stems;s++){const u=((s+.5)/stems-.5)*long,v=((s*.618+b*.3)%1-.5)*Math.min(w,d)*.6,tall=.55+.55*((s*.73+b*.37)%1),n=9+s%4;for(let i=0;i<n;i++)put.push([x+(w>d?u:v),z+(w>d?v:u),i*2.399+s,tall*(.55+.5*((i*.41+s*.17)%1)),.10+.75*(i/n),tones[(i+s*2+b)%5]])}})
+ const m=new T.InstancedMesh(leaf,new T.MeshStandardMaterial({vertexColors:true,roughness:.42,side:T.DoubleSide,emissive:0x2a3a18,emissiveIntensity:.10}),put.length)
+ put.forEach(([x,z,turn,h,lean,t],i)=>{o.position.set(x,.90,z);o.rotation.set(lean,turn,0,'YXZ');o.scale.set(h*.95,h,h);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.set(t).multiplyScalar(2.1))});m.frustumCulled=false;root.add(m)
+}
 const BACKLIGHT='vec3(.75,.035,.02)*alarm*(.3+.3*pow(max(0.,sin(clock*4.6)),3.))'
-function shell(f,helpers,recipe,{dim,fog,density,sky,ground,lights}){
+function shell(f,helpers,recipe,{dim,fog,density,sky,ground,lights,lux=0}){
  const world=new T.Scene(),root=new T.Group();world.add(root)
  world.background=new T.Color(fog);world.fog=new T.FogExp2(fog,density);world.add(new T.HemisphereLight(sky,ground,.55))
  for(const [x,y,z,c,i,d] of lights){const l=new T.PointLight(c,i,d,1.7);l.position.set(x,y,z);root.add(l)}
- const k=kit(root,{recipe,accent:f.color,dim})
+ const k=kit(root,{recipe,accent:f.color,dim,lux})
  return {world,root,k,glass:glazing(root,k.walls)}
 }
 // End wall with the 5.4 m opening that a lift or lobby stands in.
@@ -36,7 +46,7 @@ export function buildFoyer(n,f,helpers){
  float corner=mix(.62,1.,smoothstep(0.,1.1,p.y+abs(n.y)*3.));
  gloss=(sheen(p,r,-4.5,11.3,.2)+sheen(p,r,4.5,11.3,.2)+.4*sheen(p,r,s*14.2,6.2,.2))*dim*2.4;
  return e*corner*dim+${BACKLIGHT}*(.1+.5*exp(-abs(p.y-6.)*.4));
- }`,{dim:.52,fog:0x353b40,density:.0085,sky:0xfff6ea,ground:0x8b8a86,lights:[[0,7,22,0xfff2e0,25,28],[0,7,0,0xfff2e0,29,30],[0,7,-21,0xeef8ff,25,28]]})
+ }`,{lux:1,dim:.52,fog:0x353b40,density:.0085,sky:0xfff6ea,ground:0x8b8a86,lights:[[0,7,22,0xfff2e0,25,28],[0,7,0,0xfff2e0,29,30],[0,7,-21,0xeef8ff,25,28]]})
  const {block,lamp,wall,cover,shade,screen,sticker,updates}=k,marble=0xe6e4de,slate=0x2b2f33,oak=0x8a6a45,seam={seam:true},beacons=[]
  // Floor: pale stone with a dark processional way
  block(0,-.1,0,2*FS,.2,2*FH,0xd9d7d0,{seam:true,coat:STONE})
@@ -94,14 +104,15 @@ export function buildFoyer(n,f,helpers){
  const beam=new T.Mesh(new T.CylinderGeometry(2.6,1.1,7,30,1,true),new T.MeshBasicMaterial({color:c,transparent:true,opacity:.055,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));beam.position.set(0,4,-4.4);root.add(beam)
  glow(root,0,4.2,-4.4,8,8,c).material.opacity=.24
  updates.push(t=>{mark.children.forEach((g,i)=>g.rotation.y=t*(i%2?-.7:.5)*(1+i*.25));mark.position.y=4.4+.12*Math.sin(t*.8)})
+ const beds=[]
  // Planters, benches and sofas: all of it good to hide behind
  for(const [x,z,w,d] of [[-5.6,11,3,1.1],[5.6,11,3,1.1],[-11.8,8,1.1,3],[11.8,8,1.1,3],[-5.2,-9.4,3,1.1],[5.2,-9.4,3,1.1],[-11.8,-6,1.1,3],[11.8,-6,1.1,3],[0,-14.6,3.4,1.1],[-11.6,-18,1.1,3],[11.6,-18,1.1,3]].map(([x,z,...o])=>[x,far(z),...o])){
  cover(x,z,w,d,.92,marble);block(x,.9,z,w-.16,.06,d-.16,0x2c241a,{coat:RAW});lamp(x,.06,z,w+.03,.03,d+.03,0xffdfae)
- const n_=Math.round(Math.max(w,d)*3)
- for(let i=0;i<n_*3;i++){const u=((i*.618)%1-.5)*(w-.4),v=((i*.382+.2)%1-.5)*(d-.4),h=.25+((i*.73)%1)*.55;block(x+u,.92+h/2,z+v,.05,h,.018,[0x3f6b3a,0x2f5630,0x5b8a4a][i%3],{rx:Math.sin(i*2.1)*.55,ry:i,rz:Math.cos(i*1.7)*.55,coat:RAW})}
+ beds.push([x,z,w-.35,d-.35])
  }
+ greenery(root,beds)
  for(const s of [-1,1])for(const z of [12.6,1,-13].map(far)){
- cover(s*6.0,z-1.6,.95,2.2,.46,0x3a3029,{coat:RAW});block(s*6.42,.62,z-1.6,.16,.62,2.2,0x3a3029,{coat:RAW});wall(s*6.34,s*6.5,0,.95,z-2.7,z-.5);for(const a of [-.55,.55])block(s*5.95,.5,z-1.6+a,.8,.1,1.02,0x4b3e35,{coat:RAW})
+ cover(s*6.0,z-1.6,.95,2.2,.46,0x3a3029,{coat:PAINT});block(s*6.42,.62,z-1.6,.16,.62,2.2,0x3a3029,{coat:PAINT});wall(s*6.34,s*6.5,0,.95,z-2.7,z-.5);for(const a of [-.55,.55]){block(s*5.93,.52,z-1.6+a,.80,.16,1.04,0x6a4c3a,{coat:PAINT});block(s*6.28,.78,z-1.6+a,.15,.40,1.0,0x6a4c3a,{coat:PAINT,rz:s*-.18});block(s*5.93,.602,z-1.6+a,.60,.004,.80,0x7a5844,{coat:PAINT})}
  }
  // Lighting trusses the camera turrets hang from
  for(const z of [23.25,-9.75]){block(0,6.35,z,2*(FS-3.2),.1,.1,steel);block(0,6.65,z,2*(FS-3.2),.1,.1,steel);for(let i=0;i<20;i++)block(-11.4+i*1.2,6.5,z,.05,.42,.05,steel,{rz:i%2?.9:-.9});for(const x of [-9,0,9])block(x,9.2,z,.04,5.1,.04,steel);for(const x of [-7,-2,2,7])lamp(x,6.27,z,.5,.03,.12,0xfff4e0)}

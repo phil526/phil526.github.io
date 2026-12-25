@@ -43,9 +43,13 @@ try{
  await p.evaluate(()=>g.axes=[0,0,0,0]);await go(40)
  await tap(1);assert.match(await p.innerText('#stance'),/CROUCHED/i)
  await tick(6,true);await tap(14);assert.match(await p.innerText('#stance'),/LEAN/i);await tick(6,false)
+ // The submachine gun: 36 rounds, held down it empties fast; Y again comes back round to the rifle.
+ for(let i=0;i<3&&(await state()).gun!==2;i++){await tap(3);await go(20)}
+ assert.equal((await state()).gun,2);assert.equal((await state()).charge,36);await tick(7,true);await go(25);await tick(7,false);const spray=36-(await state()).charge;assert(spray>=13&&spray<=24,'keeps firing: '+spray)
+ await go(4);const rest=(await state()).charge;await go(10);assert.equal((await state()).charge,rest,'stops with the trigger');await tap(2);await go(60);assert.equal((await state()).charge,36)
  // The rifle: rapid fire down the sight, single shots once the selector is set with D-pad up.
  const left=async()=>(await state()).charge
- await p.evaluate(()=>{for(const e of __nf.enemies){e.hp=0;e.g.visible=false}});if((await state()).gun){await tap(3);await go(14)}
+ await p.evaluate(()=>{for(const e of __nf.enemies){e.hp=0;e.g.visible=false}});for(let i=0;i<3&&(await state()).gun;i++){await tap(3);await go(20)};assert.equal((await state()).gun,0)
  await tap(2);await go(60);await tick(6,true);await go(6);const full=await left();await tick(7,true);await go(15);const auto=full-await left();await tick(7,false);assert(auto>=3,'rapid fire '+auto)
  await tap(12);assert.match(await p.innerText('#mode'),/SINGLE/i);assert(!await p.isVisible('#intel'));await go(8)
  const before=await left();await tick(7,true);await go(8);assert.equal(before-await left(),1,'one shot a pull');await tick(7,false);await go(4)

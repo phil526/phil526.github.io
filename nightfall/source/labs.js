@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {V,glow} from './city'
-import {kit,pathing,polish,room,glazing,white,bone,steel,ink,duct,STONE,STEEL,RAW} from './kit'
+import {kit,pathing,polish,room,glazing,white,bone,steel,ink,duct,STONE,STEEL,RAW,PAINT} from './kit'
 import {parts} from './detail'
 import {arm,cryo,strand,ring} from './exhibits'
 import {floorVault} from './vaults'
@@ -141,7 +141,13 @@ export function buildLabs(n,f,helpers){
  for(let k=-1.5;k<=1.5;k++){
  const uz=z+k*2.3;if(rand(i*7+k+s*3)<.22)continue
  cover(s*13.55,uz,.8,1.9,2.15,bone)
- for(let j=0;j<4;j++){block(s*13.13,.45+j*.46,uz,.05,.36,1.6,ink);lamp(s*13.1,.3+j*.46,uz,.02,.025,1.5,j%2?c:0xbdf6ff)}
+ for(let j=0;j<4;j++){block(s*13.13,.45+j*.46,uz,.05,.36,1.6,ink);lamp(s*13.1,.3+j*.46,uz,.02,.025,1.5,j%2?c:0xbdf6ff)
+ // What is kept there: reagent jars, instrument cases, files, racks of samples that glow
+ const y=.287+j*.46;block(s*13.04,y,uz,.22,.02,1.66,steel);let at=-.74
+ for(let q=0;at<.70;q++){const k_=rand(i*31+k*7+j*13+q*3+s),wide=.06+.16*rand(q*5+j+i*9+k),tall=k_<.3?.20+.08*k_:k_<.55?.12+.1*rand(q+i):.25-.1*rand(q*2+j);at+=wide/2+.012;if(at+wide/2>.78)break
+ if(k_<.24)for(let e=0;e<2;e++){block(s*13.03,y+.045,uz+at+(e-.5)*wide*.5,.05,.07,.035,ink);lamp(s*13.03,y+.115,uz+at+(e-.5)*wide*.5,.034,.075,.026,[c,0x7dffb0,0xffb35a][(q+j)%3])}
+ else if(k_<.84)block(s*13.04,y+.01+tall/2,uz+at,.15,tall,wide,[0x8f9aa0,0xc9cdca,0x3b4a52,0x5d6b70,0x9a7a3e,0x41545c][Math.floor(k_*37)%6],{coat:k_<.6?STEEL:PAINT})
+ at+=wide/2+(k_>.75?.09:.004)}}
  }
  const kind=(['arm','tank','strand','arm','tank','arm'][(i+n*2+(s>0?3:0))%6])
  const theme=n===2?(i%2?'tank':kind):n===4?(i%2?'strand':kind):n===1||n===3?(i%2?'arm':kind):kind

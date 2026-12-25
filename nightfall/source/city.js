@@ -6,6 +6,7 @@ export const V=T.Vector3
 export const scene=new T.Scene(), walls=[]
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {facadeMaterial,FLOOR,BASE,BAY} from './facade'
+import {outdoors} from './surfaces'
 import {dressStreet} from './debris'
 export const facadeMat=facadeMaterial()
 import surfaceURL from '../assets/surfaces-CID2gnXC.png'
@@ -321,6 +322,7 @@ export function build(){
  placeStreet(scene)
  for(const batch of batches.values()){
  const m=box(scene,...batch[0]);scene.remove(m)
+ if(m.material.isMeshStandardMaterial&&m.material!==facadeMat)outdoors(m.material)
  const mesh=new T.InstancedMesh(cube,m.material,batch.length)
  batch.forEach(([x,y,z,w,h,d],i)=>mesh.setMatrixAt(i,roadMatrix(x,y,z,w,h,d)))
  scene.add(mesh)

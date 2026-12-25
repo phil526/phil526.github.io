@@ -6,7 +6,7 @@ const {sin,cos}=Math
 // Where the weapon sits: at the hip, and with the eye exactly behind the sight.
 // The arms are drawn through their own lens so they stay large in the
 // frame whatever the bodycam's field of view is doing.
-export const HOLD={lens:50,hip:[[.155,-.192,-.540],[.155,-.186,-.560]],turn:[[.070,.190,-.090],[.070,.190,-.090]],eye:[-.200,-.250]}
+export const HOLD={lens:50,hip:[[.155,-.192,-.540],[.155,-.186,-.560],[.146,-.180,-.625]],turn:[[.070,.190,-.090],[.070,.190,-.090],[.070,.200,-.100]],eye:[-.200,-.250,-.300]}
 const mix=(a,b,k)=>a+(b-a)*k
 // stow lowers the weapon (0 up, 1 down); rack runs 0 to 1 while he works the
 // bolt; toss runs 0 to 1 through a throw.
@@ -39,7 +39,7 @@ export function operator(rig,cam){
  const wide=Math.tan(cam.fov*Math.PI/360)/Math.tan(HOLD.lens*Math.PI/360);rig.parent.scale.set(wide,wide,1)
  // Everything loose fades out completely as the eye settles behind the sight.
  const free=1-focus,drift=shake*free,h=HOLD.hip[gun],r=HOLD.turn[gun]
- const tip=loading?track(gun?'tipDrum':'tipMag',loading):rack?track('tipRack',rack):press?track('tipPress',press):punch.u?track('tipPunch',punch.u):track('tipToss',toss||0)
+ const tip=loading?track(['tipMag','tipDrum','tipSmg'][gun],loading):rack?track('tipRack',rack):press?track('tipPress',press):punch.u?track('tipPunch',punch.u):track('tipToss',toss||0)
  rig.position.set(
  h[0]*free+drift*(.013*sway+.008*lagX)-.030*sprint+tip[0],
  mix(h[1],-SIGHT[gun],focus)+drift*(.009*bob+.006*lagY+.003*breath)-.030*sprint-.30*deploy-.04*drive.land*free+clamp(-drive.vy*.006,-.035,.05)*free-.03*burst*free+tip[1],
