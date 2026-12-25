@@ -12,14 +12,17 @@ import {setupTrails,resetTrails,tickTrails} from './machines'
 import {fist,setupPunch,resetPunch,swing,tickFist,tickThrown} from './punch'
 import {setupGrenades,resetGrenades,tickGrenades,toss,blast,shock,stunned,wave} from './grenades'
 import {district} from './district'
-import {streetPeople,alarm} from './people'
+import {streetPeople,alarm,peopleReady} from './people'
 import {searchlight} from './searchlight'
 import {approach} from './approach'
-import {place,ridden,tickLifts,lift,within,inCar,outlook,survey,cars} from './lift'
+import {place,ridden,tickLifts,lift,within,inCar,outlook,cars} from './lift'
 import {droneDetail,reflect,animateTroop} from './troops'
 import {pad,poll,swallowPad} from './controller'
 import './style.css'
 import {turn,flip,grab} from './settings'
+import {watch as guard,isLost,light,back} from './lost'
+import {ready,shaders} from './warmup'
+import {foresee,lookOut} from './panorama'
 import {action,held,tag as keyOf,leaveKeys} from './keybinds'
 import * as T from 'three'
 import {scene,build,V,box,walls,glow,facadeMat,roadTime} from './city'
@@ -56,7 +59,7 @@ function keepPace(dt){
 function resize(){
  rain.width=innerWidth;rain.height=innerHeight
  if(!renderer)return
- const ratio=Math.min(1,(lavish?1920:1440)/innerWidth)*sharp,smooth=lavish&&sharp>.85?4:0
+ const ratio=Math.min(1,(light()?1080:lavish?1920:1440)/innerWidth)*sharp,smooth=lavish&&sharp>.85&&!light()?4:0
  if(rt.samples!==smooth){rt.samples=smooth;rt.dispose()}
  renderer.setSize(innerWidth,innerHeight);rt.setSize(innerWidth*ratio,innerHeight*ratio)
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
@@ -117,7 +120,10 @@ function panel(which){
 }
 $('controls').onclick=$('keys').onclick=()=>panel('Controls');$('settings').onclick=()=>panel('Settings');$('back').onclick=()=>panel()
 function init(){
- renderer=new T.WebGLRenderer({antialias:false})
+ renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'})
+ // Set from the start: the opening needs them, and changing them later builds every shader again
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+ guard(renderer,{where:()=>(story.playing()?'opening':readying?'loading':tag(floor))+' '+Math.round(elapsed||0)+'s',hush:()=>{active=false;audio?.suspend();document.exitPointerLock?.()}})
  document.body.prepend(renderer.domElement)
  cam=new T.PerspectiveCamera(77,1,.025,180);scene.add(cam)
  rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -279,7 +285,7 @@ function enter(n,{car,kind,z}={}){
  $('boss').hidden=true;$('hud').classList.remove('burnt')
  const from=car&&{x:car.x,z:car.z}
  if(level.entry)level.entry.kind=car?.kind||kind||'main'
- place(level,n,car);if(n)survey(renderer,cam)
+ place(level,n,car)
  if(car){cam.position.x+=car.x-from.x;cam.position.z+=car.z-from.z}
  else{
  yaw=0;pitch=n?.012:.076
@@ -358,20 +364,34 @@ const RACK=2.1
 let staged=false
 // from: a checkpoint to carry on from, or nothing to start on the street.
 function deploy(controller=false,skipIntro=false,from=null){
- if(active||story.playing()||performance.now()<menuLock)return
+ if(active||readying||isLost()||story.playing()||performance.now()<menuLock)return
  soundInit();beep(170,540,.32)
  if(!paused&&!skipIntro&&!introSeen&&!from){
  introSeen=true
  if(!controller&&matchMedia('(pointer:fine)').matches)grab()
- story.playLive({...film,tick:(t,d)=>opening.tick(t,d)},{wait:prologueReady,ready:()=>{stage();opening.start()},done:()=>{opening?.stop();deploy(controller||pad.using,true)}})
+ story.playLive({...film,tick:(t,d)=>opening.tick(t,d)},{wait:prologueReady,ready:()=>{stage();shaders(renderer,...street());shaders(renderer,...foresee());opening.start()},done:()=>{opening?.stop();deploy(controller||pad.using,true)}})
  return
  }
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
  S.restartMusic()
  if(!staged||from)stage(from)
- staged=false
+ staged=false;settle(controller);return
  }
+ begin(controller)
+}
+let readying=false
+const street=()=>[level.world,cam,rt]
+// Gets the level, the lens and the city beyond the lifts onto the graphics card before he can move.
+// The screen only shows if that takes a moment.
+function settle(controller){
+ readying=true;const box=$('sync'),bar=box.lastElementChild.style,wait=setTimeout(()=>{box.hidden=false},150);bar.setProperty('--p',0)
+ if(!controller&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)grab()
+ const crowded=floor?0:Promise.race([peopleReady,new Promise(r=>setTimeout(r,8000))])
+ Promise.resolve(crowded).then(()=>ready(renderer,[street(),[post,cam,null],foresee()],k=>bar.setProperty('--p',k))).then(()=>{if(!isLost()&&!settle.seen){settle.seen=true;lookOut(renderer,cam,0,0,120,0)}}).catch(e=>console.error(e)).then(()=>{
+ clearTimeout(wait);readying=false;box.hidden=true;if(!isLost())begin(controller)})
+}
+function begin(controller){
  take=false;$('take').hidden=true;active=true;paused=false;document.body.className='play';$('hud').hidden=false
  if(!controller&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)grab()
 }
@@ -387,6 +407,8 @@ function offers(){
  if(fallen)$('brief').textContent=c?'Signal lost. Your last checkpoint is '+(c.floor?where:'the fork in the road')+'.':'Signal lost. The street is where it begins.'
 }
 offers()
+if(back){introSeen=true;$('brief').textContent='The graphics card dropped the picture, so Nightfall is now running with lighter graphics. You can change that in Settings.'}
+$('light').addEventListener('input',resize)
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
 if(/[?&]debug\b/.test(location.search))window.__nf={finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
@@ -882,6 +904,7 @@ function tally(){
 }
 let last=performance.now(),frozen=false
 function loop(now){
+ if(isLost())return
  const dt=Math.max(.0001,Math.min(.08,(now-last)/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
  if(story.playing()){if(!frozen)story.tick(dt);inStory=true;S.storyMix(true)}

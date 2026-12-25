@@ -47,7 +47,12 @@ try{
  // Three guns on 1, 2 and 3; the wheel goes through them both ways. A key somebody already chose for something else stays his.
  for(const [k,g] of [['3',2],['2',1],['1',0]]){await p.keyboard.press(k);await go(20);assert.equal((await state()).gun,g)}
  await p.keyboard.press('3');await go(20);await p.mouse.down();await go(25);b=await state();await p.mouse.up();assert(b.charge>=20&&b.charge<=22,'15 shots a second: '+(36-b.charge));await p.keyboard.press('1');await go(20)
- await p.mouse.wheel(0,-120);await p.waitForTimeout(80);await go(20);const up=(await state()).gun;await p.mouse.wheel(0,120);await p.waitForTimeout(80);await go(20);assert.equal((await state()).gun,0);assert(up>0)
+ await p.mouse.wheel(0,-120);await p.waitForTimeout(250);await go(20);const up=(await state()).gun;await p.mouse.wheel(0,120);await p.waitForTimeout(80);await go(20);assert.equal((await state()).gun,0);assert(up>0)
  await p.evaluate(()=>localStorage.setItem('nightfall.settings','{"v":1,"keys":{"dash":"Digit3"}}'));await p.reload();await p.waitForSelector('#start');await p.click('#controls');assert.equal(await key('dash'),'3');assert.notEqual(await key('smg'),'3')
+ // The browser takes the picture away: it says so, keeps the checkpoint and comes back with lighter graphics.
+ await p.click('#back');await p.click('#start',{noWaitAfter:true});await p.waitForTimeout(1500);await p.keyboard.press('Escape');await p.waitForSelector('#hud',{timeout:90000})
+ const point=()=>p.evaluate(()=>localStorage.getItem('nightfall.checkpoint'));a=await point()
+ await p.evaluate(()=>document.querySelector('body>canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());await p.waitForSelector('#lost');assert.match(await p.innerText('#lostWhy'),/shaders/)
+ await Promise.all([p.waitForNavigation(),p.click('#reconnect')]);await p.waitForSelector('#start');await p.waitForTimeout(300);assert(await p.isChecked('#light'));assert.match(await p.innerText('#brief'),/lighter/i);assert.equal(await point(),a);assert.equal(await key('dash'),'3')
  assert.deepEqual(errors,[]);console.log('Settings checks passed')
 }finally{await browser.close()}

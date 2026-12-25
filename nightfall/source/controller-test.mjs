@@ -26,7 +26,7 @@ try{
  await tap(1);await tap(0)
  assert(await p.isVisible('#story')) // contract cutscene plays first
  await tap(1)
- assert(await p.isVisible('#hud'))
+ await p.waitForSelector('#hud',{timeout:60000})
  // Stand on an empty floor, past the cocking pose, and try every button.
  await p.evaluate(()=>{__nf.enter(1);for(const e of __nf.enemies.slice(1)){e.hp=0;e.g.visible=false}__nf.teleport(0,25,Math.PI/2,0);__nf.tick(.04,60,false)})
  const go=n=>p.evaluate(n=>__nf.tick(.04,n,false),n),state=()=>p.evaluate(()=>{const {gun,charge,pouch,cloak,drive}=__nf.state;return {gun,charge,pouch:[...pouch],cloak,drive}})
@@ -65,8 +65,8 @@ try{
  // Going down offers the last checkpoint first, then the very beginning.
  const fall=async()=>{await p.evaluate(()=>{for(let i=0;i<9;i++)__nf.do.wound(60)});await p.waitForFunction(()=>document.body.className==='over');await p.waitForTimeout(500)}
  await p.evaluate(()=>__nf.checkpoint.save({floor:2,kind:'main',gun:0,life:90}))
- await fall();assert.match(await p.innerText('#start'),/checkpoint/i);await tap(0);assert.equal(await p.evaluate(()=>__nf.floor),2);await p.waitForTimeout(500)
- await fall();await tap(13);await tap(0);assert.equal(await p.evaluate(()=>__nf.floor),0);assert(await p.isVisible('#hud'))
+ await fall();assert.match(await p.innerText('#start'),/checkpoint/i);await tap(0);assert.equal(await p.evaluate(()=>__nf.floor),2);await p.waitForSelector('#hud',{timeout:60000})
+ await fall();await tap(13);await tap(0);assert.equal(await p.evaluate(()=>__nf.floor),0);await p.waitForSelector('#hud',{timeout:60000})
  await p.evaluate(()=>g.connected=false)
  await p.waitForSelector('#quit',{timeout:5000})
  console.log('Controller checks passed')

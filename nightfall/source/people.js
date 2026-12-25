@@ -100,6 +100,8 @@ function blob(){
 }
 
 // ---------------------------------------------------------------- the noodle stall
+// In the street from the first frame, before the stall has loaded: another light means building every shader again.
+const stallLight=new T.PointLight(0xff7a3a,9,6)
 function stall(z,side){
  const x0=roadX(z)+side*6.98,g=new T.Group();g.position.set(x0,0,z);g.rotation.y=side>0?Math.PI/2:-Math.PI/2
  const wood=new T.MeshStandardMaterial({color:0x5a3420,roughness:.7}),dark=new T.MeshStandardMaterial({color:0x1a1210,roughness:.8})
@@ -118,7 +120,7 @@ function stall(z,side){
  const l=add(new T.SphereGeometry(.17,10,8),new T.MeshBasicMaterial({color:0xff3a22}),sx,2.0,-.45);l.scale.y=1.3
  }
  glow(g,0,1.95,-.5,3.2,1.6,0xff4a22).material.opacity=.32
- const light=new T.PointLight(0xff7a3a,9,6);light.position.set(0,2,-.6);g.add(light)
+ stallLight.position.set(0,2,-.6);g.add(stallLight)
  const steam=[]
  const sm=new T.MeshBasicMaterial({color:0xd8dde0,transparent:true,opacity:.12,depthWrite:false})
  for(let i=0;i<7;i++){const s=add(new T.PlaneGeometry(.35,.35),sm.clone(),-.45+(i%2)*.7,1.3,.05);s.userData.k=i/7;steam.push(s)}
@@ -226,7 +228,10 @@ function spots(){
 
 const tmp=new V(),tmp2=new V(),q=new T.Quaternion(),up=new V(0,1,0)
 let stallObj=null,ready=false
+let arrived
+export const peopleReady=new Promise(r=>{arrived=r})
 export function streetPeople(){
+ scene.add(stallLight);stallLight.position.set(roadX(111)-6.4,2,111)
  const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
  loader.load(peopleURL,g=>{
  src=g
@@ -269,8 +274,8 @@ export function streetPeople(){
  if(m.lane>8.3)m.lane=p.lane-.8;people.push(m)
  }
  }
- ready=true
- },undefined,e=>console.warn('people',e))
+ ready=true;arrived()
+ },undefined,e=>{console.warn('people',e);arrived()})
  return update
 }
 

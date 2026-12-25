@@ -161,3 +161,9 @@ h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);marg
 .gamepad :is(#keyTools,#keyNote){display:none}
 @media(max-height:620px){#keyNote{top:-12px}#prefs label{margin:.7em 0}#panel #info label{min-height:28px}.key{height:26px;font-size:11px}#panel:has(#info:not([hidden])){width:min(80vw,760px);padding-bottom:0}#panel #back{height:40px;margin-top:12px}#panel #info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 #info p{grid-column:1/-1;margin:.8em 0 0;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;color:#ddd}
+
+#sync,#lost{position:fixed;inset:0;z-index:8;background:#020507;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+#sync span{letter-spacing:.28em}#sync i{--p:0;width:min(52vw,320px);height:3px;border-radius:0;margin:0;animation:none;box-shadow:none;background:linear-gradient(90deg,var(--red) calc(var(--p)*100%),#ffffff24 0)}
+#lost{z-index:20;padding:0 8vw}#lost strong{font:400 min(11vw,15vh)/1.1 Anton;letter-spacing:-.02em;color:var(--red)}#lost p{max-width:620px;margin:0;line-height:1.6;letter-spacing:.04em;text-transform:none}
+#lost button{width:min(74vw,340px);background:var(--red);color:#070909;clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}#lost button:hover,#lost button:focus-visible{background:#fff}
+#lost #lostWhy{font-size:12px;opacity:.6;user-select:text}
