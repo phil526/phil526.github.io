@@ -1,11 +1,13 @@
 import {Vector3} from 'three'
-import {trail} from './machines'
+import {settle,want,along,carry,straight,WALK,MARCH,STALK,JOG,RUN} from './stride'
 
 // Mercenaries on the research floors fight as a squad. Some pin the hunter down
-// from cover while the rest dash round through the laboratories. The robots are
+// from cover while the rest work round through the laboratories. They are people:
+// they take a moment to react, move one or two at a time while the others cover them,
+// back off when he gets too close, and put their heads down when they are hit. The robots are
 // there to be spent: they are sent in first and the men stay behind them.
 const ROLES=['pin','flank','flank','rush','pin','flank','rush','pin']
-const eye=new Vector3(),crouch=new Vector3(),step=new Vector3(),old=new Vector3(),A=new Vector3(),B=new Vector3()
+const eye=new Vector3(),crouch=new Vector3()
 // What a guard does until something happens. Posts are [x, z, duty, beat]:
 //   walk: round his beat, stopping to look about    talk: with the man beside him
 //   radio: reporting in now and then                rest: leaning on one leg, weapon low
@@ -14,7 +16,7 @@ const DUTIES=['walk','radio','walk','rest','stand','walk']
 export function recruit(e,i,post=[]){
  Object.assign(e,{role:ROLES[i%ROLES.length],side:i%2?1:-1,memory:0,path:null,spot:null,hold:0,shots:0,think:.15*i,stun:0,seen:false,anchorX:e.p.x,anchorZ:e.p.z,searched:0,
  duty:post[2]||DUTIES[i%DUTIES.length],beat:post[3]?[[e.p.x,e.p.z],...post[3]]:null,leg:0,pause:1+i%3,way:null,heat:0,mood:'calm',heard:null,idle:'idle',gait:i%3===1?'march':'patrol',mate:null,home:post[4]??null})
- e.lastSeen=new Vector3();e.g.rotation.y=e.gaze=post[4]??(i*2.4)%6.28
+ e.lastSeen=new Vector3();e.g.rotation.y=e.gaze=post[4]??(i*2.4)%6.28;e.react=0;e.shy=0;e.rounds=18;e.tread=.94+.12*((i*.618)%1);settle(e)
 }
 // Men set to talk pair off with whoever stands nearest.
 export function pairUp(men){
@@ -48,15 +50,11 @@ export function notice(e,seen,d,dt,p){
  e.heat=1;return true
 }
 // Walk a planned way at a given pace; true once he is there.
-function follow(e,target,pace,dt,ctx){
+function follow(e,target,pace,ctx){
  if(!e.way){e.way=ctx.level.route(e.p,target);if(!e.way)return true}
- while(e.way.length&&Math.hypot(e.way[0].x-e.p.x,e.way[0].z-e.p.z)<.3)e.way.shift()
- const n=e.way[0];if(!n){e.way=null;return true}
- const dx=n.x-e.p.x,dz=n.z-e.p.z,d=Math.hypot(dx,dz),l=Math.min(d,pace*dt),x=e.p.x,z=e.p.z
- ctx.move(e.p,dx/d*l,dz/d*l);e.gaze=Math.atan2(dx,dz)
- e.jam=Math.hypot(e.p.x-x,e.p.z-z)<l*.3?(e.jam||0)+dt:0
- if(e.jam>.6){e.jam=0;e.way=null;return true}
- return false
+ if(e.blocked>.7){e.blocked=0;e.way=null;return true}
+ if(along(e,e.way,pace*e.tread,ctx.level)){e.way=null;return true}
+ e.gaze=Math.atan2(e.wx,e.wz);return false
 }
 function makeBeat(e,ctx){
  const beat=[[e.p.x,e.p.z]],{level}=ctx
@@ -74,7 +72,7 @@ function routine(e,dt,ctx){
  // Something is there. Stop, turn, then go and see with the weapon up.
  const h=e.heard;e.mood='curious';h.left-=dt
  if((h.wait-=dt)>0||Math.hypot(h.x-e.p.x,h.z-e.p.z)<1.5){e.gaze=Math.atan2(h.x-e.p.x,h.z-e.p.z)+(h.wait>0?0:.8*Math.sin(t*1.3));e.idle='look'}
- else if(follow(e,h,1.7,dt,ctx)){h.wait=Math.min(h.left,2.4);h.x=e.p.x+Math.sin(e.gaze);h.z=e.p.z+Math.cos(e.gaze)}
+ else if(follow(e,h,STALK,ctx)){h.wait=Math.min(h.left,2.4);h.x=e.p.x+Math.sin(e.gaze);h.z=e.p.z+Math.cos(e.gaze)}
  if(h.left<=0){e.heard=null;e.way=null}
  return
  }
@@ -83,20 +81,21 @@ function routine(e,dt,ctx){
  if(!e.beat)makeBeat(e,ctx)
  if(e.pause>0){
  e.pause-=dt;e.idle=e.pauseClip||'idle'
- if(!e.pauseClip)e.gaze=e.restGaze+.9*Math.sin((t%6)*1.05)
+ // Stops, has a look one way, then the other.
+ if(!e.pauseClip)e.gaze=e.restGaze+(e.pause%2.6<1.3?.7:-.6)*(e.leg%2?1:-1)
  return
  }
  const b=e.beat[(e.leg+1)%e.beat.length]
  if(e.beat.length<2)e.pause=4
- else if(follow(e,{x:b[0],z:b[1]},1.25,dt,ctx)){e.leg++;e.pause=1.6+2.6*Math.abs(Math.sin(e.leg*5.1+e.seed));e.restGaze=e.gaze;e.pauseClip=(e.leg+e.side)%3===0?'radio':null}
+ else if(follow(e,{x:b[0],z:b[1]},e.gait==='march'?MARCH:WALK,ctx)){e.leg++;e.pause=1.6+2.6*Math.abs(Math.sin(e.leg*5.1+e.seed));e.restGaze=e.gaze;e.pauseClip=(e.leg+e.side)%3===0?'radio':null}
  return
  }
  // Back to his post first, if he was drawn away.
- if(Math.hypot(e.anchorX-e.p.x,e.anchorZ-e.p.z)>.6){follow(e,{x:e.anchorX,z:e.anchorZ},1.3,dt,ctx);return}
+ if(Math.hypot(e.anchorX-e.p.x,e.anchorZ-e.p.z)>.6){follow(e,{x:e.anchorX,z:e.anchorZ},WALK,ctx);return}
  e.way=null
  if(e.duty==='talk'&&e.mate?.hp&&!e.mate.memory){e.gaze=Math.atan2(e.mate.p.x-e.p.x,e.mate.p.z-e.p.z);e.idle=((ctx.time*.23+(e.side>0?.5:0)*1)%1)<.5?'talk':'rest';return}
  const own=e.home??e.seed*2.4
- e.gaze=own+.42*Math.sin(t*.37)+.2*Math.sin(t*.91)
+ e.gaze=own+[0,.5,0,-.6][Math.floor(t*.16)%4]
  e.idle=e.duty==='rest'?'rest':e.duty==='radio'&&t%15<6?'radio':'idle'
 }
 function choose(e,p,ctx){
@@ -136,24 +135,36 @@ function order(e,ctx){
  if(!r.dormant)r.memory=12
  }
 }
+// How many of them are already between two pieces of cover
+const crossing=(e,ctx)=>ctx.enemies.reduce((n,o)=>n+(o!==e&&o.hp&&o.spot&&o.path?.length?1:0),0)
 // Moves one guard. Returns 'fire' whenever he looses a shot.
 export function squad(e,p,visible,dt,ctx){
- const {level,move,time}=ctx
- if(e.stun>0){e.stun-=dt;e.path=null;e.travel=0;return null}
+ const {level}=ctx
+ want(e,0,0);e.reload=Math.max(0,(e.reload||0)-dt);e.shy=Math.max(0,e.shy-dt)
+ if(e.stun>0){e.stun-=dt;e.path=null;e.vx=e.vz=e.travel=0;e.want=0;return null}
  e.memory=Math.max(0,e.memory-dt);e.think-=dt
- if(visible){order(e,ctx);if(e.memory<7)alert(ctx.enemies,e.p,ctx.level.hall>6?11:14,p);e.memory=8;e.lastSeen.copy(p);e.searched=0}
- old.copy(e.p)
- let pace=0,shot=null,down=0
+ let shot=null,down=0
  const gap=Math.hypot(p.x-e.p.x,p.z-e.p.z)
+ if(visible){
+ // The first sight of him costs a heartbeat before anyone moves.
+ if(!e.wary)e.react=.22+.4*Math.random()
+ if((e.react-=dt)<=0)order(e,ctx)
+ if(e.memory<7)alert(ctx.enemies,e.p,level.hall>6?11:14,p);e.memory=8;e.lastSeen.copy(p);e.searched=0
+ }
  if(!e.memory){
- if(e.wary){e.wary=false;e.heard={x:e.lastSeen.x,z:e.lastSeen.z,left:8,wait:.4};e.heat=.5}
- routine(e,dt,ctx)
- }else{
- e.wary=true;e.heard=e.way=null;e.mood=visible?'fight':'hunt'
+ if(e.wary){e.wary=false;e.heard={x:e.lastSeen.x,z:e.lastSeen.z,left:8,wait:.4};e.heat=.5;e.path=e.spot=null}
+ e.aimed=!!e.heard;routine(e,dt,ctx);carry(e,dt,ctx);e.want=0
+ return null
+ }
+ e.wary=true;e.heard=e.way=null;e.mood=visible?'fight':'hunt';e.aimed=true
  e.gaze=Math.atan2(e.lastSeen.x-e.p.x,e.lastSeen.z-e.p.z)
+ if(e.react>0){carry(e,dt,ctx);e.want=0;return null}
+ // A hit sends him down behind whatever is there, or makes him flinch away.
+ if(e.flinch>.2)e.shy=Math.max(e.shy,.7+Math.random()*.7)
+ if(e.rounds<=0&&!e.reload){e.reload=1.7;e.rounds=18+Math.floor(Math.random()*8)}
  if(!e.path&&!e.spot&&e.think<=0){
- e.think=.5+Math.random()*.4
- const s=choose(e,e.lastSeen,ctx),route=s&&level.route(e.p,s)
+ e.think=.5+Math.random()*.5
+ const s=choose(e,e.lastSeen,ctx),near=s&&Math.hypot(s.x-e.p.x,s.z-e.p.z)<3,route=s&&(near||crossing(e,ctx)<2)&&level.route(e.p,s)
  if(route){e.spot=s;e.path=route;e.hold=0}
  else if(!visible){
  // Nobody has eyes on him: walk to the last place he was seen.
@@ -161,43 +172,41 @@ export function squad(e,p,visible,dt,ctx){
  }
  }
  if(e.path?.length){
- const n=e.path[0],dx=n.x-e.p.x,dz=n.z-e.p.z,d=Math.hypot(dx,dz)
- // Bursts of cyber speed with a breath between them
- const surge=e.spot&&Math.sin(time*2.3+e.seed)>-.35
- pace=e.flinch>0?1.4:!e.spot?2.4:surge?(e.role==='pin'?6:8.2):3.6
- const l=Math.min(d,pace*dt);if(d>.001)move(e.p,dx/d*l,dz/d*l)
- if(d<.22||l>=d-.01)e.path.shift()
- e.stuck=Math.hypot(e.p.x-old.x,e.p.z-old.z)<l*.25?(e.stuck||0)+dt:0
- if(e.stuck>.3){e.path=e.spot=null;e.think=.2;e.stuck=0}
- if(pace>5){
- A.set(old.x,1.02,old.z);B.set(e.p.x,1.02,e.p.z);trail(A,B,0xff4a1c,.05,.05,.4)
- A.y=B.y=1.55;trail(A,B,0xff2a12,.025,.03,.3);A.y=B.y=.35;trail(A,B,0xff6a30,.03,.03,.26)
- }else if(visible&&e.role!=='flank'&&gap<17)shot=burst(e,dt,.55)
- }else if(e.path){e.path=null;e.hold=0;e.shots=3;e.timer=.75;if(!e.spot)e.think=.8}
- else if(e.spot){
- e.hold+=dt
- const cycle=e.hold%3.1,hiding=cycle<(e.role==='pin'?.9:.65)
+ // Run for cover; walk with the weapon up when it is only a few steps, or when searching.
+ const n=e.path.at(-1),left=Math.hypot(n.x-e.p.x,n.z-e.p.z),run=e.spot&&(left>2.2||e.running)
+ e.running=run;e.aimed=!run
+ const pace=(e.flinch>0?1.5:!e.spot?STALK:run?(e.role==='pin'&&left<6?JOG:RUN):STALK)*e.tread
+ if(along(e,e.path,pace,level)){e.path=null;e.running=false;e.hold=0;e.shots=3;e.timer=.5+Math.random()*.35;if(!e.spot)e.think=.8}
+ else if(e.blocked>.5){e.path=e.spot=null;e.think=.2;e.blocked=0}
+ else if(run)e.gaze=Math.atan2(e.wx,e.wz)
+ else if(visible&&gap<17)shot=burst(e,dt,.55)
+ }else if(e.spot){
+ e.path=null;e.running=false;e.hold+=dt
+ const beat=(e.role==='pin'?3.6:3)+.8*Math.sin(e.seed),cycle=e.hold%beat,hiding=cycle<(e.role==='pin'?1.05:.8)||e.shy>0||e.reload>0
  down=hiding&&e.spot.low?.77:0
- if(hiding){e.timer=.55;e.shots=e.role==='pin'?4:3}
+ if(hiding){e.timer=.35+.3*Math.random();e.shots=e.role==='pin'?4:3}
  else if(visible)shot=burst(e,dt,.35)
  const exposed=hiding&&ctx.clear(crouch.set(e.p.x,.72,e.p.z),p)&&visible
  if(e.hold>(e.role==='pin'?9.3:6.2)+(ctx.fodder.length&&e.role!=='flank'?5:0)||(exposed&&gap<6)||(!visible&&e.hold>3.4)){e.spot=null;e.think=.1;e.side*=-1;if(Math.random()<.4)e.role=e.role==='pin'?'flank':'pin'}
  }else if(visible){
- // Caught in the open: strafe and shoot.
- const s=Math.sin(time*1.7+e.seed)>0?1:-1,k=2.6*dt/Math.max(gap,.1)
- step.set((p.z-e.p.z)*s,0,-(p.x-e.p.x)*s);move(e.p,step.x*k,step.z*k)
- shot=burst(e,dt,.5)
+ // Caught in the open: give ground if he is close, otherwise side-step, stop, shoot.
+ e.path=null;const dx=(e.p.x-p.x)/Math.max(gap,.1),dz=(e.p.z-p.z)/Math.max(gap,.1)
+ if((e.sway=(e.sway||0)-dt)<=0){e.sway=.7+Math.random()*1.3;e.drift=Math.random()<.3?0:(e.drift||e.side)>0?-1:1}
+ const v=e.shy>0?2:1.45,back=gap<6?1:0
+ let x=dx*back*1.6-dz*e.drift*v,z=dz*back*1.6+dx*e.drift*v
+ if(!straight(level,e.p,{x:e.p.x+x*.5,z:e.p.z+z*.5})){e.sway=0;x=z=0}
+ want(e,x,z);shot=burst(e,dt,.5)
  }
- if(gap<1.1&&gap>.01)move(e.p,(e.p.x-p.x)/gap*dt*3,(e.p.z-p.z)/gap*dt*3)
- }
- e.want=down;e.travel=Math.hypot(e.p.x-old.x,e.p.z-old.z);e.sprinting=pace>5
+ if(gap<1.1&&gap>.01)want(e,(e.p.x-p.x)/gap*2.2,(e.p.z-p.z)/gap*2.2)
+ carry(e,dt,ctx)
+ e.want=down
  return shot
 }
 function burst(e,dt,wait){
- if(e.flinch>0)return null
+ if(e.flinch>0||e.reload>0)return null
  e.timer-=dt
  if(e.timer>0)return null
  if(e.shots<=0)e.shots=3
- e.shots--;e.timer=e.shots>0?.17:wait+1.1+Math.random()*.5
+ e.shots--;e.rounds--;e.timer=e.shots>0?.15+.05*Math.random():wait+1+Math.random()*.7
  return 'fire'
 }

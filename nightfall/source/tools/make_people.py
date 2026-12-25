@@ -33,6 +33,8 @@ def hexcol(h, k=1.0):
 def mix(a, b, t): return tuple(a[i] * (1 - t) + b[i] * t for i in range(3)) + (1.0,)
 def scale(a, k): return (a[0] * k, a[1] * k, a[2] * k, 1.0)
 
+EXACT_COLOUR = False
+
 # ------------------------------------------------------------------ MakeHuman data
 OBJ_V, OBJ_G = [], {}
 def load_obj():
@@ -99,7 +101,8 @@ class Person:
         vs = body(spec)
         self.P = [to_b(v) for v in vs]
         self.bm = bmesh.new()
-        self.col = self.bm.loops.layers.color.new('Col')
+        # Byte colours come out far darker than they were mixed; the street crowd was tuned to that, the troops use exact ones.
+        self.col = (self.bm.loops.layers.float_color if EXACT_COLOUR else self.bm.loops.layers.color).new('Col')
         self.uv = self.bm.loops.layers.uv.new('UVMap')
         self.vmap = {}
         self.keep = set()      # bmesh verts protected from decimation (face, hands)

@@ -103,7 +103,7 @@ export function battle(dt,p,time,ctx){
  continue
  }
  eye.set(e.p.x,1.6-e.duck,e.p.z)
- const facing=Math.abs(turn(Math.atan2(p.x-e.p.x,p.z-e.p.z)-e.g.rotation.y))
+ const facing=Math.abs(turn(Math.atan2(p.x-e.p.x,p.z-e.p.z)-e.g.rotation.y-(e.twist||0)))
  const aware=e.memory>0
  let visible=!hidden&&!(e.stun>0)&&d<(level.sight||27)&&(aware||facing<1.15||d<2.4)&&clear(eye,p)
  was.copy(e.p)
@@ -135,13 +135,7 @@ export function battle(dt,p,time,ctx){
  }
  const shot=squad(e,p,visible,dt,ctx)
  e.alert=visible&&!e.want
- if(!(e.stun>0)){
- e.duck=T.MathUtils.damp(e.duck,e.want,10,dt)
- e.burst=T.MathUtils.damp(e.burst,e.sprinting?1:0,9,dt)
- face(e,e.gaze,dt,9)
- const side=((e.p.x-was.x)*Math.cos(e.g.rotation.y)-(e.p.z-was.z)*Math.sin(e.g.rotation.y))/dt
- e.lean=T.MathUtils.damp(e.lean,T.MathUtils.clamp(side*.22,-1,1),11,dt)
- }
+ if(!(e.stun>0))e.duck=T.MathUtils.damp(e.duck,e.want,6.5,dt)
  animate(e,dt,e.travel,time)
  if(shot&&d>1){ctx.fire(e,.55);e.blink=.1}
  }
