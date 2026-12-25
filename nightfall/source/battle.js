@@ -78,7 +78,7 @@ export function battle(dt,p,time,ctx){
  vaults(dt,p,time,ctx)
  ctx.fodder=enemies.filter(e=>e.android&&e.hp&&!e.dormant)
  for(const e of enemies){
- if(e.boss||e.extra)continue
+ if(e.boss||e.extra||e.thrown)continue
  // Whoever is shut away behind a bulkhead waits, unseen and undrawn.
  if(level.split&&!e.dormant&&!(e.drone&&!e.hp)){const cut=level.split(e.p,p);e.g.visible=!cut;if(cut){if(e.drone)ctx.hum(e,dt,false);continue}}
  if(!e.hp){

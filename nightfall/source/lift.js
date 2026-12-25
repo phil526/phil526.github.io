@@ -232,10 +232,10 @@ export function ridden(){const c=cars.find(c=>c.arrive);c.state='ride';c.t=c.spe
 export const within=(x,z)=>cars.some(c=>Math.abs(x-c.x)<c.spec.w/2&&z<c.z+.55&&z>c.z-c.spec.d-.55)
 export const inCar=p=>cars.find(c=>Math.abs(p.x-c.x)<c.spec.w/2&&p.z<c.z-.1&&p.z>c.z-c.spec.d+.1)
 // What the rest of the game needs to know this frame.
-export const lift={busy:false,press:0,shake:0,prompt:'',facing:null}
+export const lift={busy:false,press:0,shake:0,prompt:'',facing:null,grab:null}
 // act: the use button went down. ctx: {load(to,car), sound(key,at,gain), opened(car), shut(), scanned()}
 export function tickLifts(dt,p,act,ctx){
- slide.t+=dt;lift.prompt='';lift.busy=false;lift.facing=null;lift.shake=T.MathUtils.damp(lift.shake,0,5,dt);lift.press=0
+ slide.t+=dt;lift.prompt='';lift.busy=false;lift.facing=lift.grab=null;lift.shake=T.MathUtils.damp(lift.shake,0,5,dt);lift.press=0
  for(const c of [...cars]){
  const s=c.spec,d=s.d,dz=p.z-c.z,dx=p.x-c.x,inside=Math.abs(dx)<s.w/2&&dz<-.1&&dz>-d+.1,deep=inside&&dz<-1.05,[near,far]=c.ends
  const say=(k,gain=.9)=>{if(s.sound[k])ctx.sound(s.sound[k],{x:c.x,z:c.z-(k?d/2:c.state==='wait'?0:d)},gain)}

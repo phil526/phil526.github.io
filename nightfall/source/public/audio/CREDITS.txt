@@ -1,5 +1,8 @@
 Nightfall audio sources (24 Dec 2026)
 
+Punch charge, punch hit and wall slam: generated 25 Dec 2026 in Philip's ElevenLabs account
+(eleven_text_to_sound_v3), flow "Nightfall sound".
+
 Gunshots, room/street tails, reload, reload-done and dry click:
   reused from The Dons of London web build (same owner). Those were
   generated in Philip's own ElevenLabs account (Creator plan, commercial

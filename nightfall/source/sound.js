@@ -1,7 +1,7 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
 // a driving synth score that builds into the fight, metal drone clanks and metallic robot hits and failures. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
-const V='?v=2'
+const V='?v=3'
 const FILES={
  carbine:['carbine1','carbine2','carbine3'],carbineStreet:['carbine-street'],carbineRoom:['carbine-room'],
  guard:['guard1','guard2','guard3'],guardFar:['guard-far'],
@@ -14,6 +14,7 @@ const FILES={
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  hover:['drone-hover'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
  glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],voiceCaller:['voice-caller'],voiceHunter:['voice-hunter'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],frag:['frag'],shock:['shock'],cloak:['cloak'],
+ punchCharge:['punch-charge'],punchHit:['punch-hit'],wallSlam:['wall-slam'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
@@ -105,6 +106,8 @@ export function at(key,p,yaw,q,gain=.7,fall=.06){
 }
 export const cannon=()=>play('cannon',{gain:.95,rate:jitter()})
 export const dash=()=>play('dash',{gain:.42,rate:.92+Math.random()*.2})
+// His own arm: straight down the middle, never panned.
+export const arm=(key,gain)=>play(key,{gain,rate:jitter()})
 export const cock=()=>play('cock',{gain:.7})
 export const shieldBreak=()=>play('shieldBreak',{gain:.6})
 export const overdrive=on=>play(on?'overdrive':'overdriveOff',{gain:on?.75:.5})

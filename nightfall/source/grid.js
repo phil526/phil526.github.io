@@ -28,6 +28,7 @@ function cable(root,points,accent){
  geo.setAttribute('run',new T.InstancedBufferAttribute(run,2));o.frustumCulled=false;root.add(o)
  return {live,time:m.uniforms.time}
 }
+const gripGeo=new T.CylinderGeometry(.03,.03,.4,18).rotateZ(Math.PI/2),gripMat=new T.MeshStandardMaterial({color:0xd8391a,roughness:.46,metalness:.15})
 const lampOf=color=>new T.MeshBasicMaterial({color})
 // The breaker cabinet he throws. It hangs on a wall facing +z.
 function relay(k,sign,x,z,i,total,accent){
@@ -43,15 +44,18 @@ function relay(k,sign,x,z,i,total,accent){
  const g=new T.Group();g.position.set(x+.1,1.36,z+.32);k.root.add(g)
  k.wall(x-.62,x+.62,0,2.3,z,z+.3)
  // Throw handle, status bar and three breaker lights
- const lever=new T.Group();g.add(lever);const q=kit(lever,{material:k.material});for(const s of [-1,1])q.block(s*.15,.14,.06,.035,.34,.05,0xc7ced2,{coat:STEEL});q.block(0,.31,.075,.4,.07,.08,0xd23a1c,{coat:PAINT});q.finish()
+ const lever=new T.Group();g.add(lever);const q=kit(lever,{material:k.material});for(const s of [-1,1]){q.block(s*.19,.17,0,.034,.42,.055,0xc7ced2,{coat:STEEL});q.block(s*.19,0,0,.05,.12,.12,0x59646b,{coat:STEEL})}q.finish()
+ const grip=new T.Mesh(gripGeo,gripMat);grip.position.y=.37;lever.add(grip)
  const state=lampOf(RED),bar=new T.Mesh(new T.BoxGeometry(1.06,.05,.03),state);bar.position.set(-.1,.98,-.02);g.add(bar)
  const eyes=[0,1,2].map(j=>{const m=new T.Mesh(new T.CircleGeometry(.045,20),lampOf(RED));m.position.set(-.42,.18-j*.16,-.018);g.add(m);return m})
  const halo=glow(g,-.1,.5,.4,2.6,2.6,RED);halo.material.opacity=.3
- const r={x,z:z+.95,i,on:false,t:9,
- set(on){r.on=on;r.t=on?0:9;if(!on)paint(0,0)},
- tick(dt,time){r.t+=dt;if(r.on){paint(ease(r.t/.35),1)}else{const b=.55+.45*Math.sin(time*5);state.color.setHex(RED).multiplyScalar(.35+.65*b);halo.material.opacity=.14+.2*b}}}
- function paint(k_,on){
- lever.rotation.x=.9-2.1*k_;const c=on?accent:RED
+ const r={x,z:z+.95,i,on:false,t:9,grip,
+ // Up while it is dead. He pulls it down towards himself; k: how far.
+ pull(k_){lever.rotation.x=.22+2.36*k_},
+ set(on){r.on=on;r.t=on?0:9;r.pull(on?1:0);if(!on)paint(0)},
+ tick(dt,time){r.t+=dt;if(r.on){paint(1)}else{const b=.55+.45*Math.sin(time*5);state.color.setHex(RED).multiplyScalar(.35+.65*b);halo.material.opacity=.14+.2*b}}}
+ function paint(on){
+ const c=on?accent:RED
  eyes.forEach((m,j)=>m.material.color.setHex(on&&r.t>.25+j*.16?0x5dffb0:RED));if(on){state.color.setHex(r.t>.7?0x5dffb0:c);halo.material.color.setHex(r.t>.7?0x5dffb0:accent);halo.material.opacity=.2+.9*Math.exp(-r.t*2.6)}else halo.material.color.setHex(RED)
  }
  r.set(false);return r

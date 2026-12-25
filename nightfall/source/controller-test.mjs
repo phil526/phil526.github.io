@@ -48,6 +48,9 @@ try{
  await tap(12);assert.match(await p.innerText('#mode'),/RAPID/i);await tick(6,false);await go(4)
  await tap(5);assert.match(await p.innerText('#slow'),/SLOW/i)
  await tap(12);assert(await p.isVisible('#intel'))
+ // X throws the charged punch when somebody is close, and he ends up on the floor by the wall.
+ await p.evaluate(()=>{__nf.enter(1);__nf.tick(.04,60,false);const e=__nf.enemies.find(e=>e.duty);for(const o of __nf.enemies)if(o!==e){o.hp=0;o.g.visible=false};e.p.set(-3.4,0,26.5);__nf.teleport(-1.4,28,.93,0);__nf.tick(.02,2,false);window.foe=e});assert(await p.isVisible('#punch'))
+ await tap(2);await go(8);assert(await p.evaluate(()=>!!__nf.fist.act&&foe.hp>0));await go(60);assert(await p.evaluate(()=>foe.hp===0&&!foe.thrown&&foe.p.y===0&&Math.hypot(foe.p.x+3.4,foe.p.z-26.5)>1));assert(!await p.isVisible('#punch'))
  await go(700);await tap(11);assert(await p.evaluate(()=>__nf.surge.left>0)) // overdrive on R3
  await tap(9);assert(await p.isVisible('#quit'))
  await tap(9);assert(await p.isVisible('#hud'))

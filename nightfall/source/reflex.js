@@ -13,7 +13,8 @@ export function engage(){
  reflex.left=4;reflex.cool=12
  return true
 }
-export function step(dt,controller){
+// pinch: a landed punch slows the world further still.
+export function step(dt,controller,pinch=1){
  const r=reflex
  const slow=Math.min(dt,r.left)
  r.left=Math.max(0,r.left-dt);r.cool=Math.max(0,r.cool-dt)
@@ -23,7 +24,7 @@ export function step(dt,controller){
  if(control.textContent!==label)control.textContent=label
  control.classList.toggle('engaged',!!r.left)
  control.style.setProperty('--meter',100*(r.left?r.left/4:1-r.cool/8)+'%')
- const delta=dt-.75*slow
+ const delta=Math.min(dt-.75*slow,dt*pinch)
  r.clock+=delta
  return delta
 }

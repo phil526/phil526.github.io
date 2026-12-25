@@ -8,7 +8,7 @@ import {burst} from './sparks'
 const live=[],flames=[],smoke=[],rings=[],arcs=[],ARCS=150
 const up=new V(0,1,0),axis=new V(0,0,1),tmp=new V(),m4=new T.Matrix4(),q=new T.Quaternion(),none=new T.Matrix4().makeScale(0,0,0)
 export const wave={value:new T.Vector4(0,0,0,0)} // screen x, y, radius, strength
-const centre=new V();let waveAge=9,lightning,root,storms=[]
+const centre=new V();let waveAge=9,hard=1,lightning,root,storms=[]
 function puffMap(hard){
  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');let s=hard?5:23
  const r=()=>(s=(s*16807)%2147483647)/2147483647
@@ -48,7 +48,9 @@ function puff(list,i,at,spread,speed,size,life,grow){
  s.v.set(Math.random()-.5,Math.random()*.8,Math.random()-.5).normalize().multiplyScalar(speed*(.4+Math.random()));s.size=size*(.6+Math.random()*.8);s.age=0;s.life=life*(.7+Math.random()*.6);s.grow=grow;s.material.rotation=Math.random()*6;s.spin=(Math.random()-.5)*2.4
 }
 function ringAt(at,color,size,life){const r=rings[n3++%rings.length];r.visible=true;r.position.set(at.x,.05,at.z);r.material.color.set(color);r.base=r.material.color.clone();r.size=size;r.age=0;r.life=life}
-function shockwave(at){centre.copy(at);waveAge=0}
+function shockwave(at,slow=1){centre.copy(at);waveAge=0;hard=slow}
+// A punch bends the air the same way, only harder, and hangs there while time stands still.
+export const ripple=at=>shockwave(at,1.5)
 export function blast(at){
  for(let i=0;i<15;i++)puff(flames,n1++,at,.8,6.5,1.7,.42,2.6)
  for(let i=0;i<13;i++)puff(smoke,n2++,at,1.2,2.6,1.5,2.1,2.3)
@@ -128,6 +130,6 @@ export function tickGrenades(dt,cam,hooks){
  waveAge+=dt
  if(waveAge<.55){
  root.localToWorld(tmp.copy(centre));const d=tmp.distanceTo(cam.getWorldPosition(hit));tmp.project(cam)
- wave.value.set(tmp.x,tmp.y,waveAge*26/Math.max(3,d),tmp.z<1?(1-waveAge/.55)*Math.min(1,9/d):0)
+ wave.value.set(tmp.x,tmp.y,hard>1?.42+waveAge*11:waveAge*26/Math.max(3,d),tmp.z<1?hard*(1-waveAge/.55)*Math.min(1,9/d):0)
  }else wave.value.w=0
 }

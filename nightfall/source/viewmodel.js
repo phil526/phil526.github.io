@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {track} from './tracks'
+import {energy} from './charge'
 import modelURL from './models/viewmodel.glb?url'
 import gunBase from './models/gun_base.webp'
 import gunOrm from './models/gun_orm.webp'
@@ -65,6 +66,7 @@ export function hunter(rig,renderer,ready){
  // Moving parts turn about their own centres.
  const pivot=(parent,at)=>{const g=new T.Group(),inner=new T.Group();g.home=new T.Vector3(...at);g.position.copy(g.home);inner.position.copy(g.home).negate();g.add(inner);g.inner=inner;parent.add(g);return g}
  const hand=pivot(left,HAND),mag=pivot(long,MAG),bolt=pivot(long,[0,0,0]),drum=pivot(short,DRUM),triggers=[pivot(long,[0,-.008,.07]),pivot(short,[0,-.008,.063])]
+ const power=energy(hand.inner),held=new T.Vector3(),turn=new T.Quaternion(),aim=new T.Quaternion(),euler=new T.Euler(),back=new T.Matrix4(),smooth=x=>x*x*(3-2*x)
  const mats={cyan:led(0x5cf0ff,1.25),red:led(0xff2a14,1.2)},off=led(0x0d272d),low=led(0xff4a28)
  let morph
  const homes={frame:long,bolt:bolt.inner,mag:mag.inner,trigger:triggers[0].inner,pframe:short,drum:drum.inner,ptrigger:triggers[1].inner,armL:hand.inner,armR:right}
@@ -85,6 +87,7 @@ export function hunter(rig,renderer,ready){
  o.material=mats[kind]||(part.startsWith('arm')?skins.arms:/^p|drum/.test(part)?skins.pistol:skins.gun)
  homes[part].add(o);world.decompose(o.position,o.quaternion,o.scale);o.frustumCulled=false
  if(o.morphTargetInfluences?.length&&part==='armL')morph=o
+ if(part==='armL'&&!mats[kind])power.cover(o)
  }
  ready()
  })
@@ -175,9 +178,22 @@ export function hunter(rig,renderer,ready){
  // Reach out and push a button, then back to wherever the hand was.
  const u=s.press,b=track('press',u),w=Math.min(1,u*5,(1-u)*5);for(let i=0;i<7;i++)grip[i]+=(b[i]-grip[i])*w
  }
- set(hand,grip);if(morph)morph.morphTargetInfluences[0]=grip[6]
- left.visible=rifle||grip[1]>-.42
- view+=((k||s.toss||s.press?0:1)-view)*.2;holo.scale.setScalar(Math.max(.001,view));holo.visible=view>.03
+ set(hand,grip)
+ if(s.punch.u){
+ // The blow is aimed from the eye, so take it back into the space of the gun he is holding aside.
+ const u=s.punch.u,b=track('punch',u),w=smooth(Math.min(1,u*8,(1-u)*4));rig.updateMatrix()
+ turn.copy(rig.quaternion).invert().multiply(aim.setFromEuler(euler.set(b[3],b[4],b[5])));hand.quaternion.slerp(turn,w)
+ hand.position.lerp(held.set(b[0],b[1],b[2]).applyMatrix4(back.copy(rig.matrix).invert()),w);grip[6]+=(b[6]-grip[6])*w
+ }
+ if(s.grab){
+ // Closed round something out in the world, forearm coming back towards him.
+ rig.updateWorldMatrix(true,false);rig.worldToLocal(s.grab.at.getWorldPosition(held));const w=s.grab.hold
+ hand.position.lerp(held,w);hand.rotation.set(hand.rotation.x+(s.grab.tilt-hand.rotation.x)*w,hand.rotation.y+(-1.95-hand.rotation.y)*w,hand.rotation.z*(1-w));grip[6]+=(s.grab.open-grip[6])*w
+ }
+ power.tick(s.t,s.punch,s.surge)
+ if(morph)morph.morphTargetInfluences[0]=grip[6]
+ left.visible=rifle||grip[1]>-.42||!!s.grab
+ view+=((k||s.toss||s.press||s.grab||s.punch.u?0:1)-view)*.2;holo.scale.setScalar(Math.max(.001,view));holo.visible=view>.03
  triggers[gun].rotation.x=-.22*Math.min(1,s.kick)
  mats.cyan.color.setHex(0x5cf0ff).multiplyScalar(1.25);if(s.surge>.01)mats.cyan.color.lerp(surgeTone,s.surge*.9)
  if(rifle){
