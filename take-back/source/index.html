@@ -22,6 +22,7 @@
       <button data-go="chapter" class="on">Story</button>
       <button data-go="play">Free play</button>
       <button data-go="settings">Options</button>
+      <button data-go="dev">Developer</button>
       <button data-go="arcade" id="arcade" hidden>Back to arcade</button>
     </nav>
     <div class="panel" id="p-chapter">
@@ -39,6 +40,7 @@
       <p class="note" id="diffnote"></p>
       <button class="go" id="start">Deploy</button>
     </div>
+    <div class="panel devp" id="p-dev" hidden></div>
     <div class="panel" id="p-settings" hidden>
       <div class="row"><label>Graphics</label><div class="seg" data-set="quality"><button data-v="low">Smooth</button><button data-v="high">Sharp</button></div></div>
       <div class="row"><label>Show HUD</label><div class="seg" data-set="hud"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
@@ -72,6 +74,7 @@
     <div id="prompt"></div>
     <div id="toast"></div>
     <div id="bark"></div>
+    <div id="devtag" hidden></div><div id="devfps" hidden></div><div id="devlabels"></div>
     <div id="down"><b>YOU'RE DOWN</b><span id="downT"></span></div>
     <div id="dot"></div>
     <div id="hit"></div>
@@ -95,8 +98,12 @@
   <section id="pause" class="screen dim" hidden>
     <div class="card"><h2>Paused</h2>
       <div class="row prow"><label>Difficulty</label><div class="seg" data-opt="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veteran">Veteran</button></div></div>
-      <button data-act="resume">Resume</button><button data-act="retry">Restart map</button><button data-act="quit">Quit to menu</button><button data-act="arcade" class="arc" hidden>Back to arcade</button>
+      <button data-act="resume">Resume</button><button data-act="retry">Restart map</button><button data-act="dev">Developer</button><button data-act="quit">Quit to menu</button><button data-act="arcade" class="arc" hidden>Back to arcade</button>
     </div>
+  </section>
+
+  <section id="devS" class="screen dim" hidden>
+    <div class="card devcard"><h2>Developer</h2><div class="devp" id="devIn"></div><button data-act="devback">Back</button></div>
   </section>
   <section id="dead" class="screen dim" hidden>
     <div class="card"><h2>Officer down</h2><p class="note">Feed lost.</p>

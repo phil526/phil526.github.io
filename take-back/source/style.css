@@ -171,3 +171,25 @@ body.touch #dot { display: block; }
 /* enemy callouts */
 #bark { position: absolute; left: 4vw; bottom: 22vh; max-width: 40ch; font: italic 600 15px 'IBM Plex Mono', monospace; color: #d9b49a; text-shadow: 0 1px 3px #000, 0 0 8px #000; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #bark:not(.on) { opacity: 0 !important; }
+
+/* developer mode */
+.devp { max-height: 84vh; overflow-y: auto; padding-right: 6px; touch-action: pan-y; }
+.devp * { touch-action: pan-y; }
+.devp h3.sub { margin: 16px 0 6px; font-size: 12px; letter-spacing: .2em; opacity: .7; font-weight: 600; text-transform: uppercase; }
+.devp .row { margin: 4px 0; }
+.devp .row em { font-style: normal; opacity: .6; font-size: 15px; margin-left: 6px; }
+.devp .seg button { min-width: 70px; font-size: 16px; padding: 6px 10px; }
+.devacts, .devparts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dact { padding: 9px 10px; font-size: 16px; font-weight: 600; text-align: left; background: rgba(233,228,216,.08); border-left: 2px solid transparent; }
+.dact.focus, .dact:hover { background: rgba(233,228,216,.18); border-color: #e9e4d8; }
+.dact.reset { margin-top: 12px; width: 100%; opacity: .75; }
+.devcard { width: min(680px, 92vw); max-height: 94vh; }
+.devcard .devp { max-height: 70vh; }
+.card .dact { font-size: 16px; opacity: 1; padding: 9px 10px; }
+#devtag { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font: 600 11px 'IBM Plex Mono', monospace; letter-spacing: .15em; color: #f0cf7c; background: rgba(0,0,0,.5); padding: 3px 8px; pointer-events: none; }
+#devfps { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); font: 600 12px 'IBM Plex Mono', monospace; color: #9fe0a0; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#devlabels { position: absolute; inset: 0; pointer-events: none; }
+#devlabels i { position: absolute; left: 0; top: 0; font: 600 11px 'IBM Plex Mono', monospace; font-style: normal; color: #fff; background: rgba(0,0,0,.55); padding: 1px 5px; white-space: nowrap; transform: translate(-50%, -100%); }
+#devlabels i.hide { color: #8fd0ff; } #devlabels i.peek { color: #ffd27a; } #devlabels i.move { color: #b8ff9a; } #devlabels i.free { color: #ff8a7a; }
+/* keep the subtitles off the developer card */
+body:has(#devS:not([hidden])) #sub { visibility: hidden; }

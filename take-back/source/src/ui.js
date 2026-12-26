@@ -2,6 +2,7 @@
 import * as A from './audio.js'
 import { MAPS } from './maps/index.js'
 import { isXbox } from './input.js'
+import { buildDev, syncDev } from './dev.js'
 
 const $ = id => document.getElementById(id)
 const ARCADE = ['phil526.github.io', 'trocaderoarcade.com', 'www.trocaderoarcade.com'].includes(location.hostname) || /[?&]arcade\b/.test(location.search)
@@ -40,13 +41,16 @@ export class UI {
     })
     addEventListener('pointerdown', () => A.unlock(), { once: false })
     addEventListener('keydown', () => A.unlock())
+    // developer mode: the same switches on the main menu and behind the pause menu
+    buildDev($('p-dev'), G, false); buildDev($('devIn'), G, true)
     if (window.FSB) FSB.when(() => this.cur === 'menu')
     this.sync()
   }
   side(go) {
     if (go === 'arcade') return goArcade()
     this.panel = go; A.menuTick()
-    for (const p of ['chapter', 'play', 'settings']) $('p-' + p).hidden = p !== go
+    for (const p of ['chapter', 'play', 'settings', 'dev']) $('p-' + p).hidden = p !== go
+    if (go === 'dev') syncDev(this.G)
     document.querySelectorAll('nav.side button').forEach(b => b.classList.toggle('on', b.dataset.go === go))
     this.focus = 0; this.paint()
   }
@@ -57,7 +61,7 @@ export class UI {
   }
   doAct(a) {
     A.menuTick()
-    if (a === 'resume') this.act.resume(); if (a === 'retry') this.act.retry(); if (a === 'quit') this.act.quit(); if (a === 'next') this.act.next(); if (a === 'arcade') goArcade()
+    if (a === 'resume') this.act.resume(); if (a === 'retry') this.act.retry(); if (a === 'quit') this.act.quit(); if (a === 'next') this.act.next(); if (a === 'arcade') goArcade(); if (a === 'dev') this.show('devS'); if (a === 'devback') this.show('pause')
   }
   sync() {
     const o = this.opts, m = MAPS[o.map]
@@ -85,8 +89,9 @@ export class UI {
   show(id) {
     this.cur = id; this.focus = 0
     if (this.padActive) this.navUsed = true
-    for (const s of ['menu', 'hud', 'pause', 'dead', 'done', 'loading', 'story', 'scene']) $(s).hidden = s !== id
-    if (id === 'pause' || id === 'dead' || id === 'done') $('hud').hidden = false
+    for (const s of ['menu', 'hud', 'pause', 'dead', 'done', 'loading', 'story', 'scene', 'devS']) $(s).hidden = s !== id
+    if (id === 'pause' || id === 'dead' || id === 'done' || id === 'devS') $('hud').hidden = false
+    if (id === 'devS') syncDev(this.G)
     document.body.classList.toggle('touch', id === 'hud' && this.G.inputTouch)
     this.paint()
   }
@@ -153,10 +158,11 @@ export class UI {
       if (this.panel === 'chapter') return [...[...document.querySelectorAll('#p-chapter .seg')].filter(s => !s.closest('[hidden]')), $('chGo'), ...side]
       if (this.panel === 'play') return [...document.querySelectorAll('.map'), ...document.querySelectorAll('#p-play .seg:not(.off)'), $('start'), ...side]
       if (this.panel === 'settings') return [...document.querySelectorAll('#p-settings .seg, #p-settings input'), ...side]
+      if (this.panel === 'dev') return [...document.querySelectorAll('#p-dev .seg, #p-dev input, #p-dev .dact'), ...side]
       return side
     }
     const s = $(this.cur); if (!s) return []
-    return [...s.querySelectorAll('.seg, button')].filter(b => !b.hidden && !b.closest('.seg, [hidden]') || b.classList.contains('seg'))
+    return [...s.querySelectorAll('.seg, button, input[type=range]')].filter(b => !b.hidden && !b.closest('.seg, [hidden]') || b.classList.contains('seg'))
   }
   paint() {
     const it = this.items(); document.querySelectorAll('.focus').forEach(e => e.classList.remove('focus'))
@@ -166,7 +172,7 @@ export class UI {
   }
   input(I) {
     this.G.inputTouch = I.touch; this.padActive = I.pad
-    if (!['menu', 'pause', 'dead', 'done', 'story'].includes(this.cur)) return
+    if (!['menu', 'pause', 'dead', 'done', 'story', 'devS'].includes(this.cur)) return
     const p = I.pressed; if (!p.size) return
     const it = this.items(); if (!it.length) return
     const nav = ['up', 'down', 'left', 'right', 'accept', 'back'].some(k => p.has(k))
@@ -188,6 +194,7 @@ export class UI {
     }
     if (p.has('back')) {
       if (this.cur === 'pause') this.act.resume()
+      else if (this.cur === 'devS') this.show('pause')
       else if (this.cur === 'menu' && this.panel !== 'chapter') this.side('chapter')
     }
     this.paint()

@@ -161,3 +161,15 @@ company, does the dirty work; Matthews is branded a traitor and his bodycam card
   while peeking, reload behind cover (about 26-31 rounds), ask the others for covering fire when they move, run from
   a frag that lands near them, and call out (contact, moving, flanking, reloading, man down, grenade, lost him) as a
   caption at the lower left with a shout. The bare back corridor in Chapter 2 got barricades to fight from.
+
+## Developer mode
+
+Menu > **Developer**, pause > **Developer**, or the **`** key while playing. `src/dev.js` holds the switches
+(saved in `localStorage['tb.dev']`, separate from game saves); `devFrame()` in `main.js` applies them each frame.
+
+- Player: god mode, infinite ammo, infinite grenades, one-shot kills, move speed 0.5–3×.
+- Enemies: AI on / frozen, shooting on / off, accuracy 0–2×, damage 0–3×, labels over their heads (what each is doing).
+- World and camera: game speed 0.25–2×, bodycam lens, grain, bloom 0–2×, route trail always on, frame-rate readout.
+- Actions in game: refill, kill all hostiles, skip the current objective.
+- Jump to any part: Ch1 checkpoint / house, Ch2 wards / basement / hospital / road / docks, Ch3 city.
+- A "DEV · n" tag shows on the HUD while any switch is changed; Reset puts everything back.

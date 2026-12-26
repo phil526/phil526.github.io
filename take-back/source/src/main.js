@@ -16,6 +16,7 @@ import { Chapter } from './chapter.js'
 import { buildCover } from './cover.js'
 import { Nav } from './nav.js'
 import { ROUTES } from './routes.js'
+import { loadDev } from './dev.js'
 import { Throwables } from './throwables.js'
 import { Breach } from './breach.js'
 
@@ -78,7 +79,7 @@ vmScene.add(vmHemi, vmKey); vmRoot.add(vmTorch, vmFlash)
 const G = {
   scene, camera, renderer, audio: A, fx: new FX(scene), world: null, map: null, enemies: [], allies: [], trail: [],
   state: 'menu', time: 0, kills: 0, shots: 0, hits: 0, contact: false,
-  diff: null, settings: { hud: true, dot: true, stamp: false, sens: 1, padSens: 1, vol: .9, invert: false },
+  dev: loadDev(), diff: null, settings: { hud: true, dot: true, stamp: false, sens: 1, padSens: 1, vol: .9, invert: false },
   player: { pos: V(), vel: V(), yaw: 0, pitch: 0, eye: V(), fwd: V(), hp: 100, dead: false, crouched: false, moving: false, torch: false, hurt: 0, regen: 0, deadT: 0, bob: 0, land: 0, stepT: 0 },
 }
 window.__tb = G; G.I = I; G.pipe = pipe; G.pause = () => pause()
@@ -122,7 +123,7 @@ async function startMap(opts) {
   G.scn = null; W.rig.visible = true
   if (!opts.keepFade) G.chapter.fade(0)
   await soldiersReady
-  if (opts.chapter === 2 && (opts.map === 'wards' || opts.map === 'hospital')) await staffReady()   // Dr Varga and the nurses
+  if (opts.chapter >= 2) await staffReady()   // Dr Varga and the nurses (also when a part is started on its own)
   await new Promise(r => setTimeout(r, 30))
   clearMap()
   const world = new World(scene); G.world = world
@@ -195,7 +196,8 @@ G.onKill = (s, head) => {
 }
 G.alertNear = (p, r, who) => { if (!G.contact) setTimeout(() => G.comms('any', 'contact'), 500); G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
 G.hurtPlayer = (n, from) => {
-  const P = G.player; if (P.dead || DEBUG && params.has('god')) return
+  const P = G.player; if (P.dead || DEBUG && params.has('god') || G.dev.god) return
+  n *= G.dev.dmg
   if (P.down) { P.downT -= n / 5; P.hurt = Math.min(1, P.hurt + .3); return }
   P.hp -= n; P.hurt = Math.min(1, P.hurt + .45 + n / 30); P.regen = 4.5
   P.jolt = (P.jolt || 0) + .5
@@ -319,7 +321,7 @@ function updatePlayer(dt) {
   if (I.pressed.has('crouch')) P.crouched = !P.crouched
   const sprint = I.sprint && I.move.y < -.3 && !I.aim
   if (sprint) P.crouched = false
-  const speed = P.crouched ? 1.7 : sprint ? 5.6 : I.aim ? 2.2 : 3.4
+  const speed = (P.crouched ? 1.7 : sprint ? 5.6 : I.aim ? 2.2 : 3.4) * (G.dev.speed || 1)
   const f = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), r = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw))
   const want = f.multiplyScalar(-I.move.y).add(r.multiplyScalar(I.move.x)).multiplyScalar(speed)
   P.vel.lerp(want, Math.min(1, dt * (want.lengthSq() > .01 ? 9 : 12)))
@@ -381,7 +383,7 @@ function melee() {
   if (best) {
     setTimeout(() => {
       if (best.dead || G.state !== 'play') return
-      best.damage(160, false, P.pos); best.flinch = .6; G.hits++; ui.hitmark(false)
+      best.damage(G.dev.oneshot ? 999 : 160, false, P.pos); best.flinch = .6; G.hits++; ui.hitmark(false)
       A.play('butt', { pos: best.chestP, vol: 1.3, vary: .08 }); P.jolt = (P.jolt || 0) + .5
       G.fx.blood(best.chestP.clone(), P.fwd.clone(), G.world)
     }, 120)
@@ -412,7 +414,7 @@ function shoot() {
   const mz = W.muzzleWorld(camera)
   if (Math.random() < .5) G.fx.tracer(mz, end, false)
   if (who) {
-    if (who.team === 'enemy') { who.damage(s.dmg, head, P.pos); G.hits++; ui.hitmark(head) }
+    if (who.team === 'enemy') { who.damage(G.dev.oneshot ? 999 : s.dmg, head, P.pos); G.hits++; ui.hitmark(head) }
     G.fx.blood(end, d, G.world)
   } else if (wh) {
     G.fx.impact(end, wh.n)
@@ -469,7 +471,7 @@ function updateObjectives(dt) {
   const m = G.map, ob = m.objectives[G.obj]; if (!ob) return
   let done = false
   if (ob.clear) done = G.enemies.filter(e => ob.clear === true || ob.clear.includes(e.group)).every(e => e.dead)
-  if (ob.cond) done = !!ob.cond(G, dt)
+  if (ob.cond) { done = !!ob.cond(G, dt) || !!G.devForce; G.devForce = false }
   if (ob.reach) { const p = G.player.pos, b = ob.reach; done = p.x > b[0] && p.x < b[2] && p.z > b[1] && p.z < b[3] && (!ob.after || G.enemies.filter(e => ob.after.includes(e.group)).every(e => e.dead)) }
   if (done && ob.trap && G.last?.chapter && G.chapter.active) { G.obj++; G.chapter.trap(); return }
   if (done) {
@@ -591,7 +593,7 @@ function updateMarker() {
     // stood about without getting any closer: show the chevrons again
     if (d < RT.best - 1) { RT.best = d; RT.bestT = G.time } else if (G.time - RT.bestT > 12 && quiet) { RT.showT = G.time + 6; RT.bestT = G.time }
   }
-  showCrumbs(!!at && kind === 'goal' && G.time < RT.showT && quiet)
+  showCrumbs(!!at && kind === 'goal' && (G.dev.route || G.time < RT.showT && quiet))
   if (!at) return ui.marker(0, 0, '', false)
   const v = at.clone().project(camera), w = innerWidth, h = innerHeight
   let x = v.x, y = -v.y
@@ -602,6 +604,64 @@ function updateMarker() {
     x = right < 0 ? -.9 : .9; y = Math.max(-.5, Math.min(.5, y * .3)); edge = true
   } else if (Math.abs(x) > .9 || Math.abs(y) > .85) { const k = Math.max(Math.abs(x) / .9, Math.abs(y) / .85, 1e-3); x /= k; y /= k; edge = true }
   ui.marker((x * .5 + .5) * w, (y * .5 + .5) * h, label, true, kind, edge ? Math.atan2(y * h, x * w) : null)
+}
+// ------------------------------------------------------------------------------------------- developer mode
+// (the switches live in dev.js; here is what they do each frame, and the one-off actions)
+const _dv = new T.Vector3(), devLabelEls = []
+let fpsS = 60, fpsShowT = 0
+function devFps(dt) {
+  if (dt > 0) fpsS += (1 / dt - fpsS) * .05
+  const el = document.getElementById('devfps'); if (!el) return
+  el.hidden = !G.dev.fps || !['play', 'pause', 'devS'].includes(G.state)
+  if (!el.hidden && (fpsShowT -= dt) <= 0) { fpsShowT = .25; el.textContent = `${Math.round(fpsS)} fps · ${Math.round(Q.scale * 100)}% res` }
+}
+function devFrame() {
+  const D = G.dev, P = G.player, u = pipe.u
+  if (D.ammo) { const st = W.state[W.cur]; st.ammo = SPECS[W.cur].mag; st.reserve = Math.max(st.reserve, SPECS[W.cur].reserve) }
+  if (D.nades && P.kit) for (const k of ['frag', 'flash', 'smoke']) P.kit[k] = Math.max(P.kit[k] || 0, 3)
+  if (D.god && !P.dead) P.hp = Math.max(P.hp, 100)
+  u.k.value = D.lens ? .32 : 0; u.ring.value = D.lens ? .96 : 3; u.dirt.value = D.lens ? 1 : 0
+  u.grain.value = D.grain ? .032 : 0
+  pipe.bloom.strength = (G.map.env.bloom ?? .55) * D.bloom
+  // what each enemy is doing, over his head
+  const box = document.getElementById('devlabels'); let n = 0
+  if (D.labels && G.state === 'play') for (const e of G.enemies) {
+    if (e.dead || e.team !== 'enemy' || n >= 16) continue
+    _dv.copy(e.headP).y += .45; if (_dv.distanceTo(P.pos) > 32) continue
+    const v = _dv.project(camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue
+    let el = devLabelEls[n]; if (!el) { el = devLabelEls[n] = document.createElement('i'); box.appendChild(el) }
+    const tac = !e.alert ? (e.patrol ? 'patrol' : 'idle') : e.evade ? 'grenade!' : e.reloadT > 0 ? 'reload' : e.tac || 'free'
+    const what = { hide: 'in cover', peek: 'peeking', move: 'to cover', free: 'in the open', patrol: 'patrol', idle: 'idle' }[tac] || tac
+    const t = `${what}${e.cover ? (e.cover.dyn ? ' · corner' : e.cover.low ? ' · low' : ' · wall') : ''}${e.role === 'flank' ? ' · flank' : ''}${e.rusher ? ' · rush' : ''}`
+    if (el.textContent !== t) el.textContent = t
+    el.className = tac; el.hidden = false; el.style.transform = `translate(${((v.x * .5 + .5) * innerWidth).toFixed(0)}px,${((-v.y * .5 + .5) * innerHeight).toFixed(0)}px) translate(-50%,-100%)`
+    n++
+  }
+  for (let i = n; i < devLabelEls.length; i++) devLabelEls[i].hidden = true
+}
+G.devAct = a => {
+  const P = G.player
+  if (a === 'refill') { P.hp = 100; P.hurt = 0; for (const k of ['carbine', 'pistol']) { W.state[k].ammo = SPECS[k].mag; W.state[k].reserve = SPECS[k].reserve } if (P.kit) Object.assign(P.kit, { frag: 2, flash: 2, smoke: 2 }); ui.toast('REFILLED') }
+  if (a === 'kill') { let k = 0; for (const e of G.enemies) if (!e.dead && e.team === 'enemy') { e.damage(999, true, P.pos); k++ } ui.toast(`${k} HOSTILES DOWN`) }
+  if (a === 'skip') {
+    const ob = G.map?.objectives?.[G.obj]; if (!ob) return
+    if (ob.clear) for (const e of G.enemies) if (!e.dead && (ob.clear === true || ob.clear.includes(e.group))) e.damage(999, true, P.pos)
+    if (ob.after) for (const e of G.enemies) if (!e.dead && ob.after.includes(e.group)) e.damage(999, true, P.pos)
+    if (ob.reach && (ob.reach[0] || ob.reach[2])) { const r = ob.reach, x = (r[0] + r[2]) / 2, z = (r[1] + r[3]) / 2; P.pos.set(x, ob.y ?? G.world.ground(x, z, P.pos.y + 2, 4), z); P.vel.set(0, 0, 0) }
+    if (ob.cond) G.devForce = true
+    ui.toast('OBJECTIVE SKIPPED')
+  }
+  if (G.state === 'pause') resume()
+}
+// start any part of the story straight away (sets the chapter up as its own start would)
+G.devJump = (n, map) => {
+  const diff = ui.opts.diff || 'easy', time = n === 1 ? (ui.opts.chTime || 'night') : 'night'
+  const C = G.chapter
+  if (G.state !== 'menu') C.quit()
+  Object.assign(C, { active: true, diff, time, n, ended: false })
+  G.scn = null
+  const titles = { checkpoint: 'Chapter 1 · The checkpoint', house: 'Chapter 1 · The main house', wards: 'Chapter 2 · Critical Condition', basement: 'Chapter 2 · Lights Out', hospital: 'Chapter 2 · Code Black', road: 'Chapter 2 · Out the back gate', docks: 'Chapter 2 · The river', city: 'Chapter 3 · Across the river' }
+  startMap({ map, time, squad: n === 1 ? 2 : 0, diff, chapter: n, loadTitle: titles[map] || '' })
 }
 function finish() {
   if (G.last?.chapter && G.chapter.active && G.chapter.done(G.last.map)) return
@@ -622,10 +682,14 @@ function frame(now) {
 }
 function tick(dt, draw = true) {
   // slow motion (the moment you are hit in the trap)
+  devFps(dt)
   if (G.slowT > 0) { G.slowT -= dt; dt *= .28 }
+  if (G.state === 'play' || G.state === 'scene') dt *= G.dev.time || 1
   poll(dt)
   if (I.pressed.has('pause') && G.state === 'play') pause()
   else if (I.pressed.has('pause') && G.state === 'pause') resume()
+  else if (I.pressed.has('dev') && G.state === 'play') { pause(); ui.show('devS') }
+  else if (I.pressed.has('dev') && G.state === 'pause') resume()
   ui.input(I)
   if (G.state === 'play' || G.state === 'dead' || G.state === 'scene') {
     const P = G.player, scn = G.state === 'scene' && G.scn
@@ -700,6 +764,7 @@ function tick(dt, draw = true) {
     G.nades.update(dt)
     G.commsT -= dt
     updateLights(dt)
+    devFrame()
     G.fx.update(dt, camera)
     A.setListener(P.pos, P.yaw)
     // exposure eases between inside and out
