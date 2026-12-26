@@ -439,12 +439,12 @@ if(fell){introSeen=true;$('brief').textContent='The graphics card gave up last t
 onChange(()=>{sharp=1;climbs=3;resize()})
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={sees:e=>clear(new V(e.p.x,e.drone||e.turret?e.p.y:1.3,e.p.z),cam.position),get way(){return goal(cam.position,0,0)},get level(){return level},finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},get iron(){return iron},challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,blast:armBlast,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={sees:e=>clear(new V(e.p.x,e.drone||e.turret?e.p.y:1.3,e.p.z),cam.position),get way(){return goal(cam.position,0,0)},get level(){return level},finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},get iron(){return iron},listen:()=>listen(performance.now()),challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,blast:armBlast,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:n=>enter(n),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
  S.quietDrones();S.menuAmbience()
- document.exitPointerLock?.();document.body.className='over';$('hud').hidden=$('tank').hidden=true
+ document.exitPointerLock?.();document.body.className=msg==='You are out'?'over out':'over';$('hud').hidden=$('tank').hidden=true
  $('city').innerHTML='<b></b>'+msg
  fallen=msg==='Signal lost';if(msg==='Prelude complete')checkpoint.clear()
  onward=msg==='Prelude complete'
@@ -932,12 +932,17 @@ function zapped(e){
  if(drive.dash>0)return
  wound(16,e.p);numb=.6;kick=Math.max(kick,1.5);S.at('shock',cam.position,yaw,e.p,.7,.05);fork(temp.copy(e.p).setY(1.2).lerp(cam.position,.55),.5,0x7fdcff)
 }
+// The last picture: his hands are gone from it, he faces the city, and it stays behind the menu.
+function farewell(){
+ cam.rotation.set(pitch=.16,yaw=.6,0);cam.updateMatrixWorld();rig.visible=false;quad.uniforms.damage.value=0
+ renderer.setRenderTarget(rt);renderer.render(level.world,cam);renderer.setRenderTarget(null);renderer.render(post,cam);rig.visible=true
+}
 function escape(dt,p,use,time,low){
  if(use&&/^(Punch|Break)/.test(labPrompt)&&!fist.act)punch(),use=false
  numb=Math.max(0,numb-dt)
  labPrompt=breakout.tick(dt,p,{use,hit:fist.act==='jab'&&fist.t+frameTime>=.08,time,low,say,life,enemies,player:p,clear,move,hidden:cloak.on,zap:zapped,drop:leaveGuns,hurt,arm:outfit,
  sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.03),kick:k=>{kick=Math.max(kick,k)},gift,teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
- leave:to=>ascend(to),walker:iron,end:()=>{breakout.forget();stop('You are out')}})
+ leave:to=>ascend(to),walker:iron,end:()=>{breakout.forget();farewell();stop('You are out')}})
 }
 // Which way next, for the line at the top of the screen.
 function goal(p,ex,ez){
@@ -980,6 +985,7 @@ function tally(){
  const left=k=>enemies.filter(e=>e.hp&&!e.dormant&&k(e)).length
  return 'Soldiers '+left(e=>!e.drone&&!e.turret&&!e.android)+'   •   Robots '+left(e=>e.android)+'   •   Drones '+left(e=>e.drone)+'   •   Turrets '+left(e=>e.turret)
 }
+const listen=now=>poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow,aimed=>aimed&&anyoneNear(brawl())?armBlast():fist.near&&punch())
 let last=performance.now(),frozen=false
 function loop(now){
  if(isLost())return
@@ -990,7 +996,7 @@ function loop(now){
  const ms=now-last,dt=Math.max(.0001,Math.min(.08,ms/1000));last=now
  document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
  if(story.playing()){if(!frozen){if(story.rolling())keepPace(dt,ms);story.tick(dt)}inStory=true;S.storyMix(true)}
- else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow,aimed=>aimed&&anyoneNear(brawl())?armBlast():fist.near&&punch())}
+ else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}listen(now)}
  if(active){if(!frozen){keepPace(dt,ms);update(dt)}}
  else{
  ctx.clearRect(0,0,innerWidth,innerHeight)

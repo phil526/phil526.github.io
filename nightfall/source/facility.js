@@ -338,7 +338,7 @@ export function buildHangar(n,f,helpers){
 }
 // Towers with one man's name on every one of them.
 function city(root){
- const geo=new T.BoxGeometry(1,1,1).translate(0,.5,0),n=150,o=new T.Object3D(),r=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(77)
+ const geo=new T.BoxGeometry(1,1,1).translate(0,.5,0),n=206,o=new T.Object3D(),r=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(77)
  const m=new T.ShaderMaterial({uniforms:{t:{value:0}},vertexShader:'attribute vec4 info;varying vec3 p,q,n;varying vec4 i;void main(){i=info;vec4 w=instanceMatrix*vec4(position,1.);q=(position+vec3(.5,0.,.5))*info.xyz;p=w.xyz;n=normal;gl_Position=projectionMatrix*modelViewMatrix*w;}',
  fragmentShader:`uniform float t;varying vec3 p,q,n;varying vec4 i;float h(vec2 a){return fract(sin(dot(a,vec2(12.98,78.23)))*4375.5);}
  void main(){vec2 u=abs(n.x)>.5?q.zy:q.xy;vec2 c=vec2(.62,.55);vec2 id=floor(u/c),f=fract(u/c);float on=step(.62,h(id+i.w*91.))*step(.16,f.x)*step(f.x,.84)*step(.24,f.y)*step(f.y,.8);
@@ -347,9 +347,10 @@ function city(root){
  vec3 air=mix(vec3(.10,.055,.095),vec3(.030,.045,.075),smoothstep(-10.,60.,p.y));gl_FragColor=vec4(mix(b,air,1.-exp(-d*d*.000085)),1.);
  #include <colorspace_fragment>
  }`}),info=new Float32Array(n*4),mesh=new T.InstancedMesh(geo,m,n),big=[]
- for(let i=0;i<n;i++){const row=Math.floor(i/15),z=-66-row*11-r()*6,x=(i%15-7)*(9+row*1.4)+r()*4,w=5+r()*5,d=5+r()*4,h=18+r()*r()*62+row*3.4;o.position.set(x,-26,z);o.scale.set(w,h,d);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);info.set([w,h,d,r()],i*4);if(row<6&&(i*7)%3!==0&&Math.abs(x)<60)big.push([x,-26+h,z+d/2+.06,w,h])}
+ // Ten rows ahead of him, then 28 more towers down each side, so the city closes round whichever way he turns.
+ for(let i=0;i<n;i++){const side=i-150,ahead=side<0,row=ahead?Math.floor(i/15):Math.floor(side/8),z=ahead?-66-row*11-r()*6:-22-(side>>1)%4*12-r()*4,x=ahead?(i%15-7)*(9+row*1.4)+r()*4:(side%2?1:-1)*(29+row*12+r()*4),w=5+r()*5,d=5+r()*4,h=18+r()*r()*62+row*3.4;o.position.set(x,-26,z);o.scale.set(w,h,d);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);info.set([w,h,d,r()],i*4);if(ahead&&row<6&&(i*7)%3!==0&&Math.abs(x)<60)big.push([x,-26+h,z+d/2+.06,w,h])}
  geo.setAttribute('info',new T.InstancedBufferAttribute(info,4));mesh.frustumCulled=false;root.add(mesh)
- const back=new T.Mesh(new T.PlaneGeometry(420,150),new T.ShaderMaterial({depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){vec3 c=mix(vec3(.14,.075,.12),vec3(.018,.026,.045),smoothstep(.05,.75,v.y));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'}));back.position.set(0,40,-172);root.add(back)
+ const back=new T.Mesh(new T.CylinderGeometry(180,180,150,40,1,true),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){vec3 c=mix(vec3(.14,.075,.12),vec3(.018,.026,.045),smoothstep(.05,.75,v.y));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'}));back.position.set(0,40,-10);back.renderOrder=1;root.add(back)
  // The name, drawn twice: standing up a tower's edge, and across the crown of the widest
  const plate=(tall,color)=>{const c=document.createElement('canvas');c.width=tall?128:1024;c.height=tall?1024:256;const g=c.getContext('2d');g.fillStyle='#05070a';g.fillRect(0,0,c.width,c.height);g.fillStyle=color;g.shadowColor=color;g.shadowBlur=22;g.textAlign='center';g.textBaseline='middle'
  if(tall){g.font="900 104px 'Noto Sans JP','Yu Gothic',sans-serif";[...KANJI].forEach((q,i)=>g.fillText(q,64,80+i*122));g.font='400 104px Anton,Impact,sans-serif';[...NAME].forEach((q,i)=>g.fillText(q,64,360+i*112))}else{g.font='400 190px Anton,Impact,sans-serif';g.fillText(NAME+' '+KANJI,512,136,960)}
