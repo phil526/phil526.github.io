@@ -109,11 +109,11 @@ export function hunter(rig,renderer,ready){
  })
  // ---- rifle: sight, round counter on the rear corner, lights down the magazine
  const glass=[sightGlass([.0552,.0393],[0,SIGHT[0],-.03]),sightGlass([.0492,.040],[0,SIGHT[1]+.0005,-.012]),sightGlass([.0492,.0398],[0,SIGHT[2],-.019])];long.add(glass[0]);short.add(glass[1]);stub.add(glass[2]);glass[2].material.uniforms.wide.value=1.3
- const [countTex,paintCount]=screen(128,160,(g,w,h,n,loading)=>{
- g.fillStyle='#04161d';g.fillRect(0,0,w,h);const dry=n<5||loading,c=dry?'#ff5a34':'#8ff6ff'
+ const [countTex,paintCount]=screen(128,160,(g,w,h,n,loading,max)=>{
+ g.fillStyle='#04161d';g.fillRect(0,0,w,h);const dry=n<max/4||loading,c=dry?'#ff5a34':'#8ff6ff'
  g.strokeStyle=dry?'#7a2414':'#1d7f96';g.lineWidth=5;g.strokeRect(5,5,w-10,h-10)
  g.fillStyle=c;g.shadowColor=c;g.shadowBlur=12;g.font='bold 76px monospace';g.textAlign='center';g.fillText(loading?'--':String(n).padStart(2,'0'),w/2,82);g.shadowBlur=0
- for(let i=0;i<18;i++){g.fillStyle=i<n&&!loading?c:'#123139';g.fillRect(17+(i%9)*10.7,102+Math.floor(i/9)*21,7.5,15)}
+ for(let i=0;i<18;i++){g.fillStyle=i<n/max*18&&!loading?c:'#123139';g.fillRect(17+(i%9)*10.7,102+Math.floor(i/9)*21,7.5,15)}
  })
  const count=new T.Mesh(new T.PlaneGeometry(.0245,.035),new T.MeshBasicMaterial({map:countTex}))
  count.rotation.set(-.3,-.62,0,'ZYX');count.position.set(-.0215,.083,.184).add(new T.Vector3(0,.001,.0184).applyEuler(count.rotation));long.add(count)
@@ -149,9 +149,9 @@ export function hunter(rig,renderer,ready){
  const a=i*Math.PI/3+Math.PI/2,m=new T.Mesh(new T.BoxGeometry(.0052,.0045,.050),mats.cyan)
  m.position.set(Math.cos(a+Math.PI/6)*.0425,.058+Math.sin(a+Math.PI/6)*.0425,-.004);m.rotation.z=a+Math.PI/6-Math.PI/2;drum.inner.add(m);lamps.push(m)
  }
- const [sixTex,paintSix]=screen(128,128,(g,w,h,n,loading)=>{
+ const [sixTex,paintSix]=screen(128,128,(g,w,h,n,loading,max)=>{
  g.fillStyle='#04141a';g.fillRect(0,0,w,h);g.strokeStyle='#2bbcd8';g.lineWidth=4;g.strokeRect(4,4,w-8,h-8)
- for(let i=0;i<6;i++){g.fillStyle=!loading&&i<n?(n<2?'#ff5a30':'#7ff4ff'):'#123038';g.fillRect(16+i*16.5,106-i*12-16,12,12+i*12)}
+ const bars=Math.min(max,12),step=99/bars;for(let i=0;i<bars;i++){const up=12+60*i/Math.max(1,bars-1);g.fillStyle=!loading&&i<n/max*bars?(n<2?'#ff5a30':'#7ff4ff'):'#123038';g.fillRect(16+i*step,102-up,step*.73,up)}
  g.fillStyle='#aef8ff';g.font='bold 44px monospace';g.fillText(loading?'-':n,14,50)
  })
  const six=new T.Mesh(new T.PlaneGeometry(.032,.034),new T.MeshBasicMaterial({map:sixTex}));six.position.set(0,.062,.1808);short.add(six)
@@ -159,10 +159,10 @@ export function hunter(rig,renderer,ready){
  const hive=[],amber=new T.Color(0xffa21e),ember=new T.Color(0xff4a14),stripes=[]
  for(let i=0;i<11;i++){const m=new T.Mesh(new T.TorusGeometry(.0150,.0026,6,20),new T.MeshBasicMaterial());m.position.set(0,.062,-.0940-i*.0150);m.tone=amber.clone().lerp(ember,i/12);m.paint=m.material;stub.add(m);hive.push(m)}
  for(let i=0;i<6;i++){const y=-.178-i*.0125,m=new T.Mesh(new T.BoxGeometry(.0016,.0092,.0052),mats.cyan);m.position.set(-.0142,y,.162+(-.15-y)*.235-.0056);m.rotation.x=.235;clip.inner.add(m);stripes.push(m)}
- const [hiveTex,paintHive]=screen(128,156,(g,w,h,n,loading)=>{
- const dry=n<9||loading,c=dry?'#ff5a34':'#ffc05a';g.fillStyle='#140b03';g.fillRect(0,0,w,h);g.strokeStyle=dry?'#7a2414':'#8a5a16';g.lineWidth=5;g.strokeRect(5,5,w-10,h-10)
+ const [hiveTex,paintHive]=screen(128,156,(g,w,h,n,loading,max)=>{
+ const dry=n<max/4||loading,c=dry?'#ff5a34':'#ffc05a';g.fillStyle='#140b03';g.fillRect(0,0,w,h);g.strokeStyle=dry?'#7a2414':'#8a5a16';g.lineWidth=5;g.strokeRect(5,5,w-10,h-10)
  g.fillStyle=c;g.shadowColor=c;g.shadowBlur=12;g.font='bold 74px monospace';g.textAlign='center';g.fillText(loading?'--':String(n).padStart(2,'0'),w/2,76);g.shadowBlur=0
- for(let i=0;i<18;i++){const x=20+(i%6)*17.5+(Math.floor(i/6)%2)*0,y=98+Math.floor(i/6)*17;g.fillStyle=!loading&&i*2<n?c:'#33200a';g.beginPath();for(let k=0;k<6;k++)g.lineTo(x+7.6*Math.cos(k*Math.PI/3+.52),y+7.6*Math.sin(k*Math.PI/3+.52));g.fill()}
+ for(let i=0;i<18;i++){const x=20+(i%6)*17.5+(Math.floor(i/6)%2)*0,y=98+Math.floor(i/6)*17;g.fillStyle=!loading&&i<n/max*18?c:'#33200a';g.beginPath();for(let k=0;k<6;k++)g.lineTo(x+7.6*Math.cos(k*Math.PI/3+.52),y+7.6*Math.sin(k*Math.PI/3+.52));g.fill()}
  })
  const tally=new T.Mesh(new T.PlaneGeometry(.0305,.0375),new T.MeshBasicMaterial({map:hiveTex}));tally.position.set(0,.073,.2140);stub.add(tally)
  // Six fresh cells on a carrier, and the spent ones that fall out
@@ -275,7 +275,7 @@ export function hunter(rig,renderer,ready){
  set(clip,track('magSmg',k||0));knob.position.z=k?track('boltSmg',k)[0]:s.rack?track('rackBolt',s.rack)[0]*.7:.030*Math.min(1,s.kick*1.6)*(.5+.5*Math.sin(s.t*95))
  }else if(issued)set(pclip,track('magSmg',k||0))
  else{
- const swing=k?track('drum',k)[0]:0,target=(6-s.rounds)*Math.PI/3
+ const swing=k?track('drum',k)[0]:0,target=(s.max-s.rounds)*Math.PI/3
  spin+=(target-spin)*.22
  drum.position.set(DRUM[0]-.066*swing,DRUM[1]-.014*swing,DRUM[2]);drum.rotation.z=spin+swing*2.2+(k>.86?(k-.86)*30*(1-k)*4:0)
  pack.visible=k>.3&&k<.63
@@ -287,12 +287,12 @@ export function hunter(rig,renderer,ready){
  coil.forEach((m,i)=>m.paint.color.copy(m.tone).multiplyScalar(glowK*(1+.35*Math.sin(s.t*9-i*.7))))
  }
  glass[gun].material.uniforms.hot.value=s.slow*.8+s.kick*.7
- const fresh=k>(rifle?.67:wasp?.60:.62),n=fresh?s.max:s.rounds,busy=k>0&&!fresh,id=n+100*Number(busy)
+ const fresh=k>(rifle?.67:wasp?.60:.62),n=fresh?s.max:s.rounds,busy=k>0&&!fresh,id=n+1e4*s.max+.5*Number(busy)
  if(id!==last[gun]){
  last[gun]=id
- if(rifle){paintCount(n,busy);const lit=busy&&k<.45?Math.ceil(s.rounds/3):busy?6:Math.ceil(n/3);cells.forEach((m,i)=>m.material=5-i<lit?(n<5?low:mats.cyan):off)}
- else if(wasp){paintHive(n,busy);const lit=busy&&k<.4?Math.ceil(s.rounds/6):busy?6:Math.ceil(n/6);stripes.forEach((m,i)=>m.material=5-i<lit?(n<9&&!busy?low:mats.cyan):off)}
- else{paintSix(n,busy);lamps.forEach((m,i)=>m.material=!busy&&i<n?mats.cyan:off)}
+ if(rifle){paintCount(n,busy,s.max);const lit=busy&&k<.45?Math.ceil(6*s.rounds/s.max):busy?6:Math.ceil(6*n/s.max);cells.forEach((m,i)=>m.material=5-i<lit?(n<s.max/4?low:mats.cyan):off)}
+ else if(wasp){paintHive(n,busy,s.max);const lit=busy&&k<.4?Math.ceil(6*s.rounds/s.max):busy?6:Math.ceil(6*n/s.max);stripes.forEach((m,i)=>m.material=5-i<lit?(n<s.max/4&&!busy?low:mats.cyan):off)}
+ else{paintSix(n,busy,s.max);lamps.forEach((m,i)=>m.material=!busy&&i<n?mats.cyan:off)}
  }
  const clock=new Date(s.t*1000).toISOString().slice(14,19),beat=Math.floor(s.t*30)%48
  if(clock+beat!==lastClock){paintHolo(clock,beat,72+Math.round(18*Math.min(1,s.slow+s.kick)));lastClock=clock+beat}

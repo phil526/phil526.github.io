@@ -46,7 +46,7 @@ try{
  near((await swing(100,0))[0],-100*.00043*5,'turn')
  // Three guns on 1, 2 and 3; the wheel goes through them both ways. A key somebody already chose for something else stays his.
  for(const [k,g] of [['3',2],['2',1],['1',0]]){await p.keyboard.press(k);await go(20);assert.equal((await state()).gun,g)}
- await p.keyboard.press('3');await go(20);await p.mouse.down();await go(25);b=await state();await p.mouse.up();assert(b.charge>=20&&b.charge<=22,'15 shots a second: '+(36-b.charge));await p.keyboard.press('1');await go(20)
+ await p.keyboard.press('3');await go(20);await p.mouse.down();await go(25);b=await state();await p.mouse.up();assert(b.charge>=29&&b.charge<=31,'15 shots a second: '+(45-b.charge));await p.keyboard.press('1');await go(20)
  await p.mouse.wheel(0,-120);await p.waitForTimeout(250);await go(20);const up=(await state()).gun;await p.mouse.wheel(0,120);await p.waitForTimeout(80);await go(20);assert.equal((await state()).gun,0);assert(up>0)
  await p.evaluate(()=>localStorage.setItem('nightfall.settings','{"v":1,"keys":{"dash":"Digit3"}}'));await p.reload();await p.waitForSelector('#start');await p.click('#controls');assert.equal(await key('dash'),'3');assert.notEqual(await key('smg'),'3')
  // The browser takes the picture away: it says so, keeps the checkpoint and comes back with lighter graphics.
