@@ -143,6 +143,8 @@ body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:non
 @media(pointer:coarse){#surge{height:44px;bottom:calc(3.5% + 50px)}#hint{bottom:calc(3.5% + 106px)}}
 @media(max-width:570px){#surge{font-size:10px;min-width:0}}
 #hud:has(#take:not([hidden])) #hint{display:none}
+/* Waking up: the words he hears stay on the screen, with the prompt under them */
+#hud.film #take{top:89%}#hud.film:has(#take:not([hidden])) #hint{display:block}
 
 /* The mercenary's own bar: three stages, with his shield over the top. */
 #boss{top:5.2%;left:50%;transform:translateX(-50%);width:min(46vw,640px);height:9px;background:linear-gradient(90deg,#ff2a26 var(--hp,100%),#1a0708d0 0);box-shadow:0 0 0 1px #ff5a4a70,0 0 18px #ff20205c}

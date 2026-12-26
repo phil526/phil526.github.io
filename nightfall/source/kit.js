@@ -15,7 +15,7 @@ export {detailMaps}
 // grid that guards find their way with. Each room adds its own light recipe.
 const plain=new T.BoxGeometry(),plane=new T.PlaneGeometry(1,1)
 // Surface layers, see tools/make_surfaces.py.
-export const PAINT=0,STONE=1,STEEL=2,RAW=3
+export const PAINT=0,STONE=1,STEEL=2,RAW=3,TILE=6,VINYL=7,QUILT=8,HEX=9
 export const white=0xdfe3e2,bone=0xc3c8c8,steel=0x2a3036,ink=0x101418,duct=0x34383c
 // Panel seams, chips and rubbed bare metal for machines that have no UVs. The
 // maps are laid on from the part's own three sides, so they move with it.
@@ -98,26 +98,31 @@ export function surface(u,recipe){
  ${LIGHTS}
  ${SIRENS}
  ${recipe}
+ ${/float wetAt/.test(recipe)?'':'float wetAt(vec3 p){return 0.;}'}
  float edgeOf(vec2 q,vec2 h){vec2 e=abs(q)-h;return max(e.x,e.y);}
  // The slope of a small step round a box, for tilting the surface there
  vec2 step_(vec2 q,vec2 h,float w){vec2 e=abs(q)-h;float d=max(e.x,e.y),k=max(0.,1.-abs(d)/w);return (e.x>e.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y)))*k;}`).replace('#include <color_fragment>',`#include <color_fragment>
  vec3 flatN=normalize(wn),an=abs(flatN);
  vec2 guv=an.y>.5?wp.xz:an.x>.5?wp.zy:wp.xy;
  int layer=int(sm.y+.5);
- float size=layer==1?.62:layer==2?.9:layer==3?.36:.5;
+ float size=layer==1?.62:layer==2?.9:layer==3?.36:layer==6?.83:layer==8?.55:layer==9?.70:.5;
  vec3 rel=texture(relief,vec3(guv*size,float(layer))).rgb;
- vec2 tilt=(rel.rg*2.-1.)*(layer==1?.10:layer==2?.5:layer==3?.75:.55);
+ vec2 tilt=(rel.rg*2.-1.)*(layer==1?.10:layer==2?.5:layer==3?.75:layer==7?.22:layer==8?.60:.55);
  vec3 tx=an.x>.5?vec3(0.,0.,1.):vec3(1.,0.,0.),ty=an.y>.5?vec3(0.,0.,1.):vec3(0.,1.,0.);
  float seen=length(wp+origin-cameraPosition),close_=1.-smoothstep(4.,13.,seen),clear_=1.-smoothstep(16.,42.,seen),marks=0.;
  // Up close every surface has a second, finer grain; paint and steel carry the marks of use.
 ${lean?'':` if(seen<3.2){vec3 grit=texture(relief,vec3(guv*size*13.7+.57,float(layer))).rgb;float k_=1.-smoothstep(1.4,3.2,seen);tilt+=(grit.rg*2.-1.)*(layer==1?.03:.22)*k_;rel.b+=(grit.b-.5)*.40*k_;}
  if(close_>0.){vec3 fine_=texture(relief,vec3(guv*size*4.3+.21,float(layer))).rgb;tilt+=(fine_.rg*2.-1.)*(layer==1?.05:.30)*close_;rel.b+=(fine_.b-.5)*.55*close_;}
- if(layer!=1&&lux<.5){vec3 worn=texture(relief,vec3(guv*vec2(.31,.47)+.4,5.)).rgb;marks=smoothstep(.60,.76,worn.b);tilt+=(worn.rg*2.-1.)*.30*clear_;}`}
+ if(layer!=1&&layer<6&&lux<.5){vec3 worn=texture(relief,vec3(guv*vec2(.31,.47)+.4,5.)).rgb;marks=smoothstep(.60,.76,worn.b);tilt+=(worn.rg*2.-1.)*.30*clear_;}`}
  tilted=normalize(flatN+tx*tilt.x+ty*tilt.y);
- shine=layer==1?.92:layer==2?.72:layer==3?.1:.5;
+ shine=layer==1?.92:layer==2?.72:layer==3?.1:layer==6?.98:layer==7?.80:layer==8?.62:layer==9?.80:.5;
  float mott=texture2D(grime,guv*.17).r;
- diffuseColor.rgb*=(.66+.5*mott)*(1.+(rel.b-.5)*(layer==1?1.1:layer==2?.9:layer==3?1.25:.8));
+ diffuseColor.rgb*=(.66+.5*mott)*(1.+(rel.b-.5)*(layer==1?1.1:layer==2?.9:layer==3?1.25:layer==6?1.35:layer==9?1.4:.8));
  shine*=.7+.6*mott;
+ if(layer==6||layer==9)shine*=smoothstep(.22,.42,rel.b);
+ // Standing water: it lies flat, darkens what is under it and shines.
+ float wet=flatN.y>.5?wetAt(wp):0.;
+ if(wet>0.){wet*=smoothstep(.40,.56,texture2D(cloud,guv*.11+.6).r+wet*.18);vec2 r_=vec2(texture2D(cloud,guv*.9+clock*.021).r,texture2D(cloud,guv.yx*.9-clock*.017).r)-.5;tilted=normalize(mix(tilted,normalize(flatN+vec3(r_.x,0.,r_.y)*.10),wet));diffuseColor.rgb*=1.-.42*wet;shine=mix(shine,1.5,wet);}
  if(lux<.5){
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(layer==0?.62:1.3),marks*.5);
  float cloudy=texture2D(cloud,guv*.043+.3).r;diffuseColor.rgb*=.80+.40*smoothstep(.30,.68,cloudy);
@@ -161,11 +166,11 @@ ${lean?'':` if(seen<3.2){vec3 grit=texture(relief,vec3(guv*size*13.7+.57,float(l
  if(an.y<.5){float dot_=length(g-vec2(.09));diffuseColor.rgb*=mix(1.,.45,(1.-smoothstep(.012,.018,dot_)))+.4*(1.-smoothstep(.005,.009,abs(dot_-.021)));}
  }
  // Undersides: a grid of perforated tiles.
- if(flatN.y<-.5&&lux<.5&&sz.x>1.8&&sz.z>1.8){vec2 q=(fract(wp.xz/1.2)-.5)*1.2;float d=max(abs(q.x),abs(q.y)),hole=length(fract(wp.xz*22.)-.5);diffuseColor.rgb*=(1.-.55*smoothstep(.578,.590,d)*mix(.3,1.,clear_))*(1.-.5*(1.-smoothstep(.20,.27,hole))*step(d,.52)*close_)*(.84+.24*fract(sin(dot(floor(wp.xz/1.2),vec2(12.9,78.2)))*437.5));}`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.9,.28,shine);')
+ if(flatN.y<-.5&&lux<.5&&sz.x>1.8&&sz.z>1.8){vec2 q=(fract(wp.xz/1.2)-.5)*1.2;float d=max(abs(q.x),abs(q.y)),hole=length(fract(wp.xz*22.)-.5);diffuseColor.rgb*=(1.-.55*smoothstep(.578,.590,d)*mix(.3,1.,clear_))*(1.-.5*(1.-smoothstep(.20,.27,hole))*step(d,.52)*close_)*(.84+.24*fract(sin(dot(floor(wp.xz/1.2),vec2(12.9,78.2)))*437.5));}`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.9,.28,min(shine,1.2));')
  .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(tilted,0.)).xyz)*(dot(normal,normalize((viewMatrix*vec4(flatN,0.)).xyz))<0.?-1.:1.);')
  .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  vec3 glance=reflect(normalize(wp+origin-cameraPosition),tilted);
- float gloss;vec3 lit_=roomLight(wp,tilted,glance,gloss)+sirens(wp,tilted);
+ float gloss;vec3 lit_=roomLight(wp+flatN*.02,tilted,glance,gloss)+sirens(wp,tilted);
  float fres=.35+.65*pow(1.-abs(dot(glance,tilted)),3.);
  totalEmissiveRadiance+=diffuseColor.rgb*lit_+vec3(.9,.97,1.)*gloss*fres*shine;`)
  }

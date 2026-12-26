@@ -35,6 +35,10 @@ function skinOf(name){
 // Kurogane (tools/make_boss.py) is painted the way the hunter's gun is: his own full set of maps for skin and for
 // metal, a room to reflect in his armour, hair cards, and red lamps that burn as hard as he is fighting.
 const PAINTED=['kurogane','owner'],coats={}
+// The doctors (tools/make_doctors.py): one full set of maps for skin and clothes, one sheet for hair, brows and
+// lashes, and two shapes the face can make: mouth open and eyes shut.
+export const DOCTORS=['mori','ishii','voss','tanaka','okoro']
+const CLINIC={body:['.02,.01,.01','.05,.06,.07','.17,.18,.19',.30],hair:['.02,.01,.01','.10,.11,.12','.16,.17,.18',.30]},own=n=>PAINTED.includes(n)||DOCTORS.includes(n)
 // red: the edge light from the alarm; cold: the one from above; fill: what the room gives back; own: how much of the
 // red light on them is taken back out so their own colours show.
 const LIT={kurogane:{body:['.36,.04,.05','.10,.15,.20','.16,.17,.19',.72],gear:['.40,.04,.05','.20,.28,.36','.62,.64,.68',.6],hair:['.30,.03,.04','.12,.15,.18','.15,.16,.18',.6],env:1.7},
@@ -42,12 +46,13 @@ const LIT={kurogane:{body:['.36,.04,.05','.10,.15,.20','.16,.17,.19',.72],gear:[
 function coat(name){
  if(coats[name])return coats[name]
  const load=(k,srgb)=>{const t=paint.load(file(`${name}_${k}.webp`));t.flipY=false;t.anisotropy=8;if(srgb)t.colorSpace=T.SRGBColorSpace;return t}
- const lit=LIT[name],rim=(m,[red,cold,fill,own])=>{m.transparent=true;m.customProgramCacheKey=()=>'boss'+red+fill;m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+ const lit=LIT[name]||CLINIC,rim=(m,[red,cold,fill,own])=>{m.transparent=true;m.customProgramCacheKey=()=>'boss'+red+fill;m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
   // The room is lit red for the fight; most of that is taken back out so his own colours show
   outgoingLight=mix(outgoingLight,diffuseColor.rgb*dot(outgoingLight,vec3(.42,.42,.16))/(dot(diffuseColor.rgb,vec3(.34,.50,.16))+.035),${own.toFixed(2)});float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);vec3 upw=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
   outgoingLight+=(vec3(${red})*(.45+.55*max(0.,-normal.x))+vec3(${cold})*(.5+.5*dot(normal,upw)))*rim+diffuseColor.rgb*vec3(${fill})*(.55+.6*dot(normal,upw));
   #include <opaque_fragment>`)};return m}
  const full=(part,o)=>{const orm=load(part+'_orm');return new T.MeshStandardMaterial({map:load(part+'_base',true),roughnessMap:orm,metalnessMap:orm,aoMap:orm,normalMap:load(part+'_normal'),roughness:1,metalness:1,...o})}
+ if(!LIT[name]){const c={p_body:rim(full('body',{normalScale:new T.Vector2(1,1),aoMapIntensity:1.1}),lit.body),p_hair:rim(new T.MeshStandardMaterial({map:load('hair',true),alphaTest:.42,side:T.DoubleSide,roughness:.5}),lit.hair)};c.p_body.transparent=c.p_hair.transparent=false;c.p_gear=c.p_body;c.all=Object.values(c);return coats[name]=c}
  const hair=load('hair',true),c={p_body:rim(full('body',{normalScale:new T.Vector2(1.05,1.05),aoMapIntensity:1.3}),lit.body),p_gear:rim(full('gear',{envMapIntensity:lit.env}),lit.gear),p_hair:rim(new T.MeshStandardMaterial({map:hair,alphaTest:.42,side:T.DoubleSide,roughness:.46}),lit.hair),
   led:new T.MeshBasicMaterial({color:0xff2418,transparent:true}),p_eyes:new T.MeshBasicMaterial({color:0xff3020,transparent:true})}
  c.all=Object.values(c);return coats[name]=c
@@ -103,8 +108,8 @@ export const troopsReady=Promise.all(CAST.map(n=>loader.loadAsync(file(n+'.glb')
 
 function rig(name){
  const root=skClone(src[name].scene.getObjectByName(name))
- const own=PAINTED.includes(name)&&coat(name)
- root.traverse(o=>{if(o.isMesh){o.material=own?own[o.material.name]||own.p_gear:skinOf(name);o.frustumCulled=false;o.castShadow=false}})
+ const mine=own(name)&&coat(name),faces=[]
+ root.traverse(o=>{if(o.isMesh){if(o.morphTargetInfluences)faces.push(o);o.material=mine?mine[o.material.name]||mine.p_gear:skinOf(name);o.frustumCulled=false;o.castShadow=false}})
  // Drawn only when in view: a ball big enough for any pose, lying down included.
  root.updateMatrixWorld(true)
  root.traverse(o=>{if(o.isSkinnedMesh){const k=new T.Matrix4().copy(o.matrixWorld).invert();o.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),2.4).applyMatrix4(k);o.frustumCulled=true}})
@@ -113,13 +118,13 @@ function rig(name){
   const a=mixer.clipAction(c),k=c.name.split('|')[1];a.w=0;actions[k]=a
   if(/^(die1|die2|die3|hit|slam|signal)$/.test(k)){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true}
  }
- return {root,mixer,actions,head:bone(root,'head'),neck:bone(root,'neck_01'),spine:bone(root,'spine_03'),back:['spine_01','spine_02','spine_03'].map(n=>bone(root,n)),muzzle:node(root,name+'_muzzle'),glow:node(root,name+'_aura'),coat:own||null}
+ return {root,mixer,actions,head:bone(root,'head'),neck:bone(root,'neck_01'),spine:bone(root,'spine_03'),back:['spine_01','spine_02','spine_03'].map(n=>bone(root,n)),muzzle:node(root,name+'_muzzle'),glow:node(root,name+'_aura'),coat:mine||null,faces}
 }
 // Everyone else built the same way (tools/make_elite.py): loaded when first asked for. An actor plays its clips by
 // name, one fading into the next, and is told where to stand; whoever owns it decides what it does.
 const wanted={}
 export function cast(name){
- return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;if(!PAINTED.includes(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name)}).catch(e=>console.warn(name,e))
+ return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;if(!own(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name)}).catch(e=>console.warn(name,e))
 }
 export function actor(name){
  const g=new T.Group(),shade=blob();g.add(shade)
@@ -136,10 +141,25 @@ export function actor(name){
   // Walks or runs at v metres a second without skating.
   travel(clip,v,o={}){a.play(clip,{...o,rate:v/(gait[name]?.[clip]||1.4)/g.scale.z})},
   length:clip=>a.actions[clip]?.getClip().duration||1,
-  tick(dt){a.mixer?.update(dt)}}
- cast(name).then(()=>{if(!src[name])return;const m=rig(name);Object.assign(a,m,{g,ready:true});a.hilt=node(m.root,name+'_hilt');a.tip=node(m.root,name+'_tip');g.add(m.root)
+  // saying: how far the mouth is open at each moment of a line, at 30 a second, see voice() in sound.js
+  saying:null,said:0,lid:1+Math.random()*4,
+  say(line){a.saying=line;a.said=0},
+  tick(dt){
+   a.mixer?.update(dt);if(!a.faces?.length)return
+   let open=0;if(a.saying){a.said+=dt;const i=Math.floor(a.said*30);if(i>=a.saying.length)a.saying=null;else open=a.saying[i]}
+   if((a.lid-=dt)<0)a.lid=2.2+Math.random()*3.6;const shut=a.lid<.16?Math.sin(Math.PI*a.lid/.16):0
+   for(const m of a.faces){m.morphTargetInfluences[0]+=(open-m.morphTargetInfluences[0])*(1-Math.exp(-dt*26));m.morphTargetInfluences[1]=shut}
+   if(a.pad)a.pad.visible=a.clip==='tablet'}}
+ cast(name).then(()=>{if(!src[name])return;const m=rig(name);Object.assign(a,m,{g,ready:true});a.hilt=node(m.root,name+'_hilt');a.tip=node(m.root,name+'_tip');g.add(m.root);if(DOCTORS.includes(name))a.pad=slate(bone(m.root,'hand_l'),a.actions)
   if(a.first){const [c,o]=a.first;a.play(c,{...o,fade:0})}else a.play('idle',{fade:0})})
  return a
+}
+// The tablet they read from, held in the left hand and only there while they are reading.
+const slab=new T.BoxGeometry(.17,.245,.009),face=new T.PlaneGeometry(.152,.225)
+function slate(hand){
+ if(!hand)return null
+ const g=new T.Group(),back=new T.Mesh(slab,new T.MeshStandardMaterial({color:0x15191d,roughness:.4,metalness:.5})),glass=new T.Mesh(face,new T.MeshBasicMaterial({color:0x9fe9ff}))
+ glass.position.z=.0052;g.add(back,glass);hand.add(g);const s=hand.getWorldScale(new T.Vector3());g.scale.setScalar(1/s.x);g.visible=false;return g
 }
 // How far the planted foot travels per second in each moving clip, so feet never skate.
 function measure(name){

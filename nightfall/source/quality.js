@@ -70,9 +70,9 @@ addEventListener('pagehide',()=>{playing=false;note()});document.addEventListene
 
 // Pictures larger than the step allows are made smaller before they ever reach the card.
 export const fit=(w,h)=>{const most=start.pictures;return Math.min(1,most/Math.max(w,h))}
-const CLOSE=/\/(gun|pistol|smg|arms|hunter|face)_/
+const CLOSE=/\/(gun|pistol|smg|arms|hunter|face)_/,CROWD=/\/(mori|ishii|voss|tanaka|okoro)_body_(normal|orm)/
 function shrink(t,url){
- const i=t.image,k=Math.min(1,Math.max(start.pictures,CLOSE.test(url)?1024:0)/Math.max(i.width,i.height));if(k>=1)return
+ const i=t.image,k=Math.min(1,Math.max(start.pictures/(CROWD.test(url)&&start.pictures<=1024?2:1),CLOSE.test(url)?1024:0)/Math.max(i.width,i.height));if(k>=1)return
  const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k)
  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(i,0,0,c.width,c.height);t.image=c
 }

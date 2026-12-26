@@ -4,9 +4,9 @@ import surfaceURL from './textures/surface-detail.webp'
 
 // The surfaces everything in the game is made of, see tools/make_surfaces.py, and the weather that
 // has got at whatever stands outside.
-const LAYER=plain?512:1024,LAYERS=6
+const LAYER=plain?512:1024,LAYERS=10
 let surfaces
-// Six tiling materials in one texture array: red and green tilt the surface, blue is its tone.
+// Ten tiling materials in one texture array: red and green tilt the surface, blue is its tone.
 export function detailMaps(){
  if(surfaces)return surfaces
  const data=new Uint8Array(LAYER*LAYER*LAYERS*4).fill(128)

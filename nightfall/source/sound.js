@@ -1,7 +1,7 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
 // a driving synth score that builds into the fight, metal drone clanks, metallic robot hits and failures, and the HACHI-36 submachine gun. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
-const V='?v=5'
+const V='?v=6'
 const FILES={
  carbine:['carbine1','carbine2','carbine3'],carbineStreet:['carbine-street'],carbineRoom:['carbine-room'],
  guard:['guard1','guard2','guard3'],guardFar:['guard-far'],
@@ -239,4 +239,20 @@ export function menuAmbience(){
  const t=ctx.currentTime
  rainGain.gain.setTargetAtTime(.22,t,.6);rainTone.frequency.setTargetAtTime(3000,t,.4)
  musicGain.gain.setTargetAtTime(.42*musicLevel,t,.8);musicTone.frequency.setTargetAtTime(18000,t,.5)
+}
+// What the doctors say. The recordings are fetched when he gets to the laboratory, not before.
+const lines={}
+export function fetchVoices(names){
+ if(!ctx)return
+ for(const n of names)lines[n]??=(async()=>{
+  const b=await ctx.decodeAudioData(await (await fetch('audio/lab-'+n+'.mp3'+V)).arrayBuffer()),d=b.getChannelData(0),step=Math.floor(b.sampleRate/30),loud=[]
+  for(let i=0;i<d.length;i+=step){let s=0;for(let j=i;j<Math.min(d.length,i+step);j+=4)s+=d[j]*d[j];loud.push(Math.min(1,Math.sqrt(s*4/step)*4.2))}
+  lines[n]={b,loud}
+ })().catch(e=>{console.warn('Voice unavailable',n,e.message)})
+}
+// Plays one, from where the speaker stands. Returns how loud it is through its length, for the mouth.
+export function voice(name,p,yaw,q,{gain=1,tone=0}={}){
+ const l=lines[name];if(!ctx||!l?.b)return null
+ const {d,pan}=place(p,yaw,q),s=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter(),side=ctx.createStereoPanner()
+ s.buffer=l.b;g.gain.value=1.5*gain/(1+d*.07);side.pan.value=pan*.8;f.type='lowpass';f.frequency.value=tone||17000/(1+d*.03);s.connect(f).connect(g).connect(side).connect(fx);s.start();return l.loud
 }
