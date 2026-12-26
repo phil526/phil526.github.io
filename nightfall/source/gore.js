@@ -114,7 +114,7 @@ function pieces(){
  kind=SHARD;put(bent(.075,.055,.011,.012),WHITE,.45,1)
  kind=GIB;put(lump(.034,.35),FLESH,.85)
  kind=GRISTLE;put(lump(.038,.4,2),MEAT,.8);put(rod(.009,.13,.01,.05,0,0,.2),STEEL,.9);put(at_(new T.IcosahedronGeometry(.017,0),-.004,.115,0),STEEL,.9)
- kind=CABLE;put(wire([[-.09,0,0],[-.03,.035,.02],[.04,-.01,-.02],[.1,.03,.01]],.0055),DARK,.3);put(wire([[-.08,.01,.01],[-.02,-.02,.03],[.05,.02,.01],[.085,-.02,-.01]],.004),0x7a1410,.4);put(rod(.0035,.025,.105,.03,.01,0,1.2,3),COPPER,.9)
+ kind=CABLE;put(wire([[-.09,0,0],[-.03,.035,.02],[.04,-.01,-.02],[.1,.03,.01]],.0055),DARK,.3);put(wire([[-.08,.01,.01],[-.02,-.02,.03],[.05,.02,.01],[.085,-.02,-.01]],.004),0x24506a,.4);put(rod(.0035,.025,.105,.03,.01,0,1.2,3),COPPER,.9)
  kind=GEAR;put(rod(.036,.022,0,0,0,0,0,9),STEEL,.9);put(rod(.022,.05,0,0,0,0,0,6),DARK,.6);for(let i=0;i<5;i++)put(new T.BoxGeometry(.014,.018,.014).translate(.04,0,0).rotateY(i*1.257),STEEL,.9)
  kind=STRUT;put(rod(.011,.17),STEEL,.95);put(rod(.018,.08,0,-.045),DARK,.5);put(at_(new T.IcosahedronGeometry(.02,0),0,.09,0),STEEL,.9)
  // Ends of limbs. They point along +z.
