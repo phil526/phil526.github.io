@@ -2,6 +2,8 @@
    so the page ships no big image files. Game screens and side art use each game's own
    thumbnail from thumbs/<repo>.webp. */
 
+import { brickMaps, paverMaps, macroMap } from './surfaces.js';
+
 function mk(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 function rng(seed){ let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
@@ -35,6 +37,17 @@ export function buildTextures(THREE, renderer){
     return t;
   };
   const TX = {};
+  const lowCPU = /Xbox/i.test(navigator.userAgent);
+
+  /* ---------- physically based brick and paver maps ---------- */
+  {
+    const S = lowCPU ? 512 : 1024;
+    const b = brickMaps(S, 23);
+    TX.brickC = tex(b.color); TX.brickN = tex(b.normal, { srgb: false }); TX.brickR = tex(b.rough, { srgb: false });
+    const p = paverMaps(S, 7);
+    TX.paverC = tex(p.color); TX.paverN = tex(p.normal, { srgb: false }); TX.paverD = tex(p.data, { srgb: false });
+    TX.macro = tex(macroMap(256, 5), { srgb: false });
+  }
 
   /* ---------- wet chequered floor ---------- */
   {
@@ -131,6 +144,25 @@ export function buildTextures(THREE, renderer){
     TX.wear = tex(noiseCanvas(256, 256, 16, 53, 4), { srgb: false });
   }
 
+  /* ---------- galvanised spiral duct: spangle mottling, a helical lock seam, dust on top ---------- */
+  {
+    const W = 512, H = 512; const [c, x] = mk(W, H); const [bc, bx] = mk(W, H); const r = rng(67);
+    x.fillStyle = '#8e9294'; x.fillRect(0, 0, W, H);
+    for (let k = 0; k < 900; k++) { const v = 120 + r()*60 | 0; x.fillStyle = `rgba(${v},${v + 3},${v + 5},0.35)`; x.beginPath(); const px = r()*W, py = r()*H, s2 = 6 + r()*22; x.moveTo(px, py); for (let q = 0; q < 6; q++) x.lineTo(px + (r() - 0.5)*s2*2, py + (r() - 0.5)*s2*2); x.fill(); }
+    const g = noiseCanvas(W, H, 6, 69, 4); x.globalCompositeOperation = 'multiply'; x.drawImage(g, 0, 0); x.globalCompositeOperation = 'source-over';
+    bx.fillStyle = '#808080'; bx.fillRect(0, 0, W, H);
+    // helical seam: 4 turns per texture height, wraps cleanly around u
+    for (let k = -1; k < 6; k++) for (const [col, w, off] of [['#3a3c3d', 7, 0], ['#c8cccd', 3, -4]]) {
+      x.strokeStyle = col; x.lineWidth = w; x.globalAlpha = col === '#3a3c3d' ? 0.55 : 0.35; x.beginPath(); x.moveTo(0, k*H/4 + off); x.lineTo(W, k*H/4 + H/4 + off); x.stroke();
+      bx.strokeStyle = col === '#3a3c3d' ? '#202020' : '#e0e0e0'; bx.lineWidth = w; bx.beginPath(); bx.moveTo(0, k*H/4 + off); bx.lineTo(W, k*H/4 + H/4 + off); bx.stroke();
+    }
+    x.globalAlpha = 1;
+    // dust and soot on the upper half of the tube (u 0.25..0.75 faces up once mapped)
+    const dg = x.createLinearGradient(0, 0, W, 0); dg.addColorStop(0, 'rgba(40,32,26,0)'); dg.addColorStop(0.5, 'rgba(40,32,26,0.55)'); dg.addColorStop(1, 'rgba(40,32,26,0)');
+    x.fillStyle = dg; x.fillRect(0, 0, W, H);
+    TX.ductC = tex(c); TX.ductB = tex(bc, { srgb: false });
+  }
+
   /* ---------- dark wood ---------- */
   {
     const [c, x] = mk(256, 512); const r = rng(59);
@@ -173,9 +205,10 @@ export function buildTextures(THREE, renderer){
       x.fillStyle = bg; x.fillRect(0, 0, cw, ch);
       x.fillStyle = a; x.fillRect(0, ch*0.08, cw, ch*0.02);
       x.textAlign = 'center'; x.fillStyle = a;
-      x.font = `${Math.round(cw*0.17)}px Bungee, Impact, sans-serif`; x.fillText(lines[k][0], cw/2, ch*0.3);
-      x.fillStyle = b; x.font = `${Math.round(cw*0.19)}px Bungee, Impact, sans-serif`; x.fillText(lines[k][1], cw/2, ch*0.5);
-      x.fillStyle = a; x.font = `bold ${Math.round(cw*0.055)}px Rubik, Arial, sans-serif`; x.fillText(lines[k][2], cw/2, ch*0.86);
+      const fit = (txt, size, face, max) => { let fs = size; x.font = `${fs}px ${face}`; while (x.measureText(txt).width > max && fs > 8) { fs -= 1; x.font = `${fs}px ${face}`; } };
+      fit(lines[k][0], Math.round(cw*0.17), 'Bungee, Impact, sans-serif', cw*0.8); x.fillText(lines[k][0], cw/2, ch*0.3);
+      x.fillStyle = b; fit(lines[k][1], Math.round(cw*0.19), 'Bungee, Impact, sans-serif', cw*0.8); x.fillText(lines[k][1], cw/2, ch*0.5);
+      x.fillStyle = a; fit(lines[k][2], Math.round(cw*0.055), 'bold Rubik, Arial, sans-serif'.replace('bold ', ''), cw*0.8); x.fillText(lines[k][2], cw/2, ch*0.86);
       // a simple graphic
       x.strokeStyle = b; x.lineWidth = 3; x.beginPath(); x.arc(cw/2, ch*0.67, cw*0.09, 0, 7); x.stroke();
       // age: grime, fold lines, tape
@@ -236,30 +269,46 @@ export function buildTextures(THREE, renderer){
     TX.glow = tex(gc, { srgb: false, repeat: false });
   }
 
-  /* ---------- neon signs ---------- */
-  function neon(text, W, H, colour, font, glowOnly){
+  /* ---------- neon signs: glass tubes, a hot core fading to coloured edges ---------- */
+  function neon(text, W, H, colour, font, glowOnly, core = '#ffb4a8'){
     const [c, x] = mk(W, H);
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = font; x.lineJoin = 'round';
-    { let px = parseInt(/(\d+)px/.exec(font)[1], 10); while (x.measureText(text).width > W*0.86 && px > 10) { px -= 4; font = font.replace(/\d+px/, px + 'px'); x.font = font; } }
-    const passes = glowOnly ? [[H*0.5, 0.35], [H*0.25, 0.5]] : [[H*0.16, 0.6], [H*0.06, 0.9]];
-    for (const [blur, a] of passes) { x.shadowColor = colour; x.shadowBlur = blur; x.strokeStyle = colour; x.globalAlpha = a; x.lineWidth = H*0.06; x.strokeText(text, W/2, H/2); }
-    if (!glowOnly) { x.shadowBlur = 0; x.globalAlpha = 1; x.strokeStyle = '#fff2f0'; x.lineWidth = H*0.022; x.strokeText(text, W/2, H/2); }
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = font; x.lineJoin = 'round'; x.lineCap = 'round';
+    { let px = parseInt(/(\d+)px/.exec(font)[1], 10); while (x.measureText(text).width > W*0.88 && px > 10) { px -= 4; font = font.replace(/\d+px/, px + 'px'); x.font = font; } }
+    const px = parseInt(/(\d+)px/.exec(font)[1], 10);
+    const tw = Math.max(2, px*0.075);           // tube thickness
+    if (glowOnly) {
+      x.filter = `blur(${Math.round(H*0.09)}px)`; x.strokeStyle = colour; x.lineWidth = tw*3; x.globalAlpha = 0.9; x.strokeText(text, W/2, H/2);
+      x.filter = `blur(${Math.round(H*0.03)}px)`; x.globalAlpha = 0.7; x.lineWidth = tw*1.6; x.strokeText(text, W/2, H/2);
+      x.filter = 'none'; x.globalAlpha = 1; return c;
+    }
+    // the tube itself: coloured glass, then a blurred bright core clipped inside it so the tube looks round
+    const [tc, tx] = mk(W, H); tx.textAlign = 'center'; tx.textBaseline = 'middle'; tx.font = font; tx.lineJoin = 'round'; tx.lineCap = 'round';
+    tx.strokeStyle = colour; tx.lineWidth = tw; tx.strokeText(text, W/2, H/2);
+    tx.globalCompositeOperation = 'source-atop';
+    tx.filter = `blur(${Math.max(1, tw*0.28).toFixed(1)}px)`; tx.strokeStyle = core; tx.lineWidth = tw*0.42; tx.strokeText(text, W/2, H/2);
+    tx.filter = 'none'; tx.globalCompositeOperation = 'source-over';
+    // a soft bloom halo hugging the glass
+    x.filter = `blur(${Math.round(tw*1.2)}px)`; x.globalAlpha = 0.35; x.drawImage(tc, 0, 0); x.filter = 'none'; x.globalAlpha = 1;
+    x.drawImage(tc, 0, 0);
     return c;
   }
-  TX.neonTrocadero = tex(neon('TROCADERO', 1024, 256, '#ff1f2d', '700 170px Rubik, Arial, sans-serif'), { repeat: false });
-  TX.neonTrocaderoGlow = tex(neon('TROCADERO', 1024, 256, '#ff1f2d', '700 170px Rubik, Arial, sans-serif', true), { repeat: false });
+  TX.neonTrocadero = tex(neon('TROCADERO', 1024, 224, '#ff1a2a', '500 168px Rubik, Arial, sans-serif'), { repeat: false });
+  TX.neonTrocaderoGlow = tex(neon('TROCADERO', 1024, 224, '#ff1a2a', '500 168px Rubik, Arial, sans-serif', true), { repeat: false });
   {
-    const [c, x] = mk(512, 160); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 160);
-    x.strokeStyle = '#ff2a3a'; x.shadowColor = '#ff2a3a'; x.shadowBlur = 18; x.lineWidth = 5; x.beginPath(); x.roundRect(14, 14, 484, 132, 22); x.stroke();
-    x.drawImage(neon('ARCADE', 512, 160, '#ff2a3a', '700 92px Rubik, Arial, sans-serif'), 0, 0);
+    const [c, x] = mk(512, 176); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 176);
+    // border tube
+    const [bc, bx] = mk(512, 176); bx.strokeStyle = '#ff2236'; bx.lineWidth = 6; bx.beginPath(); bx.roundRect(16, 16, 480, 144, 20); bx.stroke();
+    bx.globalCompositeOperation = 'source-atop'; bx.filter = 'blur(1.5px)'; bx.strokeStyle = '#ffd6d0'; bx.lineWidth = 2.5; bx.beginPath(); bx.roundRect(16, 16, 480, 144, 20); bx.stroke();
+    x.filter = 'blur(7px)'; x.globalAlpha = 0.35; x.drawImage(bc, 0, 0); x.filter = 'none'; x.globalAlpha = 1; x.drawImage(bc, 0, 0);
+    x.globalCompositeOperation = 'lighter'; x.drawImage(neon('ARCADE', 512, 176, '#ff2236', '500 100px Rubik, Arial, sans-serif'), 0, 2);
     TX.neonArcade = tex(c, { repeat: false });
   }
   {
     const [c, x] = mk(1024, 330); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 330);
     x.globalCompositeOperation = 'lighter';
-    x.drawImage(neon('PLAY ON', 1024, 200, '#28ffe8', '700 140px Rubik, Arial, sans-serif'), 0, 10);
-    x.drawImage(neon('★  INSERT COIN  ★', 1024, 120, '#ff2a3a', '700 64px Rubik, Arial, sans-serif'), 0, 200);
+    x.drawImage(neon('PLAY ON', 1024, 200, '#24f2dc', '500 140px Rubik, Arial, sans-serif', false, '#e6fffb'), 0, 10);
+    x.drawImage(neon('INSERT COIN', 1024, 120, '#ff2236', '500 72px Rubik, Arial, sans-serif'), 0, 200);
     TX.neonFar = tex(c, { repeat: false });
   }
 
@@ -284,6 +333,26 @@ export function buildTextures(THREE, renderer){
     TX.haze = tex(hz, { srgb: false, repeat: false });
   }
 
+  /* ---------- green fire exit sign (running figure, arrow, words) ---------- */
+  {
+    const [c, x] = mk(512, 192); x.fillStyle = '#0c9a44'; x.fillRect(0, 0, 512, 192);
+    x.fillStyle = '#f4fff6';
+    // doorway
+    x.fillRect(30, 30, 70, 132); x.fillStyle = '#0c9a44'; x.fillRect(40, 40, 50, 122); x.fillStyle = '#f4fff6';
+    // running figure
+    x.beginPath(); x.arc(150, 52, 13, 0, 7); x.fill();
+    x.lineWidth = 16; x.lineCap = 'round'; x.strokeStyle = '#f4fff6';
+    x.beginPath(); x.moveTo(140, 72); x.lineTo(126, 112); x.stroke();                 // body
+    x.beginPath(); x.moveTo(140, 80); x.lineTo(168, 92); x.lineTo(182, 78); x.stroke(); // front arm
+    x.beginPath(); x.moveTo(138, 82); x.lineTo(112, 92); x.stroke();                    // back arm
+    x.beginPath(); x.moveTo(126, 112); x.lineTo(150, 130); x.lineTo(146, 160); x.stroke(); // front leg
+    x.beginPath(); x.moveTo(126, 112); x.lineTo(106, 140); x.lineTo(84, 142); x.stroke(); // back leg
+    // arrow
+    x.beginPath(); x.moveTo(206, 84); x.lineTo(250, 84); x.lineTo(250, 66); x.lineTo(282, 96); x.lineTo(250, 126); x.lineTo(250, 108); x.lineTo(206, 108); x.closePath(); x.fill();
+    x.font = 'bold 50px Rubik, Arial, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('FIRE', 300, 70); x.fillText('EXIT', 300, 126);
+    TX.exitSign = tex(c, { repeat: false });
+  }
+
   /* ---------- PRESS START strip ---------- */
   {
     const [c, x] = mk(512, 96);
@@ -293,15 +362,29 @@ export function buildTextures(THREE, renderer){
     TX.pressStart = tex(c, { repeat: false });
   }
 
-  /* ---------- coin door ---------- */
+  /* ---------- coin door: brushed steel plate, two lit coin entries, coin return, lock ---------- */
   {
-    const [c, x] = mk(256, 384); x.fillStyle = '#5d6064'; x.fillRect(0, 0, 256, 384);
-    const g = noiseCanvas(256, 384, 8, 89, 4); x.globalCompositeOperation = 'multiply'; x.drawImage(g, 0, 0); x.globalCompositeOperation = 'source-over';
-    x.strokeStyle = '#2a2c2f'; x.lineWidth = 6; x.strokeRect(8, 8, 240, 368);
-    x.fillStyle = '#1b1c1e'; x.fillRect(60, 250, 136, 70); // return slot
-    x.fillStyle = '#d8d0b0'; x.font = 'bold 26px Rubik, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('£1', 70, 80); x.fillText('£1', 186, 80);
-    x.beginPath(); x.arc(128, 210, 12, 0, 7); x.fillStyle = '#2b2b2b'; x.fill();
-    TX.coinDoor = tex(c, { repeat: false });
+    const W = 256, H = 384; const [c, x] = mk(W, H); const [ec, ex] = mk(W, H); const r = rng(89);
+    x.fillStyle = '#6a6d71'; x.fillRect(0, 0, W, H);
+    for (let k = 0; k < 400; k++) { x.strokeStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + r()*0.05})`; x.lineWidth = 1; const yy = r()*H; x.beginPath(); x.moveTo(0, yy); x.lineTo(W, yy + (r() - 0.5)*3); x.stroke(); }
+    const g = noiseCanvas(W, H, 8, 91, 4); x.globalCompositeOperation = 'multiply'; x.drawImage(g, 0, 0); x.globalCompositeOperation = 'source-over';
+    x.strokeStyle = '#2a2c2f'; x.lineWidth = 8; x.strokeRect(6, 6, W - 12, H - 12);
+    x.strokeStyle = 'rgba(255,255,255,0.18)'; x.lineWidth = 2; x.strokeRect(12, 12, W - 24, H - 24);
+    ex.fillStyle = '#000'; ex.fillRect(0, 0, W, H);
+    for (const cx2 of [90, 166]) {
+      // lit coin entry: an orange window with the price, a slot on top
+      x.fillStyle = '#1a1b1d'; x.fillRect(cx2 - 22, 62, 44, 84);
+      const lg = x.createLinearGradient(0, 80, 0, 140); lg.addColorStop(0, '#ff9a3a'); lg.addColorStop(1, '#e2401c');
+      x.fillStyle = lg; x.fillRect(cx2 - 16, 80, 32, 58);
+      x.fillStyle = '#2a0d05'; x.font = 'bold 17px Rubik, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('£1', cx2, 116);
+      x.fillStyle = '#0a0a0a'; x.fillRect(cx2 - 3, 66, 6, 12);
+      ex.fillStyle = lg; ex.fillRect(cx2 - 16, 80, 32, 58); ex.fillStyle = '#3a1206'; ex.font = 'bold 17px Rubik, Arial, sans-serif'; ex.textAlign = 'center'; ex.fillText('£1', cx2, 116);
+      // coin reject button
+      x.fillStyle = '#2b2c2e'; x.beginPath(); x.arc(cx2, 170, 10, 0, 7); x.fill(); x.fillStyle = '#8a8c90'; x.beginPath(); x.arc(cx2, 170, 6, 0, 7); x.fill();
+    }
+    x.fillStyle = '#141516'; x.fillRect(70, 270, 116, 56); x.fillStyle = '#050505'; x.fillRect(80, 280, 96, 36); // coin return
+    x.beginPath(); x.arc(128, 222, 11, 0, 7); x.fillStyle = '#c9b46a'; x.fill(); x.fillStyle = '#3a3220'; x.fillRect(126, 214, 4, 16); // lock
+    TX.coinDoor = tex(c, { repeat: false }); TX.coinDoorE = tex(ec, { repeat: false });
   }
 
   /* ---------- per-game art: screen, marquee, side panels ---------- */
@@ -332,38 +415,96 @@ export function buildTextures(THREE, renderer){
     const g = noiseCanvas(w, h, 8, (r()*1e6)|0, 3); x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.8; x.drawImage(g, 0, 0); x.globalAlpha = 1;
     x.restore();
   }
+  // woodgrain laminate, the other common cabinet finish
+  function woodgrain(w, h, seed){
+    const [c, x] = mk(w, h); const r = rng(seed);
+    x.fillStyle = '#3b2616'; x.fillRect(0, 0, w, h);
+    for (let k = 0; k < 140; k++) {
+      const xx = r()*w, a = 0.06 + r()*0.18, sh = r() < 0.5 ? '20,10,4' : '96,62,34';
+      x.strokeStyle = `rgba(${sh},${a})`; x.lineWidth = 0.6 + r()*2.4;
+      x.beginPath(); x.moveTo(xx, 0);
+      for (let y = 0; y <= h; y += h/10) x.lineTo(xx + Math.sin(y*0.004 + k)*6*r() + (r() - 0.5)*2, y);
+      x.stroke();
+    }
+    const g = noiseCanvas(w, h, 6, seed + 3, 4); x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.5; x.drawImage(g, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    return c;
+  }
+  // scuffs, sun-fade and chipped laminate: what years of feet and bags do to a cabinet
+  function wearIt(x, w, h, r, kickZone){
+    x.save();
+    const g = noiseCanvas(w, h, 6, (r()*1e6)|0, 4); x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.45; x.drawImage(g, 0, 0);
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    for (let k = 0; k < 60*(w/384); k++) { // fine scratches
+      x.strokeStyle = `rgba(230,220,200,${0.04 + r()*0.12})`; x.lineWidth = 0.6 + r();
+      const px = r()*w, py = r()*h, l = 8 + r()*50; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r() - 0.5)*l, py + (r() - 0.5)*l*0.3); x.stroke();
+    }
+    for (let k = 0; k < 18*(w/384); k++) { // chips through to the board
+      x.fillStyle = `rgba(${120 + r()*30|0},${96 + r()*20|0},${70},${0.7})`;
+      const px = r() < 0.6 ? (r() < 0.5 ? r()*10 : w - r()*10) : r()*w, py = r()*h, s = 1.5 + r()*5*(w/384);
+      x.beginPath(); x.moveTo(px, py); for (let q = 0; q < 5; q++) x.lineTo(px + (r() - 0.5)*s*2, py + (r() - 0.5)*s*2); x.fill();
+    }
+    if (kickZone) { // shoe scuffs low down
+      for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '15,12,10' : '160,150,140'},${0.05 + r()*0.12})`; x.beginPath(); x.ellipse(r()*w, h - r()*h*kickZone, 4 + r()*16, 1 + r()*4, (r() - 0.5)*0.6, 0, 7); x.fill(); }
+    }
+    x.restore();
+  }
+  const ARTW = small ? 320 : 512, ARTH = ARTW * 2;
   TX.sideArt = (g, i) => {
     const r = rng(1000 + i*97);
-    // side panel
-    const [sc, sx] = mk(SW, SH);
-    sx.fillStyle = '#121012'; sx.fillRect(0, 0, SW, SH);
+    const style = [0, 0, 1, 0, 2, 1, 0, 2, 0, 1][i % 10];            // 0 full colour print, 1 black + logo decal, 2 woodgrain + decal
+    const trim = [0, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0, 0, 2][i % 14];  // 0 black, 1 red, 2 chrome T-moulding
+    const [sc, sx] = mk(ARTW, ARTH);
+    const wood = style === 2 ? woodgrain(ARTW, ARTH, 300 + i) : null;
+    const base = () => { if (wood) sx.drawImage(wood, 0, 0); else { sx.fillStyle = '#0e0d0f'; sx.fillRect(0, 0, ARTW, ARTH); } };
+    base();
     const map = tex(sc, { repeat: false });
-    // kick panel (front, under the controls)
     const [fc, fx] = mk(256, 320);
-    fx.fillStyle = '#131113'; fx.fillRect(0, 0, 256, 320);
     const front = tex(fc, { repeat: false });
-    // control panel colour
-    const [pc, px] = mk(64, 64); px.fillStyle = '#4a1416'; px.fillRect(0, 0, 64, 64);
-    const panel = tex(pc);
-    // marquee
-    const [mc, mx] = mk(512, 152);
+    const drawFront = () => {
+      if (style === 2) fx.drawImage(woodgrain(256, 320, 700 + i), 0, 0); else { fx.fillStyle = '#121113'; fx.fillRect(0, 0, 256, 320); }
+      // speaker grille holes on some fronts
+      if (i % 3 === 0) { fx.fillStyle = 'rgba(0,0,0,0.75)'; for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 9; xx++) { fx.beginPath(); fx.arc(52 + xx*19, 40 + yy*14, 3.5, 0, 7); fx.fill(); } }
+      wearIt(fx, 256, 320, r, 0.3);
+      front.needsUpdate = true;
+    };
+    drawFront();
+    const [pc, px] = mk(512, 256);
+    const panel = tex(pc, { repeat: false });
+    const [mc, mx] = mk(640, 190);
     const marquee = tex(mc, { repeat: false });
     const screen = loader.load(`thumbs/${g.repo}.webp`);
     screen.colorSpace = THREE.SRGBColorSpace; screen.anisotropy = aniso;
-    const drawMarquee = (accent) => {
-      const bg = mx.createLinearGradient(0, 0, 0, 152); bg.addColorStop(0, '#fff3cf'); bg.addColorStop(1, accent);
-      mx.fillStyle = bg; mx.fillRect(0, 0, 512, 152);
-      mx.fillStyle = 'rgba(0,0,0,0.85)'; mx.fillRect(0, 0, 512, 10); mx.fillRect(0, 142, 512, 10);
+    const fitFont = (ctx, text, max, size, face) => { let fs = size; ctx.font = `${fs}px ${face}`; while (ctx.measureText(text).width > max && fs > 14) { fs -= 2; ctx.font = `${fs}px ${face}`; } return fs; };
+    const drawPanel = (accent, img) => {
+      // control panel overlay: printed vinyl under the buttons
+      px.fillStyle = '#141216'; px.fillRect(0, 0, 512, 256);
+      if (img) { px.globalAlpha = 0.28; const ar = img.width/img.height; px.drawImage(img, 256 - 128*ar, 0, 256*ar, 256); px.globalAlpha = 1; const fg = px.createLinearGradient(0, 0, 0, 256); fg.addColorStop(0, 'rgba(10,9,11,0.2)'); fg.addColorStop(1, 'rgba(10,9,11,0.85)'); px.fillStyle = fg; px.fillRect(0, 0, 512, 256); }
+      px.fillStyle = accent; px.fillRect(0, 6, 512, 6); px.fillRect(0, 244, 512, 6);
+      // rings under the stick and the six buttons (panel x -0.328..0.328 -> 0..512, z -0.171..0.171 -> 256..0)
+      const P = (lx, lz) => [(lx + 0.328)/0.656*512, (0.171 - lz)/0.342*256];
+      const [jx, jy] = P(-0.17, 0); px.strokeStyle = 'rgba(240,230,210,0.55)'; px.lineWidth = 3; px.beginPath(); px.arc(jx, jy, 34, 0, 7); px.stroke();
+      for (const [bxx, bz] of [[0.02, 0.025], [0.075, 0.035], [0.13, 0.035], [0.035, -0.03], [0.09, -0.02], [0.145, -0.02]]) { const [qx, qy] = P(bxx, bz); px.fillStyle = 'rgba(0,0,0,0.55)'; px.beginPath(); px.arc(qx, qy, 17, 0, 7); px.fill(); px.strokeStyle = accent; px.lineWidth = 2; px.stroke(); }
+      px.fillStyle = 'rgba(240,232,214,0.85)'; px.textAlign = 'left'; px.font = 'bold 15px Rubik, Arial, sans-serif'; px.fillText('1 PLAYER', 18, 232); px.textAlign = 'right'; px.fillText('PUSH START', 494, 232);
+      px.textAlign = 'left'; fitFont(px, g.title.toUpperCase(), 210, 22, 'Bungee, Impact, sans-serif'); px.fillStyle = accent; px.fillText(g.title.toUpperCase(), 18, 40);
+      wearIt(px, 512, 256, r, 0);
+      panel.needsUpdate = true;
+    };
+    const drawMarquee = (accent, img) => {
+      // backlit translucent print: key art behind, the title big and bold
+      mx.fillStyle = '#0d0b0c'; mx.fillRect(0, 0, 640, 190);
+      if (img) { const ar = img.width/img.height; mx.globalAlpha = 0.9; mx.filter = 'saturate(1.15) contrast(1.05)'; mx.drawImage(img, 0, (190 - 640/ar)/2 - 30, 640, 640/ar); mx.filter = 'none'; mx.globalAlpha = 1; }
+      const vg = mx.createLinearGradient(0, 0, 0, 190); vg.addColorStop(0, 'rgba(0,0,0,0.15)'); vg.addColorStop(0.55, 'rgba(0,0,0,0.35)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+      mx.fillStyle = vg; mx.fillRect(0, 0, 640, 190);
       mx.textAlign = 'center'; mx.textBaseline = 'middle';
-      let fs = 64; mx.font = `${fs}px Bungee, Impact, sans-serif`;
-      while (mx.measureText(g.title).width > 470 && fs > 22) { fs -= 2; mx.font = `${fs}px Bungee, Impact, sans-serif`; }
-      mx.lineJoin = 'round'; mx.lineWidth = fs*0.16; mx.strokeStyle = '#140c0c'; mx.strokeText(g.title, 256, 70);
-      mx.fillStyle = '#c4161c'; mx.fillText(g.title, 256, 70);
-      mx.font = 'bold 18px Rubik, Arial, sans-serif'; mx.fillStyle = '#1a1010'; mx.fillText(g.genre.toUpperCase(), 256, 122);
-      const n = noiseCanvas(512, 152, 6, 500 + i, 3); mx.globalCompositeOperation = 'multiply'; mx.globalAlpha = 0.5; mx.drawImage(n, 0, 0); mx.globalAlpha = 1; mx.globalCompositeOperation = 'source-over';
+      const fs = fitFont(mx, g.title.toUpperCase(), 580, 78, 'Bungee, Impact, sans-serif');
+      mx.lineJoin = 'round'; mx.lineWidth = fs*0.22; mx.strokeStyle = '#0b0809'; mx.strokeText(g.title.toUpperCase(), 320, 92);
+      const tg = mx.createLinearGradient(0, 92 - fs/2, 0, 92 + fs/2); tg.addColorStop(0, '#fff6d8'); tg.addColorStop(0.5, accent); tg.addColorStop(1, '#ffffff');
+      mx.fillStyle = tg; mx.fillText(g.title.toUpperCase(), 320, 92);
+      mx.font = 'bold 17px Rubik, Arial, sans-serif'; mx.fillStyle = 'rgba(255,246,226,0.9)'; mx.fillText(g.genre.toUpperCase(), 320, 160);
+      mx.fillStyle = 'rgba(0,0,0,0.9)'; mx.fillRect(0, 0, 640, 6); mx.fillRect(0, 184, 640, 6);
       marquee.needsUpdate = true;
     };
-    drawMarquee('#d9b45a');
+    drawMarquee('#f2c14e', null); drawPanel('#f2c14e', null);
     const ready = new Promise(resolve => {
       const img = new Image();
       img.decoding = 'async';
@@ -375,48 +516,50 @@ export function buildTextures(THREE, renderer){
         const n = d.length/4; rr /= n*255; gg /= n*255; bb /= n*255;
         const col = new THREE.Color().setRGB(rr, gg, bb, THREE.SRGBColorSpace);
         const hsl = {}; col.getHSL(hsl); col.setHSL(hsl.h, Math.min(1, hsl.s*1.6 + 0.15), Math.max(0.35, Math.min(0.6, hsl.l*1.3)));
-        const acc = '#' + col.clone().convertLinearToSRGB().getHexString();
-        const accent = `hsl(${(hsl.h*360)|0},${Math.min(90, hsl.s*160 + 25)|0}%,45%)`;
-        drawMarquee(`hsl(${(hsl.h*360)|0},70%,62%)`);
-        // side art: three-tone print of the game's key art, London skyline, distressed
-        sx.fillStyle = '#121012'; sx.fillRect(0, 0, SW, SH);
-        const [tc, tx] = mk(SW, Math.round(SH*0.62));
-        const ar = img.width/img.height, tw = tc.width, th = tc.height;
-        const dw = th*ar; tx.drawImage(img, (tw - dw)/2 - dw*0.08, 0, dw, th);
-        const td = tx.getImageData(0, 0, tw, th); const p = td.data;
-        const cream = [236, 214, 170], ink = [18, 14, 16];
-        const ac2 = [Math.round(col.r*255), Math.round(col.g*255), Math.round(col.b*255)];
-        const accLin = new THREE.Color(acc); const A = [accLin.r*255, accLin.g*255, accLin.b*255];
-        for (let k = 0; k < p.length; k += 4) {
-          const l = (p[k]*0.3 + p[k+1]*0.59 + p[k+2]*0.11)/255;
-          const t = l < 0.3 ? ink : l < 0.58 ? A : cream;
-          p[k] = t[0]; p[k+1] = t[1]; p[k+2] = t[2];
+        const accent = `hsl(${(hsl.h*360)|0},${Math.min(92, hsl.s*160 + 35)|0}%,58%)`;
+        drawMarquee(accent, img); drawPanel(accent, img);
+        base();
+        if (style === 0) {
+          // full-height printed side art: the key art cropped tall, lightly faded like an old print, black border
+          const ar = img.width/img.height, dh = ARTH*0.86, dw = dh*ar;
+          sx.save(); sx.beginPath(); sx.rect(ARTW*0.04, ARTH*0.06, ARTW*0.92, ARTH*0.88); sx.clip();
+          sx.filter = 'saturate(0.85) contrast(1.08)';
+          const focusX = [0.25, 0.5, 0.7][i % 3];
+          sx.drawImage(img, ARTW/2 - dw*focusX, ARTH*0.08, dw, dh);
+          sx.filter = 'none'; sx.restore();
+          const fg = sx.createLinearGradient(0, ARTH*0.06, 0, ARTH*0.3); fg.addColorStop(0, 'rgba(14,13,15,0.95)'); fg.addColorStop(1, 'rgba(14,13,15,0)');
+          sx.fillStyle = fg; sx.fillRect(0, ARTH*0.06, ARTW, ARTH*0.24);
+          const bg2 = sx.createLinearGradient(0, ARTH*0.7, 0, ARTH*0.94); bg2.addColorStop(0, 'rgba(14,13,15,0)'); bg2.addColorStop(1, 'rgba(14,13,15,0.92)');
+          sx.fillStyle = bg2; sx.fillRect(0, ARTH*0.7, ARTW, ARTH*0.24);
+          // printed title up the side
+          sx.save(); sx.translate(ARTW*0.5, ARTH*0.18); const fs = fitFont(sx, g.title.toUpperCase(), ARTW*0.86, ARTW*0.16, 'Bungee, Impact, sans-serif');
+          sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.lineJoin = 'round'; sx.lineWidth = fs*0.18; sx.strokeStyle = '#0b0809'; sx.strokeText(g.title.toUpperCase(), 0, 0); sx.fillStyle = accent; sx.fillText(g.title.toUpperCase(), 0, 0); sx.restore();
+          // sun fade toward the top
+          const sf = sx.createLinearGradient(0, 0, 0, ARTH); sf.addColorStop(0, 'rgba(200,190,170,0.10)'); sf.addColorStop(0.5, 'rgba(200,190,170,0.0)');
+          sx.fillStyle = sf; sx.fillRect(0, 0, ARTW, ARTH);
+        } else {
+          // laminate side with a big slanted logo decal and racing stripes in the game's colour
+          sx.save(); sx.translate(ARTW*0.52, ARTH*0.42); sx.rotate(-Math.PI/2*0.12);
+          sx.fillStyle = accent; for (let k = 0; k < 3; k++) sx.fillRect(-ARTW*0.7, ARTH*0.1 + k*ARTW*0.07, ARTW*1.4, ARTW*0.035);
+          const fs = fitFont(sx, g.title.toUpperCase(), ARTW*0.82, ARTW*0.2, 'Bungee, Impact, sans-serif');
+          sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.lineJoin = 'round';
+          sx.lineWidth = fs*0.26; sx.strokeStyle = '#f4ead2'; sx.strokeText(g.title.toUpperCase(), 0, 0);
+          sx.lineWidth = fs*0.12; sx.strokeStyle = '#0b0809'; sx.strokeText(g.title.toUpperCase(), 0, 0);
+          sx.fillStyle = accent; sx.fillText(g.title.toUpperCase(), 0, 0);
+          // a cut-out of the key art as a sticker below the logo
+          const ar = img.width/img.height, sw2 = ARTW*0.7, sh2 = sw2/ar;
+          sx.translate(0, -ARTH*0.2 - sh2/2); sx.fillStyle = '#f4ead2'; sx.fillRect(-sw2/2 - 6, -sh2/2 - 6, sw2 + 12, sh2 + 12); sx.drawImage(img, -sw2/2, -sh2/2, sw2, sh2);
+          sx.restore();
         }
-        tx.putImageData(td, 0, 0);
-        sx.drawImage(tc, 0, SH*0.18);
-        // soft top fade into black, skyline in cream at the bottom
-        const fg = sx.createLinearGradient(0, SH*0.16, 0, SH*0.3); fg.addColorStop(0, '#121012'); fg.addColorStop(1, 'rgba(18,16,18,0)');
-        sx.fillStyle = fg; sx.fillRect(0, SH*0.16, SW, SH*0.14);
-        sx.fillStyle = `rgb(${cream})`; sx.fillRect(0, SH*0.8, SW, SH*0.2);
-        skyline(sx, SW, SH*0.2, SH, '#121012', r);
-        // a swoosh in the accent colour near the top
-        sx.fillStyle = accent; sx.beginPath(); sx.moveTo(0, SH*0.1); sx.bezierCurveTo(SW*0.4, SH*0.05, SW*0.6, SH*0.2, SW, SH*0.13); sx.lineTo(SW, SH*0.17); sx.bezierCurveTo(SW*0.6, SH*0.24, SW*0.4, SH*0.1, 0, SH*0.15); sx.fill();
-        distress(sx, SW, SH, r, 140);
+        wearIt(sx, ARTW, ARTH, r, 0.12);
         map.needsUpdate = true;
-        // kick panel
-        fx.fillStyle = '#131113'; fx.fillRect(0, 0, 256, 320);
-        fx.fillStyle = `rgb(${cream})`; fx.fillRect(0, 230, 256, 90);
-        skyline(fx, 256, 90, 320, '#131113', r);
-        fx.fillStyle = accent; fx.fillRect(0, 0, 256, 8);
-        distress(fx, 256, 320, r, 50);
-        front.needsUpdate = true;
-        px.fillStyle = accent; px.fillRect(0, 0, 64, 64); const pn = noiseCanvas(64, 64, 4, 900 + i, 3); px.globalCompositeOperation = 'multiply'; px.drawImage(pn, 0, 0); px.drawImage(pn, 0, 0); px.globalCompositeOperation = 'source-over'; panel.needsUpdate = true;
+        drawFront();
         resolve(col);
       };
       img.onerror = () => resolve(new THREE.Color(0.5, 0.4, 0.6));
       img.src = `thumbs/${g.repo}.webp`;
     });
-    return { map, front, panel, marquee, screen, ready };
+    return { map, front, panel, marquee, screen, ready, trim, style };
   };
 
   return TX;
