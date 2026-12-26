@@ -52,6 +52,8 @@ let step=loaded
 export const q=()=>STEPS[step]
 export const start=STEPS[loaded]
 export const plain=loaded<2
+// iPads, iPhones and Macs build many shaders side by side without trouble
+export const brisk=/apple/i.test(card)
 export const current=()=>step
 // Remembers that this step was too much for the card, and leaves it to Automatic from here on.
 export function lower(from=step){

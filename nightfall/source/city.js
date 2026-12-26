@@ -10,8 +10,8 @@ import {outdoors} from './surfaces'
 import {dressStreet} from './debris'
 import {fit,mirror} from './quality'
 export const facadeMat=facadeMaterial()
-import surfaceURL from '../assets/surfaces-CID2gnXC.png'
-import detailURL from '../assets/detail-u0zd7Gj5.png'
+import surfaceURL from './textures/surfaces.webp'
+import detailURL from './textures/detail.webp'
 function atlas(url){
  const surface=new T.TextureLoader().load(url,()=>views.forEach(m=>m.needsUpdate=true))
  surface.colorSpace=T.SRGBColorSpace

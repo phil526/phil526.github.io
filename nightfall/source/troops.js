@@ -6,7 +6,7 @@
 // The soldiers' legs, backs and heads move from real motion-capture recordings (tools/mocap.py, human_clips.py).
 //
 // trooper(i) / combatAndroid() return straight away with a simple stand-in; the skinned model swaps in as soon as
-// the file has loaded (it starts loading when this module is imported; await troopsReady to be sure).
+// the file has loaded (it starts loading when callTroops() is first called; await troopsReady to be sure).
 //   {g, p, body, head, pulse, aura}  g: feet at 0, faces +z, about 1.8 m.  pulse: muzzle (world position for
 //   shots; shows the flash and aiming glow).  aura: helmet strobe / android visor glow (MeshBasicMaterial).
 // animateTroop(e, dt, travel, t) reads e.duck e.alert e.burst e.lean e.flinch e.stun e.strike e.down e.dormant
@@ -101,10 +101,13 @@ const bone=(root,n)=>{let f;root.traverse(o=>{if(!f&&o.isBone&&(o.name===n||new 
 const node=(root,n)=>{let f;root.traverse(o=>{if(!f&&(o.name===n||new RegExp('^'+n+'_\\d+$').test(o.name)))f=o});return f}
 
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
-export const troopsReady=Promise.all(CAST.map(n=>loader.loadAsync(file(n+'.glb')).then(g=>{
+// Nobody meets them before the first floor, so the opening's files go first
+let called;const call=new Promise(r=>{called=r})
+export const callTroops=()=>called()
+export const troopsReady=call.then(()=>Promise.all(CAST.map(n=>loader.loadAsync(file(n+'.glb')).then(g=>{
  src[n]=g;const s=skinOf(n);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x});measure(n)
  for(let i=pending.length;i--;)if(pending[i].look===n)attach(pending.splice(i,1)[0])
-}))).then(()=>ready=true,err=>{console.warn('troops',err);return false})
+})))).then(()=>ready=true,err=>{console.warn('troops',err);return false})
 
 function rig(name){
  const root=skClone(src[name].scene.getObjectByName(name))

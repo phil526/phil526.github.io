@@ -20,13 +20,13 @@ import {streetPeople,alarm,peopleReady} from './people'
 import {searchlight} from './searchlight'
 import {approach} from './approach'
 import {place,ridden,tickLifts,lift,within,inCar,outlook,cars} from './lift'
-import {droneDetail,reflect,animateTroop} from './troops'
+import {droneDetail,reflect,animateTroop,callTroops} from './troops'
 import {pad,poll,swallowPad} from './controller'
 import './style.css'
 import {turn,flip,grab} from './settings'
 import {sizing,throw_} from './touchpad'
 import {watch as guard,isLost,fell} from './lost'
-import {ready,shaders} from './warmup'
+import {ready} from './warmup'
 import {foresee,lookOut} from './panorama'
 import {action,held,tag as keyOf,leaveKeys} from './keybinds'
 import * as T from 'three'
@@ -141,10 +141,10 @@ function init(){
  rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  post=new T.Scene()
  quad=new T.ShaderMaterial({
- uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},bokeh:{value:new T.Vector2()},rush:{value:0},aspect:{value:1},cloak:{value:0},emp:{value:new T.Vector2()},wave,...shieldUniforms},
+ uniforms:{...uniforms,slowMo:{value:0},frame:{value:rt.texture},time:{value:0},damage:{value:0},lens:{value:lensMap},lensAmt:{value:1},flash:{value:0},focus:{value:0},bokeh:{value:new T.Vector2()},rush:{value:0},aspect:{value:1},cloak:{value:0},emp:{value:new T.Vector2()},film:{value:0},wave,...shieldUniforms},
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
- uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect,cloak;uniform vec4 wave;uniform vec2 emp,bokeh;varying vec2 v;
+ uniform sampler2D frame,lens;uniform float time,damage,slowMo,lensAmt,flash,focus,rush,aspect,cloak,film;uniform vec4 wave;uniform vec2 emp,bokeh;varying vec2 v;
  ${shieldShader}
  ${pulseShader}
  float depthM(vec2 uv){
@@ -230,7 +230,9 @@ function init(){
  if(scan>0.)col=analyse(col,uv);
  col+=shieldGlow(q,aspect,r);
  col+=vec3(.7,.018,.003)*damage*smoothstep(.35,1.5,r);
- col*=1.-.98*smoothstep(.53,1.68,r);
+ // The bodycam's housing darkens the corners. The film has no housing, and its shadows are lifted so faces read on a small screen.
+ col*=1.-mix(.98,.22,film)*smoothstep(.53,1.68,r);
+ if(film>0.)col=mix(col,pow(col,vec3(.80))*1.22,film*smoothstep(.006,.045,max(col.r,max(col.g,col.b))));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.233))+time)*4559.)-.5)*.056;
@@ -259,10 +261,10 @@ function init(){
 const homeBrief=$('brief').textContent
 let opening
 // One frame of the opening scene, through the same lens as the game.
-function show(world,eye,{time,black=0,lens=0,rush:streak=0,glitch=0,damage:hurtBy=0,focus=0,blur=0}){
+function show(world,eye,{time,black=0,lens=0,rush:streak=0,glitch=0,damage:hurtBy=0,focus=0,blur=0,open=0}){
  if(blind){story.veil(black);return}
  const u=quad.uniforms
- u.depthFrame.value=rt.depthTexture;u.rush.value=streak;u.cloak.value=0;u.aspect.value=eye.aspect;u.slowMo.value=0;u.time.value=time;u.damage.value=hurtBy;u.emp.value.set(glitch,0);u.lensAmt.value=lens;u.flash.value=0;u.focus.value=0;u.bokeh.value.set(focus,blur)
+ u.depthFrame.value=rt.depthTexture;u.rush.value=streak;u.cloak.value=0;u.aspect.value=eye.aspect;u.slowMo.value=0;u.time.value=time;u.damage.value=hurtBy;u.emp.value.set(glitch,0);u.lensAmt.value=lens;u.flash.value=0;u.focus.value=0;u.bokeh.value.set(focus,blur);u.film.value=open
  renderer.setRenderTarget(rt);renderer.render(world,eye);renderer.setRenderTarget(null);renderer.render(post,eye);story.veil(black)
 }
 // Everything that moves in the street whether he is there or not.
@@ -281,6 +283,7 @@ const say=(text,time=2.6)=>{note=text;noteLeft=time}
 // how: {car} rides on in the car he is standing in, {kind} starts again inside
 // one of that kind with its doors opening, neither means he came by the stairs.
 function enter(n,{car,kind,z,at}={}){
+ if(n)callTroops()
  resetStance();if(!car)resetDrive();resetPulse();resetReflex();S.resetDrones()
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
@@ -376,36 +379,56 @@ function stage(saved){
 }
 const RACK=2.1
 let staged=false
+// Everything the opening and the street need is made ready behind the menu, a piece at a time, so
+// Deploy goes straight into the film and the film straight into the street. If he presses it before
+// that is done, story.js covers the rest with titles. off: he went somewhere else instead.
+// film: resolves once the opening can run. ahead: the street behind it is ready as well.
+let warm=null
+function warmUp(){
+ if(warm)return warm
+ const job=warm={off:false,ahead:false,going:()=>!job.off&&!isLost()}
+ job.film=prologueReady.then(()=>{if(!job.going())return;stage();return opening.prepare(job.going,()=>{})})
+ job.film.then(()=>followUp(job)).catch(e=>console.error(e)).then(()=>callTroops())
+ return job
+}
+// The rest, more slowly if he is already watching.
+async function followUp(job){
+ const rest=()=>story.playing()?70:0
+ const steps=[()=>opening.later(rest()),()=>Promise.race([peopleReady,new Promise(r=>setTimeout(r,12000))]),()=>ready(renderer,[street()],undefined,rest()),()=>ready(renderer,[[post,cam,null]]),()=>ready(renderer,[foresee()],undefined,rest())]
+ for(const s of steps){if(!job.going()||level!==levels[0])return;await s()}
+ if(!job.going()||settle.seen)return
+ // One picture of the city beyond the lifts, taken in a frame of its own
+ settle.seen=true;lookOut(renderer,cam,0,0,120,0);job.ahead=true
+}
+// He chose something other than the opening: what was made for it goes.
+function coolDown(){if(warm&&!warm.off){warm.off=true;if(renderer&&opening)opening.stop()}}
 // from: a checkpoint to carry on from, or nothing to start on the street.
 function deploy(controller=false,skipIntro=false,from=null){
  if(active||readying||isLost()||story.playing()||performance.now()<menuLock)return
  soundInit();beep(170,540,.32)
  if(!paused&&!skipIntro&&!introSeen&&!from){
- introSeen=true
+ introSeen=true;S.letRain(12)
+ // Been somewhere else first: the street has to be set up again
+ if(warm?.off)warm=null
  if(!controller&&matchMedia('(pointer:fine)').matches)grab()
- story.playLive({...film,tick:(t,d)=>{S.letRain(12);opening.tick(t,d)}},{wait:prologueReady,ready:going=>assemble(going),done:()=>{$('sync').hidden=true;opening?.stop();deploy(controller||pad.using,true)}})
+ story.playLive({...film,tick:(t,d)=>{S.letRain(12);opening.tick(t,d)}},{ready:()=>warmUp().film,done:()=>{warm.off=true;opening?.stop();deploy(controller||pad.using,true)}})
  return
  }
  if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
  if(!paused){
+ if(skipIntro&&!warm?.off)coolDown()
  S.restartMusic()
  if(!staged||from)stage(from)
  staged=false;settle(controller);return
  }
  begin(controller)
 }
-// Everything the opening needs, a piece at a time, with the loading line over the black.
-async function assemble(going){
- stage();const box=$('sync'),bar=box.lastElementChild.style;bar.setProperty('--p',0);box.hidden=false
- await opening.prepare(going,k=>{if(going())bar.setProperty('--p',k)})
- if(!going())return
- box.hidden=true;Promise.resolve(peopleReady).then(()=>shaders(renderer,...street())).then(()=>shaders(renderer,...foresee()))
-}
 let readying=false
 const street=()=>[level.world,cam,rt]
 // Gets the level, the lens and the city beyond the lifts onto the graphics card before he can move.
 // The screen only shows if that takes a moment.
 function settle(controller){
+ if(!floor&&warm?.ahead){warm.ahead=false;begin(controller);return}
  readying=true;const box=$('sync'),bar=box.lastElementChild.style,wait=setTimeout(()=>{box.hidden=false},150);bar.setProperty('--p',0)
  if(!controller&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)grab()
  const crowded=floor?0:Promise.race([peopleReady,new Promise(r=>setTimeout(r,8000))])
@@ -436,11 +459,13 @@ function offers(){
  if(fallen)$('brief').textContent=c?'Signal lost. Your last checkpoint is '+(c.floor?where:'the fork in the road')+'.':'Signal lost. The street is where it begins.'
 }
 offers()
+// The rest of the page first, then the opening behind it. Not after a crash: then it waits to be asked.
+if(!fell){const go=()=>setTimeout(()=>{if(!active&&!paused&&!story.playing()&&!introSeen)warmUp()},250);document.readyState==='complete'?go():addEventListener('load',go)}
 if(fell){introSeen=true;$('brief').textContent='The graphics card gave up last time, so Nightfall is now running with lighter graphics ('+q().name+'). You can change that in Settings.'}
 onChange(()=>{sharp=1;climbs=3;resize()})
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={sees:e=>clear(new V(e.p.x,e.drone||e.turret?e.p.y:1.3,e.p.z),cam.position),get way(){return goal(cam.position,0,0)},get level(){return level},finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},get iron(){return iron},listen:()=>listen(performance.now()),challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,blast:armBlast,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:(n,o)=>enter(n,o),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={get warm(){return warm},sees:e=>clear(new V(e.p.x,e.drone||e.turret?e.p.y:1.3,e.p.z),cam.position),get way(){return goal(cam.position,0,0)},get level(){return level},finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},get iron(){return iron},listen:()=>listen(performance.now()),challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,blast:armBlast,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:(n,o)=>enter(n,o),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -887,7 +912,7 @@ function update(dt){
  $('hint').textContent=noteLeft>0?note:arrival>0?tag(floor)+'  '+floors[floor].name+(level.lab?'':'  //  ')+(floor===5?'K-09 LOCATED':level.lab?'':'CHECKPOINT'):floor===5?(trap&&sprung?'VAULT SEALED  //  INTRUSION DETECTED':emp?'EMP  //  ALL SYSTEMS LOST':fight.phase==='quiet'?'No guards. No drones. Too quiet.':''):level.lab?'':floor?tally():elapsed<5?'Recover K-09 from the 05F server vault':p.z>25&&p.z<38&&p.x>-7.33?'←  BACK ENTRANCE, blast doors    /    FRONT ENTRANCE, heavy guard  ↑':!charge?'Recharge':''
  $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
  quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.cloak.value=cloak.mix;quad.uniforms.aspect.value=cam.aspect
- quad.uniforms.slowMo.value=Math.max(reflex.mix,fist.mix);quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
+ quad.uniforms.film.value=0;quad.uniforms.slowMo.value=Math.max(reflex.mix,fist.mix);quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  quad.uniforms.bokeh.value.y=0;quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.emp.value.set(emp?.35+.65*Math.exp(-emp*.8):numb*.7,emp?1.6*Math.exp(-emp*3.2):0);quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
  if(blind)return
  const sink=emp?.62*T.MathUtils.smoothstep(emp,.25,1.5):0;cam.position.y-=sink;if(sink)cam.rotation.z+=.1*sink;cam.updateMatrixWorld();if(floor)outlook(renderer,cam,cam.position)
@@ -1005,7 +1030,7 @@ const listen=now=>poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse
 let last=performance.now(),frozen=false
 function loop(now){
  if(isLost())return
- const live=active||story.playing()
+ const live=active||story.playing()||!!warm&&!warm.off&&!warm.ahead
  running(live)
  // No faster than the step allows, so the card gets a rest between frames
  if(q().fps&&now-last<1000/q().fps-3){requestAnimationFrame(loop);return}

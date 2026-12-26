@@ -28,7 +28,6 @@ const css=`
 #story.leaving{opacity:0;pointer-events:none}
 #story.film{background:none}
 #story .veil{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
-body.filming main,body.filming header,body.filming footer,body.filming #cover,body.filming #rain,body.filming #full{visibility:hidden}
 #story.film .bar{transition:height 1.1s ease}
 #story.film.open .bar{height:0}
 #story .bar{position:absolute;left:0;right:0;height:11vh;background:#000;z-index:2}
@@ -44,6 +43,8 @@ body.filming main,body.filming header,body.filming footer,body.filming #cover,bo
 #story .card.on{opacity:1}
 #story .card b{font:400 clamp(44px,8vw,130px)/1 Anton;letter-spacing:.04em;color:#eeeee7;width:auto;height:auto;background:none;box-shadow:none;transform:none;margin:0}
 #story .card small{font:500 clamp(12px,1.2vw,18px) 'IBM Plex Mono';color:var(--red);letter-spacing:.25em;margin:1.4em 0 0}
+#story .title{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;text-align:center;font:600 clamp(20px,2.6vw,42px)/1.3 'Barlow Condensed';letter-spacing:.16em;text-transform:uppercase;color:#f4f2ea;text-shadow:0 2px 14px #000,0 0 3px #000;opacity:0;transition:opacity .5s}
+#story .title.on{opacity:1}
 #story .skip{position:absolute;right:3.6vw;top:3.4vh;z-index:5;padding:10px 0 10px 16px;font:500 11px 'IBM Plex Mono';letter-spacing:.14em;color:#ffffffa0}
 `
 
@@ -58,7 +59,7 @@ function build(){
  el('div','bar t',root);el('div','bar b',root)
  const sub=el('div','sub',root);root.who=el('div','who',sub);root.line=el('div','line',sub)
  root.card=el('div','card',root);root.cardTitle=el('b','',root.card);root.cardSub=el('small','',root.card)
- root.flash=el('div','flash',root)
+ root.lead=el('div','title',root);root.flash=el('div','flash',root)
  root.skip=el('div','skip',root)
  root.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target===root.skip)finish();else if(!state?.film)next()})
  window.addEventListener('keydown',e=>{
@@ -86,28 +87,37 @@ export const playing=()=>!!state
 // A live scene that has finished loading
 export const rolling=()=>!!state?.go
 
-// Plays a live scene over the game's own picture. scene: {length, subs, tick(t,dt)};
-// subtitles are [from, to, speaker, text] in seconds. hooks.ready() sets it all
-// up behind black once hooks.wait (if there is one) has finished loading, and
-// hooks.done() runs at the end or when it is skipped.
+// Plays a live scene over the game's own picture. scene: {length, subs, titles, tick(t,dt)};
+// subtitles are [from, to, speaker, text] in seconds. hooks.ready() resolves once it can be
+// played; until then the menu's picture drifts closer behind the titles, so there is no loading
+// screen. hooks.done() runs at the end or when it is skipped.
 export function playLive(scene,hooks){
  if(!root)build()
  state={film:scene,hooks,sub:null,t:0,padPrev:[true,true,true,true]}
  root.hidden=false;root.who.textContent=root.line.textContent=''
  root.classList.remove('leaving','open');root.classList.add('film')
  root.card.classList.remove('on');root.alarm.classList.remove('on')
- root.imgs.forEach(i=>i.classList.remove('on'));root.veil.style.opacity=1
+ root.imgs.forEach(i=>i.classList.remove('on'));root.veil.style.opacity=0;root.lead.classList.remove('on')
  root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  /  B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'ENTER  /  ESC  SKIP'
- document.body.classList.add('filming')
- // Let the black reach the screen before the heavy work starts.
- const mine=state,begin=()=>setTimeout(()=>{if(state!==mine)return;Promise.resolve().then(()=>hooks.ready(()=>state===mine)).then(()=>{mine.go=true}).catch(e=>{console.error(e);if(state===mine)finish()})},60)
- if(hooks.wait)Promise.race([hooks.wait,new Promise(r=>setTimeout(r,20000))]).then(begin);else begin()
+ // Whatever the menu had on (the dark of a paused game too) goes with it
+ document.body.className='titles'
+ const mine=state;mine.wait=0
+ // Let the menu start to fade before any heavy work.
+ setTimeout(()=>{if(state!==mine)return;Promise.resolve().then(()=>hooks.ready(()=>state===mine)).then(()=>{mine.ready=true}).catch(e=>{console.error(e);if(state===mine)finish()})},60)
 }
 // A scene that is put together behind the black says what it holds once it is ready.
 export const subtitles=(subs,length)=>{if(state?.film)Object.assign(state.film,{subs,length})}
-export const veil=k=>{root.veil.style.opacity=Math.max(0,Math.min(1,k))}
+export const veil=k=>{if(root)root.veil.style.opacity=Math.max(0,Math.min(1,k))}
+// One title after another for as long as it takes; the film cuts in between two of them.
+const HOLD=2.3
+function titles(dt){
+ const s=state,list=s.film.titles||[],n=Math.floor(s.wait/HOLD);s.wait+=dt
+ const part=s.wait/HOLD-n,words=n?list[n-1]:'';if(words&&root.lead.textContent!==words)root.lead.textContent=words
+ root.lead.classList.toggle('on',!!words&&part>.06&&part<.76)
+ if(s.ready&&s.wait>.45&&(!words||part>.95||part<.06)){root.lead.classList.remove('on');s.go=true;document.body.className='filming'}
+}
 function tickFilm(dt){
- if(!state.go)return
+ if(!state.go){titles(dt);return}
  state.t+=dt
  const t=state.t,s=state.film.subs.find(q=>t>=q[0]&&t<q[1])||null
  if(s!==state.sub){state.sub=s;root.who.textContent=s?s[2]:'';root.line.textContent=s?s[3]:''}
@@ -155,7 +165,8 @@ function finish(){
  if(!state)return
  const done=state.hooks.done
  if(state.film){
-  document.body.classList.remove('filming');veil(0)
+  // The last picture stays until the game takes over; without one the menu comes back
+  if(!state.go)document.body.className='';veil(0);root.lead.classList.remove('on')
   root.classList.add('leaving');setTimeout(()=>{if(!state)root.hidden=true},460)
  }else root.hidden=true
  state=null;root.alarm.classList.remove('on')
