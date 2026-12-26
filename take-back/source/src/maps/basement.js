@@ -47,6 +47,7 @@ export function build(w, opts) {
   stairs(w, m.concrete, -1.3, 3.2, 1.3, 9.2, 0, 3.4, 'z')
   rail(w, m, V(-1.25, 0, 3.2), V(-1.25, 3.4, 9.2)); rail(w, m, V(1.25, 0, 3.2), V(1.25, 3.4, 9.2))
   w.wall(paint, 'z', 0, 9.4, -2.2, 0, 6.6, .3); w.wall(paint, 'z', 0, 9.4, 2.2, 0, 6.6, .3)
+  for (const sd of [-1, 1]) w.solid(sd > 0 ? 1.3 : -2.2, 0, 3.2, sd > 0 ? 2.2 : -1.3, 6.6, 9.4)   // no walking in beside or under the flight
   w.wall(paint, 'x', -2.2, 2.2, 9.4, 0, 6.6, .3)
   slab(w, ceil, -2.2, 9.4, 2.2, 0, 6.9, .3)
   graffiti(w, (g) => { g.fillStyle = 'rgba(30,30,28,.85)'; g.font = 'bold 100px Arial'; g.fillText('-1', 60, 160) }, -2.03, 2.2, 1.6, Math.PI / 2, .8, .8)

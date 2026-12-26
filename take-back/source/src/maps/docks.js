@@ -50,7 +50,8 @@ export function build(w, opts) {
   // ---------------------------------------------------------------- the gate (z -10)
   const GZ = -10
   fence(w, m, -22, GZ, -3.4, GZ, 2.6); fence(w, m, 3.4, GZ, 22, GZ, 2.6)
-  w.solid(-22, 0, GZ - .1, -3.4, 2.6, GZ + .1); w.solid(3.4, 0, GZ - .1, 22, 2.6, GZ + .1)
+  fence(w, m, -24, GZ, -22, GZ, 2.6); fence(w, m, 22, GZ, 24, GZ, 2.6)
+  w.solid(-24.2, 0, GZ - .1, -3.4, 2.6, GZ + .1); w.solid(3.4, 0, GZ - .1, 24.2, 2.6, GZ + .1)
   for (const sd of [-1, 1]) w.box(m.paintMetal, sd * 3.4, 0, GZ, .2, 2.8, .2)
   w.box(m.metal, -3.4 + 1.6 * Math.cos(1.1), 0, GZ - 1.6 * Math.sin(1.1), .05, 2.4, 3.2, { rot: Math.PI / 2 + 1.1, collide: false })
   // the gate booth, its window lit, the striped arm up

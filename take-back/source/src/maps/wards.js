@@ -58,6 +58,7 @@ export function build(w, opts) {
     debris(w, m, [RX + .2, zb + .2, CX0 - .2, za - .2], 90, { papers: 18 })
     if (i % 2 === 0) pendant(w, m, -3.9, SH - .9, wz, 0, 0, { ceiling: SH, dead: true })
   }
+  w.wall(paint, 'z', CZ0 - 1.2, CZ0 + .2, RX, 0, SH, .25)   // closes the gap between the first ward and the corridor end
   outsideCard(w, RX - 5, 2, -12.5, Math.PI / 2, 46, 12, { k: 2.2, night })
   // corridor lights: pendants on long cords, some dead, some flickering
   for (let z = 3; z > CZ1; z -= 5.5) {
@@ -75,12 +76,17 @@ export function build(w, opts) {
   slab(w, floor, SX0, SZ0, SX1, SZ1, 0, .3)
   w.wall(teal, 'z', SZ1, SZ0, SX1, 0, 2 * SH, .3, [{ at: -35.2, w: 1.3, y0: 2.4, y1: 4.1 }])
   window_(w, m, 'z', -35.2, SX1 + .1, 2.4, 1.3, 1.7, { bars: true, out: -.2, frame: m.paintMetal })
+  w.solid(SX1 - .2, 2.4, -35.9, SX1 + .2, 4.2, -34.5)   // the barred window is level with the stairs: you can't climb out of it
   w.wall(teal, 'z', SZ1, SZ0, SX0, 0, 2 * SH, .3)
   w.wall(teal, 'x', CX1, SX1, SZ0, 0, SH, .3); w.wall(teal, 'x', SX0, CX0, SZ0, 0, SH, .3)
   w.wall(teal, 'x', SX0, SX1, SZ0, SH, SH, .3)
   stairs(w, m.concrete, .1, SZ0 - .4, SX1 - .15, SZ1 + .1, 0, SH, 'z')
   rail(w, m, V(.1, .1, SZ0 - .4), V(.1, SH, SZ1 + .1))
+  w.solid(.1, SH - .3, SZ1 - .05, SX1 - .15, SH, SZ1 + .15)   // no gap between the top step and the landing
   w.solid(-.02, 0, SZ0 - .4, .12, SH + 1, SZ1 + .3)
+  // close the stairwell at ground level: under the landing, and past the last ward, there is nothing but the yard
+  w.wall(teal, 'x', SX0, SX1, SZ1 - .15, 0, SH - .3, .3)
+  w.wall(paint, 'x', RX, SX0, CZ1, 0, SH, .25)
   // under the flight: a dead end with junk
   crate(w, m, -.9, 0, -37.6, .8, .2); drum(w, m, -1.05, 0, -36.2)
   outsideCard(w, SX1 + 1.4, 3.3, -35.2, -Math.PI / 2, 6, 6, { k: 2.8, night })
@@ -195,6 +201,7 @@ function dayRoom(w, m, o) {
   w.wall(paint2, 'z', Z1, -42.4, X0, FY, SH, .3); w.wall(paint2, 'z', -39, Z0, X0, FY, SH, .3)
   w.wall(paint2, 'x', X0, X1, Z1, FY, SH, .3, [{ at: 36.5, w: 1.1, y0: 0, y1: 2.15 }])
   door(w, m, 'x', 36.5, Z1, FY, 0, { mat: m.paintMetal })
+  w.solid(35.7, FY, Z1 - .5, 37.3, FY + 2.6, Z1 - .2)   // the north door only ever opens onto a drop: sealed
   w.wall(paint2, 'z', Z1, Z0, X1, FY, SH, .3, [{ at: -41.8, w: 1.3, y0: 0, y1: 2.3 }])
   door(w, m, 'z', -41.8, X1, FY, 1.6, { mat: m.paintMetal, w: 1.1 })
   outsideCard(w, X1 + 3, FY + 1.6, -41.8, -Math.PI / 2, 5, 5, { k: 2.6, night })

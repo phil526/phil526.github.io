@@ -102,6 +102,15 @@ export class Throwables {
         }
         n.m.rotation.x += n.spin.x * dt * Math.min(1, n.v.length()); n.m.rotation.z += n.spin.z * dt * Math.min(1, n.v.length())
       }
+      // a frag rolling in at their feet: someone shouts it and everyone near it runs
+      if (n.kind === 'frag' && !n.warned && n.t > .5 && n.t < n.fuse - .5) {
+        let near = null, nd = 5.5
+        for (const e of this.G.enemies) { if (e.dead || e.team !== 'enemy') continue; const d = e.g.position.distanceTo(n.m.position); if (d < nd) { nd = d; near = e } }
+        if (near && Math.random() < .8) {
+          n.warned = true; this.G.bark?.(near, 'grenade', true)
+          for (const e of this.G.enemies) if (!e.dead && e.team === 'enemy' && e.g.position.distanceTo(n.m.position) < 6.5) { e.evade = { from: n.m.position.clone(), t: .9 + Math.random() * .6, wait: .25 + Math.random() * .35 } }
+        } else if (near) n.warned = true
+      }
       if (n.t >= n.fuse) {
         this.live.splice(i, 1)
         if (n.kind === 'smoke') { this.smoke(n.m.position.clone(), n.m); continue }

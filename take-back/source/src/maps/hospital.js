@@ -133,6 +133,8 @@ export function build(w, opts) {
   w.wall(corPaint, 'x', CX0, WX0, CZ1, 0, CH, .3, [{ at: -.7, w: 1.2, y0: 0, y1: 2.2 }])
   door(w, m, 'x', -.7, CZ1, 0, -1.3, { mat: m.paintMetal, w: 1.2, h: 2.2 })
   backYard(w, m, CZ1)
+  // the corridor's side doors open onto nothing: invisible walls just behind them
+  w.solid(CX0 - .5, 0, CZ1, CX0 - .15, CH + .3, CZ0); w.solid(WX0 + .18, 0, CZ1, WX0 + .5, CH + .3, WZ1)
   const ex = sign(w, 'EXIT', -.7, 2.5, CZ1 + .2, 0, { w: .7, h: .26, size: 80, bg: '#2a0805', fg: '#ff4a30' })
   ex.material.emissive = new T.Color(0xffffff); ex.material.emissiveMap = ex.material.map; ex.material.emissiveIntensity = 1.1
   w.box(m.redLamp, -.7, 2.38, CZ1 + .18, .74, .03, .06, { collide: false })
@@ -245,6 +247,7 @@ function backYard(w, m, CZ1) {
   for (const sd of [-1, 1]) { const hp = V(2 + sd * .7 - .9, 1.2, GZ - 4.8); glow(w, hp, 0xfff2d8, 1.6) }
   w.lamp(V(1.4, 1.3, GZ - 4), 0xfff0d8, 40, 28, { spot: true, target: V(0, 0, GZ + 8) })
   w.solid(-30, 0, GZ - 12, 30, 3, GZ - 10.5)
+  w.solid(-19.4, 0, GZ - 10.6, -17.9, 3, GZ + .5); w.solid(17.9, 0, GZ - 10.6, 19.4, 3, GZ + .5)   // the road past the gate is boxed in
   const tl = []; for (let i = 0; i < 16; i++) tl.push({ x: -30 + rnd() * 60, z: GZ - 12 - rnd() * 10, s: .9 + rnd() * .4 })
   for (let i = 0; i < 8; i++) tl.push({ x: (i % 2 ? 1 : -1) * (21 + rnd() * 8), z: -50 - rnd() * 28, s: .9 + rnd() * .3 })
   trees(w, tl, { h: 11 })

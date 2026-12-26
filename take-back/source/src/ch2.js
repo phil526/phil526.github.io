@@ -10,7 +10,7 @@
 import * as T from 'three'
 import * as A from './audio.js'
 import { Soldier } from './actors.js'
-import { kitMats, table, locker, glow, cone, sandbags, graffiti } from './kit.js'
+import { kitMats, table, locker, glow, cone, sandbags, graffiti, crate } from './kit.js'
 import { buildTheatre, TH } from './theatre.js'
 import { V, halberdCrate, crowTag, powerCut, spawn, follower, later, searchlight, makeRain } from './storykit.js'
 import { makeHeli, skyCard } from './chapter.js'
@@ -128,6 +128,23 @@ function prepWards(ch, w, map, S) {
 
 function prepHospital(ch, w, map, S) {
   map.spawn = { p: V(-.7, 0, -15.5), yaw: 0 }
+  // the way back to the lobby and the front door is barricaded: Part C only goes forward, out the back
+  w.solid(-2.6, 0, -12.95, 1.2, 3.2, -12.6); w.solid(-9.2, 0, -8.25, 13.2, 3.6, -7.9)
+  sandbags(w, kitMats(), -.7, -12.75, 0, 3, 3)
+  // the back corridor is the Halberd team's firing line: beds tipped on their sides, crates and lockers dragged out
+  // as barricades, staggered so there is a way through and something to fight from on both sides
+  {
+    const km = kitMats()
+    const tipped = (x, z, wd) => {
+      w.box(km.paintMetal, x, 0, z, wd, .95, .08)
+      w.box(km.cloth, x, .08, z + .13, wd - .1, .8, .18, { collide: false })
+      for (const sd of [-1, 1]) w.box(km.paintMetal, x + sd * (wd / 2 - .06), 0, z + .3, .04, .04, .55, { collide: false })
+      w.solid(x - wd / 2, 0, z - .06, x + wd / 2, .95, z + .25)
+    }
+    tipped(.35, -19.6, 1.3); tipped(-1.6, -34.6, 1.3)
+    crate(w, km, -1.9, 0, -25.2, 1, .1); crate(w, km, .5, 0, -40.6, 1, -.08)
+    locker(w, km, .74, -30.6, Math.PI / 2, 2)
+  }
   map.loot = true
   map.kit = { frag: 1, flash: 1, smoke: 2 }
   map.allies = [{ p: V(-.9, 0, -13.6), yaw: Math.PI, look: 'voss', faction: 'doctor' }]

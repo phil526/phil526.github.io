@@ -15,6 +15,7 @@ import { UI } from './ui.js'
 import { Chapter } from './chapter.js'
 import { buildCover } from './cover.js'
 import { Nav } from './nav.js'
+import { ROUTES } from './routes.js'
 import { Throwables } from './throwables.js'
 import { Breach } from './breach.js'
 
@@ -249,6 +250,30 @@ G.comms = (who, what, force) => {
   G.commsT = 3.2
   return true
 }
+// enemy callouts: what the other side shouts to each other, as a short caption and a shout from where he stands
+// (the shouts are wordless takes, so the words ride on the caption). One at a time, a few seconds apart.
+const BARKS = {
+  contact: ['Contact! Over there!', 'There he is!', 'I see him! Here!', 'Contact front!'],
+  move: ['Moving!', 'Cover me, I\'m moving!', 'Changing position!', 'Keep his head down!'],
+  push: ['He\'s gone quiet. Push up!', 'Move up, move up!', 'Close in on him!'],
+  flank: ['Going round the side!', 'I\'ll get behind him!', 'Flanking!'],
+  reload: ['Reloading!', 'Changing mag!', 'Cover me, reloading!'],
+  mandown: ['Man down!', 'We lost one!', 'He got Sasha!', 'Man down, man down!'],
+  lost: ['Where did he go?', 'Lost him!', 'Anyone see him?'],
+  grenade: ['Grenade!', 'Grenade! Get back!', 'Get down!'],
+}
+const loud = { contact: 1, flank: 1, mandown: 1, grenade: 1, push: 1 }
+G.barkT = 0; G.barkLast = {}
+G.bark = (e, kind, force) => {
+  if (G.state !== 'play' || G.scn || !e || e.team !== 'enemy') return
+  const now = G.time, d = e.g.position.distanceTo(G.player.pos)
+  if (d > 38 || (!force && (now < G.barkT || now < (G.barkLast[kind] || 0)))) return
+  G.barkT = now + 2.6; G.barkLast[kind] = now + 7
+  const list = BARKS[kind]; if (!list) return
+  const who = e.faction === 'halberd' ? 'HALBERD' : e.faction === 'brigade' ? 'BRIGADE' : 'ENEMY'
+  ui.bark(`${who}: ${list[Math.random() * list.length | 0]}`, d)
+  if (loud[kind]) A.voice('shout', e.g.position)
+}
 G.onFlank = e => {
   const P = G.player, to = e.g.position.clone().sub(P.pos), side = P.fwd.x * to.z - P.fwd.z * to.x
   G.comms('any', side > 0 ? 'flankR' : 'flankL', true)
@@ -457,14 +482,93 @@ function updateObjectives(dt) {
     else finish()
   }
 }
-// where to go next: the reach box of the current objective, or, once a fight has gone quiet with only a few
-// left, the nearest hostile still standing. Also counts the hostiles left on a clear objective.
-const _wp = new T.Vector3()
+// where to go next. Every objective has a walking route baked from the map (routes.js): the marker sits on the
+// next corner of it, so it leads you through doors and up stairs rather than through walls, and gold chevrons on
+// the floor trace the next stretch for a few seconds after a new objective (or when you have stood about lost for
+// a while). The distance shown is the distance left along the route. On a clear objective it leads you to the
+// fight and steps aside once you are in it; once a fight has gone quiet with only a few left it shows the nearest
+// hostile still standing. Also counts the hostiles left on a clear objective.
+const _wp = new T.Vector3(), _wq = new T.Vector3(), _eye = new T.Vector3()
+const RT = { obj: -1, map: null, pts: [], rem: [], k: 0, losT: 0, best: 1e9, bestT: 0, showT: 0, navT: 0, local: false }
+const crumbs = (() => {
+  const sh = new T.Shape(); sh.moveTo(-.26, -.12); sh.lineTo(0, .12); sh.lineTo(.26, -.12); sh.lineTo(.26, -.24); sh.lineTo(0, -.02); sh.lineTo(-.26, -.24); sh.closePath()
+  const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2)
+  const mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })
+  const im = new T.InstancedMesh(g, mat, 16); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.frustumCulled = false; im.renderOrder = 5
+  im.setColorAt(0, new T.Color()); scene.add(im); G.crumbs = im; return im
+})()
+const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _sc = new T.Vector3(1, 1, 1), _col = new T.Color(), _up = new T.Vector3(0, 1, 0)
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+function sees(a, b) { _eye.copy(a); _eye.y += 1.5; _wq.copy(b); _wq.y += 1.1; G.world.noDoors = true; const ok = G.world.clear(_eye, _wq); G.world.noDoors = false; return ok }
+function routeReset(ob) {
+  RT.obj = G.obj; RT.map = G.map; RT.k = 0; RT.best = 1e9; RT.bestT = G.time; RT.showT = G.time + 9; RT.navT = 0; RT.local = false
+  const baked = ROUTES[G.last?.map]?.[ob.text]
+  RT.pts = baked ? baked.map(p => new T.Vector3(p[0], p[1], p[2])) : []
+  if (ob.reach && (ob.reach[0] || ob.reach[2])) {
+    const r = ob.reach, end = RT.pts[RT.pts.length - 1]
+    const c = new T.Vector3((r[0] + r[2]) / 2, ob.y ?? end?.y ?? G.player.pos.y, (r[1] + r[3]) / 2)
+    if (!end || flat(end, c) > .8) RT.pts.push(c)
+  }
+  routeLengths(); routeRecover(true)
+}
+function routeLengths() { const p = RT.pts; RT.rem = p.map(() => 0); for (let i = p.length - 2; i >= 0; i--) RT.rem[i] = RT.rem[i + 1] + p[i].distanceTo(p[i + 1]) }
+// pick the point of the route you can see that leaves the least to walk (for the start, or after wandering off)
+function routeRecover(force) {
+  const P = G.player, p = RT.pts; if (!p.length) return
+  if (!force && sees(P.pos, p[RT.k]) && flat(P.pos, p[RT.k]) < 30) return
+  let best = -1, bd = 1e9
+  for (let j = 0; j < p.length; j++) {
+    if (Math.abs(p[j].y - P.pos.y) > 2.2) continue
+    const d = flat(P.pos, p[j]) + RT.rem[j]; if (d < bd && sees(P.pos, p[j])) { bd = d; best = j }
+  }
+  if (best >= 0) RT.k = best
+}
+function routeStep() {
+  const P = G.player, p = RT.pts, n = p.length
+  while (RT.k < n - 1) {
+    const a = p[RT.k], b = p[RT.k + 1]
+    if (flat(P.pos, a) < 1.6 && Math.abs(P.pos.y - a.y) < 1.6) { RT.k++; continue }
+    if (G.time > RT.losT && Math.abs(P.pos.y - b.y) < 1.8 && flat(P.pos, b) < flat(a, b) - .3) { RT.losT = G.time + .2; if (sees(P.pos, b)) { RT.k++; continue } }
+    break
+  }
+}
+// no baked route (a target that moves, like the dead contractor): a short local path on this floor from the soldiers' nav grid
+function routeLocal(goal) {
+  if (G.time < RT.navT) return; RT.navT = G.time + 1.2
+  const P = G.player
+  if (flat(P.pos, goal) > 22 || Math.abs(goal.y - P.pos.y) > 1) { RT.pts = [goal.clone()]; RT.k = 0; routeLengths(); return }
+  const fl = G.nav.flood(P.pos, 26), path = fl && G.nav.path(fl, goal, P.pos.y)
+  RT.pts = path && path.length ? path : [goal.clone()]; RT.k = 0; RT.local = true; routeLengths()
+}
+function showCrumbs(on) {
+  const P = G.player, p = RT.pts
+  if (!on || !p.length) { crumbs.count = 0; return }
+  const w = G.world; let n = 0, from = P.pos, d0 = 1.4, walked = 0
+  const wave = (G.time * 5) % 20
+  for (let i = RT.k; i < p.length && n < 16 && walked < 17; i++) {
+    const to = p[i], L = flat(from, to)
+    for (let d = d0; d < L && n < 16 && walked + d < 17; d += 1.15) {
+      const f = d / L, x = from.x + (to.x - from.x) * f, z = from.z + (to.z - from.z) * f, y = from.y + (to.y - from.y) * f
+      const gy = w.ground(x, z, y + .5, .9); if (gy < y - 1) continue
+      const yaw = Math.atan2(to.x - from.x, to.z - from.z)
+      _q.setFromAxisAngle(_up, yaw); _m4.compose(_wq.set(x, gy + .035, z), _q, _sc); crumbs.setMatrixAt(n, _m4)
+      const wd = walked + d, pulse = Math.max(0, 1 - Math.abs(wd - wave) / 2.2)
+      const k = (.09 + pulse * .26) * Math.min(1, (17 - wd) / 5) * Math.min(1, (wd - .8) / 2.5)
+      crumbs.setColorAt(n, _col.setRGB(k, .66 * k, .22 * k)); n++
+    }
+    walked += L; d0 = Math.max(.2, 1.15 - ((L - d0) % 1.15)); from = to
+  }
+  crumbs.count = n; crumbs.instanceMatrix.needsUpdate = true; if (crumbs.instanceColor) crumbs.instanceColor.needsUpdate = true
+}
 function updateMarker() {
   const ob = G.map.objectives[G.obj], P = G.player
-  if (!ob) return ui.marker(0, 0, '', false)
-  let at = null, kind = 'goal'
-  if (ob.reach) { const r = ob.reach; at = _wp.set((r[0] + r[2]) / 2, (ob.y ?? P.pos.y) + 1.2, (r[1] + r[3]) / 2) }
+  if (!ob) { showCrumbs(false); return ui.marker(0, 0, '', false) }
+  if (RT.obj !== G.obj || RT.map !== G.map) routeReset(ob)
+  let at = null, kind = 'goal', label = '', fight = false, quiet = !G.actT || G.time - G.actT > 6
+  if (ob.reach && (ob.reach[0] || ob.reach[2])) {
+    const r = ob.reach
+    if (!ROUTES[G.last?.map]?.[ob.text]) routeLocal(_wp.set((r[0] + r[2]) / 2, ob.y ?? P.pos.y, (r[1] + r[3]) / 2))
+  }
   if (ob.clear) {
     const left = G.enemies.filter(e => !e.dead && (ob.clear === true || ob.clear.includes(e.group)))
     const el = document.getElementById('objN')
@@ -472,17 +576,32 @@ function updateMarker() {
     if (left.length && left.length <= 3 && G.time - (G.actT || 0) > 8) {
       let best = null, bd = 1e9
       for (const e of left) { const d = e.g.position.distanceToSquared(P.pos); if (d < bd) { bd = d; best = e } }
-      at = _wp.copy(best.g.position).add(new T.Vector3(0, 2.1, 0)); kind = 'enemy'
+      at = _wp.copy(best.g.position).add(new T.Vector3(0, 2.1, 0)); kind = 'enemy'; label = `${Math.round(Math.sqrt(bd))} m · hostile`
     }
+    fight = !quiet || left.some(e => e.alert && e.g.position.distanceTo(P.pos) < 30)
   }
+  if (!at && RT.pts.length && !(ob.clear && fight)) {
+    if (G.time > RT.losT + 1) routeRecover(false)
+    routeStep()
+    const tgt = RT.pts[RT.k], d = flat(P.pos, tgt) + RT.rem[RT.k]
+    if (!(ob.clear && d < 7)) {
+      at = _wp.copy(tgt); at.y += 1.2; label = ob.clear ? `hostiles ahead · ${Math.round(d)} m` : `${Math.round(d)} m`
+      if (ob.reach && d < 1.5) at = null
+    }
+    // stood about without getting any closer: show the chevrons again
+    if (d < RT.best - 1) { RT.best = d; RT.bestT = G.time } else if (G.time - RT.bestT > 12 && quiet) { RT.showT = G.time + 6; RT.bestT = G.time }
+  }
+  showCrumbs(!!at && kind === 'goal' && G.time < RT.showT && quiet)
   if (!at) return ui.marker(0, 0, '', false)
-  const d = Math.hypot(at.x - P.pos.x, at.z - P.pos.z)
   const v = at.clone().project(camera), w = innerWidth, h = innerHeight
   let x = v.x, y = -v.y
-  if (v.z > 1) { x = -x; y = -y }   // behind: flip so it sits on the side you need to turn to
-  const edge = v.z > 1 || Math.abs(x) > .9 || Math.abs(y) > .85
-  if (edge) { const k = Math.max(Math.abs(x) / .9, Math.abs(y) / .85, 1e-3); x /= k; y /= k; if (v.z > 1 && Math.abs(y) < .85 && Math.abs(x) < .89) x = x < 0 ? -.9 : .9 }
-  ui.marker((x * .5 + .5) * w, (y * .5 + .5) * h, kind === 'enemy' ? `${Math.round(d)} m · hostile` : `${Math.round(d)} m`, d > 1.5 || kind === 'enemy', kind)
+  let edge = false
+  if (v.z > 1) {
+    // behind you: hold it at the left or right edge, on the side you need to turn to
+    _wq.copy(at).sub(camera.position); const right = _wq.dot(_eye.set(1, 0, 0).applyQuaternion(camera.quaternion))
+    x = right < 0 ? -.9 : .9; y = Math.max(-.5, Math.min(.5, y * .3)); edge = true
+  } else if (Math.abs(x) > .9 || Math.abs(y) > .85) { const k = Math.max(Math.abs(x) / .9, Math.abs(y) / .85, 1e-3); x /= k; y /= k; edge = true }
+  ui.marker((x * .5 + .5) * w, (y * .5 + .5) * h, label, true, kind, edge ? Math.atan2(y * h, x * w) : null)
 }
 function finish() {
   if (G.last?.chapter && G.chapter.active && G.chapter.done(G.last.map)) return
@@ -514,7 +633,7 @@ function tick(dt, draw = true) {
     matTime.value += dt
     if (scn) { scn.update(dt); camera.updateMatrixWorld(); P.eye.copy(camera.position); camera.getWorldDirection(P.fwd); P.hurt = Math.max(0, P.hurt - dt * .3); P.jolt = Math.max(0, (P.jolt || 0) - dt * 2) }
     else updatePlayer(dt)
-    if (!P.dead && !scn && P.down) { updateObjectives(dt); ui.marker(0, 0, '', false); ui.prompt('') }
+    if (!P.dead && !scn && P.down) { updateObjectives(dt); ui.marker(0, 0, '', false); showCrumbs(false); ui.prompt('') }
     if (!P.dead && !scn && !P.down) {
       // doors: E (X on the pad, USE on touch) opens or closes the door in front of you; V / right stick kicks it in
       // a body whose rifle you can take (Chapter 2, while all you have is the pistol): E / X / TAKE picks it up.
@@ -573,7 +692,7 @@ function tick(dt, draw = true) {
       if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix() }
       updateObjectives(dt)
       updateMarker()
-    } else ui.marker(0, 0, '', false)
+    } else { ui.marker(0, 0, '', false); showCrumbs(false) }
     for (const e of G.enemies) e.update(dt, G)
     for (const a of G.allies) a.update(dt, G)
     G.breach.update(dt)

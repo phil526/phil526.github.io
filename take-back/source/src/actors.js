@@ -5,7 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js'
-import { pick as pickFn, protects as protectsFn } from './cover.js'
+import { pick as pickFn, protects as protectsFn, corner as cornerFn } from './cover.js'
 import { addGear } from './gear.js'
 
 const files = import.meta.glob('../models/*', { query: '?url', import: 'default', eager: true })
@@ -160,7 +160,11 @@ export class Soldier {
     if (this.dead) return
     this.hp -= head ? 999 : n
     this.flinch = .35
-    if (this.team === 'enemy') { this.alert = Math.max(this.alert, 1); this.react = Math.min(this.react, .15); if (from) this.lastSeen = from.clone() }
+    if (this.team === 'enemy') {
+      this.alert = Math.max(this.alert, 1); this.react = Math.min(this.react, .15); if (from) this.lastSeen = from.clone()
+      // hit out in the open: run for cover now; hit while peeking: duck back in
+      if (this.hp > 0) { if (!this.cover || this.tac === 'free') this.coverT = Math.min(this.coverT ?? 0, .05); else if (this.tac === 'peek') { this.tac = 'hide'; this.hideT = 1.2 + Math.random() } }
+    }
     if (this.hp <= 0) this.die(head, from)
     else { if (!head) this.play('hit', .08, true, 1.3); if (Math.random() < .45) this.game.audio.voice('hurt', this.g.position) }
   }
@@ -168,6 +172,7 @@ export class Soldier {
   shout(G) { const now = performance.now(); if (this.team !== 'enemy' || now - (G.lastShout || 0) < 4000) return; G.lastShout = now; G.audio.voice('shout', this.g.position) }
   die(head, from) {
     this.dead = true; this.hp = 0; if (this.cover) this.cover.taken = null
+    if (this.team === 'enemy') { const G = this.game; G.bark?.(this, 'mandown'); for (const e of G.enemies) if (!e.dead && e !== this && e.team === 'enemy' && e.faction === this.faction && e.g.position.distanceTo(this.g.position) < 12) { e.suppress = Math.min(3, (e.suppress || 0) + 1.2); if (!e.alert) { e.alert = 1; e.react = .5 + Math.random() * .5; e.lastSeen = (from || G.player.pos).clone() } } }
     this.play(['die1', 'die2', 'die3'][Math.random() * 3 | 0], .12, true)
     if (!head || Math.random() < .3) this.game.audio.voice('die', this.g.position)
     this.game.onKill(this, head)
@@ -223,9 +228,17 @@ export class Soldier {
       const inFov = this.alert || Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 1.15 || d < 4
       this.canSee = !P.dead && !P.down && inFov && this.sees(pe.clone().add(V(0, -.2, 0)), range)
       if (this.canSee) {
-        if (!this.alert) { this.react = G.diff.react * (.7 + Math.random() * .6); G.alertNear(this.g.position, 14, this); this.shout(G) }
+        if (!this.alert) { this.react = G.diff.react * (.7 + Math.random() * .6); G.alertNear(this.g.position, 22, this); this.shout(G); G.bark?.(this, 'contact') }
         this.alert = 1; this.seen += .18; this.lastSeen = P.pos.clone()
       } else this.seen = Math.max(0, this.seen - .09)
+      // the player's gun is on me: out in the open, get to cover; peeking, sometimes duck back in
+      if (this.canSee && !this.rusher && P.fwd) {
+        const to = this.chestP.clone().sub(pe), L = to.length()
+        if (L > 1 && to.dot(P.fwd) / L > Math.cos(Math.min(.2, .9 / L + .03))) {
+          if (this.tac === 'free') this.coverT = Math.min(this.coverT ?? 0, .1)
+          else if (this.tac === 'peek' && Math.random() < .22) { this.tac = 'hide'; this.hideT = .7 + Math.random() * .9 }
+        }
+      }
       // allies are targets too, but only when the player is not in view
       this.target = this.canSee ? 'player' : null
       // two sides of the enemy at war with each other (the militia and the contractors sent to clean up)
@@ -254,14 +267,40 @@ export class Soldier {
     this.suppress = Math.max(0, (this.suppress || 0) - dt * .8)
     // stunned by a flashbang: blind, deaf, staggering
     if (this.stun > 0) { this.stun -= dt; this.play('stunned', .15); this.crouch = false; return }
+    // running from a grenade: a beat to see it, then away from it as fast as he can
+    if (this.evade) {
+      const ev = this.evade
+      if (ev.wait > 0) ev.wait -= dt
+      else {
+        ev.t -= dt; const dir = this.g.position.clone().sub(ev.from); dir.y = 0
+        if (dir.lengthSq() < .01) dir.set(Math.random() - .5, 0, Math.random() - .5)
+        dir.normalize(); this.face(this.g.position.clone().add(dir), dt, 10); this.move(dir, 4.4, dt); this.play('sprint', .15); this.crouch = false
+        if (this.cover) { this.cover.taken = null; this.cover = null } this.tac = 'free'; this.coverT = .3
+        if (ev.t <= 0) this.evade = null
+        return
+      }
+    }
     this.tactics(dt, G)
     // shooting in bursts, only when the soldier is up and looking (never while hiding or running)
     this.fireT -= dt
+    this.coverFire = Math.max(0, (this.coverFire || 0) - dt)
+    // changing magazines: tucked in behind cover if there is any, crouched where he stands if not
+    if (this.reloadT > 0) {
+      this.reloadT -= dt
+      if (this.reloadT <= 0) this.mag = 26 + (Math.random() * 6 | 0)
+      else if (this.tac !== 'move') { if (this.tac === 'peek') { this.tac = 'hide'; this.hideT = this.reloadT + .3 } return }
+    }
     const up = this.tac !== 'hide' && this.tac !== 'move' || this.tac === 'move' && this.rusher
     if (this.target && up && this.react <= 0 && this.fireT <= 0 && this.flinch <= 0) {
-      if (this.burst <= 0) this.burst = 2 + (Math.random() * 3 | 0)
-      this.burst--; this.fireT = this.burst > 0 ? .11 + Math.random() * .05 : G.diff.pause * (.7 + Math.random() * .8)
+      if (this.burst <= 0) this.burst = (this.coverFire > 0 ? 4 : 2) + (Math.random() * 3 | 0)
+      this.burst--; this.fireT = this.burst > 0 ? .11 + Math.random() * .05 : G.diff.pause * (this.coverFire > 0 ? .45 : 1) * (.7 + Math.random() * .8)
       this.shoot(G)
+      this.mag = (this.mag ?? 20 + (Math.random() * 10 | 0)) - 1
+      if (this.mag <= 0) {
+        this.reloadT = 2.3 + Math.random() * .6; this.burst = 0
+        if (this.tac === 'peek') { this.tac = 'hide'; this.hideT = this.reloadT + .3 } else if (this.tac === 'free') this.crouch = true
+        G.bark?.(this, 'reload'); G.audio.play?.('reload', { pos: this.g.position, vol: .5, vary: .1 })
+      }
     }
   }
   // Fighting from cover: run to a point that hides you from the threat, crouch, pop up (or lean out) to shoot,
@@ -278,7 +317,9 @@ export class Soldier {
       if (!this.rusher && (G.flankers[k] || 0) < (G.diff.flank ?? 1) && Math.random() < .45) { this.role = 'flank'; G.flankers[k] = (G.flankers[k] || 0) + 1 }
     }
     this.coverT -= dt
+    const lost0 = this.lostT
     this.lostT = this.canSee || this.target ? 0 : this.lostT + dt
+    if (lost0 < 3.5 && this.lostT >= 3.5 && this.tac !== 'hide' && !G.enemies.some(e => !e.dead && e.canSee)) G.bark?.(this, 'lost')
     if (this.react > 0 || !threat) { if (tgtPos) this.face(tgtPos, dt, 7); this.play(this.crouch ? 'crouchAim' : 'aim', .2); return }
     // rushers: straight at you
     if (this.rusher) {
@@ -295,11 +336,18 @@ export class Soldier {
       const push = this.lostT > 5 && this.lastSeen
       if (!this.cover || stale || push) {
         const flank = this.role === 'flank' && !this.flanked ? (this.from || sp) : null
-        const c = pickFn(w, G.nav, cov, this, threat, { flank, max: flank ? 16 : 12, closer: push ? Math.hypot(sp.x - threat.x, sp.z - threat.z) : 0 })
+        let c = pickFn(w, G.nav, cov, this, threat, { flank, max: flank ? 16 : 12, closer: push ? Math.hypot(sp.x - threat.x, sp.z - threat.z) : 0 })
+        // nothing built for it here: any corner, doorway or room edge that hides him will do
+        if (!c && !flank && !push && (!this.cover || stale)) c = cornerFn(w, G.nav, this, threat, { max: 11 })
         if (c && c !== this.cover) {
           if (this.cover) this.cover.taken = null
           this.cover = c; c.taken = this; this.tac = 'move'; this.moveT = 0; this.lastP = sp.clone(); this.path = c.path ? c.path.slice() : [c.p.clone()]
-          if (flank) { this.flanked = true; G.onFlank?.(this) }
+          if (flank) { this.flanked = true; G.onFlank?.(this); G.bark?.(this, 'flank') }
+          else if (this.target && sp.distanceTo(c.p) > 3) {
+            // moving between cover with the enemy in sight: ask the others to keep his head down
+            G.bark?.(this, push ? 'push' : 'move')
+            for (const e of G.enemies) if (!e.dead && e !== this && e.team === 'enemy' && e.faction === this.faction && e.target && e.g.position.distanceTo(sp) < 18) e.coverFire = 2.2
+          }
         } else if (stale) { this.cover.taken = null; this.cover = null; this.tac = 'free' }
         if (!c && flank) { this.flanked = true; this.coverT = 0 }
         if (push) this.lostT = 0

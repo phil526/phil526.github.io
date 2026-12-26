@@ -43,7 +43,7 @@ export class World {
     }
     return g
   }
-  solid(x0, y0, z0, x1, y1, z1, thin) { const b = { min: V(x0, y0, z0), max: V(x1, y1, z1), thin }; this.boxes.push(b); return b }
+  solid(x0, y0, z0, x1, y1, z1, thin) { const b = { min: V(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)), max: V(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)), thin }; this.boxes.push(b); return b }
   batch(mat, g) { if (!this.batches.has(mat)) this.batches.set(mat, []); this.batches.get(mat).push(g) }
   geo(mat, g, collide) { this.batch(mat, g); if (collide) { g.computeBoundingBox(); const b = g.boundingBox; this.solid(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z) } }
   add(o) { this.root.add(o); return o }

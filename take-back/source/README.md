@@ -141,3 +141,23 @@ company, does the dirty work; Matthews is branded a traitor and his bodycam card
   a body to take them. With only the pistol, look down at a body (or have no door in reach) and press E / pad X /
   touch TAKE to take his rifle.
 - Tests: /tmp/tb3/run.mjs drives a chapter (`__tb.chapter.begin('easy','night',n)` then the story card's button).
+
+## Sealed maps, route marker, smarter enemies (26 Dec)
+- **No way out of the level**: `World.solid` now accepts its corners in any order (one stair-rail collider had been
+  inverted and did nothing, which let you step off the teal stairs). Invisible walls close the stair-top gap, the
+  gap at the end of the ward corridor, the day room's north door, the hospital corridor's side doors, the road past
+  the back gate, the docks fence ends and (Chapter 2 only) the way back to the hospital lobby. Checked by flooding
+  every walkable spot from the spawn with the player's own collision (`/tmp/tb4/leak.mjs` in the session; easy to
+  recreate: BFS over `world.collide` + `world.ground`).
+- **Route marker** (`src/routes.js`, `updateMarker` in main.js): every objective has a walking route baked the same
+  way (flood from where the last objective ends, pulled straight where a body-wide line is clear). The diamond sits
+  on the next corner, the distance is what is left along the route, it is held at the screen edge with an arrow
+  when off to the side or behind, and gold chevrons on the floor trace the next 17 m for 9 s after a new objective
+  (and again if you stand about for 12 s without getting closer). Objectives with no baked route (moving targets)
+  use a short path from the soldiers' nav grid. Re-bake after moving walls or objectives.
+- **Enemies** (actors.js, cover.js): every wall end and door frame now gives corner cover; when nothing built will
+  do, `corner()` finds a spot on the fly that hides them (crouched behind something waist-high, or round a corner
+  with a lean spot). They run for cover when hit or when your gun is on them in the open, duck back when aimed at
+  while peeking, reload behind cover (about 26-31 rounds), ask the others for covering fire when they move, run from
+  a frag that lands near them, and call out (contact, moving, flanking, reloading, man down, grenade, lost him) as a
+  caption at the lower left with a shout. The bare back corridor in Chapter 2 got barricades to fight from.
