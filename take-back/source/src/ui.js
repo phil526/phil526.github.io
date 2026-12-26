@@ -10,7 +10,7 @@ const goArcade = () => { A.menuGo(); setTimeout(() => location.href = 'https://p
 export class UI {
   constructor(G, act) {
     this.G = G; this.act = act; this.cur = null; this.focus = 0
-    this.opts = { map: 'checkpoint', time: 'night', squad: 2, diff: 'easy', chTime: 'night' }
+    this.opts = { map: 'checkpoint', time: 'night', squad: 2, diff: 'easy', chTime: 'night', chap: '1' }
     try { Object.assign(this.opts, JSON.parse(localStorage.getItem('tb.opts') || '{}')) } catch (e) { }
     this.panel = 'chapter'
     if (ARCADE) { $('arcade').hidden = false; document.querySelectorAll('.arc').forEach(b => b.hidden = false) }
@@ -27,7 +27,7 @@ export class UI {
     document.querySelectorAll('[data-opt]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => { const k = s.dataset.opt; this.opts[k] = k === 'squad' ? +b.dataset.v : b.dataset.v; if (k === 'diff') { this.act.diff(b.dataset.v); localStorage.setItem('tb.opts', JSON.stringify(this.opts)) } this.sync(); A.menuTick() }))
     document.querySelectorAll('nav.side button').forEach(b => b.onclick = () => this.side(b.dataset.go))
     $('start').onclick = () => this.start()
-    $('chGo').onclick = () => { localStorage.setItem('tb.opts', JSON.stringify(this.opts)); A.unlock(); A.menuGo(); this.act.chapter(this.opts.diff, this.opts.chTime || 'night') }
+    $('chGo').onclick = () => { localStorage.setItem('tb.opts', JSON.stringify(this.opts)); A.unlock(); A.menuGo(); this.act.chapter(this.opts.diff, this.opts.chTime || 'night', +this.opts.chap || 1) }
     document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => this.doAct(b.dataset.act))
     // settings
     document.querySelectorAll('[data-set]').forEach(el => {
@@ -66,6 +66,14 @@ export class UI {
     const ts = document.querySelector('[data-opt=time]')
     ts.classList.toggle('off', m.times.length < 2)
     if (m.times.length < 2) ts.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === m.times[0]))
+    // the story chapters: what each is about; only Chapter 1 plays by day as well as by night
+    const CH = {
+      1: ['CHAPTER 1', 'Take Back', 'A scientist and his intel have been taken. Officer Matthews, Carl Richards and Rick Owens go in under OVERWATCH: past the checkpoint, across the courtyard and up through the main house to bring him out.'],
+      2: ['CHAPTER 2', 'Critical Condition', 'Matthews wakes in a hospital held by the militia who sprang the trap, with a surgeon he has never met keeping him alive. Then the people who planned it send someone to finish the job.'],
+      3: ['CHAPTER 3', 'Dark Network', 'Branded a traitor on every screen, Matthews crosses the city by night to the one person who can read the bodycam card: an analyst he trusted once.'],
+    }
+    const c = CH[o.chap] || CH[1]; $('chapCard').innerHTML = `<small>${c[0]}</small><b>${c[1]}</b><p>${c[2]}</p>`
+    $('chTimeRow').hidden = (o.chap || '1') !== '1'
     $('diffnote').textContent = ({ easy: 'They react late, shoot loosely and hold their posts.', normal: 'A fair fight: they spot you sooner and hit more often.', hard: 'Quick to react, accurate, and rounds hurt.', veteran: 'They see you first, rarely miss, and a few hits will drop you.' })[o.diff] || ''
     const S = this.G.settings
     document.querySelectorAll('[data-set]').forEach(el => {
@@ -132,7 +140,7 @@ export class UI {
   items() {
     if (this.cur === 'menu') {
       const side = [...document.querySelectorAll('nav.side button')].filter(b => !b.hidden)
-      if (this.panel === 'chapter') return [...document.querySelectorAll('#p-chapter .seg'), $('chGo'), ...side]
+      if (this.panel === 'chapter') return [...[...document.querySelectorAll('#p-chapter .seg')].filter(s => !s.closest('[hidden]')), $('chGo'), ...side]
       if (this.panel === 'play') return [...document.querySelectorAll('.map'), ...document.querySelectorAll('#p-play .seg:not(.off)'), $('start'), ...side]
       if (this.panel === 'settings') return [...document.querySelectorAll('#p-settings .seg, #p-settings input'), ...side]
       return side

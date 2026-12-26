@@ -89,7 +89,7 @@ const DIFF = {
 const W = new Weapons(vmScene, renderer)
 vmRoot.add(W.rig)
 G.weapons = W
-const ui = new UI(G, { start: startMap, resume, quit: toMenu, retry: () => startMap(G.last), next: nextMap, diff: k => { G.diff = DIFF[k] || DIFF.easy; if (G.last) G.last.diff = k }, chapter: (d, t) => G.chapter.begin(d, t) })
+const ui = new UI(G, { start: startMap, resume, quit: toMenu, retry: () => startMap(G.last), next: nextMap, diff: k => { G.diff = DIFF[k] || DIFF.easy; if (G.last) G.last.diff = k }, chapter: (d, t, n) => G.chapter.begin(d, t, n) })
 G.chapter = new Chapter(G, { startMap, toMenu, ui, camera, pipe, W })
 
 try { Object.assign(G.settings, JSON.parse(localStorage.getItem('tb.settings') || '{}')) } catch (e) { }
@@ -124,6 +124,9 @@ async function startMap(opts) {
   clearMap()
   const world = new World(scene); G.world = world
   const map = MAPS[opts.map].build(world, opts); G.map = map
+  // a story chapter can re-dress the map before it is sealed: its own enemies, objectives, props and lighting
+  G.factionWar = false; G.wound = null; G.rail = null; G.targets = []
+  if (opts.chapter && G.chapter.active) G.chapter.prep?.(world, map, opts)
   if (!opts.scene) { autoDoors(world); G.facades = dressFacades(world) }
   world.finish()
   G.cover = buildCover(world); G.nav = new Nav(world); G.flankers = {}; G.nades.reset()
@@ -148,9 +151,18 @@ async function startMap(opts) {
   W.torchOn = P.torch
   W.state.carbine.ammo = SPECS.carbine.mag; W.state.carbine.reserve = SPECS.carbine.reserve; W.state.pistol.ammo = SPECS.pistol.mag; W.state.pistol.reserve = SPECS.pistol.reserve
   W.cur = 'carbine'; W.c.g.visible = true; W.p.g.visible = false; W.next = null; W.t.reload = 0
+  // a chapter can start you with less: no weapon at all, or only a pistol someone slipped you
+  W.lock = map.loadout || null
+  if (W.lock === 'pistol') { W.cur = 'pistol'; W.c.g.visible = false; W.p.g.visible = true }
+  if (W.lock === 'none') W.rig.visible = false
+  if (map.ammo) for (const k in map.ammo) Object.assign(W.state[k], map.ammo[k])
+  if (map.kit) P.kit = { ...map.kit }
+  P.nvOK = map.nv !== false; P.torchOK = map.torch !== false; if (map.torch === false) P.torch = false; W.torchOn = P.torch
+  if (map.hp) P.hp = map.hp
   G.trail = [P.pos.clone()]
   if (!opts.scene) for (const s of map.enemies) G.enemies.push(new Soldier(G, { ...s, team: 'enemy' }))
   const fwd = V(Math.sin(P.yaw), 0, Math.cos(P.yaw))  // behind the player
+  for (const a of map.allies || []) { const s = new Soldier(G, { ...a, team: 'ally' }); s.slot = 0; s.civ = true; G.allies.push(s) }
   for (let i = 0; i < (opts.scene ? 0 : opts.squad ?? 2); i++) {
     const a = new Soldier(G, { p: P.pos.clone().addScaledVector(fwd, 2 + i * 1.6).add(V((i ? 1 : -1) * .8, 0, 0)), yaw: P.yaw + Math.PI, team: 'ally', look: i % 2 ? 'scout' : 'rifleman' })
     a.slot = i; G.allies.push(a)
@@ -166,7 +178,7 @@ async function startMap(opts) {
   if (!I.touch && !isXbox && canvas.requestPointerLock) try { canvas.requestPointerLock() } catch (e) { }
   resize()
 }
-function nextMap() { const keys = Object.keys(MAPS), i = keys.indexOf(G.last.map); startMap({ ...G.last, map: keys[(i + 1) % keys.length] }) }
+function nextMap() { const keys = Object.keys(MAPS).filter(k => !MAPS[k].hidden), i = keys.indexOf(G.last.map); startMap({ ...G.last, map: keys[(i + 1) % keys.length] }) }
 function resume() { G.state = 'play'; ui.show('hud'); if (!I.touch && !isXbox) try { canvas.requestPointerLock() } catch (e) { } }
 function toMenu() { G.chapter.quit(); G.state = 'menu'; clearMap(); A.stopAmbience(); A.body(0, 0); A.daze(0); ui.show('menu'); if (document.pointerLockElement) document.exitPointerLock() }
 function pause() { if (G.state !== 'play') return; G.state = 'pause'; A.body(0, 0); ui.show('pause'); if (document.pointerLockElement) document.exitPointerLock() }
@@ -226,6 +238,7 @@ const COMMS = {
 G.commsT = 0
 G.comms = (who, what, force) => {
   if (G.state !== 'play' || (!force && G.commsT > 0)) return false
+  if (G.last?.chapter > 1 && who !== 'm') return false   // after Chapter 1 there is no squad left to call
   if (who === 'any') { const alive = ['r', 'o'].filter((k, i) => G.allies[i] && !G.allies[i].dead); if (!alive.length) return false; who = alive[Math.random() * alive.length | 0] }
   const c = COMMS[who]?.[what]; if (!c) return false
   if (who !== 'm') { const a = G.allies[who === 'r' ? 0 : 1]; if (!a || a.dead) return false }
@@ -283,11 +296,17 @@ function updatePlayer(dt) {
   const want = f.multiplyScalar(-I.move.y).add(r.multiplyScalar(I.move.x)).multiplyScalar(speed)
   P.vel.lerp(want, Math.min(1, dt * (want.lengthSq() > .01 ? 9 : 12)))
   const old = P.pos.clone()
-  P.pos.addScaledVector(P.vel, dt)
-  w.collide(P.pos, .34, P.crouched ? 1.1 : 1.75, .45)
-  const gy = w.ground(P.pos.x, P.pos.z, P.pos.y + .05, .5)
-  if (gy < P.pos.y - .05) { P.vy = (P.vy || 0) - 18 * dt; P.pos.y = Math.max(gy, P.pos.y + P.vy * dt) } else { if ((P.vy || 0) < -4) P.land = .25; P.vy = 0; P.pos.y += (gy - P.pos.y) * Math.min(1, dt * 18) }
-  const moved = P.pos.distanceTo(old) / Math.max(dt, 1e-4)
+  let moved
+  if (G.rail) {
+    // riding a vehicle: it carries you, you only look and shoot (a little give for leaning in the doorway)
+    G.rail(P, dt, want); moved = 0
+  } else {
+    P.pos.addScaledVector(P.vel, dt)
+    w.collide(P.pos, .34, P.crouched ? 1.1 : 1.75, .45)
+    const gy = w.ground(P.pos.x, P.pos.z, P.pos.y + .05, .5)
+    if (gy < P.pos.y - .05) { P.vy = (P.vy || 0) - 18 * dt; P.pos.y = Math.max(gy, P.pos.y + P.vy * dt) } else { if ((P.vy || 0) < -4) P.land = .25; P.vy = 0; P.pos.y += (gy - P.pos.y) * Math.min(1, dt * 18) }
+    moved = P.pos.distanceTo(old) / Math.max(dt, 1e-4)
+  }
   P.moving = moved > .5; P.speed = moved
   // footsteps
   P.stepT -= dt * moved * (sprint ? .62 : .55)
@@ -352,6 +371,9 @@ function shoot() {
   const wh = G.world.ray(o, d, 300)
   let best = wh ? wh.t : 300, who = null, head = false
   for (const e of [...G.enemies, ...G.allies]) { const h = e.hit(o, d); if (h && h.t < best) { best = h.t; who = e; head = h.head } }
+  let veh = null
+  for (const tg of G.targets) { const h = tg.hit(o, d); if (h && h.t < best) { best = h.t; who = null; veh = tg } }
+  if (veh) { veh.damage(s.dmg, o.clone().addScaledVector(d, best)); G.hits++; ui.hitmark(false) }
   const end = o.clone().addScaledVector(d, best)
   // rounds cracking past an enemy keep his head down
   for (const e of G.enemies) {
@@ -419,6 +441,7 @@ function updateObjectives(dt) {
   const m = G.map, ob = m.objectives[G.obj]; if (!ob) return
   let done = false
   if (ob.clear) done = G.enemies.filter(e => ob.clear === true || ob.clear.includes(e.group)).every(e => e.dead)
+  if (ob.cond) done = !!ob.cond(G, dt)
   if (ob.reach) { const p = G.player.pos, b = ob.reach; done = p.x > b[0] && p.x < b[2] && p.z > b[1] && p.z < b[3] && (!ob.after || G.enemies.filter(e => ob.after.includes(e.group)).every(e => e.dead)) }
   if (done && ob.trap && G.last?.chapter && G.chapter.active) { G.obj++; G.chapter.trap(); return }
   if (done) {
@@ -494,17 +517,17 @@ function tick(dt, draw = true) {
       const door = G.breach.near(P)
       if (I.pressed.has('use') || (I.pressed.has('reload') && (I.pad || I.touch) && door)) { if (G.breach.use(P)) I.pressed.delete('reload') }
       P.meleeT -= dt
-      if (I.pressed.has('melee') && P.meleeT <= 0 && W.t.reload <= 0 && W.t.swap <= 0) melee()
+      if (I.pressed.has('melee') && P.meleeT <= 0 && W.t.reload <= 0 && W.t.swap <= 0 && W.lock !== 'none') melee()
       const k = I.pad ? ['X', 'R3'] : I.touch ? ['OPEN', 'KICK'] : ['E', 'V']
       ui.touchLabels(door, P)
       ui.prompt(door && I.touch ? `${door.open ? 'CLOSE' : 'OPEN'} the door, or KICK it in` : door ? (door.open ? `<kbd>${k[0]}</kbd> close door` : `<kbd>${k[0]}</kbd> open &nbsp; <kbd>${k[1]}</kbd> kick in`) : '')
       // ammo crates
       if (!G.crateCall && G.breach.crates.some(c => c.p.distanceTo(P.pos) < 7 && G.world.clear(P.eye, c.p.clone().setY(c.p.y + .5)))) { G.crateCall = G.comms('r', 'ammo', true) }
       G.breach.resupply(P, W, ui)
-      if (I.pressed.has('torch')) { P.torch = !P.torch; W.torchOn = P.torch; A.play('torch', { vol: .6, vary: .05 }) }
+      if (I.pressed.has('torch') && W.lock !== 'none' && P.torchOK !== false) { P.torch = !P.torch; W.torchOn = P.torch; A.play('torch', { vol: .6, vary: .05 }) }
       if (I.pressed.has('reload') && W.startReload()) A.play('reload', { vol: .7 })
       // night vision goggles flip down and up
-      if (I.pressed.has('nv')) { P.nv = !P.nv; if (P.nv) A.play('nvon', { vol: .5, vary: 0 }); else A.play('nvoff', { vol: .6, vary: .05 }) }
+      if (I.pressed.has('nv') && P.nvOK !== false) { P.nv = !P.nv; if (P.nv) A.play('nvon', { vol: .5, vary: 0 }); else A.play('nvoff', { vol: .6, vary: .05 }) }
       // grenades: pin out, the gun dips, the throw leaves the hand a moment later
       P.throwT -= dt
       // one THROW button (RB / touch) throws the chosen grenade; LB, D-pad left/right or holding THROW changes it.
@@ -520,16 +543,17 @@ function tick(dt, draw = true) {
         I.pressed.add(P.nade)
       }
       for (const kind of KINDS) if (I.pressed.has(kind)) P.nade = kind
-      for (const kind of KINDS) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0) {
+      for (const kind of KINDS) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0 && W.lock !== 'none') {
         if (P.kit[kind] <= 0) { A.play('dry', { vol: .4 }); continue }
         P.kit[kind]--; P.throwT = .9; W.t.swap = .6; A.play('pin', { vol: .6, vary: .1 })
         if (kind !== 'smoke') G.comms('m', kind === 'frag' ? 'frag' : 'flash', true)
         setTimeout(() => { if (G.state !== 'play') return; const d = P.fwd.clone(), o = camera.position.clone().addScaledVector(d, .45).add(V(0, -.15, 0)).add(V(-d.z, 0, d.x).multiplyScalar(.15)); G.nades.toss(kind, o, d, P.vel.clone().multiplyScalar(.6)) }, 280)
       }
+      if (W.lock) for (const k of ['swap', 'w1', 'w2', 'frag', 'flash', 'smoke']) I.pressed.delete(k)
       if (I.pressed.has('swap')) W.switchTo(W.cur === 'carbine' ? 'pistol' : 'carbine') && A.play('cock', { vol: .25, rate: 1.6 })
       if (I.pressed.has('w1')) W.switchTo('carbine'); if (I.pressed.has('w2')) W.switchTo('pistol')
       const tapped = I.fire && !G.prevFire
-      if (W.tryFire(dt, I.fire, tapped)) shoot()
+      if (W.lock !== 'none' && W.tryFire(dt, I.fire, tapped)) shoot()
       if (W.dry) { W.dry = false; A.play('dry', { vol: .6 }); if (W.ammo.reserve > 0 && W.startReload()) A.play('reload', { vol: .7, delay: .2 }) }
       if (W.reloaded) { W.reloaded = false; A.play('reload-done', { vol: .7 }) }
       G.prevFire = I.fire
@@ -567,6 +591,8 @@ function tick(dt, draw = true) {
     else if (P.dead) ko = Math.min(1, P.deadT) * .5
     else if (P.down) { const bleed = 1 - Math.max(0, P.downT) / 30; ko = .4 + .18 * Math.sin(tt * .6) + bleed * .3; lid = Math.pow(Math.max(0, Math.sin(tt * .5)), 8) * (.5 + bleed * .5); heart = .9; breath = .8 }
     else if (P.hp < 30) { ko = (1 - P.hp / 30) * .2; heart = (1 - P.hp / 30) * .75; breath = heart * .5 }
+    // a chapter can hold a wound on you: the world swims and the eyes drag shut now and then
+    if (!scn && G.wound && !P.dead) { ko = Math.max(ko, G.wound.ko || 0); lid = Math.max(lid, G.wound.lid || 0); heart = Math.max(heart, G.wound.heart || 0); breath = Math.max(breath, G.wound.breath || 0) }
     ko = Math.max(ko, Math.min(.3, P.deaf * .1))
     G.koK = (G.koK || 0) + (ko - (G.koK || 0)) * Math.min(1, dt * 2.5)
     u.ko.value = G.koK; u.lid.value = lid; u.ghost.value = Math.min(1, P.ghost)

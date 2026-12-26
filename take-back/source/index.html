@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script src="/arcade-pad.js?v=1" defer></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#060606">
 <title>Take Back</title>
@@ -16,16 +17,17 @@
 <div id="ui">
   <section id="menu" class="screen">
     <div class="bg"></div>
-    <div class="brand"><div class="rec"><i></i>REC</div><h1>TAKE BACK</h1><p>Bodycam vertical slices. Four maps, one compound.</p></div>
+    <div class="brand"><div class="rec"><i></i>REC</div><h1>TAKE BACK</h1><p>A bodycam story in three chapters. Burned by your own side.</p></div>
     <nav class="side">
-      <button data-go="chapter" class="on">Chapter 1</button>
+      <button data-go="chapter" class="on">Story</button>
       <button data-go="play">Free play</button>
       <button data-go="settings">Options</button>
       <button data-go="arcade" id="arcade" hidden>Back to arcade</button>
     </nav>
     <div class="panel" id="p-chapter">
-      <div class="chap"><small>CHAPTER 1</small><b>Take Back</b><p>A scientist and his intel have been taken. Officer Matthews, Carl Richards and Rick Owens go in: past the checkpoint, across the courtyard and up through the main house to bring him out.</p></div>
-      <div class="row"><label>Time of day</label><div class="seg" data-opt="chTime"><button data-v="night">Night</button><button data-v="day">Day</button></div></div>
+      <div class="row"><label>Chapter</label><div class="seg" data-opt="chap"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+      <div class="chap" id="chapCard"></div>
+      <div class="row" id="chTimeRow"><label>Time of day</label><div class="seg" data-opt="chTime"><button data-v="night">Night</button><button data-v="day">Day</button></div></div>
       <div class="row"><label>Difficulty</label><div class="seg" data-opt="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veteran">Veteran</button></div></div>
       <button class="go" id="chGo">Start chapter</button>
     </div>
@@ -105,7 +107,7 @@
       <button data-act="next">Next map</button><button data-act="retry">Play again</button><button data-act="quit">Quit to menu</button>
     </div>
   </section>
-  <section id="story" class="screen" hidden><div class="story"><small id="stK"></small><h2 id="stT"></h2><p id="stB"></p><button class="go" id="stGo">Begin</button></div></section>
+  <section id="story" class="screen" hidden><div class="story"><small id="stK"></small><h2 id="stT"></h2><p id="stB"></p><button class="go" id="stGo">Begin</button><button class="ghost" id="stAlt" hidden>Back to menu</button></div></section>
   <section id="scene" class="screen" hidden></section>
   <section id="loading" class="screen" hidden><div class="load"><div class="rec"><i></i>REC</div><h2 id="lTitle"></h2><div class="bar"><i></i></div></div></section>
   <div id="sub"></div>

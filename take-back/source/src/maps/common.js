@@ -46,12 +46,16 @@ export function rail(w, m, a, b, h = 1) {
 // A bright overexposed view outside interior windows: sky, a tree line and the next building.
 export function outsideCard(w, x, y, z, rot, wd, ht, o = {}) {
   const m = new T.ShaderMaterial({
-    uniforms: { k: { value: o.k ?? 3.2 } },
+    uniforms: { k: { value: o.night ? 1 : o.k ?? 3.2 }, night: { value: o.night ? 1 : 0 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform float k;varying vec2 vUv;${NOISE}void main(){vec3 c=mix(vec3(.75,.78,.8),vec3(.9,.92,.93),vUv.y);
+    fragmentShader: `uniform float k,night;varying vec2 vUv;${NOISE}void main(){vec3 c=mix(vec3(.75,.78,.8),vec3(.9,.92,.93),vUv.y);
       float tl=.28+.12*fbm(vec3(vUv.x*6.,1.,1.))+.1*fbm(vec3(vUv.x*30.,2.,1.));float tr=smoothstep(tl,tl-.02,vUv.y);
       float tw=step(.6,fbm(vec3(vUv*vec2(60.,30.),4.)))*smoothstep(tl+.25,tl,vUv.y);
-      c=mix(c,vec3(.32,.33,.3),max(tr,tw*.6));gl_FragColor=vec4(c*k,1.);}`,
+      vec3 tree=vec3(.32,.33,.3);
+      if(night>.5){c=mix(vec3(.006,.008,.013),vec3(.022,.027,.04),vUv.y)+vec3(.022,.012,.006)*smoothstep(.55,.25,vUv.y);tree=vec3(.0015,.002,.0025);
+        // a few lit windows far off below the tree line, and the glow of the town
+        vec2 g=floor(vUv*vec2(140.,60.));float lit=step(.985,fract(sin(dot(g,vec2(12.9,78.2)))*43758.5))*step(vUv.y,tl-.04)*step(.06,vUv.y);c+=vec3(1.,.7,.35)*lit*.9;}
+      c=mix(c,tree,max(tr,tw*.6));gl_FragColor=vec4(c*k,1.);}`,
     fog: false,
   })
   const ms = new T.Mesh(new T.PlaneGeometry(wd, ht), m); ms.position.set(x, y, z); ms.rotation.y = rot; w.add(ms); return ms

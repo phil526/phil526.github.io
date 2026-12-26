@@ -7,6 +7,9 @@
 import * as T from 'three'
 import * as A from './audio.js'
 import { glow, cone, glowTex } from './kit.js'
+import { halberdCrate, crowTag, surveillanceBoard, halberdMark } from './storykit.js'
+import * as CH2 from './ch2.js'
+import * as CH3 from './ch3.js'
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const $ = id => document.getElementById(id)
@@ -28,9 +31,34 @@ function rotorTex() {
   x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 124, 0, Math.PI * 2); x.stroke()
   const t = new T.CanvasTexture(c); return t
 }
+// the airframe's paint: matte charcoal with panel lines, rivet rows, scuffs and exhaust soot
+let _skin, _dec
+function heliSkin() {
+  if (_skin) return _skin
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d')
+  x.fillStyle = '#2a2c2c'; x.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '80,84,82'},${Math.random() * .08})`; x.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 40, 1 + Math.random() * 3) }
+  x.strokeStyle = 'rgba(8,8,8,.75)'; x.lineWidth = 2
+  for (let i = 0; i < 9; i++) { const y = 20 + i * 58 + Math.random() * 10; x.beginPath(); x.moveTo(0, y); x.lineTo(512, y); x.stroke() }
+  for (let i = 0; i < 12; i++) { const px = Math.random() * 512, y = Math.floor(Math.random() * 9) * 58 + 20; x.beginPath(); x.moveTo(px, y); x.lineTo(px, y + 58); x.stroke() }
+  x.fillStyle = 'rgba(120,124,120,.35)'; for (let i = 0; i < 9; i++) for (let k = 0; k < 64; k++) x.fillRect(k * 8 + 2, 26 + i * 58, 1.5, 1.5)
+  x.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 18; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 30); x.beginPath(); x.ellipse(Math.random() * 512, Math.random() * 512, 30 + Math.random() * 40, 8, 0, 0, 7); x.fill() }
+  x.globalCompositeOperation = 'lighter'; x.fillStyle = 'rgba(60,60,58,.25)'; for (let i = 0; i < 90; i++) x.fillRect(Math.random() * 512, Math.random() * 512, Math.random() * 14, 1)
+  _skin = new T.CanvasTexture(c); _skin.colorSpace = T.SRGBColorSpace; _skin.wrapS = _skin.wrapT = T.RepeatWrapping; return _skin
+}
+function heliDecals() {
+  if (_dec) return _dec
+  const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t }
+  _dec = {
+    mark: mk(256, 256, g => halberdMark(g, 128, 136, 1.7, 'rgba(150,152,146,.75)')),
+    num: mk(512, 128, g => { g.fillStyle = 'rgba(150,152,146,.75)'; g.font = 'bold 74px "Arial Narrow", Arial'; g.textAlign = 'center'; g.fillText('HLG  -  07', 256, 92) }),
+  }
+  return _dec
+}
 export function makeHeli() {
   const g = new T.Group()
-  const body = new T.MeshStandardMaterial({ color: 0x3b413c, roughness: .5, metalness: .5 })
+  // matte charcoal with Halberd's mark and a tail number on the boom (no national markings: it belongs to nobody)
+  const body = new T.MeshStandardMaterial({ map: heliSkin(), roughness: .68, metalness: .35 })
   const dark = new T.MeshStandardMaterial({ color: 0x161717, roughness: .55, metalness: .55 })
   const glass = new T.MeshStandardMaterial({ color: 0x0a0f12, roughness: .06, metalness: .95, emissive: 0x0c1a20, emissiveIntensity: 1 })
   const cabin = new T.MeshStandardMaterial({ color: 0x0a0505, roughness: .9, emissive: 0x7a0c06, emissiveIntensity: 1.6 })
@@ -77,6 +105,19 @@ export function makeHeli() {
     for (const z of [-.8, .9]) add(new T.CylinderGeometry(.04, .04, .7, 6), dark, sd * .82, -1.0, z, 0, 0, sd * .35)
   }
   add(new T.SphereGeometry(.28, 12, 10), dark, 0, -.75, 1.9)
+  // the thermal camera ball under the chin, its lens glinting, and a wire cutter over the canopy
+  add(new T.SphereGeometry(.2, 14, 10), dark, -.45, -.9, 1.35)
+  add(new T.CircleGeometry(.08, 12), new T.MeshStandardMaterial({ color: 0x101820, roughness: .05, metalness: 1, emissive: 0x203040, emissiveIntensity: .6 }), -.45, -.9, 1.555)
+  add(new T.BoxGeometry(.05, .5, .06), dark, 0, 1.0, 1.8, -.5)
+  // antennas: two blades on the spine, a whip on the tail, a dome on the engine deck
+  for (const z of [-1.9, -3.2]) add(new T.BoxGeometry(.03, .38, .16), dark, 0, .82 + (z < -2 ? -.05 : .1), z, -.25)
+  add(new T.CylinderGeometry(.008, .012, 1.3, 5), dark, .12, 1.3, -5.6, -.5)
+  add(new T.SphereGeometry(.16, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), dark, 0, 1.3, .6)
+  // the mark on each side of the cabin, the tail number on the boom
+  const decal = (tex, w, h, x, y, z, ry) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); p.position.set(x, y, z); p.rotation.y = ry; g.add(p) }
+  const mk = heliDecals()
+  decal(mk.mark, .7, .7, -1.06, .2, .6, -Math.PI / 2); decal(mk.mark, .7, .7, 1.09, .25, -2.25, Math.PI / 2)
+  decal(mk.num, 1.3, .32, .3, .55, -4.3, Math.PI / 2 - .06); decal(mk.num, 1.3, .32, -.3, .55, -4.3, -Math.PI / 2 + .06)
   // searchlight under the nose
   add(new T.CylinderGeometry(.16, .2, .25, 12), dark, .62, -.85, 1.5, Math.PI / 2)
   const lens = new T.Mesh(new T.CircleGeometry(.15, 16), new T.MeshBasicMaterial({ color: new T.Color(4, 4, 4) })); lens.position.set(.62, -.85, 1.63); g.add(lens)
@@ -112,7 +153,7 @@ export function makeHeli() {
   }
 }
 // the city burning on the horizon behind the window, so the helicopter stands out against it at night
-function skyCard() {
+export function skyCard() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d')
   const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#05060a'); gr.addColorStop(.45, '#1a1218'); gr.addColorStop(.7, '#6a2c14'); gr.addColorStop(.82, '#b05a20'); gr.addColorStop(1, '#2a140a')
   x.fillStyle = gr; x.fillRect(0, 0, 1024, 256)
@@ -133,31 +174,61 @@ export class Chapter {
     this.active = false
   }
   // the Chapter 1 card on the menu sends us here
-  begin(diff, time = 'night') {
-    this.active = true; this.diff = diff; this.time = time === 'day' ? 'day' : 'night'
+  begin(diff, time = 'night', n = 1) {
+    this.active = true; this.diff = diff; this.time = time === 'day' ? 'day' : 'night'; this.n = n
+    if (n === 2) return CH2.begin(this, diff)
+    if (n === 3) return CH3.begin(this, diff)
     this.card('CHAPTER 1', 'Take Back',
-      `A scientist has been taken from a research site, together with the intel he was carrying. A team of three is sent in ${this.time === 'day' ? 'by day' : 'at night'} to bring both back.<br><br>Intel puts him in the main house of a guarded compound. Get past the checkpoint, through the courtyard and into the house, then find him.<br><br><small>You are Officer Matthews. With you: Carl Richards and Rick Owens.</small>`,
+      `A scientist has been taken from a research site, together with the intel he was carrying. Team TB-07 is sent in ${this.time === 'day' ? 'by day' : 'at night'} to bring both back, with OVERWATCH running the operation from the other end of the radio.<br><br>OVERWATCH puts him in the main house of a compound held by the Vrana Brigade, a militia that sells to whoever pays. Get past the checkpoint, through the courtyard and into the house, then find him.<br><br><small>You are Officer Matthews. With you: Carl Richards and Rick Owens.</small>`,
       'Begin', () => this.h.startMap({ map: 'checkpoint', time: this.time, squad: 2, diff, chapter: 1 }))
   }
+  // after Chapter 1 there is no squad to pick you up: going down is the end
+  get noRevive() { return this.active && (this.G.last?.chapter || 1) > 1 }
+  // a chapter map is built but not sealed yet: lay the chapter's own props, enemies and objectives into it
+  prep(w, map, opts) {
+    if (opts.chapter === 2) return CH2.prep(this, w, map, opts)
+    if (opts.chapter === 3) return CH3.prep(this, w, map, opts)
+    if (opts.map === 'checkpoint') {
+      // who supplies the Brigade: Halberd crates stacked by the garages, and the crow sprayed on the walls
+      halberdCrate(w, -16.5, 0, -63.5, .1); halberdCrate(w, -16.4, .7, -63.6, .16); halberdCrate(w, -14.8, 0, -64.2, -.2)
+      halberdCrate(w, 19.3, 0, -85.2, 1.5)
+      crowTag(w, -19.8, 1.9, -86.6, Math.PI / 2, 1.4)
+      crowTag(w, 31.78, 1.8, -90, -Math.PI / 2, 1.6, true); crowTag(w, -31.78, 1.9, -93, Math.PI / 2, 1.5)
+    }
+    if (opts.map === 'house') {
+      const Y3 = map.trap.y
+      // the board on the trap room wall: photographs of the three of you, taken before you ever left base
+      surveillanceBoard(w, map.trap.x1 - .17, Y3 + 1.6, -83.2, -Math.PI / 2)
+      w.lamp(V(map.trap.x1 - 1.4, Y3 + 2.4, -83.2), 0xffd8b0, 3, 4.5)   // just enough light to read it by
+    }
+  }
   // a full-screen story card with one button
-  card(kicker, title, body, btn, go) {
+  card(kicker, title, body, btn, go, alt) {
     $('stK').textContent = kicker; $('stT').textContent = title; $('stB').innerHTML = body
     const b = $('stGo'); b.textContent = btn; b.onclick = () => { A.menuGo(); go() }
+    const a = $('stAlt'); a.hidden = !alt; if (alt) { a.textContent = alt[0]; a.onclick = () => { A.menuGo(); alt[1]() } }
     this.h.ui.show('story')
     if (document.pointerLockElement) document.exitPointerLock()
   }
   // called by startMap once a chapter map is built
   onStart(map, opts) {
     const G = this.G
+    if (opts.chapter === 2) return CH2.onStart(this, map, opts)
+    if (opts.chapter === 3) return CH3.onStart(this, map, opts)
     if (opts.map === 'checkpoint') {
       map.objectives[0].text = 'You have been spotted: fight through the checkpoint'
       map.objectives[map.objectives.length - 1].text = 'Get to the main house door'
       this.spotted(map)
     }
-    if (opts.map === 'house') { this.house = map; setTimeout(() => this.active && this.G.state === 'play' && this.line(`${SQUAD[0]}: We're in. Stairs at the back. Keep moving up.`, 'vo-inside'), 1600) }
+    if (opts.map === 'house') {
+      this.house = map
+      setTimeout(() => this.active && this.G.state === 'play' && this.line(`${SQUAD[0]}: We're in. Stairs at the back. Keep moving up.`, 'vo-inside'), 1600)
+      setTimeout(() => this.active && this.G.state === 'play' && this.line('OVERWATCH: Overwatch copies. The package is on the top floor. Go and get him.', 'vo-ow-house', 4, { vol: 1.1 }), 5600)
+    }
   }
   // an objective was just completed on a chapter map
   objective(key, i) {
+    if (this.n > 1) return (this.n === 2 ? CH2 : CH3).objective(this, key, i)
     if (key !== 'house') return
     if (i === 2) this.line(`${SQUAD[1]}: Offices are clear. Keep going, next floor.`, 'vo-offices', 4.2)
     if (i === 4) this.line(`${SQUAD[0]}: Top floor. He should be through that door.`, 'vo-topfloor', 3)
@@ -195,6 +266,7 @@ export class Chapter {
   }
   // a map's last objective is done
   done(key) {
+    if (this.n > 1) return (this.n === 2 ? CH2 : CH3).done(this, key)
     if (key === 'checkpoint') { this.stopSiren?.(); this.h.startMap({ ...this.G.last, map: 'house', loadTitle: 'Chapter 1 · The main house' }); return true }
     return false
   }
@@ -202,7 +274,7 @@ export class Chapter {
     const s = $('sub'); s.textContent = text; s.classList.add('on'); clearTimeout(this.subT); this.subT = setTimeout(() => s.classList.remove('on'), dur * 1000)
   }
   fade(k) { $('fade').style.opacity = k }
-  quit() { this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; this.wash?.stop(.2); this.wash = null; this.G.slowT = 0; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }
+  quit() { CH2.quit?.(this); CH3.quit?.(this); this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; this.wash?.stop(.2); this.wash = null; this.G.slowT = 0; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }
 
   // ----------------------------------------------------------------------------------------- the trap
   trap() {
@@ -332,17 +404,17 @@ export class Chapter {
           P.hurt = Math.max(P.hurt, .35 + Math.sin(t * 2.2) * .12); A.muffle(true)
           // slipping in and out: the eyes roll shut and drag back open, each time a little heavier
           const lidCycle = s < 1.6 ? 0 : Math.pow(Math.max(0, Math.sin((s - 1.6) * .85)), 3) * Math.min(1, .55 + (s - 1.6) * .06)
-          G.scn.lid = Math.min(1, Math.max(lidCycle, ease((t - D - 16.6) / 1.6)))
+          G.scn.lid = Math.min(1, Math.max(lidCycle, ease((t - D - 17.8) / 1.6)))
           G.scn.ko = Math.min(1, .45 + Math.min(.4, s * .08) + Math.sin(t * .7) * .12)
           G.scn.heart = Math.min(1, s * .5); G.scn.breath = s > 2 ? Math.min(.8, (s - 2) * .3) : 0
         }
         // the colour drains, the radio speaks, the lights go out
         G.scn.sat = 1 - ease((t - D - 9.5) / 3) * .8
         G.scn.dark = ease((t - D - 10) / 4) * .45
-        say(D + 12, 'RADIO, UNKNOWN VOICE: Package delivered. Nobody walks out of there.', 3.4, 'vo-radio', { vol: 1.1, low: 3200 })
-        say(D + 15.6, 'MATTHEWS: They knew we were coming... we were sold out.', 3.6, 'vo-sold', { low: 2600 })
-        this.fade(ease((t - D - 18) / 1.8))
-        if (t > D + 20.4) {
+        say(D + 12, 'OVERWATCH: Package delivered. Nobody walks out of there.', 3.4, 'vo-radio', { vol: 1.1, low: 3200 })
+        say(D + 15.4, 'MATTHEWS: That voice... that was Overwatch. Our own people sold us out.', 4.2, 'vo-sold2', { low: 2600 })
+        this.fade(ease((t - D - 19.6) / 1.8))
+        if (t > D + 21.8) {
           G.scene.remove(H.g); if (sky) G.scene.remove(sky); this.rotor.stop(); this.rotor = null; this.wash.stop(.3); this.wash = null; G.slowT = 0
           this.hospital()
         }
@@ -365,7 +437,7 @@ export class Chapter {
     const say = (at, text, dur, vo, o) => { if (t >= at && !lines[at]) { lines[at] = 1; this.line(text, vo, dur, o) } }
     // the medics walking alongside: two of the squad models, blurred like every face
     const { Soldier } = await import('./actors.js')
-    const medics = [new Soldier(G, { p: V(x - .85, 0, z0 + .3), yaw: Math.PI, team: 'ally', look: 'scout' }), new Soldier(G, { p: V(x + .85, 0, z0 - .6), yaw: Math.PI, team: 'ally', look: 'rifleman' })]
+    const medics = [new Soldier(G, { p: V(x - .85, 0, z0 + .3), yaw: Math.PI, team: 'ally', look: 'scout', faction: 'doctor' }), new Soldier(G, { p: V(x + .85, 0, z0 - .6), yaw: Math.PI, team: 'ally', look: 'officer', faction: 'doctor' })]
     medics.forEach((m, i) => { m.script = (dt, s) => { s.play('march', .3, false, 1.15) }; G.allies.push(m) })
     // tube lights along the ceiling, sliding past overhead (one in three dead)
     const tubeM = new T.MeshBasicMaterial({ color: new T.Color(2.2, 2.3, 2.4) })
@@ -392,8 +464,8 @@ export class Chapter {
         G.scn.glare = .12 + Math.sin(t * 2.4) * .05
         this.fade(Math.max(0, 1 - t / .5) + ease((t - 16.6) / 1.4))
         say(1.4, 'MEDIC: Stay with us. Can you hear me? Stay with me!', 3.2, 'vo-medic', { low: 1800 })
-        say(6.8, 'DOCTOR: Two gunshot wounds. He\'s lost a lot of blood.', 3.2, 'vo-doctor1', { low: 2200 })
-        say(12.4, 'DOCTOR: Theatre two. Now. Move!', 2.6, 'vo-doctor2', { low: 2200 })
+        say(6.8, 'SURGEON: Two gunshot wounds. He\'s lost a lot of blood.', 3.2, 'vo-doctor1', { low: 2200 })
+        say(12.4, 'SURGEON: Theatre two. Now. Move!', 2.6, 'vo-doctor2', { low: 2200 })
         G.player.hurt = .35 + Math.sin(t * 1.3) * .15
         if (t > 18.2 && !this.ended) { this.ended = true; this.end() }
       },
@@ -405,8 +477,8 @@ export class Chapter {
     G.state = 'menu'
     for (const a of G.allies) a.script = null
     this.card('CHAPTER 1 COMPLETE', 'Sold out',
-      `There was no scientist. There never had been: the chair, the ropes, the tray of food were set dressing, and the intel was the bait. Somebody sold the mission, and the three of you with it.<br><br>Carl Richards and Rick Owens did not make it out. Officer Matthews did, just.<br><br><small>Chapter 2 begins in the hospital.</small>`,
-      'Back to menu', () => { this.active = false; this.h.toMenu() })
+      `There was no scientist. There never had been: the chair, the ropes, the tray of food were set dressing, the photographs on the wall were of you, and the intel was the bait. OVERWATCH sold the mission, and the three of you with it, and the helicopter that came for you carried no flag at all.<br><br>Carl Richards and Rick Owens did not make it out. Officer Matthews did, just. His bodycam kept recording the whole time.<br><br><small>Chapter 2: Critical Condition. He wakes in a hospital held by the militia who were paid to be there.</small>`,
+      'Continue to Chapter 2', () => { this.ended = false; this.begin(this.diff, 'night', 2) }, ['Back to menu', () => { this.active = false; this.h.toMenu() }])
     this.ended = false
   }
 }
