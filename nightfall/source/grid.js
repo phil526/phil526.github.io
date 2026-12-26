@@ -31,7 +31,7 @@ function cable(root,points,accent){
 const gripGeo=new T.CylinderGeometry(.03,.03,.4,18).rotateZ(Math.PI/2),gripMat=new T.MeshStandardMaterial({color:0xd8391a,roughness:.46,metalness:.15})
 const lampOf=color=>new T.MeshBasicMaterial({color})
 // The breaker cabinet he throws. It hangs on a wall facing +z.
-function relay(k,sign,x,z,i,total,accent){
+export function relay(k,sign,x,z,i,total,accent){
  const {block,lamp,sticker}=k
  block(x,1.22,z+.14,1.24,2.1,.28,0x59646b,{coat:STEEL});block(x,1.22,z+.27,1.12,1.96,.04,0x8b969c,{coat:STEEL});block(x,.09,z+.2,1.34,.18,.42,steel)
  block(x,2.36,z+.16,1.34,.16,.36,steel);sticker('bolt',x-.4,2.0,z+.296,.24,.24);sticker('code',x+.36,.5,z+.296,.3,.22);sticker('stripes',x,.27,z+.296,1.08,.2)
