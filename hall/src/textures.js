@@ -8,7 +8,15 @@ function mk(w, h){ const c = document.createElement('canvas'); c.width = w; c.he
 function rng(seed){ let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
 // value noise on a small grid, drawn up with smoothing: cheap and good enough for grime
+// Noise is only ever multiplied over art as grain, so a few variants per size are plenty: cache them, since
+// redrawing one for every cabinet panel was a large part of the start-up time.
+const noiseCache = new Map();
 function noiseCanvas(w, h, cells, seed, octaves = 4){
+  const key = `${w}x${h}x${cells}x${octaves}x${seed % 3}`;
+  if (!noiseCache.has(key)) noiseCache.set(key, makeNoiseCanvas(w, h, cells, seed % 3 + 1, octaves));
+  return noiseCache.get(key);
+}
+function makeNoiseCanvas(w, h, cells, seed, octaves){
   const [c, x] = mk(w, h);
   const r = rng(seed);
   x.fillStyle = '#808080'; x.fillRect(0, 0, w, h);
@@ -39,15 +47,27 @@ export function buildTextures(THREE, renderer){
   const TX = {};
   const lowCPU = /Xbox/i.test(navigator.userAgent);
 
-  /* ---------- physically based brick and paver maps ---------- */
+  /* ---------- physically based brick and paver maps ----------
+     Drawn pixel by pixel, which took over a second on an iPad, so the repo ships them pre-baked in hall/tex/
+     (made with ?hallbake, see README). If a baked file is missing they're drawn here as before. */
+  const BAKE = /[?&]hallbake\b/.test(location.search);
+  const waits = [];
+  const bakedGroup = (name, parts, make, opts) => {
+    const texes = parts.map((p, k) => { const t = new THREE.Texture(); Object.assign(t, { anisotropy: aniso }); if (opts[k].srgb !== false) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
+    const useCanvases = cs => { cs.forEach((c, k) => { texes[k].image = c; texes[k].needsUpdate = true; if (BAKE) (window.__bake = window.__bake || {})[name + parts[k]] = c; }); };
+    if (BAKE) { useCanvases(make()); return texes; }
+    waits.push(Promise.all(parts.map((p, k) => new Promise((res, rej) => { const im = new Image(); im.decoding = 'async'; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = rej; im.src = `hall/tex/${name}${p}.webp?v=1`; })))
+      .then(ims => ims.forEach((im, k) => { texes[k].image = im; texes[k].needsUpdate = true; }))
+      .catch(() => useCanvases(make())));
+    return texes;
+  };
   {
-    const S = lowCPU ? 512 : 1024;
-    const b = brickMaps(S, 23);
-    TX.brickC = tex(b.color); TX.brickN = tex(b.normal, { srgb: false }); TX.brickR = tex(b.rough, { srgb: false });
-    const p = paverMaps(S, 7);
-    TX.paverC = tex(p.color); TX.paverN = tex(p.normal, { srgb: false }); TX.paverD = tex(p.data, { srgb: false });
-    TX.macro = tex(macroMap(256, 5), { srgb: false });
+    const S = lowCPU && !BAKE ? 512 : 1024;
+    [TX.brickC, TX.brickN, TX.brickR] = bakedGroup('brick', ['C', 'N', 'R'], () => { const b = brickMaps(S, 23); return [b.color, b.normal, b.rough]; }, [{}, { srgb: false }, { srgb: false }]);
+    [TX.paverC, TX.paverN, TX.paverD] = bakedGroup('paver', ['C', 'N', 'D'], () => { const p = paverMaps(S, 7); return [p.color, p.normal, p.data]; }, [{}, { srgb: false }, { srgb: false }]);
+    [TX.macro] = bakedGroup('macro', [''], () => [macroMap(256, 5)], [{ srgb: false }]);
   }
+  TX.ready = () => Promise.all(waits);
 
   /* ---------- wet chequered floor ---------- */
   {
@@ -445,7 +465,13 @@ export function buildTextures(THREE, renderer){
     x.restore();
   }
   // woodgrain laminate, the other common cabinet finish
-  function woodgrain(w, h, seed){
+  const woodCache = new Map();
+  function woodgrain(w, h, seed){ // three boards per size, shared between cabinets
+    const key = `${w}x${h}x${seed % 3}`;
+    if (!woodCache.has(key)) woodCache.set(key, makeWood(w, h, seed % 3 + 300));
+    return woodCache.get(key);
+  }
+  function makeWood(w, h, seed){
     const [c, x] = mk(w, h); const r = rng(seed);
     x.fillStyle = '#3b2616'; x.fillRect(0, 0, w, h);
     for (let k = 0; k < 140; k++) {
@@ -478,6 +504,8 @@ export function buildTextures(THREE, renderer){
     x.restore();
   }
   const ARTW = small ? 320 : 512, ARTH = ARTW * 2;
+  // cabinets past the first rows draw their art after the reveal, a few at a time, so they don't hold up the start
+  const NEAR = 10; let openGate; TX.artGate = new Promise(r => { openGate = r; }); TX.openArtGate = () => openGate();
   TX.sideArt = (g, i) => {
     const r = rng(1000 + i*97);
     const style = [0, 0, 1, 0, 2, 1, 0, 2, 0, 1][i % 10];            // 0 full colour print, 1 black + logo decal, 2 woodgrain + decal
@@ -489,11 +517,11 @@ export function buildTextures(THREE, renderer){
     const map = tex(sc, { repeat: false });
     const [fc, fx] = mk(256, 320);
     const front = tex(fc, { repeat: false });
-    const drawFront = () => {
+    const drawFront = (final) => {
       if (style === 2) fx.drawImage(woodgrain(256, 320, 700 + i), 0, 0); else { fx.fillStyle = '#121113'; fx.fillRect(0, 0, 256, 320); }
       // speaker grille holes on some fronts
       if (i % 3 === 0) { fx.fillStyle = 'rgba(0,0,0,0.75)'; for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 9; xx++) { fx.beginPath(); fx.arc(52 + xx*19, 40 + yy*14, 3.5, 0, 7); fx.fill(); } }
-      wearIt(fx, 256, 320, r, 0.3);
+      if (final) wearIt(fx, 256, 320, r, 0.3);
       front.needsUpdate = true;
     };
     drawFront();
@@ -501,7 +529,7 @@ export function buildTextures(THREE, renderer){
     const panel = tex(pc, { repeat: false });
     const [mc, mx] = mk(640, 190);
     const marquee = tex(mc, { repeat: false });
-    const screen = loader.load(`thumbs/${g.repo}.webp`);
+    const screen = new THREE.Texture(); // filled from the same picture as the side art, so it's fetched and decoded once
     screen.colorSpace = THREE.SRGBColorSpace; screen.anisotropy = aniso;
     const fitFont = (ctx, text, max, size, face) => { let fs = size; ctx.font = `${fs}px ${face}`; while (ctx.measureText(text).width > max && fs > 14) { fs -= 2; ctx.font = `${fs}px ${face}`; } return fs; };
     const drawPanel = (accent, img) => {
@@ -515,7 +543,7 @@ export function buildTextures(THREE, renderer){
       for (const [bxx, bz] of [[0.02, 0.025], [0.075, 0.035], [0.13, 0.035], [0.035, -0.03], [0.09, -0.02], [0.145, -0.02]]) { const [qx, qy] = P(bxx, bz); px.fillStyle = 'rgba(0,0,0,0.55)'; px.beginPath(); px.arc(qx, qy, 17, 0, 7); px.fill(); px.strokeStyle = accent; px.lineWidth = 2; px.stroke(); }
       px.fillStyle = 'rgba(240,232,214,0.85)'; px.textAlign = 'left'; px.font = 'bold 15px Rubik, Arial, sans-serif'; px.fillText('1 PLAYER', 18, 232); px.textAlign = 'right'; px.fillText('PUSH START', 494, 232);
       px.textAlign = 'left'; fitFont(px, g.title.toUpperCase(), 210, 22, 'Bungee, Impact, sans-serif'); px.fillStyle = accent; px.fillText(g.title.toUpperCase(), 18, 40);
-      wearIt(px, 512, 256, r, 0);
+      if (img) wearIt(px, 512, 256, r, 0); // wear only on the final draw, not the placeholder
       panel.needsUpdate = true;
     };
     const drawMarquee = (accent, img) => {
@@ -537,7 +565,8 @@ export function buildTextures(THREE, renderer){
     const ready = new Promise(resolve => {
       const img = new Image();
       img.decoding = 'async';
-      img.onload = () => {
+      img.onload = () => (i < NEAR ? Promise.resolve() : TX.artGate.then(() => new Promise(r => setTimeout(r, (i - NEAR)*40)))).then(() => {
+        screen.image = img; screen.needsUpdate = true;
         // average colour for lights and accents
         const [ac, ax] = mk(16, 16); ax.drawImage(img, 0, 0, 16, 16);
         const d = ax.getImageData(0, 0, 16, 16).data; let rr = 0, gg = 0, bb = 0;
@@ -582,11 +611,12 @@ export function buildTextures(THREE, renderer){
         }
         wearIt(sx, ARTW, ARTH, r, 0.12);
         map.needsUpdate = true;
-        drawFront();
+        drawFront(true);
         resolve(col);
-      };
-      img.onerror = () => resolve(new THREE.Color(0.5, 0.4, 0.6));
-      img.src = `thumbs/${g.repo}.webp`;
+      });
+      // the hall's own 768 px copies (a third of the download); a game added since falls back to its full thumbnail
+      img.onerror = () => { if (img.src.includes('hall/thumbs/')) img.src = `thumbs/${g.repo}.webp`; else resolve(new THREE.Color(0.5, 0.4, 0.6)); };
+      img.src = `hall/thumbs/${g.repo}.webp`;
     });
     return { map, front, panel, marquee, screen, ready, trim, style };
   };
@@ -617,7 +647,7 @@ export function buildTextures(THREE, renderer){
     for (let k = 0; k < 4; k++) L.push({ old: true, x: rr0()*W*0.7 - 40, y: rr0()*H*0.6 - 30, w: 0.42*PX, h: 0.59*PX, rot: (rr0() - 0.5)*0.06, hue: Math.floor(rr0()*4), tear: rr0() });
     const slots = [[0.04, 0.03], [0.5, 0.0], [0.24, 0.42]];
     picks.forEach((g, k) => L.push({ game: k, x: slots[k][0]*W + (rr0() - 0.5)*20, y: slots[k][1]*H + rr0()*20, w: 0.42*PX, h: 0.594*PX, rot: (rr0() - 0.5)*0.05, tear: rr0() }));
-    const draw = () => {
+    const draw = (withNormals) => {
       x.clearRect(0, 0, W, H); hx.fillStyle = '#000'; hx.fillRect(0, 0, W, H);
       const rd = rng(seed*13 + 5);
       // paste-stained backing of torn-off older layers
@@ -675,7 +705,8 @@ export function buildTextures(THREE, renderer){
       x.globalCompositeOperation = 'source-atop'; x.fillStyle = gr; x.fillRect(0, 0, W, H);
       for (let k = 0; k < 26; k++) { x.fillStyle = `rgba(30,24,16,${0.05 + rd()*0.12})`; const dx = rd()*W, dy = rd()*H*0.6; x.fillRect(dx, dy, 1 + rd()*3, 40 + rd()*220); }
       x.globalCompositeOperation = 'source-over';
-      // normals from the height map
+      // normals from the height map (the layout doesn't change when the art arrives, so only once)
+      if (withNormals) {
       const hd = hx.getImageData(0, 0, W, H).data, nctx = nc.getContext('2d'), out = nctx.createImageData(W, H), o = out.data;
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const k = j*W + i, hL = hd[(j*W + Math.max(i - 1, 0))*4], hR = hd[(j*W + Math.min(i + 1, W - 1))*4];
@@ -683,12 +714,13 @@ export function buildTextures(THREE, renderer){
         let nx = (hL - hR)/255*2.2, ny = (hD - hU)/255*2.2, nz = 1; const il = 1/Math.hypot(nx, ny, nz);
         o[k*4] = (nx*il*0.5 + 0.5)*255; o[k*4 + 1] = (ny*il*0.5 + 0.5)*255; o[k*4 + 2] = (nz*il*0.5 + 0.5)*255; o[k*4 + 3] = 255;
       }
-      nctx.putImageData(out, 0, 0);
-      map.needsUpdate = true; normal.needsUpdate = true;
+      nctx.putImageData(out, 0, 0); normal.needsUpdate = true;
+      }
+      map.needsUpdate = true;
     };
-    draw();
-    const ready = Promise.all(picks.map((g, k) => new Promise(res => { const im = new Image(); im.onload = () => { imgs[k] = im; res(); }; im.onerror = res; im.src = `thumbs/${g.repo}.webp`; })))
-      .then(draw);
+    draw(true);
+    const ready = Promise.all(picks.map((g, k) => new Promise(res => { const im = new Image(); im.onload = () => { imgs[k] = im; res(); }; im.onerror = () => { if (im.src.includes('hall/thumbs/')) im.src = `thumbs/${g.repo}.webp`; else res(); }; im.src = `hall/thumbs/${g.repo}.webp`; })))
+      .then(() => draw(false));
     return { map, normal, ready };
   };
 

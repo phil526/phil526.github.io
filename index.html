@@ -110,6 +110,11 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 .hall .h-cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 .hall .h-boot{position:absolute;inset:0;display:none;place-items:center;color:#d9cfc2;font:500 15px Rubik,sans-serif;letter-spacing:.12em;text-transform:uppercase}
 .hall-boot .hall .h-boot{display:grid}
+/* a still of the exact first view shows at once, then fades into the live hall when it's ready (hall/poster/) */
+.hall .h-poster{position:absolute;inset:0;z-index:3;background:#020304 var(--hp) center/cover no-repeat;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}
+.hall-poster.hall-boot .hall .h-poster{opacity:1;visibility:visible;transition:none}
+.hall-poster-dim .hall .h-poster{filter:blur(8px) brightness(.55);transform:scale(1.06)}
+.hall-poster .hall .h-boot{z-index:4;place-items:end center;padding-bottom:max(26px,env(safe-area-inset-bottom));font-size:12px;color:#e9dccb;text-shadow:0 1px 8px #000}
 .hall .h-top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right),var(--safe)) 0 max(16px,env(safe-area-inset-left),var(--safe));pointer-events:none}
 .hall .h-logo{display:flex;align-items:center;gap:8px;font:400 clamp(15px,1.6vw,22px) Bungee,sans-serif;color:#f6f1e7;text-shadow:0 2px 10px #000}
 .hall .h-logo b{font-weight:400;color:#ffc43a}.hall .h-logo svg{width:28px;height:28px}
@@ -146,12 +151,22 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
    ?list skips it; "Game list" inside it is remembered for the session; ?walkin brings it back. */
 (()=>{try{const q=location.search,R=document.documentElement;if(/[?&]walkin\b/.test(q))sessionStorage.removeItem('arcade.view');
 const on=!/[?&](list|nohall)\b/.test(q)&&sessionStorage.getItem('arcade.view')!=='list'&&!!window.WebGL2RenderingContext&&!!document.createElement('canvas').getContext('webgl2');
-if(on){R.classList.add('hall-on','hall-boot');setTimeout(()=>{if(R.classList.contains('hall-boot')&&!window.TrocaderoHall){R.classList.remove('hall-on','hall-boot');const h=document.getElementById('hall');if(h)h.remove()}},20000)}}catch(e){}})();
+if(on){R.classList.add('hall-on','hall-boot');
+const pre=(h,as,hi)=>{const l=document.createElement('link');l.rel=as?'preload':'modulepreload';if(as)l.as=as;l.href=h;if(hi)l.setAttribute('fetchpriority','high');document.head.appendChild(l)};
+if(!/[?&]hallcapture\b/.test(q)){let fg=false;try{const r=document.referrer;if(r&&r.indexOf(location.origin+'/')===0){const p=new URL(r).pathname;fg=!(p==='/'||p==='/index.html')}}catch(e){}
+if(/[?&]walkin\b/.test(q))fg=false;
+const door=!fg&&sessionStorage.getItem('arcade.hall.seen')!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const u='hall/poster/'+(door?'door':'in')+'-'+(innerWidth<innerHeight?'p':'l')+'.webp?v=1';
+R.style.setProperty('--hp','url("'+u+'")');R.classList.add('hall-poster');if(fg)R.classList.add('hall-poster-dim');
+pre(u,'image',1)}
+/* start the hall's code and its wall and floor maps downloading now rather than when the parser reaches them */
+pre('hall/hall.js?v=2');['brickC','brickN','brickR','paverC','paverN','paverD','macro'].forEach(n=>pre('hall/tex/'+n+'.webp?v=1','image'))
+setTimeout(()=>{if(R.classList.contains('hall-boot')&&!window.TrocaderoHall){R.classList.remove('hall-on','hall-boot');const h=document.getElementById('hall');if(h)h.remove()}},20000)}}catch(e){}})();
 </script>
 <script src="intro.js"></script>
 </head>
 <body>
-<div class="hall" id="hall"><div class="h-boot">Opening the doors…</div></div>
+<div class="hall" id="hall"><div class="h-poster"></div><div class="h-boot">Opening the doors…</div></div>
 <header class="wrap">
  <a class="logo" href="./" aria-label="Trocadero Arcade home">
   <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="40" width="44" height="16" rx="5" fill="#ff3d4a"/><rect x="29" y="16" width="6" height="28" rx="3" fill="#d9d2e3"/><circle cx="32" cy="14" r="10" fill="#ffc43a"/><circle cx="28.5" cy="10.5" r="3" fill="#fff6d6"/></svg>
@@ -385,6 +400,6 @@ focusCard(start,{sound:false,scroll:false});
 }
 </script>
 <script src="/arcade-stats.js" defer></script>
-<script type="module" src="hall/hall.js?v=1"></script>
+<script type="module" src="hall/hall.js?v=2"></script>
 </body>
 </html>
