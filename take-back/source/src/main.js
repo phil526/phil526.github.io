@@ -17,6 +17,7 @@ import { buildCover } from './cover.js'
 import { Nav } from './nav.js'
 import { ROUTES } from './routes.js'
 import { loadDev } from './dev.js'
+import { Gore } from './gore.js'
 import { openLoadout, applyLoadout, buildInventory, loadLoadout, setSpecs } from './loadout.js'
 import { Throwables } from './throwables.js'
 import { Breach } from './breach.js'
@@ -83,6 +84,8 @@ const G = {
   dev: loadDev(), diff: null, settings: { hud: true, dot: true, stamp: false, sens: 1, padSens: 1, vol: .9, invert: false },
   player: { pos: V(), vel: V(), yaw: 0, pitch: 0, eye: V(), fwd: V(), hp: 100, dead: false, crouched: false, moving: false, torch: false, hurt: 0, regen: 0, deadT: 0, bob: 0, land: 0, stepT: 0 },
 }
+G.camera = camera; if (DEBUG) G.vmScene = vmScene
+G.gore = new Gore(G, scene)
 window.__tb = G; G.I = I; G.pipe = pipe; if (DEBUG) G.T = T; G.pause = () => pause()
 const DIFF = {
   easy: { react: .9, pause: 1.1, acc: .28, dmg: 9, ally: .45, flank: 1, label: 'Easy' },
@@ -114,7 +117,7 @@ applyQuality()
 // ------------------------------------------------------------------------------------------- maps
 function clearMap() {
   for (const e of [...G.enemies, ...G.allies]) e.dispose()
-  G.enemies = []; G.allies = []
+  G.enemies = []; G.allies = []; G.gore.reset()
   if (G.world) { scene.remove(G.world.root); G.world.root.traverse(o => { if (o.geometry) o.geometry.dispose() }) }
   G.world = null
 }
@@ -204,7 +207,7 @@ canvas.addEventListener('click', () => { if (G.state === 'play' && !document.poi
 // ------------------------------------------------------------------------------------------- hooks used by actors
 G.onKill = (s, head) => {
   loot.stock(G, s)
-  if (s.team === 'enemy') { G.kills++; setTimeout(() => G.fx.pool(s.g.position, G.world), 900); if (Math.random() < .35) setTimeout(() => G.comms('any', 'down'), 400) }
+  if (s.team === 'enemy') { G.kills++; if (Math.random() < .35) setTimeout(() => G.comms('any', 'down'), 400) }
 }
 G.alertNear = (p, r, who) => { if (!G.contact) setTimeout(() => G.comms('any', 'contact'), 500); G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
 G.hurtPlayer = (n, from) => {
@@ -395,9 +398,9 @@ function melee() {
   if (best) {
     setTimeout(() => {
       if (best.dead || G.state !== 'play') return
-      best.damage(G.dev.oneshot ? 999 : 160, false, P.pos); best.flinch = .6; G.hits++; ui.hitmark(false)
+      best.damage(G.dev.oneshot ? 999 : 160, false, P.pos, { p: best.chestP.clone().addScaledVector(P.fwd, -.17), dir: P.fwd.clone(), weapon: 'melee' }); best.flinch = .6; G.hits++; ui.hitmark(false)
       A.play('butt', { pos: best.chestP, vol: 1.3, vary: .08 }); P.jolt = (P.jolt || 0) + .5
-      G.fx.blood(best.chestP.clone(), P.fwd.clone(), G.world)
+      if (G.gore.level === 'off') A.impact(best.chestP, true)
     }, 120)
     return
   }
@@ -411,8 +414,8 @@ function shoot() {
   const d = P.fwd.clone().add(V((Math.random() - .5) * 2 * spread, (Math.random() - .5) * 2 * spread, (Math.random() - .5) * 2 * spread)).normalize()
   const o = camera.position.clone()
   const wh = G.world.ray(o, d, 300)
-  let best = wh ? wh.t : 300, who = null, head = false
-  for (const e of [...G.enemies, ...G.allies]) { const h = e.hit(o, d); if (h && h.t < best) { best = h.t; who = e; head = h.head } }
+  let best = wh ? wh.t : 300, who = null, head = false, part = null, flesh = null
+  for (const e of [...G.enemies, ...G.allies]) { const h = e.hit(o, d); if (h && h.t < best) { best = h.t; who = e; head = h.head; part = h.bone; flesh = h.pt } }
   let veh = null
   for (const tg of G.targets) { const h = tg.hit(o, d); if (h && h.t < best) { best = h.t; who = null; veh = tg } }
   if (veh) { veh.damage(s.dmg, o.clone().addScaledVector(d, best)); G.hits++; ui.hitmark(false) }
@@ -426,8 +429,9 @@ function shoot() {
   const mz = W.muzzleWorld(camera)
   if (Math.random() < .5) G.fx.tracer(mz, end, false)
   if (who) {
-    if (who.team === 'enemy') { who.damage(G.dev.oneshot ? 999 : s.dmg, head, P.pos); G.hits++; ui.hitmark(head) }
-    G.fx.blood(end, d, G.world)
+    if (who.team === 'enemy') { who.damage(G.dev.oneshot ? 999 : s.dmg, head, P.pos, { p: (flesh || end).clone(), dir: d.clone(), head, bone: part, weapon: W.cur === 'carbine' ? 'rifle' : 'pistol', from: P.pos.clone() }); G.hits++; ui.hitmark(head) }
+    else G.gore.hit(who, { p: (flesh || end).clone(), dir: d.clone(), head, bone: part, weapon: 'rifle' })
+    A.impact(end, true)
   } else if (wh) {
     G.fx.impact(end, wh.n)
   }
@@ -780,6 +784,7 @@ function tick(dt, draw = true) {
     updateLights(dt)
     devFrame()
     G.fx.update(dt, camera)
+    G.gore.update(dt)
     A.setListener(P.pos, P.yaw)
     // exposure eases between inside and out
     const ex = G.map.inside ? G.map.env.exIn ?? G.map.env.ex : G.map.env.ex
@@ -809,6 +814,7 @@ function tick(dt, draw = true) {
     if (G.shock) { G.shock.t += dt * 1.5; u.shock.value.set(G.shock.x, G.shock.y, Math.min(1, G.shock.t), G.shock.t < 1 ? G.shock.a : 0); if (G.shock.t >= 1) G.shock = null }
     else u.shock.value.w = 0
     u.glare.value = scn ? (scn.glare || 0) : Math.min(.5, boomLight.intensity / 80)
+    G.gore.lensUniform(u.lensB.value, dt)
     // standing in a smoke screen: daylight makes it a bright grey wall, at night your own torch lights it up
     const hz = scn ? 0 : G.nades.hazeAt(camera.position), hl = G.map.night ? (P.torch ? .14 : .018) : G.map.inside ? .2 : .34
     u.haze.value.set(hl, hl * .98, hl * .95, hz)

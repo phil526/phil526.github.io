@@ -187,3 +187,28 @@ Menu > **Developer**, pause > **Developer**, or the **`** key while playing. `sr
   `W.p.g`, orthographic camera from +X, `G.T` is exposed under `?debug`).
 - **Touch AIM** is a toggle: one tap raises the sights, the next lowers them (`I.aimLatch`, cleared on a new map,
   death or the menu).
+
+## Blood, gore and deaths (26 Dec)
+
+Options > Blood and gore: Full / Blood only (no limbs off) / Off. Developer > "Limbs off on every kill".
+
+- **actors.js `hit()`**: per-bone capsules (head, two torso pieces, upper/lower arms and legs). Returns `{ t, head,
+  bone, pt }`; `pt` is the blood point a little inside the capsule. Severed parts are skipped.
+- **gore.js** (`G.gore`): `hit()` throws the entry puff (out in front of the cloth, where the shooter sees it), the
+  exit spray and cloud, blow-back, spatter and wall runs (`visRay()` skips invisible collision boxes, or blood hangs
+  in the air), the wound soak and lens blood. `kill()` picks the death: head (drops at once: back, slumped forward
+  or turned aside), legs (leg taken out sideways, falls to that side), fallfwd (die1/die3 clip first), twist (spun by
+  a shoulder hit), drop, blown (frag). Every fall gets a lean so he goes over rather than sits. A running man carries
+  his speed. `sever()` clones the mesh for the flying limb (the rest of the clone collapses to the JOINT, not the
+  pelvis, or the limb stretches into a spike), torn caps both sides, spurts. Pools start at the stump or wound.
+- **ragdoll.js**: verlet, 21 points, sticks, push-apart braces, soft knee/elbow hinges that add no energy (a hard
+  hinge threw bodies metres), neck/head/shoulder cones. Bodies collide with other bodies as capsules (`CAPS`).
+  Ground friction slows a slide at a steady rate; heavy damping after 1.1 s; sleeps when still. At most 7 move.
+- **blood.js**: `Spray` (one Points cloud + streak lines), spatter atlas, pool shader (lobed noisy edge, near-black
+  centre, capped sky sheen and capped light glints so a torch never makes a white disc, dries from the rim),
+  `soakMaterial` (wounds stored on the unposed skin; the soldier mesh is quantized, ~8736 units per metre), stumps.
+- **post.js `lensB`**: out-of-focus blood on the lens (refracted, blurred, a rim and one highlight), slides down and
+  clears in a few seconds.
+- Test drivers (not in the repo): one enemy at a time, frame sequences at 0-4 s plus close-ups; a motion check for
+  pops, back-and-forth jitter and bodies that never settle. Hide `G.crumbs` (the floor route arrows) in test shots or
+  they show up as a white glow on the ground.

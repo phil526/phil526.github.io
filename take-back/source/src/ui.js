@@ -35,7 +35,7 @@ export class UI {
       const k = el.dataset.set
       if (el.tagName === 'INPUT') { el.value = G.settings[k]; el.oninput = () => { G.settings[k] = +el.value; G.saveSettings() } }
       else el.querySelectorAll('button').forEach(b => b.onclick = () => {
-        if (k === 'quality') G.setQuality(b.dataset.v); else { G.settings[k] = b.dataset.v === '1'; G.saveSettings() }
+        if (k === 'quality') G.setQuality(b.dataset.v); else if (k === 'gore') { G.settings.gore = b.dataset.v; G.saveSettings() } else { G.settings[k] = b.dataset.v === '1'; G.saveSettings() }
         this.sync(); A.menuTick()
       })
     })
@@ -82,7 +82,7 @@ export class UI {
     const S = this.G.settings
     document.querySelectorAll('[data-set]').forEach(el => {
       const k = el.dataset.set
-      if (el.tagName !== 'INPUT') el.querySelectorAll('button').forEach(b => b.classList.toggle('on', k === 'quality' ? (localStorage.getItem('tb.q') || (isXbox ? 'low' : 'high')) === b.dataset.v : (S[k] ? '1' : '0') === b.dataset.v))
+      if (el.tagName !== 'INPUT') el.querySelectorAll('button').forEach(b => b.classList.toggle('on', k === 'quality' ? (localStorage.getItem('tb.q') || (isXbox ? 'low' : 'high')) === b.dataset.v : k === 'gore' ? (S.gore || 'full') === b.dataset.v : (S[k] ? '1' : '0') === b.dataset.v))
     })
     $('dot').style.display = S.dot ? '' : 'none'
   }

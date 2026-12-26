@@ -1,27 +1,31 @@
 import * as T from 'three'
-import {plain} from './quality'
+import {plain,start} from './quality'
 import surfaceURL from './textures/surface-detail.webp'
+import hangarURL from './textures/hangar.webp'
+import hangarReliefURL from './textures/hangar-relief.webp'
 
 // The surfaces everything in the game is made of, see tools/make_surfaces.py, and the weather that
 // has got at whatever stands outside.
-const LAYER=plain?512:1024,LAYERS=10
-let surfaces
-// Ten tiling materials in one texture array: red and green tilt the surface, blue is its tone.
-export function detailMaps(){
- if(surfaces)return surfaces
- const data=new Uint8Array(LAYER*LAYER*LAYERS*4).fill(128)
- surfaces=new T.DataArrayTexture(data,LAYER,LAYER,LAYERS)
- surfaces.wrapS=surfaces.wrapT=T.RepeatWrapping;surfaces.magFilter=T.LinearFilter;surfaces.minFilter=T.LinearMipmapLinearFilter
- surfaces.generateMipmaps=true;surfaces.anisotropy=4;surfaces.needsUpdate=true
+const LAYER=plain?512:1024
+let surfaces,hangar
+// A strip of square pictures becomes the layers of one tiling texture.
+function layers(url,size,count,then=()=>{}){
+ const data=new Uint8Array(size*size*count*4).fill(128),t=new T.DataArrayTexture(data,size,size,count)
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
+ t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;then(t)
  const img=new Image()
  img.onload=()=>{
- const c=document.createElement('canvas');c.width=LAYER;c.height=LAYER*LAYERS
- const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(img,0,0,LAYER,LAYER*LAYERS)
- data.set(g.getImageData(0,0,LAYER,LAYER*LAYERS).data);surfaces.needsUpdate=true
+ const c=document.createElement('canvas');c.width=size;c.height=size*count
+ const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(img,0,0,size,size*count)
+ data.set(g.getImageData(0,0,size,size*count).data);t.needsUpdate=true
  }
- img.src=surfaceURL
- return surfaces
+ img.src=url
+ return t
 }
+// Ten tiling materials in one texture array: red and green tilt the surface, blue is its tone.
+export const detailMaps=()=>surfaces??=layers(surfaceURL,LAYER,10)
+// The hangar's own seven, with their colours, see tools/make_hangar.py. Loaded when it is first built.
+export const hangarMaps=()=>hangar??={skins:{value:layers(hangarURL,start.pictures<1024?512:plain?768:1024,7,t=>{t.colorSpace=T.SRGBColorSpace})},skinRelief:{value:layers(hangarReliefURL,LAYER,7)}}
 let fog
 // Soft cloud that tiles, for the smog, the steam and the dirt on the walls.
 export function fogMap(){

@@ -66,10 +66,11 @@ const Bodycam = {
     faces: { value: Array.from({ length: MAXFACES }, () => new T.Vector4(-1, -1, -1, -1)) }, nFaces: { value: 0 },
     grain: { value: .032 }, tint: { value: new T.Vector3(1, 1, 1) }, sat: { value: .82 }, flash: { value: 0 }, nv: { value: 0 }, blind: { value: 0 },
     ko: { value: 0 }, lid: { value: 0 }, shock: { value: new T.Vector4(.5, .5, 0, 0) }, dirt: { value: 1 }, glare: { value: 0 }, tGhost: { value: null }, ghost: { value: 0 }, haze: { value: new T.Vector4(.5, .5, .5, 0) },
+    lensB: { value: new T.Vector4(.5, .5, 0, 0) },
   },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader: `
-uniform sampler2D tDiffuse,tGhost;uniform vec2 res;uniform float time,exposure,hurt,dead,low,k,zoom,ring,grain,sat,flash,nv,blind,ko,lid,dirt,glare,ghost;uniform vec3 tint;uniform vec4 shock,haze;
+uniform sampler2D tDiffuse,tGhost;uniform vec2 res;uniform float time,exposure,hurt,dead,low,k,zoom,ring,grain,sat,flash,nv,blind,ko,lid,dirt,glare,ghost;uniform vec3 tint;uniform vec4 shock,haze,lensB;
 uniform vec4 faces[${MAXFACES}];uniform int nFaces;varying vec2 vUv;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
@@ -127,6 +128,22 @@ void main(){
     // halation: cheap sensors bleed a warm red fringe round hard light
     c+=vec3(.5,.12,.04)*min(.6,max(0.,bl-.8)*.05)*dirt;
   }
+  // blood on the lens: a spray of specks and a few beads round where it came from, lit from behind (red and
+  // see-through), the big beads bending the picture a little; it thins out as it dries
+  if(lensB.z>.001){vec2 q=vUv*vec2(a,1.);vec2 cq=lensB.xy*vec2(a,1.);float cd=length(q-cq);
+    // out of focus (the glass is right in front of the lens): soft-edged, see-through, warped shapes
+    vec2 wq=q+vec2(vn(q*6.+lensB.w),vn(q*6.+lensB.w+9.))*.08;wq.y+=(1.-lensB.z)*.16*vn(vec2(q.x*9.,lensB.w));
+    float fall=smoothstep(.6,.05,cd)*lensB.z;
+    float sp=smoothstep(.5,.82,vn(wq*26.+lensB.w))*smoothstep(.3,.8,vn(wq*5.+lensB.w*1.3));
+    vec2 bq=wq*8.+lensB.w*2.1;float bb=vn(bq),bead=smoothstep(.56,.86,bb)*smoothstep(.35,.75,vn(wq*3.+lensB.w));
+    float m=clamp((sp*.85+bead)*fall*1.9,0.,1.);
+    // what is behind a drop is bent and blurred (a fat lens right on the glass)
+    vec2 rf=L0+(vec2(bb,vn(wq*8.+7.))-.5)*.05*bead;
+    vec3 under=(fetch(rf+vec2(.008,0.))+fetch(rf-vec2(.008,0.))+fetch(rf+vec2(0.,.008))+fetch(rf-vec2(0.,.008)))*.25;
+    float rim=smoothstep(.0,.45,m)*smoothstep(1.,.55,m);
+    // one soft highlight on the upper edge of each bead
+    float hi=clamp((bead-smoothstep(.56,.86,vn(bq+vec2(-.09,.09))))*3.,0.,1.)*fall;
+    c=mix(c,mix(c,under,.35+.65*bead)*vec3(.46,.08,.065)+vec3(.012,0.,0.),m*.9);c*=1.-rim*.3;c+=vec3(.16,.1,.09)*hi*.35;}
   // exposure, a touch of flare when the gun fires
   c*=exposure*(1.+flash*.35);
   c+=vec3(1.,.9,.74)*min(dk,1.)*.32;

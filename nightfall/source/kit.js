@@ -4,7 +4,7 @@ import {Reflector} from 'three/addons/objects/Reflector.js'
 import {V,glow} from './city'
 import {monitor} from './workspace'
 import {glazing} from './glass'
-import {detailMaps,fogMap} from './surfaces'
+import {detailMaps,fogMap,hangarMaps} from './surfaces'
 import {mirror,start as quality,plain as lean} from './quality'
 import {STICKERS,stickerMap,CELLS} from './signage'
 import {grilles} from './grilles'
@@ -16,6 +16,9 @@ export {detailMaps}
 const plain=new T.BoxGeometry(),plane=new T.PlaneGeometry(1,1)
 // Surface layers, see tools/make_surfaces.py.
 export const PAINT=0,STONE=1,STEEL=2,RAW=3,TILE=6,VINYL=7,QUILT=8,HEX=9
+// The hangar's, in full colour, see tools/make_hangar.py. Only a kit made with skins has them. The colour
+// of a piece tints its paint; rust stays rust. CRATE fits its picture to the box, a fresh one per square of it.
+export const SLAB=20,PANELS=21,DECK=22,CORRUGATED=23,CRATE=24,PLATE=26
 export const white=0xdfe3e2,bone=0xc3c8c8,steel=0x2a3036,ink=0x101418,duct=0x34383c
 // Panel seams, chips and rubbed bare metal for machines that have no UVs. The
 // maps are laid on from the part's own three sides, so they move with it.
@@ -80,7 +83,7 @@ export const LIGHTS=`
 // Painted concrete, stone, steel or raw concrete. Joints, bevels and grime come
 // from world position, the fine relief from the texture array, and the light
 // from `recipe`, GLSL that answers the room's own strip lights.
-export function surface(u,recipe){
+export function surface(u,recipe,skins=false){
  const m=new T.MeshStandardMaterial({color:0xffffff,roughness:.5,metalness:.06})
  m.onBeforeCompile=s=>{
  Object.assign(s.uniforms,u)
@@ -92,7 +95,7 @@ export function surface(u,recipe){
  wn=mat3(modelMatrix)*(inst*(normal/sz));
  wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz-origin;`)
  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
- uniform sampler2D grime,cloud;uniform highp sampler2DArray relief;uniform vec3 accent,origin,room;uniform float dim,alarm,clock,lux;
+ uniform sampler2D grime,cloud;uniform highp sampler2DArray relief;uniform vec3 accent,origin,room;uniform float dim,alarm,clock,lux;${skins?'uniform highp sampler2DArray skins,skinRelief;':''}
  varying vec3 wp,wn,lp,sz,ln;varying vec2 sm;
  vec3 tilted;float shine;
  ${LIGHTS}
@@ -104,9 +107,9 @@ export function surface(u,recipe){
  vec2 step_(vec2 q,vec2 h,float w){vec2 e=abs(q)-h;float d=max(e.x,e.y),k=max(0.,1.-abs(d)/w);return (e.x>e.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y)))*k;}`).replace('#include <color_fragment>',`#include <color_fragment>
  vec3 flatN=normalize(wn),an=abs(flatN);
  vec2 guv=an.y>.5?wp.xz:an.x>.5?wp.zy:wp.xy;
- int layer=int(sm.y+.5);
+ int layer=int(sm.y+.5);${skins?'int skin=layer-20;if(skin>=0)layer=3;':''}
  float size=layer==1?.62:layer==2?.9:layer==3?.36:layer==6?.83:layer==8?.55:layer==9?.70:.5;
- vec3 rel=texture(relief,vec3(guv*size,float(layer))).rgb;
+ vec3 rel=${skins?'skin>=0?vec3(.5):':''}texture(relief,vec3(guv*size,float(layer))).rgb;
  vec2 tilt=(rel.rg*2.-1.)*(layer==1?.10:layer==2?.5:layer==3?.75:layer==7?.22:layer==8?.60:.55);
  vec3 tx=an.x>.5?vec3(0.,0.,1.):vec3(1.,0.,0.),ty=an.y>.5?vec3(0.,0.,1.):vec3(0.,1.,0.);
  float seen=length(wp+origin-cameraPosition),close_=1.-smoothstep(4.,13.,seen),clear_=1.-smoothstep(16.,42.,seen),marks=0.;
@@ -114,9 +117,18 @@ export function surface(u,recipe){
 ${lean?'':` if(seen<3.2){vec3 grit=texture(relief,vec3(guv*size*13.7+.57,float(layer))).rgb;float k_=1.-smoothstep(1.4,3.2,seen);tilt+=(grit.rg*2.-1.)*(layer==1?.03:.22)*k_;rel.b+=(grit.b-.5)*.40*k_;}
  if(close_>0.){vec3 fine_=texture(relief,vec3(guv*size*4.3+.21,float(layer))).rgb;tilt+=(fine_.rg*2.-1.)*(layer==1?.05:.30)*close_;rel.b+=(fine_.b-.5)*.55*close_;}
  if(layer!=1&&layer<6&&lux<.5){vec3 worn=texture(relief,vec3(guv*vec2(.31,.47)+.4,5.)).rgb;marks=smoothstep(.60,.76,worn.b);tilt+=(worn.rg*2.-1.)*.30*clear_;}`}
- tilted=normalize(flatN+tx*tilt.x+ty*tilt.y);
+${skins?` float gleam=0.;
+ if(skin>=0){
+ float across_=skin==0?6.:skin==1?6.8:skin==2?6.:skin==3?2.6:3.;vec2 suv=vec2(guv.x,-guv.y)/across_;
+ if(skin==4){vec3 q=lp;bool top=abs(ln.y)>.5;vec2 at=top?q.xz:abs(ln.x)>.5?q.zy:q.xy,fd=top?sz.xz:abs(ln.x)>.5?sz.zy:sz.xy;if(top)skin=5;suv=vec2((at.x/fd.x+.5)*max(1.,floor(fd.x/fd.y+.5)),.5-at.y/fd.y);}
+ vec3 paint=texture(skins,vec3(suv,float(skin))).rgb,bump=texture(skinRelief,vec3(suv,float(skin))).rgb;
+ float rust=smoothstep(.22,.55,(paint.r-paint.b)/max(paint.r,.01));
+ diffuseColor.rgb=2.5*paint*mix(diffuseColor.rgb,vec3(.36),rust*step(2.5,float(skin)));
+ tilt=tilt*.35+(bump.rg*2.-1.)*clear_;gleam=bump.b;marks=0.;
+ }
+`:''} tilted=normalize(flatN+tx*tilt.x+ty*tilt.y);
  shine=layer==1?.92:layer==2?.72:layer==3?.1:layer==6?.98:layer==7?.80:layer==8?.62:layer==9?.80:.5;
- float mott=texture2D(grime,guv*.17).r;
+${skins?' if(skin>=0)shine=gleam;\n':''} float mott=texture2D(grime,guv*.17).r;
  diffuseColor.rgb*=(.66+.5*mott)*(1.+(rel.b-.5)*(layer==1?1.1:layer==2?.9:layer==3?1.25:layer==6?1.35:layer==9?1.4:.8));
  shine*=.7+.6*mott;
  if(layer==6||layer==9)shine*=smoothstep(.22,.42,rel.b);
@@ -166,7 +178,7 @@ ${lean?'':` if(seen<3.2){vec3 grit=texture(relief,vec3(guv*size*13.7+.57,float(l
  if(an.y<.5){float dot_=length(g-vec2(.09));diffuseColor.rgb*=mix(1.,.45,(1.-smoothstep(.012,.018,dot_)))+.4*(1.-smoothstep(.005,.009,abs(dot_-.021)));}
  }
  // Undersides: a grid of perforated tiles.
- if(flatN.y<-.5&&lux<.5&&sz.x>1.8&&sz.z>1.8){vec2 q=(fract(wp.xz/1.2)-.5)*1.2;float d=max(abs(q.x),abs(q.y)),hole=length(fract(wp.xz*22.)-.5);diffuseColor.rgb*=(1.-.55*smoothstep(.578,.590,d)*mix(.3,1.,clear_))*(1.-.5*(1.-smoothstep(.20,.27,hole))*step(d,.52)*close_)*(.84+.24*fract(sin(dot(floor(wp.xz/1.2),vec2(12.9,78.2)))*437.5));}`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.9,.28,min(shine,1.2));')
+ if(${skins?'skin<0&&':''}flatN.y<-.5&&lux<.5&&sz.x>1.8&&sz.z>1.8){vec2 q=(fract(wp.xz/1.2)-.5)*1.2;float d=max(abs(q.x),abs(q.y)),hole=length(fract(wp.xz*22.)-.5);diffuseColor.rgb*=(1.-.55*smoothstep(.578,.590,d)*mix(.3,1.,clear_))*(1.-.5*(1.-smoothstep(.20,.27,hole))*step(d,.52)*close_)*(.84+.24*fract(sin(dot(floor(wp.xz/1.2),vec2(12.9,78.2)))*437.5));}`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.9,.28,min(shine,1.2));')
  .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(tilted,0.)).xyz)*(dot(normal,normalize((viewMatrix*vec4(flatN,0.)).xyz))<0.?-1.:1.);')
  .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  vec3 glance=reflect(normalize(wp+origin-cameraPosition),tilted);
@@ -200,10 +212,10 @@ export function polish(root,w,d,strength,x=0,z=0,skip){
 // Collects a room's pieces and turns them into a handful of draw calls.
 // coat: the usual surface layer for a colour, unless the piece names its own.
 // lux: 0 for working buildings with panelled, much-used walls, 1 for marble.
-export function kit(root,{lux=0,recipe,accent=0xffffff,dim=.36,origin=[0,0,0],room=[1,1,1],coat,walls=[],material}={}){
+export function kit(root,{lux=0,recipe,accent=0xffffff,dim=.36,origin=[0,0,0],room=[1,1,1],coat,walls=[],material,skins=false}={}){
  grime??=grimeMap();blob??=shadowBlob()
- const u=material?.u??{grime:{value:grime},relief:{value:detailMaps()},accent:{value:new T.Color(accent)},dim:{value:dim},alarm:{value:0},clock:{value:0},lux:{value:lux},cloud:{value:fogMap()},origin:{value:new V(...origin)},room:{value:new V(...room)},...sirenUniforms()}
- const m=material??surface(u,recipe);m.u=u
+ const u=material?.u??{grime:{value:grime},relief:{value:detailMaps()},accent:{value:new T.Color(accent)},dim:{value:dim},alarm:{value:0},clock:{value:0},lux:{value:lux},cloud:{value:fogMap()},origin:{value:new V(...origin)},room:{value:new V(...room)},...sirenUniforms(),...skins&&hangarMaps()}
+ const m=material??surface(u,recipe,skins);m.u=u
  const solid=[],lit=[],shades=[],screens=[[],[]],stickers=[],updates=[],dummy=new T.Object3D(),tint=new T.Color()
  const layerOf=c=>{if(coat!==undefined)return coat;tint.set(c);return tint.r+tint.g+tint.b<.42?STEEL:PAINT}
  function put(list,x,y,z,w,h,d,color,o={}){
