@@ -1,7 +1,7 @@
 @import '@fontsource/anton/latin-400.css';
 @import '@fontsource/barlow-condensed/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
-*{box-sizing:border-box;user-select:none;touch-action:none}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 [hidden]{display:none!important}
 body{margin:0;background:#020507;color:#f2f2eb;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';text-transform:uppercase;letter-spacing:.09em;overflow:hidden;--red:#ff392e}
 #cover,canvas,#hud{position:fixed;inset:0;width:100%;height:100%}
@@ -185,7 +185,7 @@ h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);marg
 #sync span{letter-spacing:.28em}#sync i{--p:0;width:min(52vw,320px);height:3px;border-radius:0;margin:0;animation:none;box-shadow:none;background:linear-gradient(90deg,var(--red) calc(var(--p)*100%),#ffffff24 0)}
 #lost{z-index:20;padding:0 8vw}#lost strong{font:400 min(11vw,15vh)/1.1 Anton;letter-spacing:-.02em;color:var(--red)}#lost p{max-width:620px;margin:0;line-height:1.6;letter-spacing:.04em;text-transform:none}
 #lost button{width:min(74vw,340px);background:var(--red);color:#070909;clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}#lost button:hover,#lost button:focus-visible{background:#fff}
-#lost #lostWhy{font-size:12px;opacity:.6;user-select:text}
+#lost #lostWhy{font-size:12px;opacity:.6;-webkit-user-select:text;user-select:text}
 
 /* Menus longer than the screen: the list scrolls and Back stays put underneath it. Everything in it
    has to let a finger drag through, or the swipe stops at the first word it lands on. */
