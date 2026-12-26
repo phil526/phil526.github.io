@@ -188,9 +188,9 @@ const rooms={
  },
  12(dt,p,ctx){
  boss=ctx.walker
- if(!did.woke&&p.z<-6.5){did.woke=true;boss.wake();siren(level,40)}
+ if(!did.woke&&p.z<-6.5){did.woke=true;level.shut=true;siren(level,40);ctx.descend();return}
  if(boss.down&&!did.down){did.down=true;t=0}
- if(did.down&&!level.blast.want&&(t+=dt)>1.2){level.blast.want=1;ctx.sound('blastDoor',new V(0,3,-36),1);ctx.say('BLAST DOOR OPENING',3)}
+ if(did.down&&!level.blast.want&&(t+=dt)>1.2){level.blast.want=1;level.shut=false;ctx.sound('blastDoor',new V(0,3,-36),1);ctx.say('LOCKDOWN LIFTED  //  BLAST DOOR OPENING',3)}
  if(level.blast.tick(dt))level.changed()
  if(did.outside)t+=dt
  if(!did.outside&&p.z<-42){did.outside=true;t=0;ctx.say('NEO TOKYO  //  2149',5)}

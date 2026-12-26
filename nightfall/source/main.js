@@ -37,6 +37,7 @@ import {manholes,burn} from './debris'
 import * as story from './story'
 import {shift,staff,people} from './staff'
 import {duel as makeDuel,KANJI,NAME} from './duel'
+import {descent,descentEye} from './descent'
 import {walker as makeWalker,walkerReady,KANJI as IRON_KANJI,NAME as IRON} from './walker'
 import {entrance,verdict,lensEye} from './finale'
 import {drive,resetDrive,dash,slide,jump,advance,surge,pace,overdrive,jolt,tickSurge,resetSurge} from './drive'
@@ -320,9 +321,9 @@ function arrive(){
  arrival=2.7;if(!level.lab)checkpoint.save({floor,kind:level.entry?.kind,gun,life})
 }
 // The top floor: what the duel needs to know, and the two scenes either side of it.
-let fight=null,iron=null
+let fight=null,iron=null,drag=0,dragTo=1,quake=0
 const arena=()=>({enemies,get player(){return cam.position},yaw:()=>yaw,clear,move,free:q=>canStand(temp.set(q.x,.5,q.z),.6),wound,
- kick:k=>{kick=Math.max(kick,k)},say,sound:(key,at,gain,rate)=>S.at(key,cam.position,yaw,at,gain,.06,rate),fire:(e,spread,lead=0)=>{lead*=cam.position.distanceTo(e.p)/26;launch(level.root,e,lead?aimAt.set(cam.position.x+drive.vx*lead,cam.position.y,cam.position.z+drive.vz*lead):cam.position,spread);S.enemyShot('sentry',cam.position,yaw,e.p,true)},
+ kick:k=>{kick=Math.max(kick,k)},quake:k=>{quake=Math.max(quake,k)},knock:(x,z)=>{drive.vx+=x;drive.vz+=z;drive.slide=0;if(!drive.air){drive.vy=2.4;drive.air=true}},slow:(s,to)=>{drag=s;dragTo=to},say,sound:(key,at,gain,rate)=>S.at(key,cam.position,yaw,at,gain,.06,rate),fire:(e,spread,lead=0)=>{lead*=cam.position.distanceTo(e.p)/26;launch(level.root,e,lead?aimAt.set(cam.position.x+drive.vx*lead,cam.position.y,cam.position.z+drive.vz*lead):cam.position,spread);S.enemyShot('sentry',cam.position,yaw,e.p,true)},
  puffs:(at,k=1)=>{for(let i=0;i<7*k;i++)level.fog.puff(at.x,.2+Math.random()*1.7,at.z,{vy:.3,life:.9,size:1.1,color:0x8a5a5c,wide:.5})},
  life:n=>{life=Math.min(100,life+n)},over:()=>S.overdrive(true),music:()=>S.restartMusic(),began:()=>nameBoss(IRON_KANJI,IRON),
  // Everything he has goes at once: the arm, the shield, the gun, the picture.
@@ -330,7 +331,14 @@ const arena=()=>({enemies,get player(){return cam.position},yaw:()=>yaw,clear,mo
  done:()=>judged()})
 const stage5=()=>({cam,clock:()=>reflex.clock,hands:v=>{rig.visible=v},sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain),
  aim(at,dt,now){const dx=at.x-cam.position.x,dz=at.z-cam.position.z,k=now?1:1-Math.exp(-dt*5),turn=Math.atan2(-dx,-dz)-yaw;yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*k;pitch+=(Math.atan2(at.y-cam.position.y,Math.hypot(dx,dz))-pitch)*k;cam.rotation.set(pitch,yaw,0,'YXZ');this.own=true},
- film(time,o){show(level.world,this.own?cam:lensEye,{time,...o});this.own=false}})
+ film(time,o){show(level.world,this.own?cam:this.eye||lensEye,{time,...o});this.own=false},fx:dt=>tickShots(dt,cam,dt),card:on=>story.card(on?IRON_KANJI:'',IRON)})
+// The iron spider comes down off its crane. Seen once, the scene starts where the clamps let go.
+let met=false
+function descends(){
+ let film_;curtain();const x=T.MathUtils.clamp(cam.position.x,-4,4)
+ const back=()=>{film_?.end();rig.visible=true;active=true;$('hud').hidden=false;cam.position.set(x,1.57,-4.8);iron.begin();nameBoss(IRON_KANJI,IRON);S.restartMusic();yaw=Math.atan2(cam.position.x-iron.e.p.x,cam.position.z-iron.e.p.z);pitch=.06;resetStance();take=false}
+ story.playLive({length:16,subs:[],tick:(t,dt)=>film_.tick(t,dt)},{ready(){resetShots(level.root);const stage=stage5();stage.eye=descentEye;film_=descent(level,iron,stage,met);met=true;story.subtitles(film_.subs,film_.length)},done:back})
+}
 function curtain(){active=false;releaseLean();keys={};joy=[0,0];firing=zoom=false;S.quietDrones();$('hud').hidden=true;$('alarm').hidden=true}
 function challenged(){
  let film_;curtain();const back=()=>{film_?.end();rig.visible=true;active=true;$('hud').hidden=false;nameBoss(KANJI,NAME);fight.fight();level.vault.stand();S.restartMusic();yaw=Math.atan2(cam.position.x-fight.k.p.x,cam.position.z-fight.k.p.z);pitch=0;resetStance();take=false}
@@ -810,7 +818,7 @@ function update(dt){
  if(trap<=0){trap=0;challenged();return}
  }
  if(emp>0){emp+=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.mode=pad.fire=pad.focus=pad.jump=pad.dash=pad.swap=pad.frag=pad.shock=pad.cloak=false;pad.stance=undefined;$('hud').classList.add('burnt')}
- const cine=filming()&&breakout.eyes(),tank=$('tank');tank.hidden=!cine?.under;$('hud').classList.toggle('film',!!cine);if(cine?.under){tank.style.setProperty('--level',cine.level);tank.style.setProperty('--lids',cine.lids);tank.style.setProperty('--foam',cine.foam);tank.classList.toggle('broken',!!cine.broken)}const pinch=tickFist(dt,brawl()),fighting=fist.act&&fist.act!=='back'
+ const cine=filming()&&breakout.eyes(),tank=$('tank');tank.hidden=!cine?.under;$('hud').classList.toggle('film',!!cine);if(cine?.under){tank.style.setProperty('--level',cine.level);tank.style.setProperty('--lids',cine.lids);tank.style.setProperty('--foam',cine.foam);tank.classList.toggle('broken',!!cine.broken)}drag=Math.max(0,drag-dt);const pinch=Math.min(tickFist(dt,brawl()),drag?T.MathUtils.lerp(1,dragTo,Math.min(1,drag*9)):1),fighting=fist.act&&fist.act!=='back'
  const aiming=(zoom||pad.focus)&&!fist.act
  const sensitivity=dt*.7*$('stickSpeed').value*(aiming?.47:1)
  yaw-=pad.turn*Math.abs(pad.turn)*sensitivity
@@ -850,6 +858,8 @@ function update(dt){
  const power=tickSurge(dt);if(power==='full')beep(520,1560,.3,'triangle');if(power==='spent')S.overdrive(false)
  const flat=1-Math.abs(swap/.22-1)
  arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick,damage,shake,drive,charging,gun,stow:bare()?1:emp?Math.min(1,emp*1.5):swap?flat:lift.stow*.72,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,press:lift.press,punch:fist,surge:surge.mix})
+ // Something very heavy has come down: the picture shudders and settles
+ if(quake>.01){quake=Math.max(0,quake-dt*(quake>1?2.6:1.5));const q=shake*Math.min(1.6,quake)**2;cam.rotation.z+=.022*q*Math.sin(elapsed*43);cam.rotation.x+=.016*q*Math.sin(elapsed*57+1);p.y+=.035*q*Math.sin(elapsed*67)}
  if(lift.shake>.004){cam.rotation.z+=.0035*lift.shake*Math.sin(elapsed*31);p.y+=.006*lift.shake*Math.sin(elapsed*47)}
  arms.tick(dt,elapsed)
  rush=T.MathUtils.damp(rush,drive.dash>0?1:drive.slide>0?.62:drive.speed>9?.34+.2*surge.mix:0,drive.dash>0?26:7,dt)
@@ -982,7 +992,7 @@ function escape(dt,p,use,time,low){
  numb=Math.max(0,numb-dt)
  labPrompt=breakout.tick(dt,p,{use,hit:fist.act==='jab'&&fist.t+frameTime>=.08,time,low,say,life,enemies,p,player:p,clear,move,hidden:cloak.on,zap:zapped,drop:leaveGuns,hurt,arm:outfit,
  sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.03),yaw,kick:k=>{kick=Math.max(kick,k)},gift,going:[...joy,pad.x,pad.z].some(v=>Math.abs(v)>.4)||['forward','back','left','right'].some(k=>held(keys,k)),pip:(f,k)=>beep(f,f,.09+.05*k,'sine'),teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
- leave:to=>ascend(to),walker:iron,end:()=>{breakout.forget();farewell();stop('You are out')}})
+ leave:to=>ascend(to),walker:iron,descend:descends,end:()=>{breakout.forget();farewell();stop('You are out')}})
 }
 // Which way next, for the line at the top of the screen.
 function goal(p,ex,ez){
@@ -1010,8 +1020,10 @@ function toward(p,at){
  return [bend.x,bend.z]
 }
 function nameBoss(kanji,name){$('boss').firstElementChild.innerHTML=kanji+' &nbsp; '+name;$('boss').hidden=false}
+let told=''
 function bossBar(fight){
  const el=$('boss');if(el.hidden)return
+ const w=fight.phase==='fight'&&fight.tell?.(),q=$('tell'),name=w?w[0]:'';if(name!==told){told=name;q.hidden=!w;if(w){q.firstElementChild.textContent=w[0];q.children[1].textContent=w[1];q.style.setProperty('--tone','#'+w[2].toString(16).padStart(6,'0'))}}if(w)q.lastElementChild.style.transform='scaleX('+w[3].toFixed(3)+')'
  el.style.setProperty('--hp',fight.hp()*100+'%');el.style.setProperty('--guard',fight.shield()*100+'%');el.dataset.stage=fight.stage;el.classList.toggle('beaten',fight.phase!=='fight')
 }
 // Has anyone made him out? Shown under the goal so he can choose his moment.

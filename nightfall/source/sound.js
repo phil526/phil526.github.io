@@ -19,7 +19,7 @@ const FILES={
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
  smg:['smg1','smg2','smg3','smg4'],smgTailStreet:['smg-tail-street1','smg-tail-street2'],smgTailRoom:['smg-tail-room1','smg-tail-room2'],
- walkerStep:['walker-step1','walker-step2','walker-step3'],walkerHorn:['walker-horn'],walkerSpin:['walker-spin'],walkerVent:['walker-vent'],walkerRocket:['walker-rocket'],walkerDie:['walker-die'],
+ walkerStep:['walker-step1','walker-step2','walker-step3'],walkerHorn:['walker-horn'],walkerSpin:['walker-spin'],walkerVent:['walker-vent'],walkerRocket:['walker-rocket'],walkerDie:['walker-die'],walkerBeep:['walker-beep'],walkerSlam:['walker-slam'],walkerGroan:['walker-groan'],walkerClamp:['walker-clamp'],walkerSweep:['walker-sweep'],walkerArc:['walker-arc'],
  smgOut:['smg-mag-out'],smgIn:['smg-mag-in'],smgBolt:['smg-bolt'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
 }

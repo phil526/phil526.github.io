@@ -33,7 +33,7 @@ The street is a thunderstorm at night. Apartment blocks use a world-space facade
 - `steady()` in `troops.js` calms the standing clips of the laboratory people, whose recording shifts its weight half a metre from side to side.
 - Rooms 3 and 4: soldiers who want him alive, with stun prods and riot shields (`capture.js`), against his bare hands. The last one leaves him an army carbine and sidearm (`plain.js`, `issue` in `viewmodel.js`, `supply` in `arsenal.js`). From room 5 they shoot to kill. His own guns, grenades and cloak are in the evidence store.
 - The Source gives him the arm blast when its second lever is pulled: `blow` in `punch.js`, 4, LT + X, or the BLAST button. It throws everybody within 5.6 m, stuns to 8.5 m, and takes 14 s to refill.
-- The hangar: TETSUGUMO, the walker (`walker.js`, model from `tools/make_walker.py`). Gun, stomp, rockets, charge, each announced; it overheats, and the reactor at its back takes the most damage. `__nf.iron.order('gun'|'stomp'|'rockets'|'charge')` with `?debug` asks for one.
+- The hangar: TETSUGUMO, the iron spider. `spider.js` is its body (model from `tools/make_walker.py`), `walker.js` the fight, `descent.js` the film in which it is let down from the crane; crossing the hall starts the film and seals the blast door until it is dead. Seven attacks (gun, stomp, rockets, charge, sweep, slam, arc), each with a name, a colour, a filling strip and a mark on the floor; the table is `TELL`. It overheats, and the reactor at its back takes the most damage. With `?debug`, `__nf.iron.order('gun')` asks for one and `__nf.film(.04,440)` runs the film. Its six own sounds are code (`tools/sounds/`).
 
 MIKAGE (御影), the name on the buildings, is a placeholder.
 
