@@ -143,7 +143,7 @@ async function startMap(opts) {
   if (map.sky) scene.add(map.sky)
   // player
   const P = G.player
-  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night; P.blind = 0; P.nv = false; P.kit = { frag: 3, flash: 3, smoke: 2 }; P.deaf = 0; P.ghost = 0; G.koK = 0; G.shock = null; P.throwT = 0; P.down = false; P.downs = 0; P.reviveK = 0; P.meleeT = 0; G.reviver = null; G.crateCall = false
+  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night; P.blind = 0; P.nv = false; P.kit = { frag: 3, flash: 3, smoke: 2 }; P.nade = 'frag'; P.deaf = 0; P.ghost = 0; G.koK = 0; G.shock = null; P.throwT = 0; P.down = false; P.downs = 0; P.reviveK = 0; P.meleeT = 0; G.reviver = null; G.crateCall = false
   ui.down(false); ui.prompt('')
   W.torchOn = P.torch
   W.state.carbine.ammo = SPECS.carbine.mag; W.state.carbine.reserve = SPECS.carbine.reserve; W.state.pistol.ammo = SPECS.pistol.mag; W.state.pistol.reserve = SPECS.pistol.reserve
@@ -492,11 +492,12 @@ function tick(dt, draw = true) {
     if (!P.dead && !scn && !P.down) {
       // doors: E (X on the pad, USE on touch) opens or closes the door in front of you; V / right stick kicks it in
       const door = G.breach.near(P)
-      if (I.pressed.has('use') || (I.pressed.has('reload') && I.pad && door)) { if (G.breach.use(P)) I.pressed.delete('reload') }
+      if (I.pressed.has('use') || (I.pressed.has('reload') && (I.pad || I.touch) && door)) { if (G.breach.use(P)) I.pressed.delete('reload') }
       P.meleeT -= dt
       if (I.pressed.has('melee') && P.meleeT <= 0 && W.t.reload <= 0 && W.t.swap <= 0) melee()
-      const k = I.pad ? ['X', 'R3'] : I.touch ? ['USE', 'KICK'] : ['E', 'V']
-      ui.prompt(door ? (door.open ? `<kbd>${k[0]}</kbd> close door` : `<kbd>${k[0]}</kbd> open &nbsp; <kbd>${k[1]}</kbd> kick in`) : '')
+      const k = I.pad ? ['X', 'R3'] : I.touch ? ['OPEN', 'KICK'] : ['E', 'V']
+      ui.touchLabels(door, P)
+      ui.prompt(door && I.touch ? `${door.open ? 'CLOSE' : 'OPEN'} the door, or KICK it in` : door ? (door.open ? `<kbd>${k[0]}</kbd> close door` : `<kbd>${k[0]}</kbd> open &nbsp; <kbd>${k[1]}</kbd> kick in`) : '')
       // ammo crates
       if (!G.crateCall && G.breach.crates.some(c => c.p.distanceTo(P.pos) < 7 && G.world.clear(P.eye, c.p.clone().setY(c.p.y + .5)))) { G.crateCall = G.comms('r', 'ammo', true) }
       G.breach.resupply(P, W, ui)
@@ -506,7 +507,20 @@ function tick(dt, draw = true) {
       if (I.pressed.has('nv')) { P.nv = !P.nv; if (P.nv) A.play('nvon', { vol: .5, vary: 0 }); else A.play('nvoff', { vol: .6, vary: .05 }) }
       // grenades: pin out, the gun dips, the throw leaves the hand a moment later
       P.throwT -= dt
-      for (const kind of ['frag', 'flash', 'smoke']) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0) {
+      // one THROW button (RB / touch) throws the chosen grenade; LB, D-pad left/right or holding THROW changes it.
+      // The keyboard keeps a key for each kind, which also chooses it.
+      const KINDS = ['frag', 'flash', 'smoke']
+      if (I.pressed.has('nade')) {
+        let i = KINDS.indexOf(P.nade)
+        for (let n = 0; n < 3; n++) { i = (i + 1) % 3; if (P.kit[KINDS[i]] > 0 || n === 2) break }
+        P.nade = KINDS[i]; A.play('cock', { vol: .2, rate: 2.2 })
+      }
+      if (I.pressed.has('throw')) {
+        if (P.kit[P.nade] <= 0) { const k = KINDS.find(k => P.kit[k] > 0); if (k) P.nade = k }
+        I.pressed.add(P.nade)
+      }
+      for (const kind of KINDS) if (I.pressed.has(kind)) P.nade = kind
+      for (const kind of KINDS) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0) {
         if (P.kit[kind] <= 0) { A.play('dry', { vol: .4 }); continue }
         P.kit[kind]--; P.throwT = .9; W.t.swap = .6; A.play('pin', { vol: .6, vary: .1 })
         if (kind !== 'smoke') G.comms('m', kind === 'frag' ? 'frag' : 'flash', true)

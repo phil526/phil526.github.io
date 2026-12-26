@@ -95,3 +95,8 @@ armL_hand (has the 'open' shape key), armR, parmL, parmR.
 Textures: CC0 Poly Haven finishes (via npm fitout-assets). Grime detail: three Nano Banana images made in
 ElevenLabs (flow 87d9Jj52zrYtrxZIAYTD), turned into tileable high-pass detail maps. Soldiers and carbine sounds copied from Nightfall.
 New sounds: ElevenLabs, see public/audio/CREDITS.txt.
+
+### Round 4b: textures and simpler controls (26 Dec 2026)
+- `mats.js` surfaces now use each finish's ORM map (AO in crevices, roughness break-up), plus plaster hairline cracks, aged/cracked tiles with grimy edges, scuffed and dusty floors, road repair patches, cracks, sealant lines and oil stains, and leak tide-marks on ceilings. The house carpet and gallery runner use the burlap weave.
+- Controls: touch went from 13 buttons to 8. RELOAD turns into OPEN/CLOSE at a door; one grenade button (tap throws, hold changes type, label shows the chosen one); LIGHT (tap torch, hold night vision). Pad: RB throws the chosen grenade, LB or D-pad left/right changes it. Settings and Controls are one Options page.
+- Fixed in `input.js`: a pad button checked twice in a frame lost its second action, so D-pad night vision / light and B crouch never fired.

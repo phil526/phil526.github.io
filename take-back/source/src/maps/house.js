@@ -29,7 +29,7 @@ export function build(w, opts) {
   const ceil = mats.ceiling({ tint: 0xb2ab9a })
   const marble = mats.tiles({ a: 0xd6d0c0, b: 0x2c2b28, tile: .8 })
   const boards = mats.floor({ base: 'floor.oak', tint: 0x6e5a46, scale: 1.4 })
-  const carpetF = mats.floor({ tint: 0x585c58, scale: 3 })
+  const carpetF = mats.floor({ base: 'fabric.burlap', tint: 0x6a6e68, scale: .7 })
   const conc = mats.floor({ tint: 0x77736b })
   const stone = prop(0xb9b2a2, { base: 'wall.concrete', rough: .7, scale: 1.2, stain: .5 })
 
@@ -127,7 +127,7 @@ export function build(w, opts) {
   room(2, gallery, boards)
   const Y2 = FLOORS[2]
   // a red runner down the middle, pillars, portraits and plinths
-  const runner = mats.floor({ tint: 0x5a1814, scale: 3 })
+  const runner = mats.floor({ base: 'fabric.burlap', tint: 0x7a2018, scale: .6 })
   w.box(runner, 0, Y2 + .005, -58, 2.6, .01, 17, { collide: false })
   const frameM = prop(0x5a4426, { base: 'timber.grey-oak', rough: .5, metal: .4, scale: 1 })
   const paintM = [0x2a2218, 0x3a2e22, 0x1e2422, 0x30261c].map(c => new T.MeshStandardMaterial({ color: c, roughness: .8 }))

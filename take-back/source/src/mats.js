@@ -42,7 +42,7 @@ export function surface(o = {}) {
   }
   const m = new T.MeshStandardMaterial({ color: p.tint, roughness: p.rough, metalness: p.metal })
   const u = {
-    tBase: { value: tex(p.base + '_base', true) }, tNorm: { value: tex(p.bump + '_normal') },
+    tBase: { value: tex(p.base + '_base', true) }, tNorm: { value: tex(p.bump + '_normal') }, tOrm: { value: tex(p.base + '_orm') },
     tBrick: { value: tex('wall.brick-red_base', true) }, tBrickN: { value: tex('wall.brick-red_normal') },
     tConc: { value: tex('wall.concrete_base', true) },
     tGW: { value: tex('grunge.wall') }, tGC: { value: tex('grunge.cf') }, uDet: { value: p.det },
@@ -65,7 +65,7 @@ export function surface(o = {}) {
       vWp=(modelMatrix*wpp).xyz;
       vWn=normalize(mat3(modelMatrix)*wnn);`)
     s.fragmentShader = `varying vec3 vWp;varying vec3 vWn;
-uniform sampler2D tBase,tNorm,tBrick,tBrickN,tConc,tGW,tGC;uniform float uDet;uniform int uKind;uniform float uScale,uDado,uFloor,uStorey,uPeel,uBrick,uStain,uDirt,uRough,uTile,uTime,uWet;
+uniform sampler2D tBase,tNorm,tOrm,tBrick,tBrickN,tConc,tGW,tGC;uniform float uDet;uniform int uKind;uniform float uScale,uDado,uFloor,uStorey,uPeel,uBrick,uStain,uDirt,uRough,uTile,uTime,uWet;
 uniform vec3 uLower,uUpper,uTileA,uTileB;
 ${NOISE}
 vec3 gN;float gR;float gAO;
@@ -78,6 +78,8 @@ vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));v
   vec3 an=abs(vWn);int ax=an.x>an.y&&an.x>an.z?0:an.y>an.z?1:2;
   vec2 uv=ax==0?vWp.zy:ax==1?vWp.xz:vWp.xy;
   vec3 col=texture2D(tBase,uv/uScale).rgb;vec3 nm=texture2D(tNorm,uv/uScale).xyz*2.-1.;
+  // the photographed finish's own occlusion and roughness (ORM: r = AO, g = roughness)
+  vec3 orm=texture2D(tOrm,uv/uScale).rgb;
   float big=fbm(vWp*vec3(.55,.8,.55)),mid=fbm3(vWp*2.3+3.),fine=vn(vWp*14.);
   float ly=mod(vWp.y-uFloor,uStorey);
   gR=uRough;gAO=1.;
@@ -109,6 +111,10 @@ vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));v
     {vec3 g=grime(tGW,vec2(hz,vWp.y),vec2(2.4,1.2),ly<uDado&&uKind==0?1:0);
      col*=max(.2,1.+g.x*1.25*uDet);nm.xy+=g.yz*7.*uDet;}
     col=mix(col,b*.8,brick);nm=mix(nm*.6,bn,brick);
+    // hairline cracks wandering through the plaster, wider where the wall is worst
+    float crn=fbm3(vec3(hz*1.7,vWp.y*1.2,2.)+.08*fine);
+    float crk=(1.-smoothstep(0.,.005+.007*mid,abs(crn-.5)))*smoothstep(.42,.62,big);
+    col=mix(col,col*.28,crk*.85);nm.xy+=vec2(.35,-.2)*crk;
     nm.xy+=(1.-cedge)*vec2(.25)*step(.5,uPeel+.2);
     gR=mix(mix(.62,.92,peel),.95,brick);
     // water runs: long thin vertical streaks from the ceiling and the sills, rust-brown and green-grey
@@ -127,11 +133,40 @@ vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));v
       vec2 t=uv/uTile;vec2 f=fract(t);float ch=mod(floor(t.x)+floor(t.y),2.);
       vec3 tc=mix(uTileA,uTileB,ch)*(.85+.25*vn(vec3(floor(t),1.)*7.));
       float grout=max(smoothstep(.03,.0,min(f.x,1.-f.x)),smoothstep(.03,.0,min(f.y,1.-f.y)));
+      // no two tiles alike: value drift, some crazed or cracked, yellowed with age, grime worked into the edges
+      vec2 tid=floor(t);float th=h13(vec3(tid,3.)),th2=h13(vec3(tid,8.));
+      tc*=mix(.8,1.04,th);tc=mix(tc,tc*vec3(.9,.84,.7),smoothstep(.3,.8,big)*.7);
+      float tcr=step(.84,th)*(1.-smoothstep(0.,.018,abs(f.y-(f.x*(th2*1.6-.8)+th2*.6+.2))));
+      float edgeG=smoothstep(.12,.0,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+      tc=mix(tc,tc*.55,tcr*.9);tc*=1.-edgeG*.22*uDirt;
       col=mix(tc*(.92+.12*col.r),vec3(.18,.17,.15),grout);
       float chip=smoothstep(.78,.8,fbm3(vWp*3.1));col=mix(col,texture2D(tConc,uv/1.3).rgb*.8,chip);
       gR=mix(.35,.9,max(grout,chip));
     }
-    if(uKind==4){col=mix(texture2D(tConc,uv/2.2).rgb*vec3(.9,.91,.93),col*.85,smoothstep(.4,.7,big));}
+    if(uKind==4){col=mix(texture2D(tConc,uv/2.2).rgb*vec3(.9,.91,.93),col*.85,smoothstep(.4,.7,big));
+      vec2 g2=vWp.xz;
+      // patched repairs: squares of newer, darker surface with a sharp edge
+      vec2 pc=floor(g2/3.4),pf=fract(g2/3.4);float ph=h13(vec3(pc,9.));
+      float patchk=step(.8,ph)*step(.1+ph*.1,pf.x)*step(pf.x,.86)*step(.18,pf.y)*step(pf.y,.78+ph*.1);
+      col=mix(col,col*vec3(.58,.6,.62),patchk);
+      // a network of cracks, some filled with black sealant
+      float cn=fbm3(vec3(g2*.85,3.)+.06*fine);
+      float ck=(1.-smoothstep(0.,.01+.012*fine,abs(cn-.5)))*smoothstep(.3,.6,big+.2);
+      float seal=(1.-smoothstep(0.,.03,abs(fbm3(vec3(g2*.3,4.))-.5)))*smoothstep(.45,.7,mid);
+      col=mix(col,vec3(.035),seal*.6);col=mix(col,col*.3,ck*.9);nm.xy+=vec2(.3,.2)*ck;
+      // oil and water stains, with a faint sheen
+      float oil=smoothstep(.66,.8,fbm3(vec3(g2*1.1,17.)));col=mix(col,col*.42,oil*.7);gR=mix(gR,.4,oil*.8);
+      // aggregate speckle
+      col*=1.-smoothstep(.76,.8,vn(vec3(g2*55.,1.)))*.25;col+=smoothstep(.86,.9,vn(vec3(g2*65.,4.)))*.045;
+    }
+    if(uKind==2){
+      // scuffs from boots and dragged furniture, worn smooth paths, pale dust settled in the quiet corners
+      float sc=smoothstep(.78,.9,vn(vec3(uv.x*26.,uv.y*2.2,7.)))*smoothstep(.4,.7,mid);
+      float sc2=smoothstep(.8,.92,vn(vec3(uv.x*2.,uv.y*24.,11.)))*smoothstep(.5,.75,big);
+      col=mix(col,col*.55,max(sc,sc2)*.55);
+      float wear=smoothstep(.5,.78,fbm3(vWp*.22+2.));col=mix(col,col*1.16,wear*.45);gR=mix(gR,gR*.65,wear);
+      float dust=smoothstep(.56,.8,fbm(vWp*.8+5.))*uDirt;col=mix(col,vec3(.3,.29,.26)+col*.35,dust*.3);gR=mix(gR,1.,dust*.5);
+    }
     {vec3 g=grime(tGC,uv,vec2(2.6),1);float k=uKind==3?.95:1.1;col*=max(.25,1.+g.x*k*uDet);nm.xy+=g.yz*5.*uDet;}
     // dirt, debris dust and footpaths
     float dirt=smoothstep(.35,.75,big)*uDirt;
@@ -148,6 +183,10 @@ vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));v
     float mould=smoothstep(.48,.72,fbm(vWp*1.3+2.)+.12*fine)*uDirt;
     col=mix(col,col*vec3(.22,.24,.2),mould*.85);
     {vec3 g=grime(tGC,uv,vec2(3.),0);col*=max(.15,1.+g.x*1.2*uDet);nm.xy+=g.yz*6.*uDet;}
+    // old leaks: brown tide-mark rings with a paler stained middle
+    float lk=fbm3(vWp*.55+1.);
+    float tide=(smoothstep(.6,.615,lk)-smoothstep(.625,.645,lk))+(smoothstep(.66,.67,lk)-smoothstep(.675,.69,lk))*.7;
+    col=mix(col,col*vec3(.5,.4,.27),tide*.75*uStain);col=mix(col,col*vec3(.82,.74,.6),smoothstep(.62,.7,lk)*.45*uStain);
     float fall=smoothstep(.7,.73,fbm3(vWp*2.2+9.));col=mix(col,col*vec3(.75,.7,.62),fall);nm.xy+=fall*.3;
     gR=.95;
   } else {
@@ -155,6 +194,10 @@ vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));v
     col=mix(col,col*vec3(.55,.45,.35),smoothstep(.6,.8,big)*uStain);
     {vec3 g=grime(tGC,uv,vec2(1.6),1);col*=max(.3,1.+g.x*.7*uDet*uStain);}
   }
+  // the finish's own occlusion darkens its crevices; its roughness map breaks up the sheen
+  float aoW=uKind<=1?.25:uKind==6?.3:.55;
+  col*=mix(1.,orm.r,aoW);
+  gR=clamp(gR*mix(1.,.55+orm.g*.9,uKind<=1?.2:.5),.04,1.);
   diffuseColor.rgb*=col;
   gN=nm;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')

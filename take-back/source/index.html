@@ -20,8 +20,7 @@
     <nav class="side">
       <button data-go="chapter" class="on">Chapter 1</button>
       <button data-go="play">Free play</button>
-      <button data-go="settings">Settings</button>
-      <button data-go="controls">Controls</button>
+      <button data-go="settings">Options</button>
       <button data-go="arcade" id="arcade" hidden>Back to arcade</button>
     </nav>
     <div class="panel" id="p-chapter">
@@ -47,26 +46,21 @@
       <div class="row"><label>Mouse speed</label><input type="range" min=".3" max="2.5" step=".05" data-set="sens"></div>
       <div class="row"><label>Stick speed</label><input type="range" min=".4" max="2.2" step=".05" data-set="padSens"></div>
       <div class="row"><label>Volume</label><input type="range" min="0" max="1" step=".05" data-set="vol"></div>
-    </div>
-    <div class="panel" id="p-controls" hidden>
+      <h3 class="sub">Controls</h3>
       <table class="keys">
         <tr><th></th><th>Keyboard and mouse</th><th>Controller</th></tr>
         <tr><td>Move / look</td><td>WASD / mouse</td><td>Left stick / right stick</td></tr>
         <tr><td>Fire / aim</td><td>Left / right click</td><td>RT / LT</td></tr>
         <tr><td>Sprint</td><td>Shift</td><td>Click left stick</td></tr>
         <tr><td>Crouch</td><td>C</td><td>B</td></tr>
-        <tr><td>Reload</td><td>R</td><td>X</td></tr>
+        <tr><td>Reload, or open a door when you're at one</td><td>R / E</td><td>X</td></tr>
         <tr><td>Swap weapon</td><td>Q, 1, 2 or wheel</td><td>Y</td></tr>
-        <tr><td>Frag grenade</td><td>G</td><td>RB</td></tr>
-        <tr><td>Flashbang</td><td>X</td><td>LB</td></tr>
-        <tr><td>Smoke grenade (blinds them both ways)</td><td>B</td><td>D-pad left</td></tr>
-        <tr><td>Night vision</td><td>N</td><td>D-pad up</td></tr>
-        <tr><td>Weapon light</td><td>F</td><td>D-pad down</td></tr>
-        <tr><td>Open or close a door</td><td>E</td><td>X (near a door)</td></tr>
+        <tr><td>Throw grenade (frag, flash or smoke)</td><td>G frag, X flash, B smoke</td><td>RB throws, LB changes type</td></tr>
+        <tr><td>Weapon light / night vision</td><td>F / N</td><td>D-pad down / up</td></tr>
         <tr><td>Kick a door in / rifle butt</td><td>V</td><td>Click right stick</td></tr>
         <tr><td>Pause</td><td>Esc or P</td><td>Menu</td></tr>
       </table>
-      <p class="note">On a tablet: drag on the left to move, on the right to look, and use the buttons.</p>
+      <p class="note">On a tablet: drag on the left to move, on the right to look. RELOAD opens a door when you're at one. Tap the grenade button (it shows FRAG, FLASH or SMOKE) to throw, hold it to change grenade. Tap LIGHT for the torch, hold it for night vision.</p>
     </div>
   </section>
 
@@ -85,15 +79,11 @@
       <div id="stick"><div id="knob"></div></div>
       <div class="tb tb-fire" data-b="fire">FIRE</div>
       <div class="tb tb-aim" data-b="aimHold">AIM</div>
-      <div class="tb tb-rel" data-b="reload">RELOAD</div>
+      <div class="tb tb-rel" data-b="reload" id="tbRel">RELOAD</div>
       <div class="tb tb-swap" data-b="swap">SWAP</div>
       <div class="tb tb-crouch" data-b="crouch">CROUCH</div>
-      <div class="tb tb-torch" data-b="torch">LIGHT</div>
-      <div class="tb tb-frag" data-b="frag">FRAG</div>
-      <div class="tb tb-flash" data-b="flash">FLASH</div>
-      <div class="tb tb-smoke" data-b="smoke">SMOKE</div>
-      <div class="tb tb-nv" data-b="nv">NV</div>
-      <div class="tb tb-use" data-b="use">USE</div>
+      <div class="tb tb-torch" data-b="torch" data-hold="nv" id="tbLight">LIGHT<small>hold: NV</small></div>
+      <div class="tb tb-throw" data-b="throw" data-hold="nade" id="tbThrow">FRAG<small>hold: change</small></div>
       <div class="tb tb-kick" data-b="melee">KICK</div>
       <div class="tb tb-pause" data-b="pause">II</div>
     </div>

@@ -46,7 +46,7 @@ export class UI {
   side(go) {
     if (go === 'arcade') return goArcade()
     this.panel = go; A.menuTick()
-    for (const p of ['chapter', 'play', 'settings', 'controls']) $('p-' + p).hidden = p !== go
+    for (const p of ['chapter', 'play', 'settings']) $('p-' + p).hidden = p !== go
     document.querySelectorAll('nav.side button').forEach(b => b.classList.toggle('on', b.dataset.go === go))
     this.focus = 0; this.paint()
   }
@@ -100,8 +100,15 @@ export class UI {
   }
   hud(P, W, G) {
     const S = G.settings, a = W.ammo
-    const kk = `${P.kit?.frag}${P.kit?.flash}${P.kit?.smoke}${this.padActive}${G.inputTouch}`
-    if (this._kk !== kk && P.kit) { this._kk = kk; const t = G.inputTouch, pad = this.padActive; $('kit').innerHTML = `<i class="${P.kit.frag ? '' : 'out'}">Frag ×${P.kit.frag}${t ? '' : ` <kbd>${pad ? 'RB' : 'G'}</kbd>`}</i><i class="${P.kit.flash ? '' : 'out'}">Flash ×${P.kit.flash}${t ? '' : ` <kbd>${pad ? 'LB' : 'X'}</kbd>`}</i><i class="${P.kit.smoke ? '' : 'out'}">Smoke ×${P.kit.smoke}${t ? '' : ` <kbd>${pad ? '◀' : 'B'}</kbd>`}</i>` }
+    const kk = `${P.kit?.frag}${P.kit?.flash}${P.kit?.smoke}${P.nade}${this.padActive}${G.inputTouch}`
+    if (this._kk !== kk && P.kit) {
+      this._kk = kk; const t = G.inputTouch, pad = this.padActive
+      // keyboard: a key per grenade. Controller and touch: one throw button, so show which grenade is chosen
+      const key = { frag: 'G', flash: 'X', smoke: 'B' }, name = { frag: 'Frag', flash: 'Flash', smoke: 'Smoke' }
+      const one = k => `<i class="${P.kit[k] ? '' : 'out'}${!t && !pad ? '' : P.nade === k ? ' sel' : ''}">${(t || pad) && P.nade === k ? '▸ ' : ''}${name[k]} ×${P.kit[k]}${t || pad ? '' : ` <kbd>${key[k]}</kbd>`}</i>`
+      $('kit').innerHTML = ['frag', 'flash', 'smoke'].map(one).join('') + (pad ? ` <i><kbd>RB</kbd> throw <kbd>LB</kbd> change</i>` : '')
+      const tb = $('tbThrow'); if (tb) tb.innerHTML = `${name[P.nade].toUpperCase()} ${P.kit[P.nade]}<small>hold: change</small>`
+    }
     $('nvtag').classList.toggle('on', !!P.nv)
     $('ammoN').textContent = a.ammo; $('ammoR').textContent = '/ ' + a.reserve; const key = G.inputTouch ? 'SWAP' : this.padActive ? 'Y' : 'Q', wk = W.cur + key
     if (this._wk !== wk) { this._wk = wk; $('wname').innerHTML = `<i class="${W.cur === 'carbine' ? 'on' : ''}">Rifle · 7.62</i><i class="${W.cur === 'pistol' ? 'on' : ''}">Pistol · .45</i><kbd>${key}</kbd>` }
@@ -113,6 +120,13 @@ export class UI {
       $('stamp').innerHTML = `${ts} Z<br>TB-07 &nbsp;X81-00${(G.time * 7 | 0) % 10}`
     } else $('stamp').textContent = ''
     if (this.G.inputTouch !== G.inputTouch) this.show(this.cur)
+  }
+  // touch: RELOAD turns into OPEN / CLOSE at a door, LIGHT shows when night vision is down
+  touchLabels(door, P) {
+    if (!this.G.inputTouch) return
+    const r = door ? (door.open ? 'CLOSE' : 'OPEN') : 'RELOAD', l = P.nv ? 'NV ON' : 'LIGHT', k = r + l
+    if (this._tl === k) return; this._tl = k
+    const a = $('tbRel'), b = $('tbLight'); if (a) a.textContent = r; if (b) b.innerHTML = `${l}<small>hold: NV</small>`
   }
   // controller / keyboard navigation of whatever screen is up
   items() {
@@ -130,7 +144,7 @@ export class UI {
     const it = this.items(); document.querySelectorAll('.focus').forEach(e => e.classList.remove('focus'))
     if (!it.length) return
     this.focus = (this.focus + it.length) % it.length
-    if (this.navUsed) it[this.focus].classList.add('focus')
+    if (this.navUsed) { it[this.focus].classList.add('focus'); it[this.focus].scrollIntoView?.({ block: 'nearest' }) }
   }
   input(I) {
     this.G.inputTouch = I.touch; this.padActive = I.pad
