@@ -12,7 +12,10 @@ const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-stre
   // round 3: doors, melee, pickups, revive, and recordings in place of the old synthesised sounds
   'kick', 'door-burst', 'door-open', 'casing', 'whiz', 'hit-me', 'hmg', 'butt', 'ammo', 'medic', 'glass2', 'torch', 'nvoff', 'ui-tick', 'ui-go', 'siren', 'heli',
   // round 4: smoke grenade, trap blow-out, half-conscious breathing and heartbeat
-  'heart', 'smoke', 'blowout', 'breath', 'heli-close', 'debris']
+  'heart', 'smoke', 'blowout', 'breath', 'heli-close', 'debris',
+  // Chapters 2 and 3 (and the Chapter 1 tie-ins): voice lines and the sounds of the hospital escape, the chase and the city
+  'v2-varga1', 'v2-matt1', 'v2-varga2', 'v2-varga3', 'v2-varga4', 'v2-varga5', 'v2-capt1', 'v2-matt2', 'v2-varga6', 'v2-capt2', 'v2-voss1', 'v2-matt3', 'v2-matt4', 'v2-matt5', 'v2-varga7', 'v2-varga8', 'v2-voss2', 'v2-varga9', 'v2-varga10', 'v2-varga11', 'v2-varga12', 'v2-varga13', 'v2-voss3', 'v2-varga14', 'v2-ow1', 'v3-news1', 'v3-varga1', 'v3-matt1', 'v3-matt2', 'v3-varga2', 'v3-varga3', 'v3-nadia1', 'v3-matt4', 'v3-nadia2', 'v3-voss4', 'v3-nadia3', 'v3-nadia4', 'v3-matt5', 'vo-sold2', 'vo-ow-house', 'v3-matt3',
+  'amb-rain', 'drone', 'amb-engine', 'truck', 'powerdown', 'crash', 'rope', 'drone-die']
 export const S = { vol: .9, ready: false }
 
 export function unlock() {

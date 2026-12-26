@@ -156,3 +156,4 @@ body.touch #dot { display: block; }
 #down.on { opacity: 1; }
 #down b { display: block; font-size: 30px; letter-spacing: .3em; color: #e07a5a; text-shadow: 0 2px 8px #000; }
 #down span { display: block; margin-top: 8px; font: 600 15px/1 ui-monospace, Menlo, monospace; letter-spacing: .12em; color: rgba(233,228,216,.9); text-shadow: 0 1px 3px #000; }
+.story .ghost { align-self: flex-start; min-width: 220px; padding: 10px 14px; font-size: 18px; letter-spacing: .06em; background: transparent; color: #e9e4d8; border: 1px solid rgba(233,228,216,.5); }

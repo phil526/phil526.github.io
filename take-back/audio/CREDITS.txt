@@ -32,3 +32,14 @@ cm-r-mandown, cm-r-revive, cm-o-mandown, cm-o-revive, cm-r-ammo (revive and ammo
 heart, smoke, blowout, breath, heli-close, debris (round 4: smoke grenade, trap window blow-out, slipping in and out of consciousness):
   ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound" (N1ZXtaH0rHWtDrbAY1QD), 26 Dec 2026, about 62 credits.
   Loudness-normalised with ffmpeg.
+
+v2-*.mp3, v3-*.mp3, vo-sold2, vo-ow-house (Chapters 2 and 3, and the new OVERWATCH lines in Chapter 1):
+  ElevenLabs speech (eleven_v4), Philip's account, flow "Take Back Chapter 1 voices" (Xw1uqcjfftGkOZSvzfQe), 26 Dec 2026, about 1,900 credits.
+  Voices: Matthews = "Connery"; OVERWATCH = "Mike Mills"; Dr Lena Varga = "Danai"; Voss (Halberd lead) = "Alex";
+  the Brigade captain = "Maxim"; Nadia Kerr = "Yasmin Butera"; newsreader = "Jay".
+  vo-doctor1 and vo-doctor2 were re-recorded in Varga's voice (she is the surgeon on the trolley at the end of Chapter 1).
+  Trimmed, loudness-matched (-16 LUFS) and made mono with ffmpeg; radio lines got a 320-3300 Hz band and compression.
+
+amb-rain, drone, amb-engine, truck, powerdown, crash, rope, drone-die (Chapters 2 and 3):
+  ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound" (N1ZXtaH0rHWtDrbAY1QD), 26 Dec 2026, about 75 credits.
+  Loops loudness-normalised to -20 LUFS with ffmpeg.

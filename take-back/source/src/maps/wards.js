@@ -9,6 +9,7 @@ import { LOOK, sky, slab, stairs, rail, outsideCard, mats } from './common.js'
 
 export function build(w, opts) {
   rnd.seed(303)
+  const night = opts?.time === 'night'   // Chapter 2: the same wards at night, moonlight through the windows
   const m = kitMats()
   const SH = 3.4
   const paint = mats.paint({ lower: 0x56766a, upper: 0xa6aa98, dado: 1.3, storey: SH, peel: .56, brick: .3, stain: .85 })
@@ -32,7 +33,7 @@ export function build(w, opts) {
     window_(w, m, 'z', h.at, CX1 + .1, .95, 1.5, 1.7, { glass: rnd() < .4, frame: m.white })
     radiator(w, m, CX1 - .12, .18, h.at, 'z', 12)
   }
-  outsideCard(w, CX1 + 6, 2, -12.5, -Math.PI / 2, 46, 12, { k: 2.6 })
+  outsideCard(w, CX1 + 6, 2, -12.5, -Math.PI / 2, 46, 12, { k: 2.6, night })
   // west wall with a door into each ward
   const wards = [[CZ0 - 1, -4], [-4, -10], [-10, -16], [-16, -22], [-22, CZ1]]
   const doors = wards.map(([a, b]) => ({ at: (a + b) / 2 + rr(-1, 1), w: 1.1, y0: 0, y1: 2.15 }))
@@ -57,7 +58,7 @@ export function build(w, opts) {
     debris(w, m, [RX + .2, zb + .2, CX0 - .2, za - .2], 90, { papers: 18 })
     if (i % 2 === 0) pendant(w, m, -3.9, SH - .9, wz, 0, 0, { ceiling: SH, dead: true })
   }
-  outsideCard(w, RX - 5, 2, -12.5, Math.PI / 2, 46, 12, { k: 2.2 })
+  outsideCard(w, RX - 5, 2, -12.5, Math.PI / 2, 46, 12, { k: 2.2, night })
   // corridor lights: pendants on long cords, some dead, some flickering
   for (let z = 3; z > CZ1; z -= 5.5) {
     const k = Math.round(-z / 5.5)
@@ -82,7 +83,7 @@ export function build(w, opts) {
   w.solid(-.02, 0, SZ0 - .4, .12, SH + 1, SZ1 + .3)
   // under the flight: a dead end with junk
   crate(w, m, -.9, 0, -37.6, .8, .2); drum(w, m, -1.05, 0, -36.2)
-  outsideCard(w, SX1 + 1.4, 3.3, -35.2, -Math.PI / 2, 6, 6, { k: 2.8 })
+  outsideCard(w, SX1 + 1.4, 3.3, -35.2, -Math.PI / 2, 6, 6, { k: 2.8, night })
   // the red arrow: up and forward
   graffiti(w, (g, W, H) => {
     g.strokeStyle = 'rgba(176,22,18,.92)'; g.lineWidth = 16; g.lineCap = 'round'; g.lineJoin = 'round'
@@ -103,7 +104,7 @@ export function build(w, opts) {
   for (let x = 4; x < FX1 - 1; x += 3.2) sHoles.push({ at: x, w: 1.5, y0: .95, y1: 2.65 })
   w.wall(outer, 'x', SX1, FX1, FZ0, FY, SH, .3, sHoles)
   for (const h of sHoles) { window_(w, m, 'x', h.at, FZ0 - .1, FY + .95, 1.5, 1.7, { glass: rnd() < .3, frame: m.white }); radiator(w, m, h.at, FY + .18, FZ0 - .14, 'x', 12) }
-  outsideCard(w, 14, FY + 1, FZ0 + 7, Math.PI, 50, 14, { k: 2.6 })
+  outsideCard(w, 14, FY + 1, FZ0 + 7, Math.PI, 50, 14, { k: 2.6, night })
   // north side: wards A, B (roof down), C
   const rooms = [[SX0, 6.5], [6.5, 14.5], [14.5, 21.5], [21.5, FX1]]
   const rd = rooms.map(([a, b], i) => i === 3 ? null : { at: (a + b) / 2 + rr(-1, 1), w: 1.1, y0: 0, y1: 2.15 }).filter(Boolean)
@@ -111,7 +112,7 @@ export function build(w, opts) {
   for (const d of rd) door(w, m, 'x', d.at, FZ1, FY, rnd() < .5 ? 1.4 : -.5, { mat: m.paintMetal })
   w.wall(paint2, 'x', SX0, FX1, NZ, FY, SH, .25, rooms.slice(0, 3).map(([a, b]) => ({ at: (a + b) / 2, w: 1.6, y0: .9, y1: 2.6 })))
   for (const [a, b] of rooms.slice(0, 3)) window_(w, m, 'x', (a + b) / 2, NZ + .05, FY + .9, 1.6, 1.7, { glass: rnd() < .4, frame: m.white })
-  outsideCard(w, 12, FY + 1, NZ - 6, 0, 50, 14, { k: 2.2 })
+  outsideCard(w, 12, FY + 1, NZ - 6, 0, 50, 14, { k: 2.2, night })
   for (let i = 1; i < 3; i++) w.wall(paint2, 'z', NZ, FZ1, rooms[i][0], FY, SH, .2)
   w.wall(paint2, 'z', NZ, FZ1, rooms[3][0], FY, SH, .2)
   w.wall(paint2, 'z', NZ, FZ0, SX0, FY, SH, .25)
@@ -139,15 +140,16 @@ export function build(w, opts) {
   // the far end: the stair door, open, white light beyond
   w.wall(paint2, 'z', FZ1, FZ0, FX1, FY, SH, .3, [{ at: -40.7, w: 1.2, y0: 0, y1: 2.2 }])
   door(w, m, 'z', -40.7, FX1, FY, -1.5, { mat: m.paintMetal })
-  dayRoom(w, m, { FY, SH, X0: FX1, paint2, outer, floorW, ceil })
+  dayRoom(w, m, { FY, SH, X0: FX1, paint2, outer, floorW, ceil, night })
   // walls above the ground-floor corridor so nothing shows through
   slab(w, m.concrete, RX - .4, CZ0 + .4, SX1 + .4, CZ1, SH + .6, .3, { collide: false })
 
   // cooler and clearer than the other interiors: thin haze, grey-blue daylight, fewer motes, so the walls read
   const env = { ...LOOK.inside, fog: 0x101214, fogD: .012, hemi: [0x66727c, 0x1e1d1a, .18], sun: [0xdde6f0, 2.7, [.75, .55, .2]], motes: [0xf0f0ea, .28], ex: 1.0, exIn: 1.0, bloom: .3, bloomT: 2.4 }
+  const nightEnv = { ...LOOK.hospital, fog: 0x07090c, fogD: .02, hemi: [0x34405a, 0x0a0908, .26], sun: [0x8ea4cc, .55, [.75, .55, .2]], motes: [0xc8d0ff, .2], ex: 1.75, exIn: 1.75, bloom: .5, bloomT: 1.6 }
   return {
-    title: 'The Wards', night: false, env, amb: 'amb-inside', startInside: true,
-    sky: sky(false),
+    title: 'The Wards', night, env: night ? nightEnv : env, amb: night ? 'amb-hospital' : 'amb-inside', startInside: true,
+    sky: sky(night),
     spawn: { p: V(0, 0, 1), yaw: 0 },
     zone: () => true,
     enemies: [
@@ -178,13 +180,13 @@ export function build(w, opts) {
     ],
   }
 }
-export const meta = { title: 'The Wards', blurb: 'Peeling corridors, the teal stairwell and the day room', times: ['day'] }
+export const meta = { title: 'The Wards', blurb: 'Peeling corridors, the teal stairwell and the day room', times: ['day', 'night'] }
 
 // The day room at the east end of the first floor: tall south windows throwing hard slabs of light across the
 // boards, rows of tables and chairs, wheelchairs, a dead piano, a nurses' counter, curtains in rags and cool
 // tube lights. The east stairs go on from its far corner.
 function dayRoom(w, m, o) {
-  const { FY, SH, X0, paint2, outer, floorW, ceil } = o
+  const { FY, SH, X0, paint2, outer, floorW, ceil, night } = o
   const X1 = 46.2, Z0 = -35.4, Z1 = -49.2, CY = FY + SH + .3
   slab(w, floorW, X0, Z0, X1, Z1, FY, .3)
   slab(w, ceil, X0, Z0, X1, Z1, CY, .3)
@@ -195,7 +197,7 @@ function dayRoom(w, m, o) {
   door(w, m, 'x', 36.5, Z1, FY, 0, { mat: m.paintMetal })
   w.wall(paint2, 'z', Z1, Z0, X1, FY, SH, .3, [{ at: -41.8, w: 1.3, y0: 0, y1: 2.3 }])
   door(w, m, 'z', -41.8, X1, FY, 1.6, { mat: m.paintMetal, w: 1.1 })
-  outsideCard(w, X1 + 3, FY + 1.6, -41.8, -Math.PI / 2, 5, 5, { k: 2.6 })
+  outsideCard(w, X1 + 3, FY + 1.6, -41.8, -Math.PI / 2, 5, 5, { k: 2.6, night })
   w.solid(X1 + .2, FY, -43, X1 + 1.2, FY + 3, -40.6)
   // the tall south windows
   const holes = []; for (let x = 30.4; x < X1 - 1; x += 3.1) holes.push({ at: x, w: 2, y0: .6, y1: 3.0 })
@@ -207,7 +209,7 @@ function dayRoom(w, m, o) {
     if (rnd() < .7) { const sd = rnd() < .5 ? -1 : 1; w.box(m.cloth, h.at + sd * (1 + rr(.05, .2)), FY + rr(.4, 1.2), Z0 - .22, rr(.3, .5), SH - .4 - rr(.2, .9), .03, { collide: false }) }
   }
   w.box(m.darkwood, (X0 + X1) / 2, FY + SH - .25, Z0 - .2, X1 - X0, .05, .05, { collide: false })
-  outsideCard(w, 37, FY + 1, Z0 + 8, Math.PI, 40, 12, { k: 2.3 })
+  outsideCard(w, 37, FY + 1, Z0 + 8, Math.PI, 40, 12, { k: 2.3, night })
   // tables in two rows with their chairs, some knocked over
   w.lift = FY
   for (const [x, z, r] of [[32, -40.2, .1], [35.6, -40.6, -.15], [39.2, -40, .3], [32.6, -44.6, -.2], [36.4, -45, .05], [40, -44.4, .4]]) {

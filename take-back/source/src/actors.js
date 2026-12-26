@@ -18,19 +18,26 @@ const src = {}
 export const ready = Promise.all(LOOKS.map(n => loader.loadAsync(file(n + '.glb')).then(g => { src[n] = g }))).catch(e => console.warn('soldiers', e))
 
 const mats = {}
-function skin(look, team) {
-  const k = look + team
+// faction: 'brigade' (the Vrana Brigade militia, desert camo), 'halberd' (Halberd Group's contractors, grey and
+// ranger green), 'doctor' (scrubs), or none (your own squad in black)
+function skin(look, team, faction) {
+  const k = look + team + (faction || '')
   if (mats[k]) return mats[k]
   const load = (n, srgb) => { const t = tl.load(file(`${look}_${n}.webp`)); t.flipY = false; t.channel = 1; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t }
   const m = new T.MeshStandardMaterial({ map: load('base', true), normalMap: load('normal'), roughness: .86, metalness: 0 })
   // The painted maps are grey urban camo; repaint them in the shader, in linear light. Your squad wears black
   // multicam-style kit, the enemy a desert three-colour pattern. The painted shading is kept as detail, dark
   // painted parts (plates, pouches, webbing, boots, the gun) become the hard-kit colour, skin is left alone.
-  const enemy = team === 'enemy'
-  const camo = enemy
+  const camo = faction === 'halberd'
+    ? 'vec3 cA=vec3(.105,.11,.095),cB=vec3(.06,.064,.056),cC=vec3(.16,.158,.135);vec3 hk=vec3(.072,.078,.062);'
+    : faction === 'doctor'
+    ? 'vec3 cA=vec3(.10,.30,.30),cB=vec3(.085,.26,.26),cC=vec3(.11,.32,.31);vec3 hk=vec3(.05,.07,.07);'
+    : faction === 'civ'
+    ? 'vec3 cA=vec3(.075,.07,.068),cB=vec3(.07,.066,.064),cC=vec3(.08,.075,.07);vec3 hk=vec3(.035,.04,.055);'
+    : team === 'enemy'
     ? 'vec3 cA=vec3(.32,.25,.16),cB=vec3(.17,.125,.08),cC=vec3(.23,.215,.14);vec3 hk=vec3(.25,.19,.115);'
     : 'vec3 cA=vec3(.046,.047,.050),cB=vec3(.020,.020,.022),cC=vec3(.080,.078,.070);vec3 hk=vec3(.026,.026,.029);'
-  m.customProgramCacheKey = () => 'tb-skin-' + team   // the two teams' shaders differ only in constants: keep them apart
+  m.customProgramCacheKey = () => 'tb-skin-' + team + (faction || '')   // the two teams' shaders differ only in constants: keep them apart
   m.onBeforeCompile = s => {
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float l=dot(c,vec3(.3,.59,.11));
@@ -57,6 +64,18 @@ function muzzleSprite() {
   if (!flashTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,250,230,1)'); gr.addColorStop(.25, 'rgba(255,190,90,.85)'); gr.addColorStop(1, 'rgba(255,90,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); flashTex = new T.CanvasTexture(c) }
   const s = new T.Sprite(new T.SpriteMaterial({ map: flashTex, color: new T.Color(3, 2.4, 1.6), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(.4); s.visible = false; return s
 }
+let beamMat
+function torchBeam() {
+  beamMat ||= new T.ShaderMaterial({
+    vertexShader: 'varying vec3 vN;varying vec3 vV;varying float vY;void main(){vY=-position.y;vec4 mv=modelViewMatrix*vec4(position,1.);vV=-mv.xyz;vN=normalMatrix*normal;gl_Position=projectionMatrix*mv;}',
+    fragmentShader: 'varying vec3 vN;varying vec3 vV;varying float vY;void main(){float f=abs(dot(normalize(vN),normalize(vV)));float a=pow(f,2.)*pow(max(0.,1.-vY/9.),1.8)*.11;gl_FragColor=vec4(vec3(1.,.93,.8)*a,1.);}',
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+  })
+  const g = new T.CylinderGeometry(.03, 1.5, 9, 18, 1, true); g.translate(0, -4.5, 0); g.rotateX(-Math.PI / 2 + .12)
+  const b = new T.Mesh(g, beamMat); b.position.set(.12, 1.32, .35); b.renderOrder = 5
+  const s = new T.Sprite(new T.SpriteMaterial({ map: muzzleSprite().material.map, color: new T.Color(2.4, 2.2, 1.9), blending: T.AdditiveBlending, depthWrite: false, transparent: true }))
+  s.scale.setScalar(.22); s.position.set(.12, 1.32, .38); const grp = new T.Group(); grp.add(b, s); return grp
+}
 let shadowTex
 function blob() {
   if (!shadowTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); shadowTex = new T.CanvasTexture(c) }
@@ -66,6 +85,7 @@ function blob() {
 export class Soldier {
   constructor(game, o) {
     this.game = game; this.team = o.team; this.look = o.look || 'rifleman'
+    this.faction = o.faction || (o.team === 'enemy' ? 'brigade' : null)
     this.g = new T.Group(); this.g.position.copy(o.p); this.yaw = o.yaw || 0; this.g.rotation.y = this.yaw
     this.hp = o.hp || 100; this.dead = false; this.alert = 0; this.state = o.state || 'idle'
     this.post = o.p.clone(); this.home = o.yaw || 0; this.crouch = !!o.crouch; this.rusher = !!o.rush; this.group = o.group || 0
@@ -74,10 +94,12 @@ export class Soldier {
     this.vel = V(0, 0, 0); this.anim = ''; this.think = Math.random() * .2; this.idleClip = o.idle || (Math.random() < .3 ? 'rest' : 'idle')
     this.headP = V(); this.faceP = V(); this.chestP = V(); this.pelvisP = V(); this.muzzleP = V()
     const root = skClone(src[this.look].scene.getObjectByName(this.look) || src[this.look].scene)
-    const mat = skin(this.look, this.team)
+    const mat = skin(this.look, this.team, this.faction)
     root.traverse(m => { if (m.isMesh) { m.material = mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false } })
     this.root = root; this.g.add(root); this.g.add(this.shadow = blob())
-    addGear(this, root, this.team)
+    addGear(this, root, this.team, this.faction)
+    // a patrol torch: a soft beam and a hot spot ahead of the chest (the light itself is faked, it costs nothing)
+    if (o.torch) { this.torchFx = torchBeam(); this.g.add(this.torchFx) }
     this.mixer = new T.AnimationMixer(root); this.actions = {}
     for (const c of src[this.look].animations) if (c.name.startsWith(this.look + '|')) { const k = c.name.split('|')[1]; this.actions[k] = this.mixer.clipAction(c) }
     this.head = bone(root, 'head'); this.neck = bone(root, 'neck_01'); this.spine = bone(root, 'spine_03'); this.pelvis = bone(root, 'pelvis')
@@ -150,7 +172,7 @@ export class Soldier {
     this.mixer.update(dt)
     if (this.strobe) this.strobe.emissiveIntensity = (G.nvK || 0) > .1 && performance.now() % 1400 < 80 ? 60 : 0
     this.flash.visible = this.flashT > 0; this.flashT -= dt
-    if (this.dead) { this.updateBones(); return }
+    if (this.dead) { if (this.torchFx) this.torchFx.visible = false; this.updateBones(); return }
     this.flinch = Math.max(0, this.flinch - dt)
     if (this.script) this.script(dt, this)   // a story scene drives this soldier
     else if (this.team === 'enemy') this.enemyMind(dt, G); else this.allyMind(dt, G)
@@ -178,6 +200,15 @@ export class Soldier {
       } else this.seen = Math.max(0, this.seen - .09)
       // allies are targets too, but only when the player is not in view
       this.target = this.canSee ? 'player' : null
+      // two sides of the enemy at war with each other (the militia and the contractors sent to clean up)
+      if (!this.canSee && G.factionWar) {
+        let best = null, bd = 34
+        for (const e of G.enemies) {
+          if (e.dead || e.faction === this.faction) continue
+          const d2 = this.g.position.distanceTo(e.g.position); if (d2 < bd && this.sees(e.headP, 34)) { bd = d2; best = e }
+        }
+        if (best) { this.target = best; if (!this.alert) { this.alert = 1; this.react = .4 + Math.random() * .6 } this.lastSeen = best.g.position.clone() }
+      }
       if (!this.canSee && this.alert) {
         for (const a of G.allies) if (!a.dead && this.g.position.distanceTo(a.g.position) < 30 && this.sees(a.headP, 30)) { this.target = a; break }
       }
@@ -315,6 +346,10 @@ export class Soldier {
       const dir = aim.clone().sub(from).normalize(), h = G.world.ray(from, dir, 80)
       G.breach.shootGlass(from, dir, h ? h.t : from.distanceTo(aim))
       if (h) G.fx.impact(from.clone().addScaledVector(dir, h.t), h.n, false)
+      // a rival is fair game; your own squad's bodies are not ours to settle here
+      if (this.target.faction && this.target.team === 'enemy' && this.target.faction !== this.faction && !this.target.dead && Math.random() < (this.faction === 'halberd' ? .34 : .2)) {
+        if (!h || h.t > from.distanceTo(aim) - .5) { this.target.damage(this.faction === 'halberd' ? 40 : 30, false, this.g.position); G.fx.blood(aim, dir) }
+      }
     }
   }
   // the player is down: the nearest team mate runs to him (round the furniture), kneels and patches him up

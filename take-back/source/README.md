@@ -100,3 +100,27 @@ New sounds: ElevenLabs, see public/audio/CREDITS.txt.
 - `mats.js` surfaces now use each finish's ORM map (AO in crevices, roughness break-up), plus plaster hairline cracks, aged/cracked tiles with grimy edges, scuffed and dusty floors, road repair patches, cracks, sealant lines and oil stains, and leak tide-marks on ceilings. The house carpet and gallery runner use the burlap weave.
 - Controls: touch went from 13 buttons to 8. RELOAD turns into OPEN/CLOSE at a door; one grenade button (tap throws, hold changes type, label shows the chosen one); LIGHT (tap torch, hold night vision). Pad: RB throws the chosen grenade, LB or D-pad left/right changes it. Settings and Controls are one Options page.
 - Fixed in `input.js`: a pad button checked twice in a frame lost its second action, so D-pad night vision / light and B crouch never fired.
+
+### Chapters 2 and 3 (26 Dec 2026)
+The story continues from Chapter 1 (arc "Burned": OVERWATCH sold the team; Halberd Group, a private military
+company, does the dirty work; Matthews is branded a traitor and his bodycam card is the proof).
+- storykit.js: shared story pieces. Halberd's stencilled crates and mark, the Vrana Brigade's crow tag, the
+  surveillance board in the trap room, rain (`makeRain`), `powerCut`, `spawn`, `follower` (an unkillable civilian
+  who walks your trail), `later` (a delay on the game clock), `searchlight` (a sweeping spot that locks on when it
+  has had you in its light; smoke and walls break it).
+- ch2.js, Chapter 2 "Critical Condition": Part A on wards.js at night (`time: 'night'`): wake-up scene with Dr Varga,
+  pistol only, kit in the records room (vest, NV, torch), power cut, Halberd fast-rope in, militia and Halberd fight
+  each other (`G.factionWar`), rifle off a dead contractor, the safe (0419), east stairs. Part B on hospital.js:
+  escort Varga down the back corridor, the helicopter's searchlight over the bay. Part C on maps/road.js (hidden):
+  on rails in the back of the ambulance (`G.rail`), trucks are `G.targets` (kill the driver, the shooters, or wreck it).
+- ch3.js + maps/city.js (hidden), Chapter 3 "Dark Network": the news screen, rooftops under two searchlights, the
+  night market with a Halberd drone (shootable, `G.targets`), the dead metro (NV), the safe house: Nadia Kerr cracks
+  the card while you hold the door for 90 seconds. Checkpoints (`opts.cp`): market, metro, safe house.
+- Loadout rules a map can set: `loadout: 'pistol' | 'none'`, `ammo`, `kit`, `nv: false`, `torch: false`, `hp`.
+  No revive after Chapter 1 (`chapter.noRevive`); squad radio chatter is off after Chapter 1.
+- Factions (actors.js skin + gear.js): `brigade` (desert camo, default enemy), `halberd` (charcoal, NV and plates),
+  `doctor` (teal scrubs, cap, mask), `civ` (plain dark clothes).
+- Chapter 1 now ties in: OVERWATCH speaks in the house and in the trap, Halberd crates in the courtyard, the crow on
+  the walls, the board of photographs of your team in the trap room, the helicopter repainted matte charcoal with
+  Halberd's mark and tail number, the surgeon is Varga, and the end card offers Chapter 2.
+- Tests: /tmp/tb3/run.mjs drives a chapter (`__tb.chapter.begin('easy','night',n)` then the story card's button).

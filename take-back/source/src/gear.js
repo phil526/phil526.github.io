@@ -23,6 +23,9 @@ function mats() {
     glass: new T.MeshStandardMaterial({ color: 0x0a1410, roughness: .1, metalness: .3, emissive: 0x081a10, emissiveIntensity: .4 }),
     strobe: new T.MeshStandardMaterial({ color: 0x111111, emissive: 0x30ff60, emissiveIntensity: 0 }),
     enemy: cordura(0x6b5a40), enemyDark: cordura(0x4a3d2a, .8),
+    pmc: cordura(0x3a3e34), pmcDark: cordura(0x1f221d, .75),
+    scrub: new T.MeshStandardMaterial({ color: 0x2f7d7a, roughness: .95 }), mask: new T.MeshStandardMaterial({ color: 0x6f98a4, roughness: .95 }),
+    lamp: new T.MeshStandardMaterial({ color: 0x222222, emissive: 0xfff2d8, emissiveIntensity: .5 }),
     shemagh: new T.MeshStandardMaterial({ map: sh, roughness: 1, color: 0xffffff }),
     antenna: new T.MeshStandardMaterial({ color: 0x111111, roughness: .6 }),
   }
@@ -52,12 +55,19 @@ const cyl = (r, l, x, y, z, rx = 0, rz = 0, seg = 10) => { const g = new T.Cylin
 // a pouch: box with a rounded flap on top
 const pouch = (w, h, d, x, y, z) => [box(w, h, d, x, y, z), box(w * 1.04, .018, d * 1.12, x, y + h / 2 - .004, z + .002)]
 
-export function addGear(soldier, root, team) {
-  let skinned; root.traverse(o => { if (o.isSkinnedMesh && !skinned) skinned = o }); if (!skinned) return
+export function addGear(soldier, root, team, faction) {
+  let skinned; root.traverse(o => { if (o.isSkinnedMesh && !skinned) skinned = o }); if (!skinned || faction === 'civ') return
   const m = mats(), s = measure(root, skinned), parts = {}   // bone name -> material key -> geometries
   const add = (bone, mat, ...gs) => { ((parts[bone] ||= {})[mat] ||= []).push(...gs.flat()) }
   const { head, chest, neck } = s
-  if (team !== 'enemy') {
+  if (faction === 'doctor') {
+    // scrub cap, surgical mask over the face, a head torch, a stethoscope round the neck
+    const top = s.top, f = s.hf, b = s.hb, hw = s.hw, cap = new T.SphereGeometry(Math.max(hw, .09) + .012, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5); cap.scale(1, .75, 1.12); cap.translate(0, top - .07, (f + b) / 2)
+    add('head', 'scrub', cap)
+    add('head', 'mask', box(hw * 1.5, .075, .02, 0, head.y + .005, f - .005))
+    add('head', 'lamp', cyl(.016, .02, 0, top - .055, f + .01, Math.PI / 2))
+    const nk = neck || head, st = new T.TorusGeometry(.07, .006, 6, 18); st.rotateX(Math.PI / 2 - .3); st.translate(0, nk.y - .02, nk.z + .02); add('neck_01', 'antenna', st)
+  } else if (team !== 'enemy' || faction === 'halberd') {
     const top = s.top, f = s.hf, b = s.hb, hw = s.hw
     // NVG shroud and mount on the helmet front, the binocular tubes flipped up above it
     add('head', 'metal', box(.05, .04, .022, 0, top - .07, f + .006), box(.03, .05, .02, 0, top - .035, f + .022, -.5))
@@ -74,6 +84,7 @@ export function addGear(soldier, root, team) {
     for (const x of [-.07, 0, .07]) add('spine_03', 'ally', pouch(.058, .085, .036, x, chest.y - .15, Math.max(s.bf, s.cf - .04) + .016))
     add('spine_03', 'allyDark', box(.05, .06, .03, -s.cw * .55, chest.y + .02, s.cf + .012), box(.04, .07, .03, s.cw * .55, chest.y + .01, s.cf + .012))
     soldier.strobe = m.strobe
+    if (faction === 'halberd') for (const bn in parts) for (const mk of Object.keys(parts[bn])) if (mk === 'ally' || mk === 'allyDark') { const k = mk === 'ally' ? 'pmc' : 'pmcDark'; (parts[bn][k] ||= []).push(...parts[bn][mk]); delete parts[bn][mk] }
   } else {
     // shemagh wrapped round the neck, falling over the collar
     const nk = neck || head, sh = new T.TorusGeometry(.075, .034, 8, 18); sh.rotateX(Math.PI / 2 - .25); sh.scale(1.15, 1, 1.05); sh.translate(0, nk.y + .01, nk.z + .015)
