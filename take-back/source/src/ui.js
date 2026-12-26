@@ -93,8 +93,11 @@ export class UI {
   }
   hud(P, W, G) {
     const S = G.settings, a = W.ammo
+    const kk = `${P.kit?.frag}${P.kit?.flash}${this.padActive}${G.inputTouch}`
+    if (this._kk !== kk && P.kit) { this._kk = kk; const t = G.inputTouch, pad = this.padActive; $('kit').innerHTML = `<i class="${P.kit.frag ? '' : 'out'}">Frag ×${P.kit.frag}${t ? '' : ` <kbd>${pad ? 'RB' : 'G'}</kbd>`}</i><i class="${P.kit.flash ? '' : 'out'}">Flash ×${P.kit.flash}${t ? '' : ` <kbd>${pad ? 'LB' : 'X'}</kbd>`}</i>` }
+    $('nvtag').classList.toggle('on', !!P.nv)
     $('ammoN').textContent = a.ammo; $('ammoR').textContent = '/ ' + a.reserve; const key = G.inputTouch ? 'SWAP' : this.padActive ? 'Y' : 'Q', wk = W.cur + key
-    if (this._wk !== wk) { this._wk = wk; $('wname').innerHTML = `<i class="${W.cur === 'carbine' ? 'on' : ''}">Carbine</i><i class="${W.cur === 'pistol' ? 'on' : ''}">Pistol · semi</i><kbd>${key}</kbd>` }
+    if (this._wk !== wk) { this._wk = wk; $('wname').innerHTML = `<i class="${W.cur === 'carbine' ? 'on' : ''}">Rifle · 7.62</i><i class="${W.cur === 'pistol' ? 'on' : ''}">Pistol · .45</i><kbd>${key}</kbd>` }
     const show = S.hud || W.t.reload > 0 || a.ammo <= 5
     $('ammo').className = (show ? '' : 'hide') + (a.ammo <= 5 ? ' low' : '')
     $('dot').style.opacity = W.t.ads > .5 || !S.dot ? 0 : .8

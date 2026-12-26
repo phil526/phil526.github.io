@@ -89,6 +89,10 @@ MAT = {
     'nail': surface('nail', (.47, .31, .24), .32, .0, grime=.35),
     'cloth': surface('cloth', (.021, .022, .025), .9, .0, bump=1.2, bscale=900, tone=.3, grime=.45),
     'velcro': surface('velcro', (.03, .032, .035), .95, .0, bump=1.5, bscale=1400, tone=.2),
+    'fde': surface('fde', (.205, .150, .092), .55, .35, wear=.7, wearcol=(.40, .40, .41), radius=.0010, scratch=.55, tone=.12, grime=.55),
+    'fdepoly': surface('fdepoly', (.185, .138, .088), .72, .0, wear=.25, wearcol=(.26, .21, .15), bump=.5, bscale=520, radius=.0013, grime=.55),
+    'gold': surface('gold', (.62, .42, .13), .28, 1.0, wear=.25, wearcol=(.75, .62, .35), radius=.0008, grime=.45, tone=.08),
+    'slide': surface('slide', (.016, .016, .018), .36, .8, wear=.5, wearcol=(.42, .43, .45), radius=.0008, scratch=.7, tone=.1, grime=.4),
     'red': flat('red', (1.0, .08, .03)), 'glass': flat('glass', (.05, .08, .1), 0),
 }
 GLOW = ('red', 'glass')
@@ -200,7 +204,7 @@ def knurl_ring(part, a, b, r, n, mat):
         t = 2 * math.pi * i / n; o = (u * math.cos(t) + w * math.sin(t)) * r * .93
         add(part, rod(A + o, B + o, r * .1, None, 6), mat)
 
-def rifle():
+def rifle_m4():
     P = 'frame'
     # ---- upper receiver: flat-top, its rear sight rail, ejection port, forward assist, brass deflector
     up_sec = [(-.0118, -.0120), (.0118, -.0120), (.0118, .0090), (.0104, .0150), (.0080, .0200), (-.0080, .0200), (-.0104, .0150), (-.0118, .0090)]
@@ -332,8 +336,190 @@ def rifle():
     add(M, poly([(-.094, -.060), (-.032, -.060), (-.032, -.064), (-.094, -.064)], .0150), 'park')   # feed lips
     add(M, poly([(-.090, -.056), (-.040, -.056), (-.040, -.060), (-.090, -.060)], .0080), 'edge')
 
+# ------------------------------------------------------------------ battle rifle (round 2)
+# Our own heavy 7.62 battle rifle in the SCAR-H / HK417 family: a tall monolithic flat-dark-earth upper with a
+# full-length top rail, slab-sided polymer handguard with M-LOK slots and a hand stop, heavy barrel with an
+# adjustable gas block and a three-port muzzle brake, black lower with the same grip and controls, a folding
+# stock with a cheek riser, a straight 20-round 7.62 box magazine, a weapon light on the left, an IR laser
+# box on the right, and a 1-6x low-power variable scope in a one-piece cantilever mount with a 45-degree
+# offset red dot. The bore stays at y = 0, the scope axis at y = .062 and its eyepiece lens at z = -.0076.
+AY = .062
+def rifle():
+    P = 'frame'
+    TOP = .0235          # top of the upper, under the rail
+    RT = TOP + .0080     # top of the top rail
+    # ---- monolithic upper: receiver and handguard top in one piece
+    up_sec = [(-.0150, -.0125), (.0150, -.0125), (.0150, .0175), (.0118, TOP), (-.0118, TOP), (-.0150, .0175)]
+    up = add(P, front(up_sec, -.405, .092), 'fde', mods=[bevel(.0012, 2)])
+    cut(up, cube(.0150, .0040, -.038, .0060, .0130, .040))                         # ejection port
+    cut(up, cube(-.0150, .0080, -.112, .0050, .0050, .120))                        # charging handle slot (left)
+    for i in range(6): cut(up, oval(-.190 - i * .034, .0045, .024, .0075, .0130, .0170))      # lightening slots, right
+    for i in range(3): cut(up, oval(-.300 - i * .034, .0045, .024, .0075, -.0170, -.0130))    # and left, ahead of the handle
+    rail(P, TOP, -.403, .090, 'top', 'black')
+    for side in ('left', 'right'): rail(P, .0150, -.403, -.318, side, 'black')
+    add(P, cube(.0098, -.0040, -.038, .0035, .0040, .038), 'park', mods=[bevel(.0006)])        # brass deflector lip under the port
+    add(P, poly([(.010, .000), (.034, .000), (.038, .010), (.034, .018), (.016, .018)], .006, .0158), 'fde', mods=[bevel(.0015, 2)])
+    add('bolt', rod((.0040, .0045, -.062), (.0040, .0045, .034), .0100, None, 28), 'edge', True)
+    add('bolt', cube(.0110, .0045, -.040, .0040, .0062, .016), 'park', mods=[bevel(.0006)])
+    # non-reciprocating charging handle on the left, folded forward
+    add(P, cube(-.0165, .0080, -.088, .0040, .0045, .014), 'park', mods=[bevel(.0010)])
+    add(P, poly([(-.098, .006), (-.070, .006), (-.068, .012), (-.096, .013)], .0060, -.0215), 'black', mods=[bevel(.0018, 2)])
+    add(P, rod((-.0250, .0095, -.096), (-.0250, .0095, -.076), .0048, None, 16), 'black', True)
+    # ---- polymer handguard under the upper: slab sides, M-LOK slots, hand stop
+    hg_sec = [(-.0165, -.0125), (.0165, -.0125), (.0165, -.0262), (.0118, -.0340), (-.0118, -.0340), (-.0165, -.0262)]
+    hg = add(P, front(hg_sec, -.400, -.102), 'fdepoly', mods=[bevel(.0016, 2)])
+    for s in (-1, 1):
+        cut(hg, *[oval(-.140 - i * .046, -.0205, .036, .0072, s * .0125, s * .0200) for i in range(6)])
+    cut(hg, *[cube(0, -.0340, -.142 - i * .050, .0070, .0060, .032) for i in range(5)])
+    rail(P, .0165, -.232, -.168, 'left', 'black', True)
+    add(P, poly([(-.322, -.0330), (-.302, -.0330), (-.306, -.0480), (-.317, -.0490)], .0170), 'poly', mods=[bevel(.0025, 2)])   # hand stop
+    for s in (-1, 1):
+        for z in (-.112, -.392): add(P, rod((s * .0160, -.0195, z), (s * .0172, -.0195, z), .0028, None, 12), 'edge')
+    add(P, cube(0, -.0010, -.4045, .0330, .0230, .0035), 'fde', mods=[bevel(.0010)])     # front face of the upper
+    for s in (-1, 1):
+        add(P, cube(s * .0153, .0055, -.104, .0010, .0330, .0040), 'fde', mods=[bevel(.0004)])          # step where the receiver meets the handguard
+        add(P, poly([(-.300, -.0060), (-.268, -.0060), (-.268, .0160), (-.300, .0160)], .0012, s * .0156), 'black', mods=[bevel(.0004)])   # anti-slip panel
+        for i in range(5): add(P, cube(s * .0163, .0050, -.297 + i * .0065, .0008, .0200, .0020), 'black')
+        add(P, poly([(.004, .010), (.040, .010), (.042, .016), (.006, .016)], .0010, s * .0154), 'black', mods=[bevel(.0003)])
+    for s in (-1, 1):
+        for z0, z1 in (((-.098, -.060), (.044, .086)) if s > 0 else ((.044, .086),)):
+            cut(up, cube(s * .0150, .0110, (z0 + z1) / 2, .0016, .0090, z1 - z0))        # machined pockets on the receiver flanks
+        for i in range(3): add(P, rod((s * .0146, .0160, -.020 + i * .030), (s * .0154, .0160, -.020 + i * .030), .0018, None, 8), 'edge')
+    text(P, 'TB-17H   CAL 7.62x51', -.0156, -.0015, -.160, .0036, 'white_w', -1)
+    text(P, 'TAKE BACK ARMS', -.0156, -.0015, .030, .0030, 'white_w', -1)
+    add(P, cube(-.0158, -.0060, -.392, .0030, .0110, .014), 'park', mods=[bevel(.0010)]); add(P, rod((-.0172, -.0060, -.392), (-.0200, -.0060, -.392), .0042, None, 18), 'edge')   # QD sling socket
+    add(P, rod((0, 0, -.104), (0, 0, -.098), .0130, None, 24), 'park', True)
+    # ---- heavy barrel, gas block and regulator, three-port brake
+    br = add(P, rod((0, 0, -.404), (0, 0, -.476), .0118, None, 36), 'park', True)
+    cut(br, *[cube(.0118 * math.cos(a), .0118 * math.sin(a), -.452, .0040, .0040, .036, (0, 0, a + math.pi / 4)) for a in [i * math.pi / 3 + math.pi / 6 for i in range(6)]])
+    add(P, front([(-.0110, -.0090), (.0110, -.0090), (.0110, .0150), (.0080, .0195), (-.0080, .0195), (-.0110, .0150)], -.425, -.405), 'park', mods=[bevel(.0015, 2)])
+    add(P, rod((.0110, .0110, -.415), (.0170, .0110, -.415), .0052, None, 18), 'black', True)
+    add(P, cube(.0175, .0110, -.415, .0016, .0080, .0022), 'edge')
+    bk = add(P, front([(math.cos(a) * .0150, math.sin(a) * .0150) for a in [math.pi / 8 + i * math.pi / 4 for i in range(8)]], -.540, -.476), 'black', mods=[bevel(.0012, 2)])
+    cut(bk, *[cube(0, .0010, z, .040, .0115, .0075) for z in (-.489, -.505, -.521)], rod((0, 0, -.545), (0, 0, -.470), .0064, None, 24))
+    cut(bk, *[rod((x, .008, z), (x, .020, z), .0018, None, 10) for z in (-.484, -.494) for x in (-.005, .005)])
+    add(P, rod((0, 0, -.476), (0, 0, -.471), .0130, None, 32), 'park', True)            # jam nut
+    # ---- flip-up sights, folded: front on the rail nose, rear behind the scope
+    add(P, cube(0, RT + .0030, -.388, .0190, .0060, .022), 'black', mods=[bevel(.0010, 2)])
+    add(P, poly([(-.399, RT + .006), (-.374, RT + .006), (-.376, RT + .013), (-.396, RT + .013)], .0140), 'black', mods=[bevel(.0012, 2)])
+    add(P, cube(0, RT + .0030, .070, .0190, .0060, .024), 'black', mods=[bevel(.0010, 2)])
+    add(P, poly([(.058, RT + .006), (.083, RT + .006), (.081, RT + .014), (.060, RT + .013)], .0150), 'black', mods=[bevel(.0012, 2)])
+    for s_ in (-1, 1): add(P, rod((s_ * .0090, RT + .0030, .062), (s_ * .0110, RT + .0030, .062), .0030, None, 12), 'park')
+    # ---- lower receiver (black), magwell for the 7.62 magazine
+    lo = add(P, poly([(-.100, -.0120), (-.102, -.066), (-.106, -.074), (-.100, -.081), (-.020, -.081), (-.017, -.074), (-.019, -.032), (.032, -.032), (.040, -.028), (.090, -.028), (.098, -.020), (.100, -.0120)], .0280), 'anod', mods=[bevel(.0018, 2)])
+    cut(lo, cube(0, -.077, -.060, .0225, .020, .074))
+    for s in (-1, 1):
+        add(P, poly([(-.096, -.020), (-.098, -.064), (-.092, -.070), (-.032, -.070), (-.026, -.064), (-.026, -.020)], .0012, s * .0143), 'anod', mods=[bevel(.0005)])
+        for z in (-.090, .084): add(P, rod((s * .0136, -.0080, z), (s * .0156, -.0080, z), .0034, None, 20), 'park'); add(P, rod((s * .0154, -.0080, z), (s * .0159, -.0080, z), .0024, None, 16), 'edge')
+        add(P, rod((s * .0140, -.0190, .052), (s * .0158, -.0190, .052), .0056, None, 24), 'park')                  # ambi selector
+        add(P, poly([(.054, -.0170), (.034, -.0158), (.029, -.0185), (.034, -.0218), (.054, -.0212)], .0026, s * .0168), 'park', mods=[bevel(.0007)])
+    add(P, poly([(-.030, -.047), (-.016, -.030), (-.010, -.032), (-.014, -.052), (-.026, -.054)], .0024, -.0152), 'park', mods=[bevel(.0006)])   # bolt catch
+    add(P, poly([(-.020, -.083), (-.006, -.083), (-.006, -.090), (-.020, -.088)], .0200), 'park', mods=[bevel(.0010)])                          # paddle release
+    for s in (-1, 1):
+        for z in (.006, .030): add(P, rod((s * .0139, -.0225, z), (s * .0149, -.0225, z), .0021, None, 12), 'edge')
+    add(P, poly([(-.020, -.031), (-.018, -.048), (-.010, -.054), (.030, -.054), (.037, -.046), (.038, -.031), (.033, -.031), (.031, -.042), (.027, -.049), (-.008, -.049), (-.013, -.045), (-.015, -.031)], .0120), 'anod', mods=[bevel(.0012, 2)])
+    add('trigger', poly([(.0040, -.031), (.0085, -.031), (.0060, -.040), (.0010, -.0475), (-.0010, -.0465), (.0030, -.038)], .0042), 'park', mods=[bevel(.0008, 2)])
+    add(P, poly([(.030, -.030), (.066, -.030), (.074, -.045), (.082, -.075), (.090, -.105), (.094, -.120), (.088, -.131), (.060, -.132), (.054, -.124), (.050, -.105), (.046, -.086), (.044, -.074), (.039, -.065), (.041, -.057), (.037, -.046), (.032, -.038)], .0295), 'stipple', mods=[bevel(.0080, 4)])
+    add(P, poly([(.084, -.128), (.096, -.124), (.096, -.134), (.086, -.136)], .0270), 'poly', mods=[bevel(.0030, 2)])     # grip cap
+    # ---- folding stock: hinge block, telescoping body with lightening holes, cheek riser, butt pad
+    add(P, poly([(.090, .024), (.120, .024), (.122, -.026), (.090, -.030)], .0300), 'anod', mods=[bevel(.0030, 2)])
+    add(P, rod((-.0160, .010, .106), (.0160, .010, .106), .0042, None, 18), 'park')
+    add(P, poly([(.096, -.004), (.118, -.004), (.118, -.014), (.096, -.014)], .0310), 'black', mods=[bevel(.0015)])     # fold button
+    st = add(P, poly([(.120, .0220), (.328, .0240), (.336, .0150), (.338, -.058), (.326, -.066), (.304, -.060), (.248, -.032), (.160, -.020), (.120, -.018)], .0360), 'fdepoly', mods=[bevel(.0048, 3)])
+    cut(st, oval(.300, -.040, .040, .010, -.03, .03, .55), oval(.175, .003, .040, .012, -.03, .03), oval(.228, .003, .040, .012, -.03, .03))
+    add(P, poly([(.196, .0240), (.300, .0255), (.302, .0330), (.204, .0315)], .0320), 'fdepoly', mods=[bevel(.0050, 3)])   # cheek riser
+    add(P, poly([(.206, .0312), (.296, .0326), (.297, .0372), (.210, .0356)], .0270), 'stipple', mods=[bevel(.0040, 3)])  # rubber cheek pad
+    for k in range(5): add(P, cube(0, .0330 + k * .0001, .132 + k * .013, .0300, .0016, .0040), 'fdepoly', mods=[bevel(.0006)])   # grip ribs on the stock spine
+    for s in (-1, 1): add(P, rod((s * .0160, .0285, .250), (s * .0172, .0285, .250), .0026, None, 10), 'edge')
+    for s in (-1, 1):
+        for k, y in enumerate((.0150, .0080)): add(P, poly([(.130, y), (.320, y + .002), (.320, y + .0035), (.130, y + .0015)], .0016, s * .0186), 'fdepoly', mods=[bevel(.0005)])
+        add(P, poly([(.250, -.034), (.326, -.044), (.326, -.058), (.300, -.058)], .0012, s * .0184), 'black', mods=[bevel(.0004)])
+    add(P, rod((0, .022, .120), (0, -.016, .120), .0060, None, 20), 'black', True)                                  # hinge knuckle
+    add(P, poly([(.170, -.022), (.214, -.028), (.216, -.034), (.172, -.029)], .0120), 'black', mods=[bevel(.0018)])  # length lever
+    add(P, poly([(.332, .023), (.348, .023), (.350, -.060), (.334, -.068)], .0400), 'rubber', mods=[bevel(.0032, 3)])
+    for i in range(6): add(P, cube(0, .0180 - i * .014, .3495, .0380, .0040, .0012), 'rubber', mods=[bevel(.0005)])
+    add(P, rod((-.0185, -.040, .300), (.0185, -.040, .300), .0050, None, 16), 'park')                              # QD socket
+    # ---- weapon light on the left rail
+    LX, LY = -.0420, .0050
+    add(P, poly([(-.392, -.005), (-.346, -.005), (-.346, .012), (-.392, .012)], .010, -.0250), 'black', mods=[bevel(.0010)])
+    knurl_ring(P, (-.0300, .0040, -.372), (-.0300, .0040, -.362), .0045, 10, 'black')
+    add(P, rod((LX, LY, -.330), (LX, LY, -.410), .0172, None, 36), 'black', True)
+    for i in range(10): add(P, rod((LX, LY, -.350 - i * .0045), (LX, LY, -.3525 - i * .0045), .0180, None, 36), 'black', True)
+    bz = add(P, rod((LX, LY, -.408), (LX, LY, -.440), .0232, .0218, 44), 'black', True)
+    cut(bz, *[cube(LX + .0232 * math.cos(a), LY + .0232 * math.sin(a), -.439, .006, .006, .006, (0, 0, a)) for a in [i * math.pi / 3 for i in range(6)]])
+    add(P, rod((LX, LY, -.330), (LX, LY, -.318), .0150, None, 24), 'rubber', True)
+    add(P, tube([(LX, LY - .004, -.318), (LX + .002, LY - .012, -.306), (-.024, -.030, -.286), (-.012, -.036, -.262)], .0022), 'rubber', True)
+    add(P, cube(-.0060, -.0365, -.250, .010, .0060, .026), 'rubber', mods=[bevel(.0015)])
+    # ---- IR laser box on the right rail
+    add(P, cube(.0270, .0040, -.360, .0160, .0300, .060), 'fdepoly', mods=[bevel(.0035, 3)])
+    add(P, cube(.0230, .0040, -.360, .0080, .0200, .040), 'black', mods=[bevel(.0010)])
+    for y in (.0120, -.0030): add(P, rod((.0290, y, -.388), (.0290, y, -.392), .0045, None, 20), 'black', True)
+    add(P, rod((.0290, .0120, -.3905), (.0290, .0120, -.3925), .0034, None, 20), 'glass')
+    add(P, rod((.0290, -.0030, -.3905), (.0290, -.0030, -.3925), .0034, None, 20), 'glass')
+    add(P, rod((.0350, .0100, -.345), (.0365, .0100, -.345), .0042, None, 16), 'black'); add(P, rod((.0350, -.002, -.345), (.0365, -.002, -.345), .0042, None, 16), 'black')
+    # ---- 1-6x scope in a one-piece cantilever mount
+    add(P, front([(-.0160, RT), (.0160, RT), (.0160, RT + .0050), (.0112, RT + .0090), (-.0112, RT + .0090), (-.0160, RT + .0050)], -.160, -.004), 'black', mods=[bevel(.0012, 2)])
+    for z in (-.130, -.030):
+        add(P, poly([(z - .010, RT + .008), (z + .010, RT + .008), (z + .008, AY - .010), (z - .008, AY - .010)], .0200), 'black', mods=[bevel(.0020, 2)])
+        rg = add(P, rod((0, AY, z - .0095), (0, AY, z + .0095), .0200, None, 48), 'black', True); cut(rg, rod((0, AY, z - .02), (0, AY, z + .02), .0152, None, 40))
+        add(P, cube(0, AY + .0200, z, .0300, .0030, .0190), 'black', mods=[bevel(.0010)])           # cap split
+        for x in (-.0105, .0105):
+            for dz in (-.0050, .0050): add(P, rod((x, AY + .0205, z + dz), (x, AY + .0222, z + dz), .0021, None, 6), 'edge')
+        add(P, poly([(z - .008, RT + .002), (z + .008, RT + .002), (z + .006, RT + .012), (z - .006, RT + .012)], .0050, -.0185), 'park', mods=[bevel(.0010)])   # QD lever
+        add(P, rod((-.0190, RT + .007, z), (-.0215, RT + .007, z), .0040, None, 12), 'edge')
+    add(P, rod((0, AY, -.205), (0, AY, -.016), .0152, None, 48), 'black', True)                      # main tube
+    add(P, rod((0, AY, -.205), (0, AY, -.222), .0152, .0218, 48), 'black', True)                     # objective bell
+    add(P, rod((0, AY, -.222), (0, AY, -.252), .0218, None, 48), 'black', True)
+    ob = add(P, rod((0, AY, -.252), (0, AY, -.257), .0224, .0220, 48), 'black', True); cut(ob, rod((0, AY, -.250), (0, AY, -.262), .0186, None, 40))
+    for i in range(4): add(P, rod((0, AY, -.226 - i * .006), (0, AY, -.2285 - i * .006), .0222, None, 48), 'black', True)
+    sad = add(P, front([(-.0175, AY - .0175), (.0175, AY - .0175), (.0175, AY + .0175), (-.0175, AY + .0175)], -.122, -.082), 'black', mods=[bevel(.0060, 4)])
+    add(P, rod((0, AY + .0170, -.102), (0, AY + .0290, -.102), .0118, None, 40), 'black', True); knurl_ring(P, (0, AY + .0290, -.102), (0, AY + .0385, -.102), .0116, 30, 'black')
+    add(P, rod((0, AY + .0385, -.102), (0, AY + .0395, -.102), .0090, None, 32), 'park', True)
+    add(P, rod((.0170, AY, -.102), (.0280, AY, -.102), .0110, None, 40), 'black', True); knurl_ring(P, (.0280, AY, -.102), (.0360, AY, -.102), .0108, 28, 'black')
+    add(P, rod((-.0170, AY, -.102), (-.0300, AY, -.102), .0120, None, 40), 'black', True); knurl_ring(P, (-.0300, AY, -.102), (-.0360, AY, -.102), .0118, 24, 'black')
+    add(P, rod((-.0362, AY, -.102), (-.0366, AY, -.102), .0030, None, 12), 'red')
+    for k in range(10): add(P, cube(0, AY + .0392, -.102 + .0085 * math.cos(k * .63), .0008, .0006, .0012, (0, k * .63, 0)), 'white_w')   # zero marks
+    knurl_ring(P, (0, AY, -.058), (0, AY, -.036), .0172, 36, 'black')                                # magnification ring
+    add(P, poly([(-.052, AY + .012), (-.042, AY + .012), (-.044, AY + .030), (-.050, AY + .030)], .0060, .0140), 'black', mods=[bevel(.0020, 2)])   # throw lever
+    add(P, rod((0, AY, -.036), (0, AY, -.024), .0172, .0206, 48), 'black', True)
+    ey = add(P, rod((0, AY, -.024), (0, AY, .0010), .0206, None, 48), 'rubber', True); cut(ey, rod((0, AY, -.0120), (0, AY, .0060), .0172, None, 40))
+    for i in range(4): add(P, rod((0, AY, -.022 + i * .0055), (0, AY, -.0200 + i * .0055), .0212, None, 48, False), 'rubber', True)
+    text(P, '1-6x24', -.0160, AY, -.150, .0040, 'white_w', -1)
+    # flip-up lens caps, both open: objective cap swung up, eyepiece ring left bare
+    add(P, rod((0, AY, -.2445), (0, AY, -.2520), .0232, None, 48, False), 'poly', True)
+    oc = add(P, rod((0, AY + .0420, -.2575), (0, AY + .0420, -.2525), .0235, None, 40), 'poly', True); cut(oc, rod((0, AY + .042, -.2565), (0, AY + .042, -.250), .0200, None, 36))
+    add(P, cube(0, AY + .0225, -.2550, .0080, .0060, .0050), 'poly', mods=[bevel(.0012)])
+    add(P, rod((0, AY, -.0100), (0, AY, -.0035), .0228, None, 48, False), 'poly', True)
+    # 45-degree offset red dot on the front ring
+    def canted(bm, z): bm.transform(Matrix.Translation((0, AY, 0)) @ Matrix.Rotation(-math.pi / 4, 4, 'Z') @ Matrix.Translation((0, -AY, 0))); return bm
+    add(P, canted(cube(0, AY + .0230, -.130, .0180, .0080, .026), 0), 'black', mods=[bevel(.0015)])
+    rmr = [(-.0115, AY + .027), (.0115, AY + .027), (.0115, AY + .036), (.0080, AY + .045), (.0030, AY + .047), (-.0030, AY + .047), (-.0080, AY + .045), (-.0115, AY + .036)]
+    hs = add(P, canted(front(rmr, -.144, -.118), 0), 'black', mods=[bevel(.0012, 2)])
+    cut(hs, canted(front([(-.0085, AY + .031), (.0085, AY + .031), (.0085, AY + .037), (.0055, AY + .0425), (-.0055, AY + .0425), (-.0085, AY + .037)], -.150, -.110), 0))
+    add(P, canted(cube(0, AY + .0345, -.131, .0170, .0110, .0008), 0), 'glass')
+    add(P, canted(rod((.0115, AY + .033, -.128), (.0125, AY + .033, -.128), .0024, None, 12), 0), 'black')
+    # markings
+    text(P, 'S', -.0151, -.0300, .046, .0032, 'white_w', -1); text(P, 'F', -.0151, -.0145, .068, .0032, 'white_w', -1)
+    text(P, '7.62x51', -.0156, -.045, -.060, .0040, 'white_w', -1)
+    # ---- 20-round 7.62 magazine: near straight, ribbed, with a witness window and a wide base plate
+    M = 'mag'
+    prof = [(-.098, -.068), (-.024, -.068)]
+    for i in range(1, 9): t = i / 8; prof.append((-.024 - .010 * t * t - .004 * t, -.068 - .142 * t))
+    for i in range(8, 0, -1): t = i / 8; prof.append((-.098 - .012 * t * t - .004 * t, -.068 - .142 * t))
+    add(M, poly(prof, .0250), 'poly', mods=[bevel(.0022, 2)])
+    for s in (-1, 1):
+        for i in range(7):
+            t = .14 + i * .1; z0 = -.098 - .012 * t * t - .004 * t; z1 = -.024 - .010 * t * t - .006 * t
+            add(M, poly([(z0 + .008, -.068 - .142 * t), (z1 - .008, -.068 - .142 * t), (z1 - .009, -.0715 - .142 * t), (z0 + .009, -.0715 - .142 * t)], .0012, s * .0130), 'poly', mods=[bevel(.0004)])
+        add(M, poly([(-.044, -.090), (-.036, -.090), (-.037, -.180), (-.045, -.180)], .0008, s * .0129), 'black')
+    for s in (-1, 1): add(M, poly([(-.090, -.150), (-.050, -.150), (-.052, -.196), (-.094, -.198)], .0010, s * .0131), 'stipple')
+    add(M, poly([(-.100, -.070), (-.096, -.070), (-.110, -.208), (-.115, -.208)], .0270), 'poly', mods=[bevel(.0012)])
+    add(M, poly([(-.120, -.210), (-.024, -.210), (-.020, -.221), (-.026, -.229), (-.118, -.229), (-.124, -.221)], .0300), 'poly', mods=[bevel(.0032, 2)])
+    add(M, poly([(-.096, -.064), (-.030, -.064), (-.030, -.068), (-.096, -.068)], .0170), 'park')
+    add(M, poly([(-.090, -.060), (-.040, -.060), (-.040, -.064), (-.090, -.064)], .0090), 'edge')
+
 # ------------------------------------------------------------------ pistol with a slide-mounted red dot
-def pistol():
+def pistol_poly():
     S, F = 'pslide', 'pframe'
     sl = add(S, poly([(-.168, .0110), (.020, .0110), (.0215, .0370), (.0170, .0395), (-.158, .0395), (-.168, .0340)], .0225), 'anod', mods=[bevel(.0016, 2)])
     cut(sl, cube(.0040, .0395, -.046, .0110, .008, .032))                            # ejection port
@@ -362,6 +548,60 @@ def pistol():
     add(F, cube(-.0112, .0020, -.060, .0016, .0030, .006), 'park', mods=[bevel(.0005)])          # takedown
     add(F, poly([(.016, -.104), (.052, -.104), (.054, -.112), (.014, -.112)], .0230), 'poly', mods=[bevel(.0015, 2)])   # magazine base
     add('ptrigger', poly([(-.022, -.006), (-.016, -.006), (-.018, -.016), (-.024, -.024), (-.027, -.023), (-.023, -.014)], .0060), 'poly', mods=[bevel(.0008, 2)])
+# ------------------------------------------------------------------ big pistol (round 2)
+# Our own full-size .45 race-style service pistol: a long black steel slide with a flat sighting rib, deep
+# front and rear serrations and two lightening windows over the barrel, a ported compensator, a red dot in
+# a slide cut, exposed skeleton hammer and extended beavertail on a flat dark earth frame with a light rail,
+# ambidextrous safety, G10 grip panels with screws, a flared magwell and an extended magazine base.
+# Bore at y = .022, slide top at y = .0435, the red dot window centred at y = .0565.
+def pistol():
+    S, F = 'pslide', 'pframe'
+    TOPS = .0435
+    sl = add(S, poly([(-.186, .0110), (.022, .0110), (.0235, .0390), (.0190, TOPS), (-.178, TOPS), (-.186, .0380)], .0260), 'slide', mods=[bevel(.0016, 2)])
+    cut(sl, cube(.0060, .0410, -.050, .0130, .010, .034))                                                  # ejection port
+    cut(sl, cube(0, TOPS, -.118, .0110, .010, .024), cube(0, TOPS, -.150, .0110, .010, .020))               # lightening windows
+    cut(sl, rod((0, .022, -.192), (0, .022, -.160), .0074, None, 28))
+    for s in (-1, 1):
+        cut(sl, *[cube(s * .0130, .027, .0160 - i * .0030, .0018, .024, .0013, (.0, .0, 0)) for i in range(9)])       # rear serrations
+        cut(sl, *[cube(s * .0130, .029, -.124 - i * .0034, .0018, .020, .0014, (.35, .0, 0)) for i in range(9)])     # angled front serrations
+        add(S, poly([(-.176, TOPS - .006), (-.100, TOPS - .006), (-.100, TOPS - .0035), (-.176, TOPS - .0035)], .0008, s * .0132), 'edge')   # bright flat on the slide flank
+    add(S, cube(0, TOPS + .0010, -.135, .0090, .0020, .085), 'slide', mods=[bevel(.0005)])                 # flat sighting rib
+    for i in range(18): add(S, cube(0, TOPS + .0021, -.096 - i * .0045, .0088, .0004, .0012), 'park')
+    add(S, cube(.0045, .0390, -.050, .0120, .0060, .032), 'gold', mods=[bevel(.0008)])                     # barrel hood, bright
+    b = add(S, rod((0, .022, -.186), (0, .022, -.050), .0070, None, 28), 'gold', True)                     # barrel, seen through the windows
+    add(S, cube(.0132, .0350, -.035, .0012, .0040, .030), 'park', mods=[bevel(.0004)])                     # extractor
+    # compensator with two top ports and side vents
+    cp = add(S, poly([(-.222, .0110), (-.186, .0110), (-.186, .0380), (-.190, TOPS), (-.216, TOPS), (-.222, .0360)], .0260), 'black', mods=[bevel(.0020, 2)])
+    cut(cp, rod((0, .022, -.230), (0, .022, -.180), .0058, None, 24), cube(0, TOPS, -.199, .0080, .030, .0060), cube(0, TOPS, -.210, .0080, .030, .0050))
+    for s in (-1, 1): cut(cp, *[cube(s * .0130, .025, z, .0040, .0080, .0030) for z in (-.196, -.204, -.212)])
+    add(S, cube(0, TOPS + .0040, -.180, .0034, .0060, .0050), 'park', mods=[bevel(.0007)])                 # front sight
+    add(S, rod((0, TOPS + .0068, -.1805), (0, TOPS + .0069, -.1805), .0012, None, 10), 'red')              # fibre dot
+    # red dot in a slide cut, a little taller to co-witness over the irons
+    hs = add(S, front([(-.0122, TOPS), (.0122, TOPS), (.0122, TOPS + .0110), (.0092, TOPS + .0195), (.0042, TOPS + .0225), (-.0042, TOPS + .0225), (-.0092, TOPS + .0195), (-.0122, TOPS + .0110)], -.020, .006), 'black', mods=[bevel(.0014, 2)])
+    cut(hs, front([(-.0094, TOPS + .0060), (.0094, TOPS + .0060), (.0094, TOPS + .0130), (.0064, TOPS + .0185), (.0026, TOPS + .0203), (-.0026, TOPS + .0203), (-.0064, TOPS + .0185), (-.0094, TOPS + .0130)], -.032, .020))
+    add(S, cube(0, TOPS + .0025, .002, .023, .0050, .010), 'black', mods=[bevel(.0012)])
+    add(S, rod((.0122, TOPS + .0090, -.008), (.0134, TOPS + .0090, -.008), .0030, None, 16), 'park')
+    add(S, rod((0, TOPS + .0050, -.004), (0, TOPS + .0057, -.004), .0012, None, 10), 'red')
+    # frame (FDE): long dust cover with a light rail, squared guard, flared magwell, beavertail
+    fr = add(F, poly([(-.184, .0105), (.014, .0105), (.034, .0080), (.042, .0040), (.040, -.0020), (.030, -.0100), (.042, -.052), (.054, -.100), (.052, -.110), (.018, -.110), (.014, -.100), (.008, -.072), (.005, -.062), (.007, -.054), (.002, -.046), (.005, -.040), (-.001, -.032), (-.048, -.032), (-.056, -.028), (-.059, -.016), (-.058, -.004), (-.066, -.002), (-.182, -.001), (-.186, .006)], .0250), 'fde', mods=[bevel(.0030, 3)])
+    cut(fr, poly([(-.050, -.006), (-.004, -.006), (-.002, -.012), (-.006, -.026), (-.044, -.026), (-.052, -.019), (-.052, -.010)], .04))
+    cut(fr, *[cube(0, -.0020, -.172 + i * .012, .04, .0030, .0040) for i in range(7)])
+    add(F, poly([(.010, -.0995), (.058, -.0995), (.060, -.112), (.008, -.112)], .0330), 'black', mods=[bevel(.0030, 2)])   # magwell flare
+    for s in (-1, 1):
+        g10 = add(F, poly([(.007, -.014), (.030, -.012), (.044, -.064), (.050, -.094), (.020, -.096), (.011, -.066)], .0024, s * .0130), 'stipple', mods=[bevel(.0008)])
+        for z, y in ((.015, -.026), (.035, -.084)): add(F, rod((s * .0142, y, z), (s * .0150, y, z), .0024, None, 6), 'edge')
+        add(F, cube(s * .0127, .0040, -.100, .0010, .0050, .050), 'poly', mods=[bevel(.0004)])
+        add(F, poly([(.010, .0150), (.030, .0150), (.032, .0215), (.012, .0205)], .0024, s * .0145), 'park', mods=[bevel(.0007)])   # ambi safety
+        for i in range(6): add(F, cube(s * .0126, -.050 - i * .007, .049 - i * .0012, .0010, .0030, .010), 'fde')                   # front strap checks
+    add(F, cube(-.0136, .0070, -.034, .0018, .0040, .018), 'park', mods=[bevel(.0005)])           # slide stop
+    add(F, rod((-.0128, .0060, -.044), (.0140, .0060, -.044), .0024, None, 12), 'edge')
+    add(F, cube(-.0136, .0020, -.066, .0016, .0030, .006), 'park', mods=[bevel(.0005)])
+    add(F, poly([(.020, .010), (.044, .016), (.050, .010), (.046, .002), (.026, .002)], .0200), 'fde', mods=[bevel(.0030, 2)])   # beavertail
+    hm = add(F, poly([(.023, .022), (.030, .034), (.036, .036), (.038, .030), (.031, .018), (.025, .016)], .0070), 'park', mods=[bevel(.0010, 2)])   # skeleton hammer
+    cut(hm, rod((-.01, .029, .032), (.01, .029, .032), .0028, None, 12))
+    add(F, poly([(.016, -.110), (.056, -.110), (.058, -.122), (.014, -.122)], .0290), 'poly', mods=[bevel(.0020, 2)])   # magazine base pad
+    add('ptrigger', poly([(-.024, -.006), (-.017, -.006), (-.017, -.024), (-.022, -.026), (-.025, -.025)], .0068), 'gold', mods=[bevel(.0010, 2)])
+    text(F, '.45 ACP', -.0126, -.010, -.140, .0040, 'white_w', -1)
 def rot(axis, ang): return np.array(Quaternion(V(axis).normalized(), ang).to_matrix())
 class Hand:
     """the left MakeHuman hand, posed by bending each joint about its own hinge"""
@@ -602,9 +842,9 @@ def look(names):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); l.data.energy = e; l.data.size = .8; l.data.color = c; SC.collection.objects.link(l); l.location = loc; l.rotation_euler = (V((0, 0, -.1)) - V(loc)).to_track_quat('-Z', 'Y').to_euler()
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.clip_start = .01
     views = dict(left=((-1.0, .05, -.12), (0, -.02, -.12), 52, 'r'), right=((1.0, .05, -.12), (0, -.02, -.12), 52, 'r'),
-                 hip=((-.10, .21, .48), (-.03, .03, -.30), 62, 'r'), ads=((0, .062, .32), (0, .062, -1), 52, 'r'), top=((-.05, .9, -.1), (0, 0, -.1001), 50, 'r'),
+                 hip=((-.10, .21, .48), (-.03, .03, -.30), 62, 'r'), ads=((0, .062, .08), (0, .062, -1), 70, 'r'), top=((-.05, .9, -.1), (0, 0, -.1001), 50, 'r'),
                  handR=((-.25, .02, .25), (0, -.06, .05), 55, 'r'), handL=((-.32, -.06, -.08), (0, -.01, -.24), 55, 'r'), under=((.05, -.6, -.15), (0, 0, -.15), 55, 'r'),
-                 pleft=((-.55, .02, -.05), (0, -.02, -.05), 52, 'p'), pright=((.55, .02, -.05), (0, -.02, -.05), 52, 'p'), phip=((-.06, .17, .36), (-.01, .02, -.2), 62, 'p'), pads=((0, .051, .30), (0, .051, -1), 52, 'p'))
+                 pleft=((-.55, .02, -.05), (0, -.02, -.05), 52, 'p'), pright=((.55, .02, -.05), (0, -.02, -.05), 52, 'p'), phip=((-.06, .17, .36), (-.01, .02, -.2), 62, 'p'), pads=((0, .0565, .14), (0, .0565, -1), 52, 'p'))
     for n in names:
         p, t, fov, which = views[n]
         for o in bpy.data.objects:

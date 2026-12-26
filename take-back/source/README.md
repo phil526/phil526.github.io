@@ -25,8 +25,18 @@ Play: https://phil526.github.io/take-back/ (also on trocaderoarcade.com).
 - mats.js: the weathering shader (peeling paint, plaster, brick, rust, damp, tiles, puddles), with photographed
   grime detail from textures/grunge.wall.webp (R upper paint, G lower paint) and grunge.cf.webp (R ceiling, G floor).
 - post.js: depth-only ambient occlusion (AOPass), bloom and the bodycam pass (lens, fringe, grain, grade, hurt tint, face mosaic).
-- actors.js: soldiers (Nightfall's rifleman rig and mocap clips, recoloured tan or black), enemy and squad AI.
-- weapons.js: loads models/viewmodel.glb (carbine, pistol, gloved arms) and animates bolt, slide, magazine and hands;
+- actors.js: soldiers (Nightfall's rifleman rig and mocap clips) repainted in the shader, in linear light: black
+  multicam-style kit for the squad, desert three-colour camo for the enemy (each team needs its own
+  customProgramCacheKey or three reuses one shader for both). Enemy AI picks cover (cover.js), walks there on the
+  grid (nav.js), hides and peeks, some flank (G.onFlank fires a squad call). Squad AI follows the trail, takes the
+  nearest cover in a firefight, changes magazines.
+- gear.js: kit bolted on to the bodies (squad: NVGs, IR strobe that blinks in night vision, radio and whip antenna,
+  pouches; enemy: shemagh, chest rig, radio), placed against the body measured in its rest pose.
+- cover.js / nav.js: cover points from the world boxes (low cover shoot-over, tall cover lean) and a 0.5 m walk grid
+  with string-pulled paths. throwables.js: frag (G / RB) and flashbang (X / LB), bounce, blast, stun, white-out.
+- Night vision: N / D-pad up (post.js `nv` uniform plus an IR lamp on the camera). Squad comms: G.comms(who, what)
+  in main.js, voice files cm-*.mp3, never two at once, chapter lines hold them off.
+- weapons.js: loads models/viewmodel.glb (7.62 battle rifle with 1-6x scope, .45 race pistol, gloved arms) and animates bolt, slide, magazine and hands;
   the old box-built guns stay as a fallback until it loads.
 - chapter.js: Chapter 1 (Philip's story). Briefing card, the checkpoint opening (searchlight or day contact, siren),
   the house, the trap scene (our own gunship, makeHeli), the hospital trolley scene and the end card. Squad: Officer
@@ -41,6 +51,9 @@ Play: https://phil526.github.io/take-back/ (also on trocaderoarcade.com).
 Difficulty: Easy, Normal, Hard, Veteran (DIFF in main.js), picked in the menu or changed live from the pause menu.
 
 ## The guns and arms (tools/make_gun.py, Blender 5.3 bpy)
+Round 2 (26 Dec): rifle() is now our own SCAR-H / HK417-family battle rifle (the old M4 is kept as rifle_m4()),
+pistol() a long-slide .45 with compensator, gold barrel and red dot (old one: pistol_poly()). Scope axis y = .062,
+eyepiece lens z = -.0076 (r .0168), objective z = -.2505; pistol dot window centre y = .0565.
     python tools/make_gun.py --look          # test renders to /tmp/tb/vm_*.png (left, right, hip, ads, handR...)
     python tools/make_gun.py --bake          # Cycles bakes base/ORM/normal at 2048 into tools/raw/gun (~4.5 min)
     sh tools/pack_gun.sh                     # gltfpack (-kv/-vtf keep the UVs) into models/viewmodel.glb, bakes to WebP

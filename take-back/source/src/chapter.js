@@ -104,7 +104,7 @@ export class Chapter {
     if (i === 4) this.line(`${SQUAD[0]}: Top floor. He should be through that door.`, 'vo-topfloor', 3)
   }
   // a subtitle with its recorded line (the subtitle still shows if the sound has not loaded)
-  line(text, vo, dur, o) { this.sub(text, dur ?? 3); if (vo) A.say(vo, o) }
+  line(text, vo, dur, o) { this.sub(text, dur ?? 3); if (vo) A.say(vo, o); this.G.commsT = Math.max(this.G.commsT || 0, (dur ?? 3) + .6) }
   // the opening: a searchlight on the hut roof swings round onto the team, the siren starts, the post opens fire
   spotted(map) {
     const G = this.G, w = G.world

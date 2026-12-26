@@ -5,7 +5,10 @@ let ctx, master, sfx, amb, vo, buffers = {}, ambNode = null, unlocked = false
 const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-street', 'guard1', 'guard2', 'guard3', 'guard-far', 'reload', 'reload-done', 'dry', 'cock', 'glass',
   'amb-night', 'amb-day', 'amb-inside', 'amb-hospital', 'pistol', 'shout1', 'shout2', 'shout3', 'hurt1', 'hurt2', 'die1', 'die2', 'impact1', 'impact2', 'flesh1', 'flesh2', 'step-dirt', 'step-hard',
   // Chapter 1 voice lines (ElevenLabs speech)
-  'vo-spotted', 'vo-spotted-day', 'vo-push', 'vo-inside', 'vo-offices', 'vo-topfloor', 'vo-empty', 'vo-signs', 'vo-staged', 'vo-heli', 'vo-radio', 'vo-sold', 'vo-medic', 'vo-doctor1', 'vo-doctor2']
+  'vo-spotted', 'vo-spotted-day', 'vo-push', 'vo-inside', 'vo-offices', 'vo-topfloor', 'vo-empty', 'vo-signs', 'vo-staged', 'vo-heli', 'vo-radio', 'vo-sold', 'vo-medic', 'vo-doctor1', 'vo-doctor2',
+  // kit and squad comms
+  'frag', 'flashbang', 'ring', 'pin', 'bounce', 'nvon',
+  'cm-r-contact', 'cm-r-flankL', 'cm-r-flankR', 'cm-r-clear', 'cm-r-down', 'cm-o-contact', 'cm-o-flankL', 'cm-o-flankR', 'cm-o-reload', 'cm-o-clear', 'cm-o-down', 'cm-m-frag', 'cm-m-flash']
 export const S = { vol: .9, ready: false }
 
 export function unlock() {
@@ -171,3 +174,10 @@ export function say(name, o = {}) {
   return src
 }
 export function hush() { try { lastLine?.stop() } catch (e) { } lastLine = null }
+// a sound heard inside your own head (ear ringing, your own radio): skips the world mix and the muffle
+export function ear(name, vol = 1) {
+  if (!ctx || !buffers[name]) return null
+  const src = ctx.createBufferSource(); src.buffer = buffers[name]
+  const g = ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(vo); src.start()
+  return src
+}
