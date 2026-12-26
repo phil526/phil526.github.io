@@ -8,7 +8,7 @@ const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } })
 const p = await ctx.newPage()
 const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()) })
 await p.addInitScript(() => { window.__said = []; const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && this.buffer.duration > 1.9 && this.buffer.duration < 5.5) window.__said.push(+this.buffer.duration.toFixed(2)); return st.apply(this, a) } })
-await p.goto('http://localhost:3100/?debug&god', { waitUntil: 'load' })
+await p.goto('http://localhost:3100/?debug&nolo&god', { waitUntil: 'load' })
 await p.waitForFunction(() => window.__tb && window.__tb.state === 'menu')
 const shot = async n => { await p.waitForTimeout(250); await p.screenshot({ path: O + n + '.jpg', type: 'jpeg', quality: 78 }) }
 const info = () => p.evaluate(() => [__tb.state, __tb.map?.title, document.getElementById('sub').classList.contains('on') ? document.getElementById('sub').textContent : '-', (+document.getElementById('fade').style.opacity || 0).toFixed(2)].join(' | '))

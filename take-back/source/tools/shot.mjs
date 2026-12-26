@@ -7,7 +7,7 @@ const p = await b.newPage({ viewport: { width: 1280, height: 720 } })
 const logs = []
 p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text()) })
 p.on('pageerror', e => logs.push('pageerror: ' + e.message))
-await p.goto('http://localhost:3100/?debug&' + q, { waitUntil: 'load' })
+await p.goto('http://localhost:3100/?debug&nolo&' + q, { waitUntil: 'load' })
 await p.waitForFunction(() => window.__tb && (window.__tb.state === 'play' || window.__tb.state === 'menu'), null, { timeout: 120000 })
 await p.waitForTimeout(1500)
 await p.evaluate(() => { window.__tb.stepping = true })

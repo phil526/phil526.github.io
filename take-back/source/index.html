@@ -98,10 +98,14 @@
   <section id="pause" class="screen dim" hidden>
     <div class="card"><h2>Paused</h2>
       <div class="row prow"><label>Difficulty</label><div class="seg" data-opt="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veteran">Veteran</button></div></div>
-      <button data-act="resume">Resume</button><button data-act="retry">Restart map</button><button data-act="dev">Developer</button><button data-act="quit">Quit to menu</button><button data-act="arcade" class="arc" hidden>Back to arcade</button>
+      <button data-act="resume">Resume</button><button data-act="inv">Inventory</button><button data-act="retry">Restart map</button><button data-act="dev">Developer</button><button data-act="quit">Quit to menu</button><button data-act="arcade" class="arc" hidden>Back to arcade</button>
     </div>
   </section>
 
+  <section id="loadout" class="screen dim lo" hidden></section>
+  <section id="inv" class="screen dim" hidden>
+    <div class="card invcard"><h2>Inventory</h2><div class="devp invp" id="invIn"></div><button data-act="invback">Back</button></div>
+  </section>
   <section id="devS" class="screen dim" hidden>
     <div class="card devcard"><h2>Developer</h2><div class="devp" id="devIn"></div><button data-act="devback">Back</button></div>
   </section>

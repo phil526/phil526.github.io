@@ -15,7 +15,7 @@ await p.addInitScript(() => {
   navigator.getGamepads = () => [window.__pad, null, null, null]
   window.__press = (i, on) => { const x = window.__pad.buttons[i]; x.pressed = on; x.value = on ? 1 : 0; window.__pad.timestamp++ }
 })
-await p.goto(`http://localhost:3100/?debug&god&map=${map}${time ? '&time=' + time : ''}`, { waitUntil: 'load' })
+await p.goto(`http://localhost:3100/?debug&nolo&god&map=${map}${time ? '&time=' + time : ''}`, { waitUntil: 'load' })
 await p.waitForFunction(() => window.__tb && window.__tb.map && window.__tb.state === 'play', null, { timeout: 120000 })
 await p.evaluate(() => { window.__tb.stepping = true })
 const step = n => p.evaluate(n => window.__tb.step(n), n)

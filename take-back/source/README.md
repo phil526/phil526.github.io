@@ -173,3 +173,17 @@ Menu > **Developer**, pause > **Developer**, or the **`** key while playing. `sr
 - Actions in game: refill, kill all hostiles, skip the current objective.
 - Jump to any part: Ch1 checkpoint / house, Ch2 wards / basement / hospital / road / docks, Ch3 city.
 - A "DEV · n" tag shows on the HUD while any switch is changed; Reset puts everything back.
+
+## Loadout, inventory and touch aim
+
+- **Loadout** (`src/loadout.js`): a screen before every level (not cut-scene maps). Rifle build (standard / extended
+  mags / armour-piercing), pistol build (standard / extended / hollow point), armour (light / plate carrier / heavy,
+  changes move speed and damage taken via `G.armour`), grenade mix (as issued / assault / breacher / cover, shares the
+  level's own grenade count). Builds change `SPECS` at Deploy. A level that takes kit away (`map.loadout`) shows the
+  row as locked with the reason. Saved in `localStorage['tb.loadout']`. `?debug&nolo` skips the screen for test scripts.
+- **Inventory**: Pause > Inventory, or the I key. Equip either gun, pick the ready grenade, torch on/off, health and
+  armour, and the story items you carry (`G.items` gets `kit` and `card` in Chapter 2).
+- Gun pictures in `ui/` are side renders of `viewmodel.glb` with the arms hidden (`/tmp`-style script: clone `W.c.g` /
+  `W.p.g`, orthographic camera from +X, `G.T` is exposed under `?debug`).
+- **Touch AIM** is a toggle: one tap raises the sights, the next lowers them (`I.aimLatch`, cleared on a new map,
+  death or the menu).

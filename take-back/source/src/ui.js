@@ -61,7 +61,7 @@ export class UI {
   }
   doAct(a) {
     A.menuTick()
-    if (a === 'resume') this.act.resume(); if (a === 'retry') this.act.retry(); if (a === 'quit') this.act.quit(); if (a === 'next') this.act.next(); if (a === 'arcade') goArcade(); if (a === 'dev') this.show('devS'); if (a === 'devback') this.show('pause')
+    if (a === 'resume') this.act.resume(); if (a === 'retry') this.act.retry(); if (a === 'quit') this.act.quit(); if (a === 'next') this.act.next(); if (a === 'arcade') goArcade(); if (a === 'dev') this.show('devS'); if (a === 'devback') this.show('pause'); if (a === 'inv') this.act.inv(); if (a === 'invback') this.show('pause')
   }
   sync() {
     const o = this.opts, m = MAPS[o.map]
@@ -89,8 +89,8 @@ export class UI {
   show(id) {
     this.cur = id; this.focus = 0
     if (this.padActive) this.navUsed = true
-    for (const s of ['menu', 'hud', 'pause', 'dead', 'done', 'loading', 'story', 'scene', 'devS']) $(s).hidden = s !== id
-    if (id === 'pause' || id === 'dead' || id === 'done' || id === 'devS') $('hud').hidden = false
+    for (const s of ['menu', 'hud', 'pause', 'dead', 'done', 'loading', 'story', 'scene', 'devS', 'loadout', 'inv']) $(s).hidden = s !== id
+    if (id === 'pause' || id === 'dead' || id === 'done' || id === 'devS' || id === 'inv') $('hud').hidden = false
     if (id === 'devS') syncDev(this.G)
     document.body.classList.toggle('touch', id === 'hud' && this.G.inputTouch)
     this.paint()
@@ -172,7 +172,7 @@ export class UI {
   }
   input(I) {
     this.G.inputTouch = I.touch; this.padActive = I.pad
-    if (!['menu', 'pause', 'dead', 'done', 'story', 'devS'].includes(this.cur)) return
+    if (!['menu', 'pause', 'dead', 'done', 'story', 'devS', 'loadout', 'inv'].includes(this.cur)) return
     const p = I.pressed; if (!p.size) return
     const it = this.items(); if (!it.length) return
     const nav = ['up', 'down', 'left', 'right', 'accept', 'back'].some(k => p.has(k))
@@ -195,6 +195,7 @@ export class UI {
     if (p.has('back')) {
       if (this.cur === 'pause') this.act.resume()
       else if (this.cur === 'devS') this.show('pause')
+      else if (this.cur === 'inv') this.show('pause')
       else if (this.cur === 'menu' && this.panel !== 'chapter') this.side('chapter')
     }
     this.paint()

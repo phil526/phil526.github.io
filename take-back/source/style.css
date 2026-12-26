@@ -193,3 +193,61 @@ body.touch #dot { display: block; }
 #devlabels i.hide { color: #8fd0ff; } #devlabels i.peek { color: #ffd27a; } #devlabels i.move { color: #b8ff9a; } #devlabels i.free { color: #ff8a7a; }
 /* keep the subtitles off the developer card */
 body:has(#devS:not([hidden])) #sub { visibility: hidden; }
+
+/* loadout (before each level) and inventory (pause) */
+.lo { background: radial-gradient(ellipse at 50% 40%, rgba(20,22,20,.78), rgba(0,0,0,.94)); }
+.lcard { width: min(1040px, 94vw); max-height: 94vh; }
+.lgrid { overflow-y: auto; min-height: 0; flex: 1 1 auto; padding-right: 4px; }
+.lcard * { touch-action: pan-y; }
+.lcard .kick, .invcard .kick { font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .3em; color: #f0cf7c; }
+.lcard h2 { margin-bottom: 0; }
+.lcard .brief { font-size: 17px; opacity: .7; margin-bottom: 10px; }
+.lgrid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; align-items: start; }
+.lrow { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+.lrow label { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; opacity: .7; font-weight: 600; }
+.lrow .seg button { min-width: 0; flex: 1; font-size: 16px; padding: 8px 8px; }
+.lrow .lnote { font: 13px 'IBM Plex Mono', monospace; opacity: .55; min-height: 1.2em; }
+.lrow .locked { font: italic 15px 'IBM Plex Mono', monospace; color: #d9a08a; padding: 6px 0; }
+.lbtns { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.lbtns .go { min-width: 220px; text-align: center; }
+.lbtns button:not(.go) { font-size: 18px; }
+.tile { display: flex; gap: 14px; align-items: center; padding: 10px 12px; background: rgba(233,228,216,.05); border: 1px solid rgba(233,228,216,.1); margin-bottom: 8px; }
+.tile.cur { border-color: rgba(240,207,124,.6); background: rgba(240,207,124,.07); }
+.tile.gone { opacity: .35; }
+.tile.out { opacity: .45; }
+.tile > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.tile b { font-size: 19px; font-weight: 700; }
+.tile span { font: 13px 'IBM Plex Mono', monospace; opacity: .7; }
+.tile img.gun { width: 150px; height: 64px; object-fit: contain; flex: none; }
+.tile img.gun.pg { width: 110px; }
+.tile svg.nd { width: 26px; height: 32px; fill: #cfc9bb; flex: none; }
+.tile dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font: 12px 'IBM Plex Mono', monospace; align-items: center; margin-top: 4px; }
+.tile dt { opacity: .55; } .tile dd { opacity: .9; }
+.bar { display: block; height: 5px; background: rgba(233,228,216,.12); width: 100%; }
+.bar i { display: block; height: 100%; background: #e9e4d8; }
+.tile.row2 { flex-direction: column; align-items: stretch; }
+.nades, .tile > div.nades { display: flex; flex-direction: row; flex-wrap: wrap; gap: 14px; }
+.nades span { display: flex; align-items: center; gap: 4px; font: 14px 'IBM Plex Mono', monospace; opacity: .9; }
+.nades span.out { opacity: .35; }
+.invcard { width: min(820px, 94vw); max-height: 94vh; }
+.invcard .invp { max-height: 72vh; }
+.igrid { display: grid; gap: 8px; }
+.igrid.two { grid-template-columns: 1fr 1fr; } .igrid.three { grid-template-columns: 1fr 1fr 1fr; }
+.igrid .tile { margin: 0; }
+.tile.nt { gap: 8px; }
+.tile.nt b { font-size: 17px; flex: 1; }
+.card .ib { font-size: 15px; opacity: 1; padding: 5px 10px; margin-top: 4px; align-self: flex-start; background: rgba(233,228,216,.1); border-left: 2px solid transparent; }
+.card .ib.focus, .card .ib:hover { background: rgba(233,228,216,.22); border-color: #e9e4d8; }
+.inhand { font: normal 600 12px 'IBM Plex Mono', monospace; letter-spacing: .15em; color: #f0cf7c; text-transform: uppercase; margin-top: 4px; }
+ul.items { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+ul.items li { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid rgba(233,228,216,.1); }
+ul.items b { font-size: 17px; } ul.items span { font: 13px 'IBM Plex Mono', monospace; opacity: .6; }
+body:has(#inv:not([hidden])) #sub, body:has(#loadout:not([hidden])) #sub { visibility: hidden; }
+@media (max-width: 760px) { .lgrid { grid-template-columns: 1fr; } .igrid.three { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 620px) {
+  .lcard, .invcard { padding: 16px 22px; } .lcard h2, .invcard h2 { font-size: 28px; margin-bottom: 0; } .lcard .brief { font-size: 14px; margin-bottom: 4px; }
+  .lrow { margin-bottom: 8px; gap: 3px; } .lrow .seg button { padding: 5px 6px; font-size: 14px; } .lrow .lnote { font-size: 11px; }
+  .tile { padding: 6px 8px; margin-bottom: 6px; gap: 10px; } .tile img.gun { width: 110px; height: 46px; } .tile img.gun.pg { width: 80px; }
+  .tile b { font-size: 16px; } .tile dl { margin-top: 2px; gap: 2px 8px; } .lbtns .go { padding: 9px; font-size: 20px; }
+  .invcard .devp h3.sub { margin: 8px 0 4px; } ul.items li { padding: 3px 0; }
+}

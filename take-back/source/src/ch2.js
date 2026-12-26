@@ -235,7 +235,7 @@ export function objective(ch, key, i) {
   if (key === 'wards') {
     if (i === 0) {
       // your kit: vest, goggles, torch, a radio and a smoke grenade, and Varga's note
-      S.kit.visible = false; S.geared = true
+      S.kit.visible = false; S.geared = true; G.items?.add('kit')
       A.play('reload', { vol: .6 }); P.nvOK = true; P.torchOK = true; P.kit.smoke = 1; P.hp = 100
       ch.line('MATTHEWS: My vest. My night vision... and a note. "Office. Safe. Zero four one nine."', 'v2-matt2', 7.3)
       later(G, 7.8, () => ch.line('DR VARGA (RADIO): They locked your camera card in the captain\'s safe. Day room, first floor. I\'ll find us a way out.', 'v2-varga6', 5.5))
@@ -257,6 +257,7 @@ export function objective(ch, key, i) {
       ch.line('MATTHEWS: Halberd. Same name that was on the crates in that courtyard.', 'v2-matt4', 3.8)
     }
     if (i === 6) {
+      G.items?.add('card')
       // 0419: the door swings open on the card
       let k = 0; w.update.push(dt => { if (k < 1) { k = Math.min(1, k + dt * 1.6); S.safe.rotation.y = -ease(k) * 1.9 } })
       A.play('cock', { vol: .6, rate: .7 })
