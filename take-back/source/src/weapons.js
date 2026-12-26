@@ -26,8 +26,8 @@ function dotGlassMat() {
     transparent: true, depthWrite: false, uniforms: { on: { value: 1 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform float on;varying vec2 vUv;void main(){vec2 p=(vUv-.5)*vec2(1.25,1.);float d=length(p);
-      float dot_=smoothstep(.035,.0,d)*on;float halo=smoothstep(.12,.0,d)*.25*on;
-      vec3 c=vec3(1.,.08,.04)*(dot_*5.+halo);float a=clamp(.10+dot_+halo,0.,1.);gl_FragColor=vec4(c+vec3(.05,.1,.14)*.3,a);}`,
+      float dot_=smoothstep(.062,.025,d)*on;float halo=smoothstep(.16,.0,d)*.35*on;
+      vec3 c=vec3(1.,.03,.015)*(dot_*2.4+halo);float a=clamp(.10+dot_+halo,0.,1.);gl_FragColor=vec4(c+vec3(.05,.1,.14)*.3,a);}`,
   })
 }
 
@@ -188,7 +188,7 @@ export class Weapons {
     this.casingGeo = new T.CylinderGeometry(.0045, .0045, .022, 8); this.casingGeo.rotateZ(Math.PI / 2)
     this.torchOn = false
     // where the weapon sits: at the hip and aimed (z of the aimed eyepiece), tilt at the hip
-    this.pose = { cHip: V(.098, -.1215, -.2773), cAimZ: -.064, pHip: V(.07, -.1, -.22), pAimZ: -.15, cTilt: V(-.0315, -.0335, -.2623), lHip: V(-.06, -.24, .08), pTilt: V(-.02, .09, -.10) }
+    this.pose = { cHip: V(.098, -.1215, -.2773), cAimZ: -.064, pHip: V(.068, -.097, -.205), pAimZ: -.15, cTilt: V(-.0315, -.0335, -.2623), lHip: V(-.06, -.24, .08), pTilt: V(-.025, .25, -.13) }
     this.loadModels()
   }
   loadModels() {

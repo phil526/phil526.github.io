@@ -52,7 +52,7 @@ Difficulty: Easy, Normal, Hard, Veteran (DIFF in main.js), picked in the menu or
 
 ## The guns and arms (tools/make_gun.py, Blender 5.3 bpy)
 Round 2 (26 Dec): rifle() is now our own SCAR-H / HK417-family battle rifle (the old M4 is kept as rifle_m4()),
-pistol() a long-slide .45 with compensator, gold barrel and red dot (old one: pistol_poly()). Scope axis y = .062,
+pistol() a long-slide .45 with compensator, a hollow slide nose whose side windows show the gold barrel, weapon light and red dot (old one: pistol_poly()); the hip pose (pTilt) turns it inward so that flank shows. Scope axis y = .062,
 eyepiece lens z = -.0076 (r .0168), objective z = -.2505; pistol dot window centre y = .0565.
     python tools/make_gun.py --look          # test renders to /tmp/tb/vm_*.png (left, right, hip, ads, handR...)
     python tools/make_gun.py --bake          # Cycles bakes base/ORM/normal at 2048 into tools/raw/gun (~4.5 min)
