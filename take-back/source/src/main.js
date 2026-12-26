@@ -12,6 +12,9 @@ import { matTime, matWet } from './mats.js'
 import { MAPS } from './maps/index.js'
 import { UI } from './ui.js'
 import { Chapter } from './chapter.js'
+import { buildCover } from './cover.js'
+import { Nav } from './nav.js'
+import { Throwables } from './throwables.js'
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const $ = id => document.getElementById(id)
@@ -59,6 +62,9 @@ for (let i = 0; i < 3; i++) {
 const torch = new T.SpotLight(0xf4f0ff, 0, 45, .42, .85, 2); torch.castShadow = true; torch.shadow.mapSize.set(1024, 1024); torch.shadow.bias = -.0008; torch.shadow.camera.near = .2
 scene.add(torch, torch.target)
 const muzzleLight = new T.PointLight(0xffb060, 0, 9, 2); scene.add(muzzleLight)
+// blasts get their own light; night vision has an infrared lamp that only the goggles see (it lifts the shadows)
+const boomLight = new T.PointLight(0xffb060, 0, 22, 1.6); scene.add(boomLight)
+const irLight = new T.PointLight(0xdfffe8, 0, 20, 1.2); scene.add(irLight)
 // the weapon is lit by its own copies of the room's light
 const vmHemi = new T.HemisphereLight(0x8090a0, 0x202020, .4), vmKey = new T.DirectionalLight(0xffffff, .6), vmTorch = new T.PointLight(0xffffff, 0, 2, 2), vmFlash = new T.PointLight(0xffb060, 0, 2, 2)
 vmKey.position.set(.5, 1, .3); vmTorch.position.set(.05, -.05, -.5); vmFlash.position.set(0, 0, -.6)
@@ -74,10 +80,10 @@ const G = {
 }
 window.__tb = G; G.I = I; G.pipe = pipe; G.pause = () => pause()
 const DIFF = {
-  easy: { react: .9, pause: 1.1, acc: .28, dmg: 9, ally: .45, label: 'Easy' },
-  normal: { react: .65, pause: .9, acc: .36, dmg: 12, ally: .38, label: 'Normal' },
-  hard: { react: .45, pause: .7, acc: .45, dmg: 15, ally: .32, label: 'Hard' },
-  veteran: { react: .3, pause: .55, acc: .56, dmg: 21, ally: .28, label: 'Veteran' },
+  easy: { react: .9, pause: 1.1, acc: .28, dmg: 9, ally: .45, flank: 1, label: 'Easy' },
+  normal: { react: .65, pause: .9, acc: .36, dmg: 12, ally: .38, flank: 1, label: 'Normal' },
+  hard: { react: .45, pause: .7, acc: .45, dmg: 15, ally: .32, flank: 2, label: 'Hard' },
+  veteran: { react: .3, pause: .55, acc: .56, dmg: 21, ally: .28, flank: 2, label: 'Veteran' },
 }
 const W = new Weapons(vmScene, renderer)
 vmRoot.add(W.rig)
@@ -118,6 +124,7 @@ async function startMap(opts) {
   const world = new World(scene); G.world = world
   const map = MAPS[opts.map].build(world, opts); G.map = map
   world.finish()
+  G.cover = buildCover(world); G.nav = new Nav(world); G.flankers = {}; G.nades.reset()
   G.diff = DIFF[opts.diff] || DIFF.easy
   // environment
   const e = map.env
@@ -133,9 +140,9 @@ async function startMap(opts) {
   if (map.sky) scene.add(map.sky)
   // player
   const P = G.player
-  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night
+  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night; P.blind = 0; P.nv = false; P.kit = { frag: 3, flash: 3 }; P.throwT = 0
   W.torchOn = P.torch
-  W.state.carbine.ammo = 30; W.state.carbine.reserve = SPECS.carbine.reserve; W.state.pistol.ammo = 15; W.state.pistol.reserve = SPECS.pistol.reserve
+  W.state.carbine.ammo = SPECS.carbine.mag; W.state.carbine.reserve = SPECS.carbine.reserve; W.state.pistol.ammo = SPECS.pistol.mag; W.state.pistol.reserve = SPECS.pistol.reserve
   W.cur = 'carbine'; W.c.g.visible = true; W.p.g.visible = false; W.next = null; W.t.reload = 0
   G.trail = [P.pos.clone()]
   if (!opts.scene) for (const s of map.enemies) G.enemies.push(new Soldier(G, { ...s, team: 'enemy' }))
@@ -164,9 +171,9 @@ canvas.addEventListener('click', () => { if (G.state === 'play' && !document.poi
 
 // ------------------------------------------------------------------------------------------- hooks used by actors
 G.onKill = (s, head) => {
-  if (s.team === 'enemy') { G.kills++; setTimeout(() => G.fx.pool(s.g.position, G.world), 900) }
+  if (s.team === 'enemy') { G.kills++; setTimeout(() => G.fx.pool(s.g.position, G.world), 900); if (Math.random() < .35) setTimeout(() => G.comms('any', 'down'), 400) }
 }
-G.alertNear = (p, r, who) => { G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
+G.alertNear = (p, r, who) => { if (!G.contact) setTimeout(() => G.comms('any', 'contact'), 500); G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
 G.hurtPlayer = (n, from) => {
   const P = G.player; if (P.dead || DEBUG && params.has('god')) return
   P.hp -= n; P.hurt = Math.min(1, P.hurt + .45 + n / 30); P.regen = 4.5
@@ -174,6 +181,28 @@ G.hurtPlayer = (n, from) => {
   if (Math.random() < .5) A.voice('hurt')
   A.noise({ len: .1, freq: 220, q: .6, vol: .35 })
   if (P.hp <= 0) { P.hp = 0; P.dead = true; P.deadT = 0; A.voice('die') }
+}
+G.boom = (p, power, color) => { boomLight.position.copy(p); boomLight.intensity = power / 30; boomLight.color.set(color) }
+G.nades = new Throwables(G, scene)
+// squad comms: a short call over the radio from a team mate (or you), with a subtitle; never two at once
+const COMMS = {
+  r: { name: 'RICHARDS', contact: ['cm-r-contact', 'Contact front!'], flankL: ['cm-r-flankL', 'Flanker, left side!'], flankR: ['cm-r-flankR', 'Flanker, right side!'], clear: ['cm-r-clear', 'Room clear. Moving up.'], down: ['cm-r-down', 'Tango down.'] },
+  o: { name: 'OWENS', contact: ['cm-o-contact', 'Contact! Contact!'], flankL: ['cm-o-flankL', 'Flanker on the left!'], flankR: ['cm-o-flankR', 'Flanker on the right!'], reload: ['cm-o-reload', 'Reloading! Cover me!'], clear: ['cm-o-clear', "Clear! We're clear."], down: ['cm-o-down', 'Got him.'] },
+  m: { name: 'MATTHEWS', frag: ['cm-m-frag', 'Frag out!'], flash: ['cm-m-flash', 'Flashbang!'] },
+}
+G.commsT = 0
+G.comms = (who, what, force) => {
+  if (G.state !== 'play' || (!force && G.commsT > 0)) return false
+  if (who === 'any') { const alive = ['r', 'o'].filter((k, i) => G.allies[i] && !G.allies[i].dead); if (!alive.length) return false; who = alive[Math.random() * alive.length | 0] }
+  const c = COMMS[who]?.[what]; if (!c) return false
+  if (who !== 'm') { const a = G.allies[who === 'r' ? 0 : 1]; if (!a || a.dead) return false }
+  A.ear(c[0], 1); G.chapter.sub(`${COMMS[who].name}: ${c[1]}`, 2.2)
+  G.commsT = 3.2
+  return true
+}
+G.onFlank = e => {
+  const P = G.player, to = e.g.position.clone().sub(P.pos), side = P.fwd.x * to.z - P.fwd.z * to.x
+  G.comms('any', side > 0 ? 'flankR' : 'flankL', true)
 }
 G.trailPoint = dist => {
   // walk back along the player's path by dist metres
@@ -249,6 +278,12 @@ function shoot() {
   let best = wh ? wh.t : 300, who = null, head = false
   for (const e of [...G.enemies, ...G.allies]) { const h = e.hit(o, d); if (h && h.t < best) { best = h.t; who = e; head = h.head } }
   const end = o.clone().addScaledVector(d, best)
+  // rounds cracking past an enemy keep his head down
+  for (const e of G.enemies) {
+    if (e.dead || e === who) continue
+    const v = e.chestP.clone().sub(o), t = Math.max(0, Math.min(best + 1, v.dot(d)))
+    if (v.sub(d.clone().multiplyScalar(t)).length() < 1.6) e.suppress = Math.min(3, (e.suppress || 0) + .7)
+  }
   const mz = W.muzzleWorld(camera)
   if (Math.random() < .5) G.fx.tracer(mz, end, false)
   if (who) {
@@ -295,6 +330,9 @@ function updateLights(dt) {
   torch.intensity = P.torch && !P.dead ? 14 : 0
   vmTorch.intensity = P.torch ? .04 : 0
   muzzleLight.intensity *= Math.exp(-dt * 40); vmFlash.intensity = muzzleLight.intensity * .08
+  boomLight.intensity *= Math.exp(-dt * 9)
+
+  irLight.position.copy(camera.position); irLight.intensity = P.nv && G.state === "play" ? 2.2 : 0
   // the weapon takes the room's light
   vmHemi.color.copy(hemi.color); vmHemi.groundColor.copy(hemi.groundColor); vmHemi.intensity = hemi.intensity * (G.map.inside ? .55 : .9) + .05
   vmKey.color.copy(sun.color); vmKey.intensity = (G.map.inside ? .15 : sun.intensity * .5)
@@ -310,6 +348,7 @@ function updateObjectives(dt) {
   if (done && ob.trap && G.last?.chapter && G.chapter.active) { G.obj++; G.chapter.trap(); return }
   if (done) {
     if (ob.onDone) ob.onDone(G)
+    if (ob.clear) setTimeout(() => G.comms('any', 'clear', true), 600)
     if (G.last?.chapter && G.chapter.active) G.chapter.objective(G.last.map, G.obj)
     G.obj++
     const nx = m.objectives[G.obj]
@@ -348,6 +387,16 @@ function tick(dt, draw = true) {
     if (!P.dead && !scn) {
       if (I.pressed.has('torch')) { P.torch = !P.torch; W.torchOn = P.torch; A.tone(1800, .03, { vol: .05, type: 'square' }) }
       if (I.pressed.has('reload') && W.startReload()) A.play('reload', { vol: .7 })
+      // night vision goggles flip down and up
+      if (I.pressed.has('nv')) { P.nv = !P.nv; if (P.nv) A.play('nvon', { vol: .5, vary: 0 }); else A.tone(900, .05, { vol: .04, type: 'sine' }) }
+      // grenades: pin out, the gun dips, the throw leaves the hand a moment later
+      P.throwT -= dt
+      for (const kind of ['frag', 'flash']) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0) {
+        if (P.kit[kind] <= 0) { A.play('dry', { vol: .4 }); continue }
+        P.kit[kind]--; P.throwT = .9; W.t.swap = .6; A.play('pin', { vol: .6, vary: .1 })
+        G.comms('m', kind === 'frag' ? 'frag' : 'flash', true)
+        setTimeout(() => { if (G.state !== 'play') return; const d = P.fwd.clone(), o = camera.position.clone().addScaledVector(d, .45).add(V(0, -.15, 0)).add(V(-d.z, 0, d.x).multiplyScalar(.15)); G.nades.toss(kind, o, d, P.vel.clone().multiplyScalar(.6)) }, 280)
+      }
       if (I.pressed.has('swap')) W.switchTo(W.cur === 'carbine' ? 'pistol' : 'carbine') && A.play('cock', { vol: .25, rate: 1.6 })
       if (I.pressed.has('w1')) W.switchTo('carbine'); if (I.pressed.has('w2')) W.switchTo('pistol')
       const tapped = I.fire && !G.prevFire
@@ -364,6 +413,8 @@ function tick(dt, draw = true) {
     for (const e of G.enemies) e.update(dt, G)
     for (const a of G.allies) a.update(dt, G)
     for (const u of G.world.update) u(dt, G)
+    G.nades.update(dt)
+    G.commsT -= dt
     updateLights(dt)
     G.fx.update(dt, camera)
     A.setListener(P.pos, P.yaw)
@@ -374,9 +425,13 @@ function tick(dt, draw = true) {
     u.exposure.value = G.ex; u.hurt.value = P.hurt; u.dead.value = P.dead ? Math.min(1, P.deadT) : 0; u.low.value = P.hp < 35 ? 1 - P.hp / 35 : 0
     u.time.value += dt; u.flash.value *= Math.exp(-dt * 30); u.sat.value = (G.map.env.sat ?? .82) * (scn ? scn.sat : 1)
     if (scn) u.dead.value = scn.dark
+    P.blind = Math.max(0, (P.blind || 0) - dt * .55)
+    G.nvK = (G.nvK || 0) + ((P.nv && !scn ? 1 : 0) - (G.nvK || 0)) * Math.min(1, dt * 7)
+    u.nv.value = G.nvK; u.blind.value = Math.min(1, P.blind)
+    if (G.nvK > .01) u.exposure.value *= 1 + G.nvK * .25
     // faces are blurred, bodycam style
     const heads = []
-    for (const e of [...G.enemies, ...G.allies]) { if (e.headP.distanceTo(camera.position) < 30 && G.world.clear(camera.position, e.headP)) heads.push({ p: e.headP, r: .17 }) }
+    for (const e of G.enemies) { if (e.headP.distanceTo(camera.position) < 30 && G.world.clear(camera.position, e.headP)) heads.push({ p: e.faceP, r: .12 }) }
     u.nFaces.value = faceRects(camera, heads, u.faces.value)
     ui.hud(P, W, G)
     vmRoot.position.copy(camera.position); vmRoot.quaternion.copy(camera.quaternion); vmRoot.updateMatrixWorld(true)

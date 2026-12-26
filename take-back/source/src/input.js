@@ -10,7 +10,7 @@ const keys = new Set(), down = new Set()
 let mdx = 0, mdy = 0, mouseL = false, mouseR = false
 const KEYMAP = {
   KeyR: 'reload', Digit1: 'w1', Digit2: 'w2', KeyQ: 'swap', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'torch', KeyT: 'torch',
-  Escape: 'pause', KeyP: 'pause', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'accept', Space: 'accept', Backspace: 'back', KeyV: 'melee', KeyH: 'hud',
+  Escape: 'pause', KeyP: 'pause', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'accept', Space: 'accept', Backspace: 'back', KeyV: 'melee', KeyH: 'hud', KeyG: 'frag', KeyX: 'flash', KeyN: 'nv', Digit4: 'flash', Digit3: 'frag',
 }
 const EDGE = { GamepadA: 'accept', GamepadB: 'back', GamepadDPadUp: 'up', GamepadDPadDown: 'down', GamepadDPadLeft: 'left', GamepadDPadRight: 'right', GamepadMenu: 'pause', GamepadView: 'pause' }
 addEventListener('keydown', e => {
@@ -102,7 +102,7 @@ export function poll(dt) {
     if (b(6)) aim = true
     if (b(10)) sprint = true
     tap(0, 'accept'); tap(1, 'back'); tap(2, 'reload'); tap(3, 'swap'); tap(1, 'crouch'); tap(9, 'pause'); tap(8, 'pause')
-    tap(12, 'up'); tap(13, 'down'); tap(14, 'left'); tap(15, 'right'); tap(12, 'torch'); tap(11, 'melee'); tap(5, 'melee'); tap(4, 'torch'); tap(7, 'fireTap')
+    tap(12, 'up'); tap(13, 'down'); tap(14, 'left'); tap(15, 'right'); tap(12, 'nv'); tap(13, 'torch'); tap(11, 'melee'); tap(5, 'frag'); tap(4, 'flash'); tap(7, 'fireTap')
     if (b(0) || b(7)) I.pad = true
   }
   const L = Math.hypot(mx, my); if (L > 1) { mx /= L; my /= L }

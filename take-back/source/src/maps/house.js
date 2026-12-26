@@ -7,6 +7,7 @@ import * as T from 'three'
 import { V, kitMats, crate, table, chair, locker, pendant, window_, door, glow, debris, rnd } from '../kit.js'
 import { surface, prop, emissive } from '../mats.js'
 import { LOOK, sky, slab, stairs, mats } from './common.js'
+import { houseMats, bags, upturned, cabinet, displayCase, planter, sofa, trimWall, architrave, rug, sconce, hostageChair } from './houseprops.js'
 
 const X = 10, H = 3.6
 export const FLOORS = [0, 3.8, 7.6, 11.4]
@@ -47,6 +48,9 @@ export function build(w, opts) {
     // front wall: the door from the stair below (or the front doors), back wall: the door to the next stair
     w.wall(wall, 'x', -x, x, za, Y, H, .3, o.front ?? [{ at: 0, w: 3.2, y0: 0, y1: 2.7 }])
     if (o.back !== false) w.wall(wall, 'x', -x, x, zb, Y, H, .3, o.back ?? [{ at: 0, w: 3.2, y0: 0, y1: 2.7 }])
+    // skirting, panelled dado and cornice on the side walls, frames round the doors
+    for (const sd of [-1, 1]) trimWall(w, 'z', zb + .15, za - .15, sd * (x - .15), Y, -sd, { dado: o.dado, panels: o.panels, h: H })
+    for (const [zz, sd] of [[za, -1], [zb, 1]]) { trimWall(w, 'x', -x + .2, -1.8, zz + sd * .15, Y, sd, { dado: o.dado, panels: false, h: H }); trimWall(w, 'x', 1.8, x - .2, zz + sd * .15, Y, sd, { dado: o.dado, panels: false, h: H }); architrave(w, 'x', 0, zz, Y, 3.2, 2.7) }
     w.lift = Y
   }
   // ---------------------------------------------------------------- a stair shaft between floors i and i+1
@@ -73,18 +77,23 @@ export function build(w, opts) {
     w.box(stone, sd * 5.2, 0, z, .7, H, .7)
     w.box(stone, sd * 5.2, H - .3, z, .9, .3, .9, { collide: false }); w.box(stone, sd * 5.2, 0, z, .9, .25, .9, { collide: false })
   }
-  // reception desk, a toppled bench, sofas and crates of files: cover in the open hall
+  // the hall has been turned into a strongpoint: reception desk, sandbag walls either side of the stair door,
+  // sofas and a table dragged across, planters by the entrance. Cover for both sides all the way up the room.
   w.box(m.darkwood, 0, 0, -8, 3.6, 1.1, .8); w.box(stone, 0, 1.1, -8, 3.8, .06, .9, { collide: false })
-  w.box(m.cloth, -7.6, 0, -4, .9, .8, 2.4); w.box(m.cloth, -8.15, .8, -4, .3, .5, 2.4, { collide: false })
-  w.box(m.cloth, 7.6, 0, -11, .9, .8, 2.4); w.box(m.cloth, 8.15, .8, -11, .3, .5, 2.4, { collide: false })
-  crate(w, m, -3, 0, -12.5, 1, .3); crate(w, m, -2.2, 0, -12.9, .8, -.2); crate(w, m, 3.4, 0, -4.2, 1, .5)
-  w.box(m.darkwood, 6.8, 0, -15.6, 2.4, .5, .6, { rot: .6 })
+  w.box(m.darkwood, 1.95, 0, -8.9, .7, 1.1, 2.1); w.box(stone, 1.95, 1.1, -8.9, .8, .06, 2.2, { collide: false })
+  for (const sd of [-1, 1]) { planter(w, sd * 2.6, 0, -2.6); bags(w, sd * 3.3, 0, -15.6, 0, 5, 5); bags(w, sd * 5.6, 0, -16.6, sd * .9, 3, 5) }
+  sofa(w, -7.4, 0, -4.4, Math.PI / 2); sofa(w, 7.6, 0, -10.8, -Math.PI / 2)
+  upturned(w, -2.8, 0, -5.6, .25, { len: 1.8 }); upturned(w, 4.2, 0, -12.4, -.35, { len: 1.6, h: 1 })
+  crate(w, m, -3.2, 0, -12.2, 1, .3); crate(w, m, -2.3, 0, -12.6, .8, -.2); crate(w, m, 7.8, 0, -2.4, 1, .5)
+  cabinet(w, -8.9, 0, -9, Math.PI / 2, 2)
+  rug(w, 0, 0, -5, 3.4, 5, 0)
   // a grand mirror frame and a coat of arms over the stair door
   w.box(m.darkwood, 0, 2.75, -17.8, 3.6, .7, .1, { collide: false })
   w.box(stone, 0, 2.85, -17.7, 1.2, .5, .06, { collide: false })
   for (const z of [-3, -9, -15]) pendant(w, m, 0, H - .9, z, 0xffc98a, night ? 7 : 3, { ceiling: H, dist: 11, coneLen: 2.6, coneR: 1.8, coneI: .05, flicker: z === -9 ? .2 : 0 })
   for (const sd of [-1, 1]) for (const z of [-6.75, -11.25]) { const p = V(sd * (X - .2), 2.2, z); w.box(m.metal, p.x, p.y, p.z, .08, .2, .12, { collide: false }); w.lamp(p.clone().add(V(-sd * .3, 0, 0)), 0xffb070, night ? 1.6 : .6, 5) }
-  debris(w, m, [-9, -17, 9, -1], 60, {})
+  for (const sd of [-1, 1]) for (const z of [-6.75, -11.25]) sconce(w, sd * (X - .17), 2.15, z, -sd, 0)
+  debris(w, m, [-9, -17, 9, -1], 60, { papers: 30 })
   shaft(0, plaster)
 
   // ---------------------------------------------------------------- first floor: the offices
@@ -100,8 +109,12 @@ export function build(w, opts) {
   // a glassed manager's office in the corner (glass already shot out), a copier, papers everywhere
   w.box(m.darkwood, 6.2, Y1, -40.2, .1, H, 4.4, { collide: true }); w.box(m.darkwood, 8.1, Y1, -38.05, 3.8, 1, .1)
   table(w, m, 8.2, -40.8, 0, m.darkwood)
-  w.box(m.white, -8.8, Y1, -41.4, 1.1, 1.1, .7); crate(w, m, -1.6, Y1, -35, .9, .4); crate(w, m, 1.8, Y1, -29.5, .9, -.3)
-  debris(w, m, [-9, -42, 9, -25], 80, {})
+  w.box(m.white, -8.8, Y1, -41.4, 1.1, 1.1, .7); crate(w, m, -1.6, Y1, -35, .9, .4)
+  // desks turned over by the door as a first line, cabinets across the middle aisle, sandbags in the manager's office
+  upturned(w, -2.4, Y1, -27.4, .2, { len: 1.4, h: 1, mat: m.wood }); upturned(w, 2.6, Y1, -28.6, -.3, { len: 1.4, h: 1, mat: m.wood })
+  cabinet(w, 1.4, Y1, -34.6, 0, 2); cabinet(w, -1.2, Y1, -38.6, 0, 2); cabinet(w, 9.3, Y1, -28.2, -Math.PI / 2, 3)
+  bags(w, 7.4, Y1, -37.4, 0, 4, 5)
+  debris(w, m, [-9, -42, 9, -25], 80, { papers: 90, y: Y1 })
   for (const z of [-27.5, -33.5, -39.5]) for (const sd of [-1, 1]) {
     const flick = rnd() < .25 ? .5 : 0
     w.box(m.white, sd * 4.5, Y1 + H - .06, z, .25, .05, 1.5, { collide: false })
@@ -128,7 +141,12 @@ export function build(w, opts) {
     w.box(m.metal, sd * (X - .3), Y2 + 2.9, pz, .2, .05, .3, { collide: false })
   }
   for (const [x, z] of [[-3.4, -54], [3.4, -60.5], [-3.4, -64.5]]) { w.box(stone, x, Y2, z, .7, 1.05, .7); w.box(m.metal, x, Y2 + 1.05, z, .25, .5, .25, { collide: false }) }
-  crate(w, m, 2.5, Y2, -53, 1, .2); w.box(m.darkwood, -2, Y2, -59.5, 2.4, .9, .9, { rot: -.3 })
+  // display cases down both sides, benches, and a barricade of sofas and sandbags in front of the last stair
+  for (const [x, z, r] of [[3.6, -54.6, 0], [-3.8, -58.2, 0], [3.8, -64, .1]]) displayCase(w, x, Y2, z, r)
+  sofa(w, -2.2, Y2, -65.4, .15, houseMats().fabric); bags(w, 2.6, Y2, -65.8, -.1, 4, 5)
+  crate(w, m, 2.5, Y2, -52, 1, .2); upturned(w, -1.6, Y2, -60.6, -.3, { len: 2, h: 1, mat: houseMats().walnut })
+  rug(w, 0, Y2, -57, 2.2, 6, 0, 0x2a3040)
+  for (const sd of [-1, 1]) for (const z of [-55.1, -60.4]) sconce(w, sd * (X - .17), Y2 + 2.2, z, -sd, 0)
   for (const z of [-53, -58.5, -64]) pendant(w, m, 0, Y2 + H - 1, z, 0xffc070, night ? 5.5 : 2.5, { ceiling: Y2 + H, dist: 10, coneI: .05, flicker: z === -58.5 ? .35 : 0 })
   shaft(2, gallery)
 
@@ -155,9 +173,8 @@ export function build(w, opts) {
   }
   // the bait: a chair in the middle with cut ropes, a table with a laptop left running, a radio, a mattress
   w.lift = Y3
-  chair(w, m, 0, -80.5, 0)
-  const rope = new T.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 1 })
-  for (const [a, b] of [[V(-.22, Y3 + .46, -80.4), V(-.4, Y3 + .02, -80)], [V(.22, Y3 + .46, -80.4), V(.5, Y3 + .02, -80.6)], [V(-.2, Y3 + .7, -80.7), V(.2, Y3 + .62, -80.72)]]) { const L = a.distanceTo(b); const c = new T.CylinderGeometry(.012, .012, L, 5); c.translate(0, L / 2, 0); c.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())); c.translate(a.x, a.y, a.z); w.batch(rope, c) }
+  hostageChair(w, 0, Y3, -80.5, 0)
+  trimWall(w, 'z', TRAP.z1 + .2, TRAP.z0 - .2, TRAP.x0 + .14, Y3, 1, { dado: 1.2, h: H }); trimWall(w, 'z', TRAP.z1 + .2, TRAP.z0 - .2, TRAP.x1 - .14, Y3, -1, { dado: 1.2, h: H })
   table(w, m, -4.6, -83.4, 0, m.darkwood)
   w.box(m.black, -4.7, Y3 + .77, -83.4, .36, .02, .26, { collide: false })
   const scr = new T.Mesh(new T.PlaneGeometry(.34, .22), emissive(0x7fb0ff, 3)); scr.position.set(-4.7, Y3 + .9, -83.53); scr.rotation.x = -.25; w.add(scr)
@@ -187,7 +204,7 @@ export function build(w, opts) {
     const bx = new T.Mesh(new T.BoxGeometry(.36, .26, .12), m.black); bx.position.copy(head); bx.lookAt(tgt); w.add(bx)
     const face = new T.Mesh(new T.PlaneGeometry(.3, .2), emissive(0xfff0dc, 16)); face.position.copy(head).addScaledVector(dir, .065); face.lookAt(head.clone().addScaledVector(dir, 2)); w.add(face)
     glow(w, head.clone().addScaledVector(dir, .1), 0xfff0dc, .7)
-    w.lamp(head.clone().addScaledVector(dir, .2), 0xfff0dc, night ? 45 : 25, 10, { spot: true, target: tgt, shadow: true }) }
+    w.lamp(head.clone().addScaledVector(dir, .2), 0xfff0dc, night ? 30 : 20, 10, { spot: true, target: tgt, shadow: true }) }
   pendant(w, m, 0, Y3 + H - .9, -79, 0xffd3a6, night ? 3 : 1.5, { ceiling: Y3 + H, dist: 8, coneI: .04 })
   w.lift = 0
 
@@ -204,21 +221,23 @@ export function build(w, opts) {
     zone: () => true,
     panes, trap: TRAP,
     enemies: [
-      // hall: behind the desk, the columns and the sofas
-      { p: V(.8, 0, -9.2), yaw: 0, group: 1, crouch: true },
-      { p: V(-5.2, 0, -14.4), yaw: .2, group: 1 },
-      { p: V(5.2, 0, -10), yaw: -.2, group: 1 },
+      // hall: dug in behind the sandbags at the stair door, the desk and the columns
+      { p: V(-3.3, 0, -16.3), yaw: 0, group: 1, crouch: true },
+      { p: V(3.3, 0, -16.3), yaw: 0, group: 1, crouch: true },
+      { p: V(-.8, 0, -8.85), yaw: 0, group: 1, crouch: true },
+      { p: V(-5.2, 0, -14.3), yaw: .2, group: 1 },
+      { p: V(6.6, 0, -12.6), yaw: -.3, group: 1 },
       { p: V(-7.8, 0, -16.4), yaw: .4, group: 1, rush: true },
-      { p: V(7.2, 0, -16.6), yaw: -.3, group: 1, crouch: true },
-      // offices: between the desks and in the manager's office
+      // offices: behind the cabinets, the partitions and the sandbags in the manager's office
       { p: V(-4, FLOORS[1], -33.2), yaw: 0, group: 2, crouch: true },
-      { p: V(5.5, FLOORS[1], -30.2), yaw: -.2, group: 2 },
+      { p: V(1.4, FLOORS[1], -35.3), yaw: 0, group: 2, crouch: true },
+      { p: V(-1.2, FLOORS[1], -39.3), yaw: 0, group: 2 },
+      { p: V(7.4, FLOORS[1], -38.1), yaw: -.2, group: 2, crouch: true },
       { p: V(-7.5, FLOORS[1], -38.4), yaw: .3, group: 2, rush: true },
-      { p: V(8.2, FLOORS[1], -41.6), yaw: -.3, group: 2, crouch: true },
-      { p: V(0, FLOORS[1], -41), yaw: 0, group: 2 },
-      // gallery: only three left up here, as if they were pulled out
-      { p: V(-6, FLOORS[2], -61), yaw: .2, group: 3, crouch: true },
-      { p: V(3.4, FLOORS[2], -61.5), yaw: -.1, group: 3 },
+      // gallery: a display case and the barricade at the far end
+      { p: V(-3.8, FLOORS[2], -58.9), yaw: .1, group: 3, crouch: true },
+      { p: V(2.6, FLOORS[2], -66.4), yaw: 0, group: 3, crouch: true },
+      { p: V(-2.3, FLOORS[2], -66.2), yaw: .1, group: 3 },
       { p: V(6.8, FLOORS[2], -65.8), yaw: -.4, group: 3, rush: true },
     ],
     objectives: [

@@ -1,6 +1,6 @@
-// The two weapons, held in gloved hands in front of the chest camera: an M4-pattern carbine with a 4x prism scope
-// (the lens shows a real magnified view, drawn by a second camera), a weapon light and an angled grip, and a
-// polymer service pistol. Recoil, sway, sprint carry, reloads with the magazine dropping, ejected brass.
+// The two weapons, held in gloved hands in front of the chest camera: a heavy 7.62 battle rifle with a 1-6x
+// scope (the lens shows a real magnified view, drawn by a second camera), a weapon light and an IR laser box,
+// and a big .45 race pistol with a compensator and a red dot. Recoil, sway, sprint carry, reloads with the magazine dropping, ejected brass.
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { NOISE } from './mats.js'
@@ -148,12 +148,14 @@ function scopeLensMat(tex) {
     fragmentShader: `uniform sampler2D t;uniform float night,ads;uniform vec2 off;varying vec2 vUv;
       void main(){vec2 p=vUv-.5;float r=length(p);
         vec3 c=texture2D(t,vUv).rgb;
-        // chevron reticle with a lit tip, stadia line under it
-        vec2 q=p*vec2(1.,1.);float chev=step(abs(abs(q.x)*1.25-(-q.y-.005)),.006)*step(q.y,-.002)*step(-.06,q.y);
-        float stem=step(abs(q.x),.003)*step(q.y,-.06)*step(-.4,q.y);
-        float dot_=smoothstep(.012,.0,length(q-vec2(0.,-.004)));
-        vec3 ret=mix(vec3(.02),vec3(1.,.25,.05)*4.,night*.8+.2);
-        c=mix(c,ret,clamp(chev+stem+dot_,0.,1.));
+        // low-power variable scope reticle: fine crosshair, heavy posts outside, a horseshoe and a lit centre dot
+        vec2 q=p;float ax=abs(q.x),ay=abs(q.y);
+        float fine=(step(ax,.0016)+step(ay,.0016))*step(max(ax,ay),.24);
+        float post=(step(ax,.0065)*step(.24,ay)+step(ay,.0065)*step(.24,ax))*step(max(ax,ay),.48);
+        float shoe=step(abs(length(q)-.075),.0035)*step(-.04,q.y);
+        float dot_=smoothstep(.010,.004,length(q));
+        vec3 ret=vec3(.015);vec3 lit=vec3(1.,.16,.05)*(2.+night*3.);
+        c=mix(c,ret,clamp(fine+post,0.,1.));c=mix(c,lit,clamp(shoe*.9+dot_,0.,1.));
         float sh=smoothstep(.5,.3,length(p+off*.6));
         c*=sh*smoothstep(.5,.44,r);
         // away from the eye the eyepiece is just dark coated glass with a soft sheen
@@ -164,7 +166,7 @@ function scopeLensMat(tex) {
 }
 
 export const SPECS = {
-  carbine: { name: 'Carbine', mag: 30, reserve: 150, rpm: 760, auto: true, dmg: 36, spread: .012, adsSpread: .002, kick: .022, reload: 2.2, sound: 'carbine' },
+  carbine: { name: 'Rifle', mag: 20, reserve: 120, rpm: 640, auto: true, dmg: 50, spread: .012, adsSpread: .0018, kick: .028, reload: 2.4, sound: 'carbine' },
   pistol: { name: 'Pistol', mag: 15, reserve: 60, rpm: 420, auto: false, dmg: 30, spread: .018, adsSpread: .006, kick: .03, reload: 1.5, sound: 'pistol' },
 }
 
@@ -178,7 +180,7 @@ export class Weapons {
     this.rig.add(this.c.g, this.p.g); this.p.g.visible = false
     for (const o of [this.c.g, this.p.g]) o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.frustumCulled = false } })
     this.flash = this.makeFlash(); this.rig.add(this.flash)
-    this.state = { carbine: { ammo: 30, reserve: SPECS.carbine.reserve }, pistol: { ammo: 15, reserve: SPECS.pistol.reserve } }
+    this.state = { carbine: { ammo: SPECS.carbine.mag, reserve: SPECS.carbine.reserve }, pistol: { ammo: SPECS.pistol.mag, reserve: SPECS.pistol.reserve } }
     this.cur = 'carbine'; this.next = null
     this.t = { fire: 0, reload: 0, swap: 0, kick: 0, flash: 0, sprint: 0, ads: 0, bob: 0 }
     this.kick = V(0, 0, 0); this.kickRot = V(0, 0, 0); this.sway = new T.Vector2()
@@ -186,7 +188,7 @@ export class Weapons {
     this.casingGeo = new T.CylinderGeometry(.0045, .0045, .022, 8); this.casingGeo.rotateZ(Math.PI / 2)
     this.torchOn = false
     // where the weapon sits: at the hip and aimed (z of the aimed eyepiece), tilt at the hip
-    this.pose = { cHip: V(.098, -.1215, -.2773), cAimZ: -.078, pHip: V(.07, -.1, -.22), pAimZ: -.15, cTilt: V(-.0315, -.0335, -.2623), lHip: V(-.06, -.24, .08), pTilt: V(-.02, .09, -.10) }
+    this.pose = { cHip: V(.098, -.1215, -.2773), cAimZ: -.064, pHip: V(.07, -.1, -.22), pAimZ: -.15, cTilt: V(-.0315, -.0335, -.2623), lHip: V(-.06, -.24, .08), pTilt: V(-.02, .09, -.10) }
     this.loadModels()
   }
   loadModels() {
@@ -210,19 +212,19 @@ export class Weapons {
     c.bolt = take('bolt', 'gun'); c.magM = take('mag', 'gun'); cg.add(c.bolt, c.magM)
     c.armL = new T.Group(); for (const n of ['armL', 'armL_hand']) { const o = take(n, 'arms'); if (o) c.armL.add(o) }
     c.handL = morphMesh(byName.armL_hand); cg.add(c.armL)
-    const eye = c.scope; eye.geometry = new T.CircleGeometry(.0128, 40); eye.position.set(0, .062, -.0076); cg.add(eye)
-    const obj = new T.Mesh(new T.CircleGeometry(.0215, 32), MAT.lens); obj.position.set(0, .062, -.1415); obj.rotation.y = Math.PI; cg.add(obj)
-    const tl = new T.Mesh(new T.CircleGeometry(.0218, 28), MAT.torchLens); tl.position.set(-.042, .013, -.4285); tl.rotation.y = Math.PI; cg.add(tl)
+    const eye = c.scope; eye.geometry = new T.CircleGeometry(.0168, 48); eye.position.set(0, .062, -.0076); cg.add(eye)
+    const obj = new T.Mesh(new T.CircleGeometry(.0186, 40), MAT.lens); obj.position.set(0, .062, -.2505); obj.rotation.y = Math.PI; cg.add(obj)
+    const tl = new T.Mesh(new T.CircleGeometry(.0218, 28), MAT.torchLens); tl.position.set(-.042, .005, -.4405); tl.rotation.y = Math.PI; cg.add(tl)
     c.g.clear(); c.g.add(cg)
-    c.muzzle.set(0, 0, -.522); c.eject.set(.016, .006, -.018); c.torch.set(-.042, .013, -.436); c.aimY = .062
+    c.muzzle.set(0, 0, -.542); c.eject.set(.018, .006, -.038); c.torch.set(-.042, .005, -.448); c.aimY = .062
     // pistol
     const p = this.p, pg = new T.Group()
     for (const n of ['pframe', 'parmL', 'parmR']) { const o = take(n, n.startsWith('parm') ? 'arms' : 'pistol'); if (o) pg.add(o) }
     p.slide = new T.Group(); for (const n of ['pslide', 'pslide_red']) { const o = take(n, 'pistol'); if (o) p.slide.add(o) }
-    const glass = new T.Mesh(new T.PlaneGeometry(.0185, .0150), dotGlassMat()); glass.position.set(0, .0525, -.0165); glass.rotation.x = -.06; glass.renderOrder = 2; p.slide.add(glass)
+    const glass = new T.Mesh(new T.PlaneGeometry(.0185, .0150), dotGlassMat()); glass.position.set(0, .0565, -.0185); glass.rotation.x = -.06; glass.renderOrder = 2; p.slide.add(glass)
     p.trig = take('ptrigger', 'pistol'); pg.add(p.slide, p.trig)
     p.g.clear(); p.g.add(pg)
-    p.muzzle.set(0, .022, -.170); p.eject.set(.012, .038, -.046); p.aimY = .0525
+    p.muzzle.set(0, .022, -.224); p.eject.set(.014, .042, -.050); p.aimY = .0565
     this.modelled = true
   }
   makeFlash() {

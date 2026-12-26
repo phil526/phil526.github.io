@@ -5,6 +5,8 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js'
+import { pick as pickFn, protects as protectsFn } from './cover.js'
+import { addGear } from './gear.js'
 
 const files = import.meta.glob('../models/*', { query: '?url', import: 'default', eager: true })
 const file = n => files['../models/' + n]
@@ -21,17 +23,29 @@ function skin(look, team) {
   if (mats[k]) return mats[k]
   const load = (n, srgb) => { const t = tl.load(file(`${look}_${n}.webp`)); t.flipY = false; t.channel = 1; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t }
   const m = new T.MeshStandardMaterial({ map: load('base', true), normalMap: load('normal'), roughness: .86, metalness: 0 })
-  const cloth = team === 'enemy' ? 'vec3(.46,.37,.25)' : 'vec3(.11,.115,.13)'
-  const hard = team === 'enemy' ? 'vec3(.24,.23,.18)' : 'vec3(.07,.07,.08)'
+  // The painted maps are grey urban camo; repaint them in the shader, in linear light. Your squad wears black
+  // multicam-style kit, the enemy a desert three-colour pattern. The painted shading is kept as detail, dark
+  // painted parts (plates, pouches, webbing, boots, the gun) become the hard-kit colour, skin is left alone.
+  const enemy = team === 'enemy'
+  const camo = enemy
+    ? 'vec3 cA=vec3(.32,.25,.16),cB=vec3(.17,.125,.08),cC=vec3(.23,.215,.14);vec3 hk=vec3(.25,.19,.115);'
+    : 'vec3 cA=vec3(.046,.047,.050),cB=vec3(.020,.020,.022),cC=vec3(.080,.078,.070);vec3 hk=vec3(.026,.026,.029);'
+  m.customProgramCacheKey = () => 'tb-skin-' + team   // the two teams' shaders differ only in constants: keep them apart
   m.onBeforeCompile = s => {
-    s.vertexShader = 'varying vec2 vFlag;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvFlag=uv;')
-    s.fragmentShader = 'varying vec2 vFlag;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float l=dot(c,vec3(.3,.59,.11));
-       float skinK=smoothstep(.08,.16,mx-mn)*step(c.b,c.g)*step(c.g,c.r);
-       vec3 re=mix(${cloth}*(.45+l*2.6),${hard}*(.6+l*1.8),step(.45,vFlag.y));
-       re*=1.+(fract(sin(dot(floor(vFlag*40.),vec2(12.9,78.2)))*437.5)-.5)*.05;
+       float skinK=smoothstep(.06,.14,mx-mn)*step(c.b,c.g)*step(c.g,c.r);
+       ${camo}
+       vec2 q=vMapUv*vec2(26.,26.);
+       float n1=tbN(q)*.65+tbN(q*2.3+5.1)*.35, n2=tbN(q*1.7+11.3)*.6+tbN(q*4.1+2.)*.4;
+       vec3 cl=mix(cA,cB,smoothstep(.56,.6,n1));cl=mix(cl,cC,smoothstep(.6,.64,n2));
+       float hard=1.-smoothstep(.035,.07,l);
+       vec3 re=mix(cl,hk,hard)*(.55+clamp(l,0.,.6)*1.6);
        diffuseColor.rgb=mix(re,c,skinK);}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vFlag.x*.0;')
+      .replace('void main() {', `float tbH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float tbN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(tbH(i),tbH(i+vec2(1,0)),f.x),mix(tbH(i+vec2(0,1)),tbH(i+vec2(1,1)),f.x),f.y);}
+      void main() {`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor=mix(.9,.55,1.-smoothstep(.035,.07,dot(texture2D(map,vMapUv).rgb,vec3(.3,.59,.11))));')
   }
   return (mats[k] = m)
 }
@@ -58,11 +72,12 @@ export class Soldier {
     this.patrol = o.patrol || null; this.pi = 0; this.wait = Math.random() * 3
     this.fireT = 1 + Math.random(); this.burst = 0; this.seen = 0; this.lastSeen = null; this.react = 0; this.flinch = 0
     this.vel = V(0, 0, 0); this.anim = ''; this.think = Math.random() * .2; this.idleClip = o.idle || (Math.random() < .3 ? 'rest' : 'idle')
-    this.headP = V(); this.chestP = V(); this.pelvisP = V(); this.muzzleP = V()
+    this.headP = V(); this.faceP = V(); this.chestP = V(); this.pelvisP = V(); this.muzzleP = V()
     const root = skClone(src[this.look].scene.getObjectByName(this.look) || src[this.look].scene)
     const mat = skin(this.look, this.team)
     root.traverse(m => { if (m.isMesh) { m.material = mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false } })
     this.root = root; this.g.add(root); this.g.add(this.shadow = blob())
+    addGear(this, root, this.team)
     this.mixer = new T.AnimationMixer(root); this.actions = {}
     for (const c of src[this.look].animations) if (c.name.startsWith(this.look + '|')) { const k = c.name.split('|')[1]; this.actions[k] = this.mixer.clipAction(c) }
     this.head = bone(root, 'head'); this.neck = bone(root, 'neck_01'); this.spine = bone(root, 'spine_03'); this.pelvis = bone(root, 'pelvis')
@@ -109,14 +124,14 @@ export class Soldier {
   // the first one to spot you calls it out (one shout every few seconds across the map)
   shout(G) { const now = performance.now(); if (this.team !== 'enemy' || now - (G.lastShout || 0) < 4000) return; G.lastShout = now; G.audio.voice('shout', this.g.position) }
   die(head, from) {
-    this.dead = true; this.hp = 0
+    this.dead = true; this.hp = 0; if (this.cover) this.cover.taken = null
     this.play(['die1', 'die2', 'die3'][Math.random() * 3 | 0], .12, true)
     if (!head || Math.random() < .3) this.game.audio.voice('die', this.g.position)
     this.game.onKill(this, head)
   }
   updateBones() {
     this.g.updateMatrixWorld(true)
-    this.head.getWorldPosition(this.headP); this.headP.y += .06
+    this.head.getWorldPosition(this.headP); this.headP.y += .06; this.faceP.copy(this.headP); this.faceP.y -= .03
     this.spine.getWorldPosition(this.chestP); this.pelvis.getWorldPosition(this.pelvisP)
     if (this.muzzle) this.muzzle.getWorldPosition(this.muzzleP); else this.muzzleP.copy(this.chestP)
   }
@@ -133,6 +148,7 @@ export class Soldier {
   }
   update(dt, G) {
     this.mixer.update(dt)
+    if (this.strobe) this.strobe.emissiveIntensity = (G.nvK || 0) > .1 && performance.now() % 1400 < 80 ? 60 : 0
     this.flash.visible = this.flashT > 0; this.flashT -= dt
     if (this.dead) { this.updateBones(); return }
     this.flinch = Math.max(0, this.flinch - dt)
@@ -176,29 +192,107 @@ export class Soldier {
       return
     }
     this.react -= dt
-    const tgtPos = this.target === 'player' ? P.pos : this.target ? this.target.g.position : this.lastSeen
-    if (tgtPos) this.face(tgtPos, dt, 7)
-    // rushers close in; everyone else holds, stepping out of the line of fire now and then
-    let moving = false
-    if (this.react <= 0 && tgtPos) {
-      const d = this.g.position.distanceTo(tgtPos)
-      if ((this.rusher && d > 6) || (!this.target && this.lastSeen && d > 3)) {
-        const dir = tgtPos.clone().sub(this.g.position); dir.y = 0; dir.normalize()
-        this.move(dir, this.rusher ? 2.6 : 1.6, dt); moving = true
-        this.play(this.rusher && !this.target ? 'jog' : 'aimWalk', .25, false, 1)
-      }
-    }
-    if (!moving) {
-      if (this.flinch > 0) { }
-      else this.play(this.crouch ? 'crouchAim' : 'aim', .2)
-    }
-    // shooting in bursts
+    this.suppress = Math.max(0, (this.suppress || 0) - dt * .8)
+    // stunned by a flashbang: blind, deaf, staggering
+    if (this.stun > 0) { this.stun -= dt; this.play('stunned', .15); this.crouch = false; return }
+    this.tactics(dt, G)
+    // shooting in bursts, only when the soldier is up and looking (never while hiding or running)
     this.fireT -= dt
-    if (this.target && this.react <= 0 && this.fireT <= 0 && this.flinch <= 0) {
+    const up = this.tac !== 'hide' && this.tac !== 'move' || this.tac === 'move' && this.rusher
+    if (this.target && up && this.react <= 0 && this.fireT <= 0 && this.flinch <= 0) {
       if (this.burst <= 0) this.burst = 2 + (Math.random() * 3 | 0)
       this.burst--; this.fireT = this.burst > 0 ? .11 + Math.random() * .05 : G.diff.pause * (.7 + Math.random() * .8)
       this.shoot(G)
     }
+  }
+  // Fighting from cover: run to a point that hides you from the threat, crouch, pop up (or lean out) to shoot,
+  // duck when shot at, move again when flanked; flankers swing round the side; everyone pushes up if they lose you.
+  tactics(dt, G) {
+    const P = G.player, w = G.world, sp = this.g.position
+    const tgtPos = this.target === 'player' ? P.pos : this.target ? this.target.g.position : this.lastSeen
+    const threat = this.target === 'player' ? P.eye.clone() : this.target ? this.target.headP.clone() : this.lastSeen ? this.lastSeen.clone().setY(this.lastSeen.y + 1.5) : null
+    if (!this.tac) {
+      this.tac = 'free'; this.coverT = Math.random() * .6; this.cycle = 0; this.lostT = 0; this.from = sp.clone()
+      // a few in each group go round the side
+      G.flankers = G.flankers || {}
+      const k = this.group || 0
+      if (!this.rusher && (G.flankers[k] || 0) < (G.diff.flank ?? 1) && Math.random() < .45) { this.role = 'flank'; G.flankers[k] = (G.flankers[k] || 0) + 1 }
+    }
+    this.coverT -= dt
+    this.lostT = this.canSee || this.target ? 0 : this.lostT + dt
+    if (this.react > 0 || !threat) { if (tgtPos) this.face(tgtPos, dt, 7); this.play(this.crouch ? 'crouchAim' : 'aim', .2); return }
+    // rushers: straight at you
+    if (this.rusher) {
+      const d = sp.distanceTo(tgtPos)
+      if (d > 6) { const dir = tgtPos.clone().sub(sp); dir.y = 0; dir.normalize(); this.face(tgtPos, dt, 7); this.move(dir, 2.6, dt); this.play(this.target ? 'aimWalk' : 'jog', .25); this.tac = 'move' }
+      else { this.tac = 'free'; this.face(tgtPos, dt, 7); this.play('aim', .2) }
+      return
+    }
+    const cov = G.cover || []
+    // (re)choose cover: none yet, the old one no longer hides us, or we lost the enemy for a while (push up)
+    if (this.coverT <= 0 && this.tac !== 'move') {
+      this.coverT = 2.5 + Math.random() * 2
+      const stale = this.cover && !protectsFn(w, this.cover, threat)
+      const push = this.lostT > 5 && this.lastSeen
+      if (!this.cover || stale || push) {
+        const flank = this.role === 'flank' && !this.flanked ? (this.from || sp) : null
+        const c = pickFn(w, G.nav, cov, this, threat, { flank, max: flank ? 16 : 12, closer: push ? Math.hypot(sp.x - threat.x, sp.z - threat.z) : 0 })
+        if (c && c !== this.cover) {
+          if (this.cover) this.cover.taken = null
+          this.cover = c; c.taken = this; this.tac = 'move'; this.moveT = 0; this.lastP = sp.clone(); this.path = c.path ? c.path.slice() : [c.p.clone()]
+          if (flank) { this.flanked = true; G.onFlank?.(this) }
+        } else if (stale) { this.cover.taken = null; this.cover = null; this.tac = 'free' }
+        if (!c && flank) { this.flanked = true; this.coverT = 0 }
+        if (push) this.lostT = 0
+      }
+    }
+    if (this.tac === 'move' && this.cover) {
+      while (this.path.length > 1 && Math.hypot(this.path[0].x - sp.x, this.path[0].z - sp.z) < .4) this.path.shift()
+      const goal = this.path.length > 1 ? this.path[0] : this.cover.p, dir = goal.clone().sub(sp); dir.y = 0
+      const d = dir.length() + (this.path.length > 1 ? 5 : 0)
+      this.moveT += dt
+      if (d < .3) { this.tac = 'hide'; this.hideT = .6 + Math.random() * 1.2; this.crouch = this.cover.low; return }
+      dir.normalize()
+      this.face(d > 2 || !tgtPos ? goal : tgtPos, dt, 8)
+      this.move(dir, this.role === 'flank' ? 3.9 : 3.4, dt)
+      this.play(d > 2 ? 'sprint' : 'crouchWalk', .2, false, d > 2 ? 1 : 1.3)
+      this.crouch = false
+      // stuck on something: give this point up
+      if (this.moveT > 1.2) { if (sp.distanceTo(this.lastP) < .35) { this.cover.bad = this; this.cover.taken = null; this.cover = null; this.tac = 'free'; this.coverT = 0 } this.moveT = 0; this.lastP = sp.clone() }
+      return
+    }
+    if (this.cover && (this.tac === 'hide' || this.tac === 'peek')) {
+      const c = this.cover
+      if (tgtPos) this.face(tgtPos, dt, 6)
+      if (this.tac === 'hide') {
+        // tall cover: stay tucked in behind it
+        if (!c.low) { const dir = c.p.clone().sub(sp); dir.y = 0; if (dir.length() > .08) { this.move(dir.normalize(), 2.2, dt); this.play(dir.x * Math.cos(this.yaw) - dir.z * Math.sin(this.yaw) > 0 ? 'strafeL' : 'strafeR', .15) } else this.play('ready', .3) }
+        else { this.crouch = true; this.play('crouchIdle', .25) }
+        this.hideT -= dt * (this.suppress > 1 ? .35 : 1)
+        if (this.hideT <= 0) { this.tac = 'peek'; this.peekT = 1.1 + Math.random() * 1.4; this.cycle++ }
+      } else {
+        if (c.low) { this.crouch = false; this.play('aim', .2) }
+        else {
+          const dir = c.lean.clone().sub(sp); dir.y = 0
+          if (dir.length() > .08) { this.move(dir.normalize(), 2.4, dt); this.play(dir.x * Math.cos(this.yaw) - dir.z * Math.sin(this.yaw) > 0 ? 'strafeL' : 'strafeR', .15) } else this.play('aim', .2)
+        }
+        this.peekT -= dt
+        if (this.peekT <= 0 || this.suppress > 1.6 || this.flinch > 0 && Math.random() < .5) { this.tac = 'hide'; this.hideT = .9 + Math.random() * 1.6 + this.suppress * .5 }
+      }
+      return
+    }
+    // no cover to be had: hold, shooting, and step sideways now and then
+    this.crouch = false
+    if (tgtPos) this.face(tgtPos, dt, 7)
+    this.strafeT = (this.strafeT ?? 1 + Math.random() * 2) - dt
+    if (this.strafeT < 0) {
+      const side = this.strafeDir || (Math.random() < .5 ? -1 : 1)
+      const dir = V(Math.cos(this.yaw) * side, 0, -Math.sin(this.yaw) * side)
+      this.move(dir, 1.7, dt); this.play(side > 0 ? 'strafeR' : 'strafeL', .15); this.strafeDir = side
+      if (this.strafeT < -.7) { this.strafeT = 1.4 + Math.random() * 2.5; this.strafeDir = 0 }
+    } else if (!this.target && this.lastSeen && sp.distanceTo(this.lastSeen) > 3 && this.lostT > 2.5) {
+      const dir = this.lastSeen.clone().sub(sp); dir.y = 0; dir.normalize(); this.move(dir, 1.6, dt); this.play('aimWalk', .25)
+    } else if (this.flinch <= 0) this.play('aim', .2)
   }
   shoot(G) {
     this.flashT = .05; this.flash.material.rotation = Math.random() * 6
@@ -230,8 +324,24 @@ export class Soldier {
       for (const e of G.enemies) { if (e.dead || !e.alert && !G.contact) continue; const d = e.g.position.distanceTo(this.g.position); if (d < bd && this.sees(e.chestP, 36)) { bd = d; best = e } }
       this.target = best
     }
-    // follow the player's own path, a few metres behind
-    const want = G.trailPoint(2.6 + this.slot * 1.9)
+    // follow the player's own path, a few metres behind; in a firefight, take the nearest cover close to that spot
+    let want = G.trailPoint(2.6 + this.slot * 1.9)
+    this.coverT = (this.coverT || 0) - dt
+    if (this.target && G.cover) {
+      if (this.coverT <= 0) {
+        this.coverT = 1.2
+        if (this.cover) this.cover.taken = null
+        let best = null, bd = 4.5
+        for (const c of G.cover) {
+          if (c.taken && c.taken !== this) continue
+          const d = Math.hypot(c.p.x - want.x, c.p.z - want.z); if (d > bd || Math.abs(c.y - want.y) > 1) continue
+          if (!protectsFn(G.world, c, this.target.g.position)) continue
+          bd = d; best = c
+        }
+        this.cover = best; if (best) best.taken = this
+      }
+      if (this.cover) want = this.cover.p
+    } else if (this.cover) { this.cover.taken = null; this.cover = null }
     const dir = want.clone().sub(this.g.position); dir.y = 0
     const dist = dir.length()
     let moving = false
@@ -245,9 +355,14 @@ export class Soldier {
     if (dist > 14) { this.g.position.copy(want) }
     if (this.target) {
       this.face(this.target.g.position, dt, 8)
-      if (!moving) this.play('aim', .2)
-      this.fireT -= dt
+      const low = this.cover && !this.cover.tall
+      this.fireT -= dt; this.mag = this.mag ?? 14
+      // magazine change: drop behind cover and call it
+      if (this.mag <= 0) { this.mag = 14; this.fireT = 2.2; if (this.slot === 1 && Math.random() < .6) G.comms?.('o', 'reload') }
+      const reloading = this.fireT > 1.2
+      if (!moving) this.play(reloading || (low && this.fireT > .35) ? (low ? 'crouchIdle' : 'ready') : low ? 'crouchAim' : 'aim', .2)
       if (this.fireT <= 0 && this.target && !this.target.dead) {
+        this.mag--
         this.fireT = .55 + Math.random() * .5
         this.flashT = .05
         G.audio.gunshot('enemy', G.map.inside, this.g.position)

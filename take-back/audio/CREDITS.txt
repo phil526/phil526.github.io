@@ -12,3 +12,10 @@ vo-*.mp3 (Chapter 1 voice lines):
   Voices: Richards = "Jacob L. - Military & Tactical Commander"; Owens = "Josh - Expressive Character Actor";
   Matthews = "Connery - Expressive, Tense & Scared"; radio voice = "Mike Mills - Deep, Dramatic & Cinematic" (radio filter added with ffmpeg);
   medic = "Nads"; doctor = "Shihaoran". Trimmed and loudness-matched with ffmpeg.
+
+frag, flashbang, ring, pin, bounce, nvon (round 2 kit):
+  ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow Xw1uqcjfftGkOZSvzfQe, 26 Dec 2026.
+
+cm-*.mp3 (squad comms, round 2):
+  ElevenLabs speech (eleven_v4), same flow and voices as the Chapter 1 lines (r = Richards, o = Owens, m = Matthews), 26 Dec 2026.
+  Radio band filter and compression added with ffmpeg.
