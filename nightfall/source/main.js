@@ -557,18 +557,30 @@ function look(dx,dy){
 for(const [id,action] of [['duck',0],['leftLean',-1],['rightLean',1]]){
  $(id).onclick=()=>{if(active&&!ride)crouch(action)}
 }
-const touches={},SCREEN=['take','surge','pause','reload','scan','slow','duck','leftLean','rightLean','sight','leap','burst','swap','cloak','frag','shock','punch','blast']
+const touches={},taps=[]
 let pointer='mouse'
+// Buttons on the glass act the moment they are touched. Waiting for the click would lose them
+// while a thumb is on the joystick, because an iPad only makes clicks out of one finger at a time.
+const onScreen=e=>{const b=e.target.closest?.('#hud button');return b&&b.id!=='move'&&b.id!=='fire'?b:null}
 onpointerdown=e=>{
  pointer=e.pointerType
- if(!active||pointer!=='touch'||SCREEN.includes(e.target.id))return
+ if(!active||pointer!=='touch')return
+ const button=onScreen(e)
+ if(button){taps.push({id:e.pointerId,x:e.clientX,y:e.clientY,t:Infinity});button.click();return}
  touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
  if(e.target.id==='fire')firing=true
 }
+// The click that may still follow has already been acted on, and after Pause it would land on the menu.
+addEventListener('click',e=>{
+ if(!e.isTrusted)return
+ for(let i=taps.length;i--;)if(taps[i].t<e.timeStamp-700)taps.splice(i,1)
+ const i=taps.findIndex(t=>Math.hypot(t.x-e.clientX,t.y-e.clientY)<30)
+ if(i>=0){taps.splice(i,1);e.stopImmediatePropagation();e.preventDefault()}
+},true)
 // Mouse events and not pointer events: with one button already down (aiming), a second
 // press (firing) only ever comes as a mousedown.
 onmousedown=e=>{
- if(!active||pointer==='touch'||SCREEN.includes(e.target.id))return
+ if(!active||pointer==='touch'||onScreen(e))return
  if(e.button)e.preventDefault()
  if(!document.pointerLockElement)grab()
  press('Mouse'+e.button)
@@ -588,6 +600,7 @@ onpointercancel=onpointerup=e=>{
  if(t?.id==='move')joy=[0,0]
  if(t?.id==='fire')firing=false
  delete touches[e.pointerId]
+ for(const t of taps)if(t.id===e.pointerId&&t.t===Infinity)t.t=e.timeStamp
 }
 const struck=new V()
 function clear(a,b){
