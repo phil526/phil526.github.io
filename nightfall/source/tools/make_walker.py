@@ -12,7 +12,7 @@ import make_vault as mv
 from make_vault import Part, spin, pi, sin, cos, tau
 # colour (linear), roughness, metal, light group: 1 the eye, 2 small lamps, 3 the reactor, 4 hot barrels
 mv.MAT.update({'bone': ((.40, .385, .345), .46, .12, 0), 'olive': ((.115, .120, .098), .52, .18, 0), 'frame': ((.040, .043, .048), .46, .72, 0), 'orange': ((.62, .165, .018), .48, .05, 0), 'soot': ((.020, .018, .017), .70, .3, 0),
-    'eye': ((1.0, .07, .03), .3, 0, 1), 'dot': ((1.0, .16, .06), .4, 0, 2), 'heat': ((1.0, .36, .07), .5, 0, 3), 'barrel': ((.10, .10, .11), .30, 1, 4)})
+    'eye': ((1.0, .035, .015), .22, 0, 1), 'red': ((.34, .018, .012), .42, .05, 0), 'dot': ((1.0, .16, .06), .4, 0, 2), 'heat': ((1.0, .36, .07), .5, 0, 3), 'barrel': ((.10, .10, .11), .30, 1, 4)})
 mv.NAMES[:] = list(mv.MAT)
 THIGH, SHIN = 1.75, 2.95
 
@@ -28,6 +28,18 @@ def hexa(p, x, y, z, w0, h0, w1, h1, d, mat, r=.02, up=0, side=0, div=9):
     dx, dy = v[:, 0] * (w1 / w0 - 1) / d + side / d, v[:, 1] * (h1 / h0 - 1) / d + up / d
     nx, ny = n[:, 0] / sx, n[:, 1] / sy; m = np.stack([nx, ny, n[:, 2] - nx * dx - ny * dy], 1); m /= np.linalg.norm(m, axis=1)[:, None]
     p._add(np.stack([v[:, 0] * sx + side * k + x, v[:, 1] * sy + up * k + y, v[:, 2] + z], 1), m, q.f, mat)
+def slab(p, pts, mat, t=.035, gap=.012, into=(0, 0, 1.3)):
+    """a flat piece of armour with these corners, cut a little small so that a dark line shows between it and the next; t thick, inwards"""
+    q = np.array(pts, float); mid = q.mean(0); n = sum(np.cross(q[i] - mid, q[(i + 1) % len(q)] - mid) for i in range(len(q))); n /= np.linalg.norm(n)
+    if n @ (mid - np.array(into, float)) < 0: q, n = q[::-1], -n
+    d = q - mid; L = np.linalg.norm(d, axis=1)[:, None]; out = mid + d * (1 - gap / L); top = mid + d * (1 - (gap + .010) / L) + n * .010; v, m, f = [], [], []
+    def face(c, w): k = len(v); v.extend(c); m.extend([w] * len(c)); f.append(list(range(k, k + len(c))))
+    for i in range(len(q)): j = (i + 1) % len(q); w = np.cross(top[i] - mid, top[j] - mid); w /= np.linalg.norm(w); face([mid + n * .010, top[i], top[j]], w); e = np.cross(top[j] - top[i], n); e /= np.linalg.norm(e); face([top[i], out[i], out[j], top[j]], (e + n) / 2 ** .5); face([out[i], out[i] - n * t, out[j] - n * t, out[j]], e)
+    p._add(np.array(v), np.array(m), f, mat)
+def bead(p, x, y, z, r, ry=0, rx=0, seg=18):
+    """a glass eye in a steel collar, looking along +z before it is turned"""
+    with p.at(x, y, z, ry=ry, rx=pi / 2 + rx):
+        p.lathe([(r * 1.32, -r * .7), (r * 1.36, r * .18), (r * 1.22, r * .34), (r * 1.04, r * .26), (r * 1.02, -r * .1)], 'gun', seg + 4); p.lathe([(r * cos(a), r * sin(a) * .92) for a in np.linspace(-.05, pi / 2, 6)], 'eye', seg, sharp=3)
 def both(p, fn):
     for s in (1, -1): M = np.eye(4); M[0, 0] = s; p.stack.append(p.stack[-1] @ M); fn(s); p.stack.pop()
 def bolts(p, pts, r=.016, way='y'): [p.bolt(*q, r, 'steel', way) for q in pts]
@@ -52,19 +64,18 @@ def hull(p):
     p.box(0, 0, 0, 1.44, .58, 2.44, 'frame', .05, .5); p.box(0, -.33, .05, 1.0, .16, 2.0, 'soot', .04)
     p.lathe([(.78, .28), (.80, .36), (.74, .42), (.70, .42), (.70, .36)], 'steel', 56); [p.bolt(0, .36, .77, .018, 'gun') for i in spin(p, 1)]
     for i in spin(p, 24): p.box(0, .33, .795, .05, .06, .03, 'gun', .006)
-    # Nose: a split wedge with lamps deep in it and a tow eye
-    hexa(p, 0, .02, 1.40, 1.50, .56, .96, .30, .62, 'bone', .03, -.06); p.box(0, .035, 1.18, 1.56, .60, .06, 'soot', .01); p.box(0, -.045, 1.712, .74, .10, .03, 'soot', .01)
-    for i in range(5): p.box(-.28 + i * .14, -.045, 1.722, .09, .045, .02, 'dot' if i in (0, 4) else 'eye', .004)
-    hexa(p, 0, .27, 1.40, .30, .05, .20, .04, .44, 'orange', .012, -.105)
-    # Lips over and under the slot, a grille in the middle of the brow, straps with bolts down the wedge
-    p.box(0, .025, 1.715, .84, .035, .07, 'steel', .008); p.box(0, -.115, 1.712, .84, .035, .07, 'steel', .008); hexa(p, 0, -.24, 1.44, .74, .10, .50, .08, .46, 'gun', .015, .02); [p.box(-.30 + i * .12, -.245, 1.665, .05, .07, .03, 'steel', .005) for i in range(6)]
+    # The head, after the sheet: a low shell of folded plates like a crab's, drawn out to a point on each side, a brow over
+    # ten beady eyes, a keel between them with one thin red line in it. All of it stands on a ring in front of the hull.
+    with p.at(0, .04, 1.20, rx=pi / 2): p.lathe([(.30, 0), (.50, 0), (.50, .09), (.44, .12), (.30, .12)], 'gun', 36); [p.box(0, .06, .50, .11, .11, .05, 'steel', .008) for i in spin(p, 10)]
+    hexa(p, 0, .10, 1.46, 1.02, .46, .34, .20, .66, 'soot', .03, -.02); hexa(p, 0, -.10, 1.44, .60, .26, .26, .20, .52, 'frame', .02, .04)
+    p.box(0, .058, 1.915, .12, .013, .02, 'eye', .003)
     def side(s):
         # Over each hip, under the armour: the slewing gear, its motor and the lines that feed them
         for z in (1.0, -1.0):
-            gear(p, .33, .10, 26, 'steel', 'y', 1.05, .16, z); p.cyl(1.05, .26, z, .15, .14, 'gun', 24, 'y', .02); p.cyl(1.05, .345, z, .09, .03, 'dot', 20, 'y', .006); gear(p, .13, .09, 12, 'brass', 'y', .66, .30, z + .12); p.cyl(.66, .22, z + .12, .09, .22, 'frame', 20, 'y', .01)
+            gear(p, .33, .10, 26, 'steel', 'y', 1.05, .16, z); p.cyl(1.05, .26, z, .15, .14, 'gun', 24, 'y', .02); p.cyl(1.05, .345, z, .09, .03, 'steel', 20, 'y', .006); p.cyl(1.05, .362, z, .03, .02, 'dot', 12, 'y', .004); gear(p, .13, .09, 12, 'brass', 'y', .66, .30, z + .12); p.cyl(.66, .22, z + .12, .09, .22, 'frame', 20, 'y', .01)
             for k in range(3): p.hose((.60 + k * .05, .32, z - .30 + k * .10), (1.0 + k * .06, .30, z - .16 + k * .12), .022, ('orange', 'rubber', 'copper')[k], -.10, (.02, 0, 0), 7, 10, .06 if k == 1 else 0)
             p.tube([(1.30, .10, z - .20), (1.36, .02, z), (1.30, .10, z + .20)], .022, 'bright', 8)
-            p.cyl(1.05, -.06, z, .30, .50, 'gun', 32, 'y', .03); p.cyl(1.05, -.34, z, .24, .08, 'steel', 32, 'y', .015); p.cyl(1.05, -.40, z, .10, .06, 'dot', 20, 'y', .01)
+            p.cyl(1.05, -.06, z, .30, .50, 'gun', 32, 'y', .03); p.cyl(1.05, -.34, z, .24, .08, 'steel', 32, 'y', .015); p.cyl(1.05, -.40, z, .10, .06, 'gun', 20, 'y', .01); p.cyl(1.05, -.43, z, .032, .03, 'dot', 12, 'y', .004)
         # Flank between the hips: an armoured door, grab rail, cable looms, cooling slots
         hexa(p, .80, .02, 0, .16, .50, .16, .50, .82, 'olive', .025); p.box(.895, .06, 0, .03, .32, .60, 'bone', .012); p.box(.915, .06, .0, .012, .02, .44, 'soot', .003); bolts(p, [(.91, y, z) for y in (-.06, .18) for z in (-.26, .26)], .014, 'x')
         p.tube([(.88, .25, -.30), (.98, .27, -.28), (.98, .27, .28), (.88, .25, .30)], .016, 'steel', 8); [p.box(.885, -.20, -.28 + i * .08, .02, .06, .045, 'soot', .003) for i in range(8)]
@@ -75,7 +86,7 @@ def hull(p):
         hexa(p, .56, -.02, -1.46, .34, .40, .42, .56, .46, 'olive', .03); p.box(.56, .06, -1.70, .24, .03, .02, 'dot', .003)
         # Radiator, valves and gauges along the flank; under it the tanks and the pump that shakes when it runs
         fins(p, .93, .10, 0, .05, .30, .52, 13, 'gun'); p.cyl(.95, .28, .34, .045, .03, 'copper', 16, 'x', .005); p.cyl(.95, .28, -.34, .045, .03, 'dot', 16, 'x', .005)
-        p.cyl(.44, -.50, .30, .135, .86, 'gun', 24, 'z', .05); [p.cyl(.44, -.50, .30 + q, .145, .035, 'steel', 24, 'z', .006) for q in (-.32, 0, .32)]; p.cyl(.44, -.50, .745, .06, .05, 'dot', 18, 'z', .008)
+        p.cyl(.44, -.50, .30, .135, .86, 'gun', 24, 'z', .05); [p.cyl(.44, -.50, .30 + q, .145, .035, 'steel', 24, 'z', .006) for q in (-.32, 0, .32)]; p.cyl(.44, -.50, .745, .075, .05, 'steel', 6, 'z', .008); p.cyl(.44, -.50, .772, .030, .03, 'copper', 12, 'z', .004)
         p.tube([(.30, -.46, -.28), (.30, -.62, -.40), (.30, -.62, -.70), (.46, -.44, -.86)], .040, 'copper', 10); p.tube([(.62, -.44, -.10), (.72, -.52, -.30), (.70, -.40, -.62)], .030, 'steel', 8)
         gear(p, .15, .07, 14, 'steel', 'x', .20, -.50, -.46); p.box(.60, -.44, .92, .10, .12, .30, 'orange', .015); fins(p, .60, -.52, .92, .12, .04, .28, 6, 'soot')
         # Ribs that run back round the reactor, with cable between them
@@ -83,12 +94,21 @@ def hull(p):
         p.hose((.66, .14, -.90), (.40, .16, -1.72), .024, 'rubber', .06, (.12, 0, 0), 7, 12); p.hose((.62, -.18, -.95), (.36, -.14, -1.70), .020, 'orange', .10, (.10, 0, 0), 7, 12)
         # Two short spinnerets under the tail that drip sparks
         hexa(p, .17, -.34, -1.62, .13, .13, .06, .06, .40, 'gun', .015, .0); p.cyl(.17, -.34, -1.43, .035, .03, 'heat', 14, 'z', .004)
-        # The face: four pairs of eyes round the slot, a feeler, and the hinge its fang swings on
-        for x, y, r in ((.31, .125, .072), (.47, .05, .054), (.155, .175, .046), (.58, -.03, .036)):
-            with p.at(x, y, 1.66 - (y - .05) * .9, rx=-.45): p.cyl(0, 0, 0, r * 1.5, .06, 'gun', 20, 'z', .008); p.cyl(0, 0, .034, r, .014, 'eye', 20, 'z', .004)
-        p.tube([(.46, .10, 1.52), (.62, .34, 1.72), (.66, .30, 2.06)], .014, 'steel', 6); p.cyl(.66, .30, 2.07, .022, .03, 'dot', 12, 'z', .004)
-        hexa(p, .40, .28, 1.38, .06, .035, .05, .030, .50, 'gun', .006, -.115); bolts(p, [(.40, .30 - q * .23, 1.20 + q) for q in (.04, .20, .36)], .015); [p.box(.735 - q * .27, .03 - q * .06, 1.24 + q, .03, .24 - q * .1, .025, 'soot', .003) for q in (0, .06, .12, .18)]
-        gear(p, .15, .09, 14, 'brass', 'x', .44, -.17, 1.50); p.box(.44, -.12, 1.36, .20, .20, .24, 'frame', .02); p.box(.16, -.21, 1.62, .13, .10, .16, 'gun', .015); fins(p, .16, -.27, 1.62, .11, .04, .14, 4, 'steel')
+        # The shell: crown, shoulder and brow, then the point at the side
+        P = lambda *q: slab(p, q, 'bone')
+        P((0, .53, 1.16), (.36, .47, 1.14), (.31, .42, 1.55), (0, .48, 1.58)); P((0, .48, 1.58), (.31, .42, 1.55), (.13, .245, 1.93), (0, .22, 1.99)); P((.36, .47, 1.14), (.74, .30, 1.16), (.60, .27, 1.54), (.31, .42, 1.55))
+        P((.74, .30, 1.16), (1.02, .075, 1.24), (.86, .085, 1.50), (.60, .27, 1.54)); P((.31, .42, 1.55), (.60, .27, 1.54), (.46, .205, 1.82), (.13, .245, 1.93)); P((.60, .27, 1.54), (.86, .085, 1.50), (.70, .10, 1.68), (.46, .205, 1.82))
+        hexa(p, .11, .50, 1.36, .05, .05, .035, .03, .40, 'steel', .008, -.03, -.03); bolts(p, [(.16, .505, 1.24), (.30, .48, 1.24), (.52, .39, 1.24), (.28, .435, 1.48), (.50, .33, 1.46)], .015)
+        # Its face, set back under the brow, and the cheek that runs down to the jaw
+        slab(p, [(.07, .185, 1.90), (.44, .165, 1.78), (.69, .075, 1.64), (.58, -.045, 1.58), (.34, -.075, 1.70), (.08, -.03, 1.88)], 'steel', .05); slab(p, [(.08, -.03, 1.88), (.34, -.075, 1.70), (.30, -.24, 1.56), (.07, -.27, 1.72)], 'bone', .04); slab(p, [(.34, -.075, 1.70), (.58, -.045, 1.58), (.52, -.20, 1.40), (.30, -.24, 1.56)], 'steel', .04)
+        slab(p, [(.69, .075, 1.64), (.86, .07, 1.48), (.72, -.05, 1.36), (.58, -.045, 1.58)], 'bone', .04); slab(p, [(0, .20, 1.985), (.055, .16, 1.93), (.045, -.05, 1.935), (0, -.24, 1.90)], 'steel', .04); slab(p, [(0, -.24, 1.90), (.045, -.05, 1.935), (.07, -.27, 1.74), (0, -.33, 1.70)], 'bone', .04)
+        bead(p, .185, .075, 1.850, .092, .30, .02, 26)
+        for x, y, z, q, h in ((.335, .125, 1.822, .040, .40), (.445, .100, 1.775, .044, .50), (.560, .085, 1.715, .036, .62), (.430, -.005, 1.715, .038, .50)): bead(p, x, y, z, q, h, -.05, 14)
+        # What works the jaw: the gear its fang turns on, rams, red and black cable, and a short jointed feeler beside it
+        gear(p, .155, .10, 16, 'brass', 'x', .25, -.20, 1.58); p.cyl(.25, -.20, 1.58, .06, .18, 'steel', 18, 'x', .008); p.box(.25, -.14, 1.42, .16, .18, .22, 'frame', .02); ram(p, (.46, .02, 1.36), (.40, -.24, 1.62), .034)
+        for k in range(5): p.hose((.40 + .07 * k, .04, 1.18 + .03 * k), (.34 + .06 * k, -.16 + .02 * k, 1.52 - .03 * k), .020 - .002 * (k % 2), ('red', 'rubber', 'red', 'rubber', 'copper')[k], .16, (.05, 0, 0), 6, 9, .05 if k % 2 else 0)
+        p.cyl(.56, -.14, 1.50, .062, .10, 'gun', 18, 'x', .01); ram(p, (.56, -.14, 1.50), (.66, -.36, 1.62), .036, .6); p.cyl(.66, -.36, 1.62, .052, .10, 'steel', 16, 'x', .01)
+        with p.at(.66, -.36, 1.62, rx=1.32, ry=0): hexa(p, 0, 0, .13, .075, .080, .055, .055, .22, 'bone', .010); p.cyl(0, 0, .26, .036, .075, 'gun', 14, 'x', .006); hexa(p, 0, -.01, .39, .045, .050, .006, .008, .26, 'steel', .003, -.03)
     both(p, side)
     # A drive shaft down the middle of its belly, turning gears at both ends
     p.cyl(0, -.52, .06, .055, 1.80, 'bright', 18, 'z', .01); [gear(p, .20, .09, 16, 'steel', 'z', 0, -.50, q) for q in (-.72, .62)]; [p.box(0, -.46, q, .22, .16, .07, 'gun', .01) for q in (-.40, .30, .90)]
@@ -104,13 +124,14 @@ def guard(p):
     hexa(p, 0, .03, -.04, .74, .13, .52, .10, .92, 'bone', .03, -.05, -.05); hexa(p, .02, .115, -.10, .50, .05, .34, .04, .56, 'olive', .014, -.05, -.03); p.box(.33, -.10, -.10, .05, .24, .62, 'bone', .015); p.box(.36, -.08, -.12, .02, .12, .30, 'orange', .006)
     bolts(p, [(x, .10 - .03 * (z > 0), z) for x in (-.28, .27) for z in (-.40, .22)]); [p.box(.362, -.12, -.34 - i * .04, .012, .11, .02, 'soot', .003) for i in range(3)]; p.box(0, -.05, -.02, .56, .03, .76, 'soot', .01); [p.box(-.10 + i * .07, .148, -.10, .03, .012, .30, 'soot', .003) for i in range(4)]
 def fang(p):
-    """hangs from its hinge and curls down and back in: a driven upper joint, then the blade"""
-    p.cyl(0, 0, 0, .115, .15, 'gun', 26, 'x', .015); p.cyl(0, 0, 0, .05, .19, 'orange', 6, 'x', .006); hexa(p, 0, -.01, .20, .15, .17, .11, .13, .36, 'bone', .02); p.box(0, .075, .20, .07, .03, .26, 'olive', .008); ram(p, (0, -.115, .06), (0, -.10, .34), .026)
-    with p.at(0, -.02, .38, rx=.95):
-        p.cyl(0, 0, 0, .080, .15, 'gun', 22, 'x', .01); hexa(p, 0, 0, .15, .10, .12, .075, .10, .26, 'frame', .012); hexa(p, 0, .055, .14, .085, .04, .06, .03, .22, 'bone', .010)
-        with p.at(0, 0, .28, rx=.50): hexa(p, 0, 0, .14, .070, .105, .040, .075, .30, 'steel', .008, -.01); hexa(p, 0, -.052, .14, .012, .02, .010, .02, .28, 'heat', .002, .01)
-        with p.at(0, 0, .28, rx=.50):
-            with p.at(0, 0, .28, rx=.45): hexa(p, 0, 0, .13, .040, .075, .008, .014, .28, 'steel', .003, -.01)
+    """hangs from its gear, swells forward and curls down and back to a point: rings of armour that overlap like a lobster's tail"""
+    p.cyl(0, 0, 0, .105, .13, 'gun', 24, 'x', .012); p.cyl(0, 0, 0, .045, .17, 'steel', 6, 'x', .006)
+    bend, n = .37, 7; at, h = np.array([0, .01, .03]), -.42
+    for k in range(n):
+        L = .185 - .010 * k; w0, w1 = .215 * (1 - k / (n + .6)) ** .85, .215 * (1 - (k + 1) / (n + .6)) ** .85; last = k == n - 1; h += bend if k else .25; d = np.array([0, -sin(h), cos(h)]); c = at + d * L / 2
+        with p.at(*c, rx=h): hexa(p, 0, 0, 0, w0 * 1.10, w0 * 1.18, (w1 if not last else .006), (w1 * 1.1 if not last else .010), L * 1.18, 'bone' if k % 2 == 0 else 'steel', .010 if k < 4 else .004); p.box(0, w0 * .56, -L * .2, w0 * .24, .012, L * .6, 'gun', 0) if k < 5 else None
+        at = at + d * L
+    ram(p, (0, -.09, .05), (0, -.19, .24), .024)
 def sleeve(p):
     """half of a ram that really moves: walker.js points it at the other half"""
     for s in (1, -1): x = .075 * s; p.cyl(x, 0, 0, .055, .07, 'steel', 18, 'x', .008); p.cyl(x, 0, .27, .046, .46, 'gun', 18, 'z', .008); p.cyl(x, 0, .49, .056, .05, 'orange', 18, 'z', .008); p.cyl(x, 0, .12, .052, .03, 'steel', 18, 'z', .004); p.tube([(x + .05 * s, 0, .10), (x + .075 * s, .02, .20), (x + .05 * s, 0, .42)], .010, 'copper', 6)
@@ -126,7 +147,7 @@ def turret(p):
     p.lathe([(.66, -.10), (.70, -.06), (.70, .04), (.62, .08), (0, .08)], 'gun', 48); p.box(0, .22, -.10, 1.02, .34, 1.30, 'frame', .04, .5)
     # Head: a brow over a slot, and the eye in it
     hexa(p, 0, .44, -.02, 1.06, .16, .74, .11, 1.62, 'bone', .03, -.10); hexa(p, 0, .54, -.16, .56, .06, .40, .05, .90, 'olive', .015, -.045); hexa(p, 0, .09, .62, .92, .20, .62, .12, .62, 'bone', .03, .02)
-    p.box(0, .24, .74, .60, .17, .22, 'soot', .02); p.cyl(0, .25, .87, .150, .08, 'gun', 36, 'z', .014); p.cyl(0, .25, .912, .120, .03, 'eye', 36, 'z', .010); p.cyl(0, .25, .930, .046, .02, 'lens', 24, 'z', .005)
+    p.box(0, .24, .74, .60, .17, .22, 'soot', .02); [bead(p, x, .245 + y, .865, q, x * .8, 0, 18) for x, y, q in ((-.085, 0, .062), (.085, 0, .062), (-.19, .03, .030), (.19, .03, .030))]
     for x, r in ((-.235, .038), (.225, .032), (.285, .018), (-.293, .015)): p.cyl(x, .25, .855, r * 1.35, .04, 'gun', 20, 'z', .006); p.cyl(x, .25, .878, r, .014, 'lens' if x < 0 else 'dot', 20, 'z', .003)
     p.box(0, .335, .80, .56, .012, .02, 'dot', .002)
     def side(s):
@@ -145,7 +166,7 @@ def turret(p):
                 x, y = -.155 + i * .155, -.09 + j * .18; p.cyl(x, y, .565, .068, .05, 'steel', 24, 'z', .008); p.cyl(x, y, .592, .054, .006, 'black', 24, 'z'); p.lathe([(0, .02), (.03, .015), (.046, 0)][::-1], 'orange', 18, x=x, y=0, z=0) if False else p.cyl(x, y, .594, .030, .012, 'orange', 18, 'z', .004)
     # A searchlight on a yoke, a tracking dish that sweeps with the head, cooling lines over the brow
     p.box(0, .545, .30, .12, .14, .12, 'gun', .015); p.box(.0, .60, .30, .34, .05, .10, 'gun', .01); both(p, lambda s: (p.box(.16, .68, .30, .03, .18, .09, 'steel', .008), p.hose((.20, .50, -.70), (.34, .40, .52), .020, 'rubber' if s > 0 else 'copper', -.10, (.05, 0, 0), 7, 14, .07), gear(p, .13, .06, 14, 'brass', 'x', .60, .02, -.40), p.tube([(.50, .06, -.62), (.70, -.02, -.52), (.72, .02, -.10), (.66, .06, .26)], .026, 'steel', 8)))
-    p.cyl(0, .70, .32, .115, .17, 'gun', 28, 'z', .02); p.cyl(0, .70, .415, .092, .02, 'dot', 28, 'z', .004); fins(p, 0, .72, .22, .20, .20, .10, 5, 'soot')
+    p.cyl(0, .70, .32, .115, .17, 'gun', 28, 'z', .02); p.cyl(0, .70, .415, .092, .02, 'lens', 28, 'z', .004); p.cyl(0, .70, .424, .026, .012, 'dot', 14, 'z', .003); fins(p, 0, .72, .22, .20, .20, .10, 5, 'soot')
     p.tube([(.30, .52, -.60), (.31, 1.18, -.66)], .010, 'steel', 6); p.tube([(-.34, .52, -.56), (-.35, .92, -.60)], .008, 'steel', 6); p.cyl(-.10, .62, -.42, .10, .10, 'gun', 24, 'y', .02); p.cyl(-.10, .685, -.42, .06, .03, 'dot', 20, 'y', .008)
 def barrels(p):
     """spins about its own z"""
@@ -195,7 +216,7 @@ def picture(made, views):
     ob = {o.name: o for o, _ in made}; C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
     def put(n, M): q = ob[n].copy(); bpy.context.collection.objects.link(q); q.matrix_world = C @ M @ C.inverted()
     T, RY, RX = lambda *a: Matrix.Translation(a), lambda a: Matrix.Rotation(a, 4, 'Y'), lambda a: Matrix.Rotation(a, 4, 'X'); H = 2.45; B = T(0, H, 0); put('hull', B); put('cover', B); put('turret', B @ T(0, .46, .1) @ RY(.25)); put('barrels', B @ T(0, .46, .1) @ RY(.25) @ T(-1.06, .19, .62))
-    for sx in (1, -1): put('fang', B @ T(sx * .44, -.17, 1.50) @ RY(-sx * .06) @ RX(.15))
+    for sx in (1, -1): put('fang', B @ T(sx * .25, -.20, 1.58) @ RY(sx * .05) @ RX(.15))
     def aim(M, a, b):
         a, b = M @ Vector(a), Vector(b); z = (b - a).normalized(); x = (M.to_3x3() @ Vector((1, 0, 0))).normalized(); y = z.cross(x); return Matrix(((x.x, y.x, z.x, a.x), (x.y, y.y, z.y, a.y), (x.z, y.z, z.z, a.z), (0, 0, 0, 1)))
     for sx in (1, -1):
@@ -208,7 +229,7 @@ def picture(made, views):
     for at, e, size, col in (((5, -6, 8), 1500, 4, (1, .86, .66)), ((-7, 2, 5), 900, 3, (.6, .75, 1)), ((0, 7, 6), 900, 4, (1, .6, .4))): l = bpy.data.lights.new('l', 'AREA'); l.energy, l.size, l.color = e, size, col; q = bpy.data.objects.new('l', l); q.location = at; q.rotation_euler = (Vector((0, 0, 2)) - q.location).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(q)
     bpy.ops.mesh.primitive_plane_add(size=60); f = bpy.data.materials.new('f'); f.use_nodes = True; b = f.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.09, .09, .085, 1); b.inputs['Roughness'].default_value = .4; bpy.context.object.data.materials.append(f)
     c = bpy.data.objects.new('c', bpy.data.cameras.new('c')); bpy.context.collection.objects.link(c); sc.camera = c
-    for n in views: e, t, lens = {'front': ((-4.2, -8.2, 1.6), (0, 0, 2.2), 38), 'rear': ((5.4, 7.4, 3.4), (0, 0, 2.1), 38), 'close': ((-1.9, -4.0, 3.0), (-.1, -.8, 2.75), 40), 'eye': ((0, -7.5, 1.57), (0, 0, 2.3), 30)}[n]; c.location = e; c.rotation_euler = (Vector(t) - c.location).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = lens; sc.render.filepath = '/tmp/home/walker_%s.png' % n; bpy.ops.render.render(write_still=True)
+    for n in views: e, t, lens = {'front': ((-4.2, -8.2, 1.6), (0, 0, 2.2), 38), 'rear': ((5.4, 7.4, 3.4), (0, 0, 2.1), 38), 'close': ((-1.9, -4.0, 3.0), (-.1, -.8, 2.75), 40), 'eye': ((0, -7.5, 1.57), (0, 0, 2.3), 30), 'face': ((-1.4, -4.6, 2.35), (0, -1.6, 2.45), 46), 'side': ((-4.4, -2.6, 2.7), (0, -1.4, 2.45), 50)}[n]; c.location = e; c.rotation_euler = (Vector(t) - c.location).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = lens; sc.render.filepath = '/tmp/home/walker_%s.png' % n; bpy.ops.render.render(write_still=True)
 
 if __name__ == '__main__':
     [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; made = []
