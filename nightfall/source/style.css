@@ -1,118 +1,227 @@
 @import '@fontsource/anton/latin-400.css';
-@import '@fontsource/barlow-condensed/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/barlow-condensed/latin-500.css';
+@import '@fontsource/barlow-condensed/latin-600.css';
+@import '@fontsource/barlow-condensed/latin-500-italic.css';
+@import '@fontsource/barlow-condensed/latin-700-italic.css';
+/* The few characters used here, cut from IBM Plex Sans JP (SIL Open Font License) */
+@font-face{font-family:Kanji;src:url('./fonts/kanji.woff2') format('woff2');font-weight:700;font-display:swap}
+
+/* BLADE. Everything leans the way a drawn sword does: black steel, white edges, one red cut.
+   --u is a unit of the menus and --h of the display: both are one pixel on a 1600 by 900 picture. */
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 [hidden]{display:none!important}
-body{margin:0;background:#020507;color:#f2f2eb;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';text-transform:uppercase;letter-spacing:.09em;overflow:hidden;--red:#ff392e}
+body{margin:0;background:#020507;color:#fff;font:500 max(15px,calc(var(--u)*22)) 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.02em;overflow:hidden;
+ --red:#e8202a;--ink:#08090b;--steel:#c9ced4;--grey:#8d949c;--shield-c:#6fd0ff;--soft:#ff6a70;--lean:-14deg;
+ --u:clamp(.56px,min(.0625vw,.1111vh),1.5px);--h:clamp(.5px,min(.0625vw,.1111vh),1.5px)}
+button,input{font:inherit;letter-spacing:inherit;color:inherit}
+button{background:none;border:none;padding:0;cursor:pointer;display:flex;align-items:center}
+svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.2;flex:none}
+i,em{font-style:normal}
+.k{font-family:Kanji,'Noto Sans JP','Yu Gothic','Hiragino Sans',sans-serif;font-weight:700;font-style:normal}
 #cover,canvas,#hud{position:fixed;inset:0;width:100%;height:100%}
 #cover{background:linear-gradient(0deg,#030709ae,transparent 18%,transparent 82%,#0005),url('./textures/cover.webp') center/cover}
-#rain{pointer-events:none}
-/* Deploy: the words go, the picture drifts closer, and it melts into the first shot of the opening */
+#rain,#shade{pointer-events:none}
+
+/* ---------------------------------------------------------------- the black panel and its two edges */
+body::before,body::after{content:'';position:fixed;z-index:1;top:-2px;bottom:-2px;pointer-events:none;transform:skewX(-15.64deg);transform-origin:100% 0;transition:transform .55s cubic-bezier(.7,0,.3,1),left .35s cubic-bezier(.2,.8,.2,1)}
+body::before{left:calc(var(--edge) - 2400px);width:2400px;background:var(--ink);border-right:max(2px,calc(var(--u)*3)) solid #fff}
+body::after{left:calc(var(--edge) + var(--u)*11);width:max(3px,calc(var(--u)*6));background:var(--red);transform-origin:0 0}
+body{--edge:calc(var(--u)*812)}
+body:has(#panel:not([hidden])){--edge:min(94vw,calc(var(--u)*1060))}
+body:has(#panel #info:not([hidden])){--edge:min(97vw,calc(var(--u)*1330))}
+.play::before,.play::after,.titles::before,.titles::after,.filming::before,.filming::after{transform:translateX(-130vw) skewX(-15.64deg)}
+/* Deploy: the panel is drawn aside, the picture drifts closer, and it melts into the first shot */
 #cover{transition:opacity .9s,visibility .9s,transform 14s cubic-bezier(.2,.5,.5,1)}
-.titles main,.titles header,.titles footer,.titles #full,.filming main,.filming header,.filming footer,.filming #full{opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+:is(.titles,.filming) :is(main,#corner){opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 .titles #cover,.filming #cover{transform:scale(1.12)}.filming #cover,.filming #rain{opacity:0;visibility:hidden}
-header,footer,span,button,#city,label{display:flex;align-items:center}
-header,footer{position:fixed;left:3.6vw;right:3.6vw;justify-content:space-between;text-shadow:0 2px 5px black;z-index:2}
-header{top:5vh;pointer-events:none}footer{bottom:4vh;font-size:.92em}
-i{width:.8em;height:.8em;border-radius:50%;background:var(--red);margin-right:.75em;box-shadow:0 0 12px #ff392e88;animation:blink 2s infinite}
-@keyframes blink{50%{opacity:.55}}
-svg{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.7}
-header svg{margin-left:1em}header svg:last-child{width:1.85em}
-footer span>svg{color:var(--red);margin-right:12px;width:1.55em;height:1.55em}
-main{position:fixed;top:49%;left:7.4vw;transform:translateY(-50%)}
-#city{font-size:clamp(14px,1.28vw,24px);letter-spacing:.24em}
-b{width:.42em;height:1.03em;background:var(--red);transform:skew(-23deg);box-shadow:.63em 0 var(--red),1.26em 0 var(--red);margin:0 2.4em 0 .25em}
-em{font-style:normal;color:var(--red);letter-spacing:0;margin:0 .85em}
-h1,h2{font:400 min(10.5vw,18vh) / 1.12 Anton;letter-spacing:-.025em;margin:.11em 0 .46em -.025em;color:#eeeee7;mask-image:url('./wear.svg')}
-h2{font-size:clamp(38px,5vw,80px)}
-nav{width:clamp(255px,24vw,420px)}
-button{background:none;border:none;color:inherit;font:600 clamp(18px,min(1.65vw,3.3vh),32px) 'Barlow Condensed';letter-spacing:.11em;text-transform:uppercase;cursor:pointer;padding:0 1em;height:clamp(44px,6.4vh,76px);gap:.9em;width:100%;transition:background .15s,color .15s}
-button svg{width:1em;height:1em}
-button:hover,button:focus-visible{color:var(--red);background:#ffffff0f}
-#start,#back{background:var(--red);color:#070909;height:clamp(48px,7vh,82px);margin-bottom:1.35vh;clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}
-#start svg{stroke-width:2.8}strong{font-weight:600}small{margin-left:auto;font:500 .55em 'IBM Plex Mono';letter-spacing:.02em}
-#start:hover,#back:hover{background:#fff}
-footer button,#pause,#touch button{padding:0;width:44px;height:44px;justify-content:center;font-size:21px}
-footer span{gap:8px}
-#panel{width:min(84vw,390px);padding:24px;background:#03080beb;border-top:3px solid var(--red);}
-label{justify-content:space-between;margin:1.65em 0;gap:10px;font-size:13px}input{accent-color:var(--red);width:38%}
-#info label{margin:1em 0}#back{margin:24px 0 0}
-#full{position:fixed;top:calc(5vh + 2.4em);right:3.6vw;z-index:3;padding:0;width:44px;height:44px;justify-content:center;font-size:21px;border:1px solid #ffffff40;background:#0007;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
-#full:hover,#full:focus-visible{color:var(--red);border-color:var(--red)}
-.play #cover,.play footer,.play main,.play #rain,.play #full{display:none}
+.play :is(#cover,main,#rain,#corner){display:none}
 /* The end of the breakout: the city itself is the picture behind the menu */
 .out #cover,.out #rain{display:none}
-#hud{z-index:1;pointer-events:none;text-shadow:1px 2px 4px black}
-#hud>*{position:absolute}
-#dot{top:50%;left:50%;width:4px;height:4px;border-radius:100%;background:white;box-shadow:0 0 4px black;transform:translate(-50%,-50%)}
-#goal{top:10%;left:3.6%}#hp,#ammo{bottom:6%;font-size:1.4em}#hp{left:4%}#ammo{right:4%}#hint{bottom:18%;width:100%;text-align:center}
-#pause{top:10%;right:3%;pointer-events:auto}#touch{display:none}
-@media(max-aspect-ratio:1/1){#cover{background-position:64% center}main{left:6%}h1{font-size:18vw}#cover:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#000c,transparent)}header,footer{font-size:10px}}
-@media(pointer:coarse){#touch{display:block;inset:0}#touch button{pointer-events:auto;position:absolute;bottom:18%;border:1px solid #fff9;background:#0005;border-radius:100%;width:66px;height:66px;font-size:30px}#move{left:8%}#fire{right:8%}#touch #reload{right:4%;bottom:39%;width:44px;height:44px;font-size:18px}#touch #sight{right:calc(8% + 80px);bottom:calc(18% + 6px);width:54px;height:54px;font-size:26px}small{display:none}}
-@media(max-height:550px){nav button,#start{height:36px;font-size:16px}h1{margin-bottom:.2em}#city{font-size:11px}header{top:3%}#full{top:calc(3% + 2.2em)}footer{bottom:1%}main{top:48%}}
-#pause{font: bold 16px sans-serif}
-#dot{font:20px/4px sans-serif;text-indent:-6px}
-#gamefeed{z-index:0}
-.gamepad :is(button,input):focus{outline:2px solid white;outline-offset:4px}
-.gamepad #start:focus,.gamepad #back:focus{background:#fff}
-.gamepad #start small{display:block}
-.gamepad #touch{display:none}
-.gamepad.play,.gamepad .play{cursor:none}
-#brief{width:min(80vw,375px);font:500 clamp(12px,1vw,16px)/1.6 'IBM Plex Mono';text-transform:none;letter-spacing:.015em;text-shadow:1px 2px 4px black;color:#ddd;margin:0 0 3vh}
-h1{margin-bottom:.22em}
-#take{width:auto;top:59%;left:50%;transform:translateX(-50%);pointer-events:auto;background:var(--red);color:black;text-shadow:none;font-size:18px}
-#goal{font-size:clamp(10px,1vw,16px);max-width:75vw}
-@media(max-height:550px){#brief{display:none}}
-#ride{inset:0;z-index:4;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:linear-gradient(95deg,#050d12,#14242e,#060a12);animation:rideIn .2s ease-out}
-#ride strong{font:400 min(16vw,19vh) Anton;color:#ff4939;line-height:1.2}
-#ride span{letter-spacing:.28em}
-#ride:after{content:'';background:#ff4939;width:24vw;height:3px;animation:rise 1.2s linear;transform-origin:left}
-@keyframes rideIn{from{opacity:0}}
-@keyframes rise{from{transform:scaleX(0)}}
-#take{white-space:nowrap}
-#take.low{top:74%}
-#scan{bottom:5.3%;left:50%;transform:translateX(-50%);width:auto;height:2.35em;padding:0 1em;border:1px solid #ff7159;background:#170808bd;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';color:#ffe9db;letter-spacing:.08em;pointer-events:auto;white-space:pre}
-#scan.charging{color:#ffab91;border-color:#ff56388a}
-#intel{left:3.6%;top:19%;background:linear-gradient(110deg,#1a0303ed,#210505ad);border-left:3px solid #ff4631;padding:.7em 1em;font:500 clamp(11px,1.05vw,17px)/1.65 'IBM Plex Mono';letter-spacing:.04em;white-space:pre}
-#unit{font:600 1.65em/1.35 'Barlow Condensed';letter-spacing:.06em}
-#feed,#status{color:#ffad92;font-size:.94em}
-#risk{border-top:1px solid #ff675977;padding-top:.3em;margin-top:.3em}
-@media(pointer:coarse){#scan{height:44px;bottom:3.5%}}
-@media(max-height:560px),(max-width:600px){#intel{font-size:10px;line-height:1.38;padding:.4em .65em}#unit{font-size:1.46em}#info label{margin:.48em 0;font-size:11px}}
-#scan{transform:none;left:auto;right:50.45%}
-#slow{bottom:5.3%;left:50.45%;height:2.35em;width:auto;border:1px solid #82cbd9;background:linear-gradient(90deg,#9aefff var(--meter),transparent 0) left bottom/100% 2px no-repeat,#06161bc9;color:#dffcff;white-space:pre;pointer-events:auto;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';letter-spacing:.06em}
-#slow.engaged{color:white;box-shadow:0 0 18px #54daff73}
-@media(pointer:coarse){#slow{height:44px;bottom:3.5%}}
-@media(max-width:570px){#scan,#slow{font-size:10px;padding:0 .55em}#hp,#ammo{bottom:13%}#hint{bottom:17%}}
-@media(max-height:480px){#info label{margin:.28em 0;line-height:1.1}#panel h2{font-size:31px}}
-#stance{left:4%;bottom:11%;color:#a8eeff;white-space:pre;font-size:.91em}
-#touch #duck,#touch #leftLean,#touch #rightLean{bottom:42%;left:4%;width:44px;height:44px;font-size:21px;justify-content:center;padding:0;background:#050d15bd}
-#touch #duck{left:calc(4% + 48px);font-size:14px}
-#touch #rightLean{left:calc(4% + 96px)}
-#touch button[aria-pressed=true]{border-color:#91edff;color:#91edff;box-shadow:0 0 9px #71ecff77}
-@media(max-width:570px){#stance{bottom:10%;font-size:9px}}
-@media(max-height:620px){#panel #info{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}#panel #info label{font-size:11px;margin:.42em 0}#panel{max-width:86vw}}
-@media(pointer:coarse) and (max-height:390px){#touch #duck,#touch #leftLean,#touch #rightLean{bottom:45%}}
-@media(max-height:620px){#panel:has(#info:not([hidden])){width:min(86vw,560px);padding:12px 18px}#panel #info label{gap:4px;letter-spacing:0}#panel #info label span{margin-left:0}}
-@media(max-width:570px){#panel #info{display:block}}
+
+/* ---------------------------------------------------------------- the menu */
+main{position:fixed;z-index:2;top:50%;left:calc(var(--u)*92);transform:translateY(-50%)}
+#home{width:calc(var(--u)*800);max-height:96vh;max-height:96dvh;margin-left:calc(var(--u)*-60);padding:calc(var(--u)*4) 0 0 calc(var(--u)*60);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+h1{--fit:1;position:relative;margin:0;width:max-content;font:italic 700 calc(var(--u)*172*var(--fit))/1 'Barlow Condensed';letter-spacing:-.005em;text-transform:uppercase;white-space:nowrap}
+h1 span{display:block;padding-right:.1em;clip-path:polygon(0 0,100% 0,100% 47%,0 60%)}
+h1::after{content:attr(data-t);position:absolute;left:.093em;top:0;padding-right:.1em;clip-path:polygon(0 63%,100% 50%,100% 100%,0 100%)}
+h1::before{content:'';position:absolute;z-index:1;left:-.19em;right:-.32em;top:.405em;height:.407em;background:var(--red);clip-path:polygon(0 83%,100% 0,95% 17%,4% 94%);animation:cut .5s cubic-bezier(.2,.9,.2,1) both}
+@keyframes cut{from{clip-path:polygon(0 83%,0 83%,0 83%,0 94%)}}
+#city{display:flex;align-items:center;gap:calc(var(--u)*52);margin:calc(var(--u)*30) 0 calc(var(--u)*46) calc(var(--u)*12);font-size:max(14px,calc(var(--u)*25));letter-spacing:.12em;text-transform:uppercase;color:var(--steel)}
+#city .k{font-size:1.08em;letter-spacing:.3em;color:#fff}
+#brief{width:min(80vw,calc(var(--u)*560));margin:calc(var(--u)*-22) 0 calc(var(--u)*30) calc(var(--u)*12);font-size:max(15px,calc(var(--u)*24));line-height:1.35;color:#e7ebef}
+nav{padding-left:calc(var(--u)*32)}
+nav button{--i:0;position:relative;height:calc(var(--u)*58);width:calc(var(--u)*440);margin:0 0 calc(var(--u)*7) calc(var(--i)*var(--u)*-4.2);padding:0 calc(var(--u)*62) 0 calc(var(--u)*34);font:italic 500 calc(var(--u)*36)/1 'Barlow Condensed';letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;color:#eef1f4}
+nav button .k{margin-left:auto;padding-left:1em;font-size:.53em;color:var(--grey);letter-spacing:.02em}
+nav small{margin-left:.7em;font-size:.6em;color:var(--steel);letter-spacing:.02em}
+/* The row he is on: a white blade with a red tip. Until he points at another it is the first one. */
+nav button::before,#back::before{content:'';position:absolute;z-index:-1;inset:0 calc(var(--u)*8);background:linear-gradient(90deg,#fff calc(100% - var(--u)*13),var(--red) 0);transform:skewX(var(--lean)) scaleX(0);transform-origin:0 50%;transition:transform .16s cubic-bezier(.2,.9,.2,1)}
+:is(nav button,#back):is(:hover,:focus-visible)::before,.gamepad :is(nav button,#back):focus::before,nav:not(:has(button:is(:hover,:focus-visible))) #start::before{transform:skewX(var(--lean)) scaleX(1)}
+:is(nav button,#back):is(:hover,:focus-visible),.gamepad :is(nav button,#back):focus,nav:not(:has(button:is(:hover,:focus-visible))) #start{color:var(--ink);font-weight:700}
+:is(nav button,#back):is(:hover,:focus-visible) :is(.k,small),.gamepad :is(nav button,#back):focus :is(.k,small),nav:not(:has(button:is(:hover,:focus-visible))) #start :is(.k,small){color:var(--ink)}
+nav button,#back{z-index:0}
+button:focus-visible,input:focus-visible{outline:none}
+/* Sound and full screen, top right */
+#corner{position:fixed;z-index:3;top:max(12px,calc(var(--u)*44));right:3%;display:flex;gap:calc(var(--u)*4)}
+#corner button,#pause{position:relative;width:max(46px,calc(var(--u)*56));height:max(44px,calc(var(--u)*52));justify-content:center;font-size:max(18px,calc(var(--u)*21));color:var(--ink);background:#fff;clip-path:polygon(22% 0,100% 0,78% 100%,0 100%);transition:background .15s,color .15s}
+#corner #sound{color:#fff;background:#08090bd9}
+#corner button:is(:hover,:focus-visible),.gamepad #corner button:focus,#pause:hover{background:var(--red);color:#fff}
+
+/* ---------------------------------------------------------------- pages: settings, controls, developer, sizes */
+#panel{width:min(84vw,calc(var(--u)*700));display:flex;flex-direction:column;max-height:90vh;max-height:90dvh}
+#panel:has(#info:not([hidden])){width:min(88vw,calc(var(--u)*990))}
+h2{position:relative;display:flex;align-items:baseline;gap:.35em;margin:0 0 .32em;font:italic 700 max(38px,calc(var(--u)*92))/1 'Barlow Condensed';text-transform:uppercase;white-space:nowrap}
+h2::before{content:'';position:absolute;left:-.35em;bottom:-.1em;width:4.4em;height:.17em;background:var(--red);clip-path:polygon(0 70%,100% 0,95% 40%,3% 100%)}
+h2::after{content:attr(data-j);font:700 .28em Kanji,'Noto Sans JP',sans-serif;letter-spacing:.2em;color:var(--steel)}
+h3{margin:1.5em 0 .35em;font:italic 700 max(18px,calc(var(--u)*28))/1.1 'Barlow Condensed';text-transform:uppercase;letter-spacing:.04em;color:var(--soft)}h3:first-child{margin-top:.2em}
+#scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--red) #ffffff14;margin:0 -12px 0 -40px;padding:0 24px 22px 40px;mask-image:linear-gradient(#000 calc(100% - 26px),#0000)}
+/* A menu longer than the screen scrolls, and Back stays put underneath it. Everything in it has to let a
+   finger drag through, or the swipe stops at the first word it lands on. */
+#scroll,#scroll *,#home,#home *{touch-action:pan-y}
+#panel label{position:relative;z-index:0;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:max(34px,calc(var(--u)*46));color:#e7ebef}
+#panel label::before{content:'';position:absolute;z-index:-1;inset:2px -14px;background:#ffffff17;border-left:4px solid var(--red);transform:skewX(var(--lean));opacity:0}
+#graphicsLine output{flex-basis:5.6em!important;white-space:nowrap}
+#panel label:hover::before{opacity:.45}.gamepad #panel label:has(:focus)::before,#panel label:has(:focus-visible)::before{opacity:1}
+#panel output{flex:0 0 3.6em;text-align:right;font-style:italic;font-weight:700;color:#fff}
+input[type=range]{--p:0;appearance:none;-webkit-appearance:none;flex:0 0 38%;margin:0 0 0 auto;height:32px;background:linear-gradient(90deg,#fff calc(var(--p)*100%),#ffffff33 0) center/100% 3px no-repeat;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:24px;background:var(--red);transform:skewX(var(--lean))}
+input[type=range]::-moz-range-thumb{width:12px;height:24px;border:0;border-radius:0;background:var(--red);transform:skewX(var(--lean))}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:52px;height:24px;margin:0 4px 0 auto;transform:skewX(var(--lean));background:#ffffff26;cursor:pointer}
+input[type=checkbox]::before{content:'';position:absolute;top:3px;bottom:3px;left:3px;width:20px;background:var(--steel);transition:transform .12s}
+input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked::before{background:#fff;transform:translateX(26px)}
+#scroll button{position:relative;z-index:0;height:max(42px,calc(var(--u)*50));padding:0 1.2em;justify-content:center;white-space:nowrap;font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+#scroll button::before{content:'';position:absolute;z-index:-1;inset:0 6px;background:#ffffff1c;transform:skewX(var(--lean));transition:background .12s}
+#scroll button:is(:hover,:focus-visible),.gamepad #scroll button:focus,#dev #devGo{color:var(--ink)}
+#scroll button:is(:hover,:focus-visible)::before,.gamepad #scroll button:focus::before,#dev #devGo::before{background:#fff}
+#keys,#plain,#freshKeys,#touchPage,#sameSizes,#devGo,#devCopy,#devPlain{width:100%;margin-top:.7em}
+#back{position:relative;flex:none;width:max(210px,calc(var(--u)*300));height:max(44px,calc(var(--u)*56));margin:calc(var(--u)*12) 0 0 calc(var(--u)*-14);padding:0 calc(var(--u)*40);font:italic 700 max(21px,calc(var(--u)*34))/1 'Barlow Condensed';text-transform:uppercase;color:var(--ink)}
+#back::before{transform:skewX(var(--lean))}#back .k{margin-left:auto;font-size:.55em}
+#info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--u)*430)),1fr));gap:0 calc(var(--u)*52)}
+#info h3{grid-column:1/-1}#info span{font-weight:600;color:#fff;display:flex;gap:.4em}#info .glass svg{width:1.5em;height:1.5em}
+#info p{grid-column:1/-1;margin:.8em 0 0;line-height:1.45;color:var(--steel)}
+#scroll .key{height:max(30px,calc(var(--u)*38));min-width:104px;font-style:normal;font-weight:600;text-transform:none;letter-spacing:.01em}
+#scroll .key.waiting{color:#fff}#scroll .key.waiting::before{background:var(--red);animation:pulse .6s infinite alternate}
+@keyframes pulse{to{opacity:.45}}
+#keyNote,#devNote,#sizeNote,#graphicsNote{margin:0 0 .6em;line-height:1.4;color:var(--shield-c);font-size:.95em}
+#keyNote{position:sticky;top:0;z-index:1;background:var(--ink);padding:4px 0 8px}
+#devNote{white-space:pre-line;-webkit-user-select:text;user-select:text}
+.gamepad :is(#keyTools,#keyNote){display:none}
+#dev .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--u)*200),1fr));gap:8px 0;margin-bottom:1em}
+#dev .idle{opacity:.55}#dev .mine,#dev .mine output{color:#ffc873}
+/* Touch controls: the page shrinks to a strip so that the buttons themselves can be seen. */
+.sizing::before,.sizing::after,.sizing #corner{display:none}
+.sizing main{z-index:4;top:7%;left:4%;transform:none}.sizing #panel{width:min(38vw,430px);padding:14px 22px 16px;background:var(--ink);border-left:5px solid var(--red)}
+.sizing h2{font-size:34px}.sizing h2::before{display:none}.sizing #scroll{overflow:visible;padding:0;margin:0;mask-image:none}
+#sizeNote{min-height:1.4em}
+#ghosts{position:fixed;inset:0;z-index:3;pointer-events:none;background:#04080ab8}
+#ghosts div{position:absolute;z-index:0;display:flex;align-items:center;justify-content:center;gap:.35em;white-space:pre;text-transform:uppercase}
+#ghosts em{font-size:1.3em;font-weight:600}#ghosts .k{font-size:1.35em}
+
+/* ---------------------------------------------------------------- in play */
+#hud{z-index:1;pointer-events:none;font-size:max(13px,calc(var(--h)*23));text-shadow:0 1px 3px #000a}
+#hud>*{position:absolute;transition:opacity .5s}
+.arriving>*{opacity:0!important}
+#shade{inset:auto 0 0;height:27%;background:linear-gradient(0deg,#000c,#0000)}
+#pause{top:max(12px,4.9vh);right:3%;pointer-events:auto;text-shadow:none}
+/* Where to go, and who has seen him */
+#task{top:max(12px,5.1vh);left:3.25%;max-width:min(44vw,calc(var(--h)*760));display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--h)*10)}
+#goal{position:relative;z-index:0;padding:calc(var(--h)*9) calc(var(--h)*52) calc(var(--h)*10) calc(var(--h)*28);min-width:calc(var(--h)*340)}
+#goal::before{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,var(--red) max(4px,calc(var(--h)*7)),#08090bd9 0);clip-path:polygon(0 0,100% 0,calc(100% - var(--h)*22) 100%,0 100%)}
+#goal strong{display:block;font:italic 700 max(16px,calc(var(--h)*31))/1.05 'Barlow Condensed';text-transform:uppercase;letter-spacing:.02em}
+#goal span{display:flex;align-items:center;gap:.4em;margin-top:.12em;color:#d5dae0;line-height:1.15}
+#goal svg{width:.95em;height:.95em;fill:var(--red);stroke:none}
+#seen:empty{display:none}#seen,#tally{padding-left:calc(var(--h)*28);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--shield-c);text-shadow:0 0 5px #000,0 1px 3px #000}
+#seen::before{content:'';display:inline-block;width:.42em;height:.8em;margin-right:.55em;background:currentColor;transform:skewX(var(--lean))}
+#seen.wary{color:#ffc45a}#seen.hunted{color:var(--soft)}
+#task:has(#intel:not([hidden])) #tally{display:none}#tally{color:#fff;font-weight:500;text-transform:none}
+#devTag{pointer-events:auto;margin-left:calc(var(--h)*28);padding:.3em .7em;font:500 max(12px,calc(var(--h)*17))/1.45 'IBM Plex Mono',monospace;text-align:left;white-space:pre;color:#ffc873;background:#120c04c8}
+#intel{padding:.6em 1.6em .7em calc(var(--h)*28);background:linear-gradient(90deg,var(--red) max(4px,calc(var(--h)*7)),#08090be0 0);clip-path:polygon(0 0,100% 0,calc(100% - var(--h)*30) 100%,0 100%);white-space:pre;line-height:1.35}
+#unit{font:italic 700 1.4em/1.2 'Barlow Condensed'}#feed,#status{color:var(--soft)}
+/* Slash sights: gold for a hit */
+#dot{top:50%;left:50%;width:calc(var(--h)*44);height:calc(var(--h)*44);min-width:30px;min-height:30px;margin:0;transform:translate(-50%,-50%);transition:none!important}
+#dot svg{display:block;width:100%;height:100%;overflow:visible;stroke:#fff;stroke-width:2.4}#dot .edge{stroke:#000a;stroke-width:4.6}#dot circle{fill:var(--red);stroke:#000a;stroke-width:1}
+#dot.hit svg{stroke:#ffc64a;transform:scale(1.18)}#dot.hit circle{fill:#ffc64a}
+/* Health is a sword. The blade shortens as he is hurt; the line under it is the shield. */
+#hp{--life:1;--blade:394;left:3.25%;bottom:calc(var(--h)*40);height:calc(var(--h)*64);width:calc(var(--h)*(86 + var(--blade)))}
+#hp strong{position:absolute;left:calc(var(--h)*86);bottom:calc(var(--h)*52);font:italic 700 calc(var(--h)*62)/1 'Barlow Condensed'}
+#hp svg{position:absolute;left:0;top:0;width:calc(var(--h)*82);height:100%;stroke:none}
+#hp i,#hp s{position:absolute;left:calc(var(--h)*86);top:calc(var(--h)*22);height:calc(var(--h)*18);width:calc(var(--h)*var(--blade));clip-path:polygon(0 0,calc(100% - var(--h)*40) 0,calc(100% - var(--h)*14) 22%,100% 66%,calc(100% - var(--h)*40) 100%,0 100%)}
+#hp i{background:#ffffff2e}#hp s{width:calc(var(--h)*var(--blade)*var(--life));background:linear-gradient(#fff 68%,#aeb7c0 0 80%,#fff 0);transition:width .18s}
+#hp.low strong{color:var(--soft)}#hp.low s{background:linear-gradient(#ff5a60 68%,#b3141c 0 80%,#ff5a60 0);animation:pulse .5s infinite alternate}
+#shield{left:calc(3.25% + var(--h)*86);bottom:calc(var(--h)*47);width:calc(var(--h)*(var(--blade,394) - 40));height:max(4px,calc(var(--h)*6));clip-path:polygon(0 0,100% 0,calc(100% - var(--h)*6) 100%,0 100%);background:#6fd0ff30}
+#shield i{display:block;height:100%;width:var(--shield,100%);background:var(--shield-c)}
+#shield.empty{background:#e8202ab0;animation:pulse .4s infinite alternate}
+#dashes{left:calc(3.25% + var(--h)*206);bottom:calc(var(--h)*100);display:flex;gap:calc(var(--h)*5)}
+#dashes i{width:max(8px,calc(var(--h)*15));height:max(9px,calc(var(--h)*20));background:#fff;transform:skewX(-24deg);transition:opacity .15s}
+#dashes[data-n="1"] i:last-child,#dashes[data-n="0"] i{opacity:.25}
+#stance{left:calc(3.25% + var(--h)*88);bottom:calc(var(--h)*162);font-style:italic;font-weight:700;letter-spacing:.04em;color:var(--steel);white-space:pre}
+/* Abilities: a row of dark blades. The value on each is its key, or how many are left. */
+.tile{--n:0;--meter:100%;pointer-events:auto;z-index:0;left:calc(max(50% - var(--h)*248,var(--h)*552) + var(--n)*var(--h)*96);bottom:calc(var(--h)*50);width:calc(var(--h)*94);height:calc(var(--h)*58);justify-content:center;gap:calc(var(--h)*9)}
+.tile::before{content:'';position:absolute;z-index:-1;inset:0 calc(var(--h)*7);background:linear-gradient(90deg,#ffffff3d var(--meter),#0000 0) bottom/100% max(2px,calc(var(--h)*4)) no-repeat,#08090bd9;transform:skewX(var(--lean))}
+.tile .k{font-size:calc(var(--h)*25);line-height:1}.tile b{font:italic 700 calc(var(--h)*25)/1 'Barlow Condensed';color:var(--soft)}.tile.long b{font-size:calc(var(--h)*17)}
+.tile em{position:absolute;top:calc(100% + var(--h)*4);left:-20%;right:-20%;padding-right:calc(var(--h)*14);text-align:center;font-size:max(11px,calc(var(--h)*19));line-height:1.1;color:#e7ebef;white-space:nowrap}
+.tile.off .k,.tile.off em{opacity:.45}
+.tile.on{color:var(--ink);text-shadow:none}.tile.on::before{background:linear-gradient(90deg,var(--red) var(--meter),#0000 0) bottom/100% max(3px,calc(var(--h)*6)) no-repeat,#fff}.tile.on b{color:#b3141c}.tile.on em{text-shadow:0 1px 3px #000a}
+#slow{--n:1}#cloak{--n:2}#frag{--n:3}#shock{--n:4}#blast{--n:5}
+/* Rounds */
+#ammo{--n:0;--max:36;right:3.25%;bottom:calc(var(--h)*46);display:flex;align-items:baseline;justify-content:flex-end;gap:calc(var(--h)*12);padding-bottom:calc(var(--h)*26);font-style:italic;white-space:nowrap}
+#ammo strong{font:italic 700 calc(var(--h)*104)/.86 'Barlow Condensed'}#ammo span{font-size:calc(var(--h)*40);line-height:1;color:#d5dae0}
+#ammo.low strong{color:var(--soft)}#ammo.loading strong{font-size:calc(var(--h)*46);line-height:1;text-transform:uppercase;animation:pulse .3s infinite alternate}
+#ammo::before,#ammo s{--step:calc(min(316/var(--max),24)*var(--h));content:'';position:absolute;right:0;bottom:0;height:calc(var(--h)*18);transform:skewX(-13deg);background:repeating-linear-gradient(270deg,#fff 0 calc(var(--step)*.58),#0000 0 var(--step))}
+#ammo::before{width:calc(var(--max)*var(--step));opacity:.2}#ammo s{width:calc(var(--n)*var(--step))}
+#mode{pointer-events:auto;right:3.25%;bottom:calc(var(--h)*170);height:calc(var(--h)*34);gap:.45em;font-style:italic;font-weight:700;text-transform:uppercase}
+#mode .k{display:none}#mode b{color:var(--soft)}#mode b:empty,.tile b:empty{display:none}
+/* Overdrive: only there when it can be used, or is running */
+#surge{pointer-events:auto;z-index:0;left:50%;bottom:calc(var(--h)*138);transform:translateX(-50%);height:calc(var(--h)*44);padding:0 1.6em;gap:.55em;justify-content:center;white-space:nowrap;font:italic 700 max(14px,calc(var(--h)*27))/1 'Barlow Condensed';text-transform:uppercase;text-shadow:none;color:#fff}
+#surge::before{content:'';position:absolute;z-index:-1;inset:0;transform:skewX(var(--lean));background:var(--red);animation:ready .7s infinite alternate}
+#surge b:empty{display:none}#surge b{color:#ffd6d8}#surge .k{font-size:.82em}
+#surge.engaged::before{animation:none;background:linear-gradient(90deg,var(--red) var(--meter,0%),#08090bd9 0)}
+@keyframes ready{to{background:#ff5a4a}}
+/* What he can do here and now */
+#take,#punch{pointer-events:auto;z-index:0;left:50%;transform:translateX(-50%);min-height:max(44px,calc(var(--h)*54));padding:0 1.5em;white-space:nowrap;font:italic 700 max(18px,calc(var(--h)*31))/1 'Barlow Condensed';text-transform:uppercase;text-shadow:none;color:var(--ink)}
+#take::before,#punch::before{content:'';position:absolute;z-index:-1;inset:0;transform:skewX(var(--lean));background:linear-gradient(90deg,var(--red) max(6px,calc(var(--h)*11)),#fff 0)}
+#take{top:59%}#take.low{top:74%}#punch{top:63%;gap:.6em}
+#punch b{color:var(--red)}#punch b:empty{display:none}#punch::before{animation:strike .45s infinite alternate}@keyframes strike{to{background-color:var(--red)}}
+#hint{bottom:calc(var(--h)*206);width:100%;padding:0 8%;text-align:center;font:italic 700 max(16px,calc(var(--h)*28))/1.2 'Barlow Condensed';letter-spacing:.03em;text-shadow:0 1px 4px #000,0 0 14px #000a}
+#hud:has(#take:not([hidden])) #hint{display:none}
+/* Waking up: the words he hears stay on the screen, with the prompt under them */
+#hud.film #take{top:89%}#hud.film:has(#take:not([hidden])) #hint{display:block}#hud.film #hint{bottom:max(18%,70px)}
+#hud.film>:not(#hint,#take,#pause){visibility:hidden}
+#hud.army :is(#cloak,#frag,#shock){display:none}
+#hud.bare :is(#ammo,#mode,#cloak,#frag,#shock,#sight,#reload,#swap,#dot){display:none}
 #alarm{inset:0;background:radial-gradient(ellipse at center,#ff1a0a00 45%,#ff1a0a80);mix-blend-mode:hard-light;animation:alarm .55s infinite alternate}
 @keyframes alarm{from{opacity:.25}to{opacity:1}}
 
-#shield{left:4%;bottom:4.7%;width:clamp(96px,11vw,190px);height:5px;background:#0b2a40b0;box-shadow:0 0 0 1px #58c8ff40}
-#shield i{display:block;height:100%;width:var(--shield,100%);background:linear-gradient(90deg,#1f8dff,#8fe9ff);box-shadow:0 0 9px #3fb4ff}
-#shield.empty{animation:alarm .4s infinite alternate;box-shadow:0 0 0 1px #ff4631,0 0 10px #ff463199}
-#dashes{left:4%;bottom:3.3%;display:flex;gap:4px}
-#dashes i{width:clamp(20px,2.2vw,38px);height:3px;background:#8fe9ff;opacity:.95}
-#dashes[data-n="1"] i:last-child,#dashes[data-n="0"] i{opacity:.2}
-#touch #leap,#touch #burst{width:54px;height:54px;font-size:26px}
-#touch #leap{right:8%;bottom:calc(18% + 80px)}#touch #burst{right:calc(8% + 80px);bottom:calc(18% + 74px)}
-@media(max-width:570px){#shield{bottom:11.6%}#dashes{bottom:10.6%}}
-/* Abilities: cloak and grenades sit over the ammo count. */
-#cloak,#frag,#shock,#mode,#blast{pointer-events:auto;right:4%;width:auto;height:2.1em;padding:0 .8em;gap:.6em;font:500 clamp(10px,.92vw,15px) 'IBM Plex Mono';letter-spacing:.08em;border:1px solid #82cbd9a0;background:#06161bb0;color:#dffcff;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
-#frag b,#shock b{all:unset;color:#ffb45a}#shock b{color:#7ff0ff}
-#frag{bottom:12.6%}#shock{bottom:calc(12.6% + 2.5em)}#cloak{bottom:calc(12.6% + 5em)}#mode{bottom:calc(12.6% + 7.5em);white-space:pre}
-#mode:before{content:'';width:5px;height:1.1em;background:repeating-linear-gradient(0deg,#7ff0ff 0 3px,#0000 3px 5px)}#mode[data-single=true]{border-color:#ffb45aa0;color:#ffe2bd}#mode[data-single=true]:before{background:linear-gradient(0deg,#ffb45a 0 3px,#0000 3px)}
-#cloak[aria-pressed=true]{background:#0f5b6ee0;border-color:#9ff6ff;box-shadow:inset 0 0 14px #54daff99}
+/* ---------------------------------------------------------------- a boss: a long blade across the top */
+#boss{top:calc(var(--h)*52);left:50%;transform:translateX(-50%);width:min(46vw,calc(var(--h)*700));height:max(8px,calc(var(--h)*13))}
+#hud:has(#boss:not([hidden])) #task{max-width:22vw}
+#boss::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--red) var(--hp,100%),#08090bd0 0);clip-path:polygon(0 0,100% 0,calc(100% - var(--h)*13) 100%,calc(var(--h)*-13) 100%);transform:skewX(var(--lean));box-shadow:none}
+#boss::after{content:'';position:absolute;left:0;top:calc(var(--h)*-8);height:max(3px,calc(var(--h)*4));width:var(--guard,0);background:#fff;transform:skewX(var(--lean));transition:width .15s}
+#boss span{position:absolute;top:calc(100% + var(--h)*8);left:0;display:flex;align-items:baseline;gap:.5em;white-space:nowrap}
+#boss span b{font:700 max(12px,calc(var(--h)*20))/1 Kanji,'Noto Sans JP',sans-serif}#boss span em{font:italic 700 max(15px,calc(var(--h)*28))/1 'Barlow Condensed';letter-spacing:.04em}
+#boss i{position:absolute;top:calc(100% + var(--h)*12);right:0;width:calc(var(--h)*28);height:max(6px,calc(var(--h)*10));background:var(--red);transform:skewX(var(--lean))}#boss i:nth-of-type(2){right:calc(var(--h)*34)}#boss i:nth-of-type(3){right:calc(var(--h)*68)}
+#boss[data-stage="1"] i:nth-of-type(3),#boss[data-stage="2"] i:nth-of-type(n+2),#boss.beaten i{background:#ffffff38}
+/* What is coming: the attack, what to do about it, and a strip that fills until it lands. */
+#tell{position:absolute;z-index:0;top:calc(100% + var(--h)*52);left:50%;transform:translateX(-50%);width:max-content;min-width:min(74%,330px);max-width:88vw;padding:calc(var(--h)*9) calc(var(--h)*44) calc(var(--h)*15);text-align:center;color:var(--tone,#ff2a18)}
+#tell::before{content:'';position:absolute;z-index:-1;inset:0;background:#08090bdd;transform:skewX(var(--lean));border-left:max(5px,calc(var(--h)*8)) solid var(--tone)}
+#tell b{display:block;font:italic 700 max(22px,calc(var(--h)*46))/1 'Barlow Condensed';letter-spacing:.03em;text-transform:uppercase;animation:tell .22s steps(2) infinite}#tell em{display:block;margin-top:.15em;font-weight:600;color:#fff}
+#tell s{position:absolute;left:0;right:0;bottom:0;height:max(4px,calc(var(--h)*6));background:var(--tone);transform-origin:50% 50%}@keyframes tell{50%{opacity:.62}}
+/* The EMP takes his display down with everything else. */
+#hud.burnt>*{animation:burnt .9s steps(5) forwards}@keyframes burnt{0%{opacity:1}20%{opacity:.1}38%{opacity:.8;translate:9px 0}55%{opacity:.05}72%{opacity:.5;translate:-14px 0}100%{opacity:0}}
+
+/* ---------------------------------------------------------------- between places */
+#ride{inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--h)*6);overflow:hidden;background:var(--ink);animation:rideIn .2s ease-out;text-transform:uppercase;font-size:max(17px,calc(var(--h)*32));letter-spacing:.1em;color:var(--steel);text-shadow:none}
+#ride::before,#ride::after{content:'';position:absolute;top:-10%;bottom:-10%;left:calc(50% + var(--h)*330);width:max(2px,calc(var(--h)*3));background:#fff;transform:skewX(-15.64deg);animation:fall .5s cubic-bezier(.2,.9,.2,1) both}
+#ride::after{margin-left:calc(var(--h)*14);width:max(4px,calc(var(--h)*7));background:var(--red);animation-delay:.08s}
+#ride strong{font:italic 700 calc(var(--h)*260)/.95 'Barlow Condensed';letter-spacing:0;color:#fff}
+@keyframes fall{from{transform:translateY(-120%) skewX(-15.64deg)}}@keyframes rideIn{from{opacity:0}}
+.filming #sync{background:#0205076b!important}
+#sync,#lost{position:fixed;inset:0;z-index:8;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+#sync span{font:italic 700 max(18px,calc(var(--u)*30))/1 'Barlow Condensed';text-transform:uppercase;letter-spacing:.06em}
+#sync i{--p:0;width:min(52vw,320px);height:5px;transform:skewX(-40deg);background:linear-gradient(90deg,var(--red) calc(var(--p)*100%),#ffffff2e 0)}
+#lost{z-index:20;padding:0 8vw}#lost strong{font:italic 700 min(13vw,18vh)/1 'Barlow Condensed';text-transform:uppercase;color:var(--red)}#lost p{max-width:620px;margin:0;line-height:1.5;font-size:18px}
+#lost button{height:52px;min-width:260px;justify-content:center;gap:.5em;font:italic 700 24px 'Barlow Condensed';text-transform:uppercase;background:#fff;color:var(--ink);clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}#lost button:is(:hover,:focus-visible){background:var(--red);color:#fff}
+#lost #lostWhy{font-size:14px;opacity:.6;-webkit-user-select:text;user-select:text}
 /* Waking in the tank: green fluid that drains past his eyes, the glass in front of him, and his own eyelids */
 #tank{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;--level:0;--lids:1}
 #tank .fluid{position:absolute;inset:-4% 0 -6%;transform:translateY(calc(var(--level)*112%));background:linear-gradient(rgba(150,255,214,.26),rgba(34,190,128,.27) 9%,rgba(9,110,74,.42) 70%,rgba(2,44,30,.62));border-top:3px solid rgba(214,255,238,.75);box-shadow:0 -10px 40px rgba(120,255,200,.35)}
@@ -123,116 +232,51 @@ h1{margin-bottom:.22em}
 @keyframes bubble{to{transform:translate(1.4vw,-112vh)}}
 #tank b{position:absolute;left:-10%;right:-10%;height:62%;background:#000;filter:blur(14px)}
 #tank b:nth-of-type(1){top:-10%;border-radius:0 0 50% 50%;transform:translateY(calc((var(--lids) - 1)*104%))}#tank b:nth-of-type(2){bottom:-10%;border-radius:50% 50% 0 0;transform:translateY(calc((1 - var(--lids))*104%))}
-#hud.army :is(#cloak,#frag,#shock){display:none}
-#hud.film>:not(#hint,#take,#pause){visibility:hidden}
-#hud.bare :is(#ammo,#mode,#cloak,#frag,#shock,#sight,#reload,#swap,#dot){display:none}
-/* Empty hands: the same thumb punches, kicks and slashes */
-#hud.bare #fire{font-size:0!important}#hud.bare #fire::after{content:'Hit';font:600 17px 'IBM Plex Mono';letter-spacing:.08em;text-transform:uppercase}
-#ammo:before{content:attr(data-gun);display:block;font-size:.55em;color:#9fdfe8;text-align:right}
-.arriving>*{opacity:0!important}#hud>*{transition:opacity .5s}
-@media(pointer:coarse){#cloak,#frag,#shock,#mode,#blast{height:44px;right:4%}#blast{top:calc(26% + 200px);bottom:auto}#mode{top:calc(26% + 150px);bottom:auto}#cloak{top:26%;bottom:auto}#shock{top:calc(26% + 50px);bottom:auto}#frag{top:calc(26% + 100px);bottom:auto}
-#touch #swap{right:calc(8% + 160px);bottom:18%;width:54px;height:54px;font-size:24px}}
-/* A phone on its side: abilities in a row along the top, clear of the thumb. */
-@media(pointer:coarse) and (max-height:560px){#cloak,#shock,#frag{top:24%}#blast{top:calc(24% + 50px);right:4%}#mode{top:24%;right:calc(4% + 254px)}#cloak{right:4%}#shock{right:calc(4% + 78px)}#frag{right:calc(4% + 166px)}#touch #reload{right:calc(8% + 165px);bottom:calc(18% + 74px)}}
 
-/* Overdrive cell: fills from the left, glows when it can be used. */
-#surge{pointer-events:auto;bottom:calc(5.3% + 2.9em);left:50%;transform:translateX(-50%);width:auto;min-width:17em;justify-content:center;height:2.35em;padding:0 1em;white-space:pre;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';letter-spacing:.08em;border:1px solid #ffb35a80;color:#ffe2bd;background:linear-gradient(90deg,#ff9a2a66 var(--meter,0%),transparent 0),#1a0e04c4;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
-#surge.ready{border-color:#ffc873;color:#1a0c02;background:#ffb040;animation:ready 1s infinite alternate}
-#surge.engaged{color:#fff;border-color:#fff;background:linear-gradient(90deg,#ff7a18e0 var(--meter,0%),#3a1402d0 0)}
-@keyframes ready{to{background:#ffd28a}}
-#seen{top:calc(10% + 2em);left:3.6%;font-size:.86em;letter-spacing:.12em;color:#8fe9ff}
-#seen.wary{color:#ffc45a}#seen.hunted{color:#ff5a46}
-#again span{display:inline;white-space:nowrap}
-nav svg{flex:none}#start strong{white-space:nowrap}
-/* Paused or fallen: the frozen scene goes dark behind the words. */
-body.over main,body.over header,body.over footer,body.over #full{z-index:2}
-body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,#04080af2 0,#04080ad9 34%,#04080a66 68%,#04080a4d)}
-@media(pointer:coarse){#surge{height:44px;bottom:calc(3.5% + 50px)}#hint{bottom:var(--clear,calc(3.5% + 106px))}}
-@media(max-width:570px){#surge{font-size:10px;min-width:0}}
-#hud:has(#take:not([hidden])) #hint{display:none}
-/* Waking up: the words he hears stay on the screen, with the prompt under them */
-#hud.film #take{top:89%}#hud.film:has(#take:not([hidden])) #hint{display:block}
-
-/* The mercenary's own bar: three stages, with his shield over the top. */
-#boss{top:5.2%;left:50%;transform:translateX(-50%);width:min(46vw,640px);height:9px;background:linear-gradient(90deg,#ff2a26 var(--hp,100%),#1a0708d0 0);box-shadow:0 0 0 1px #ff5a4a70,0 0 18px #ff20205c}
-#boss::after{content:'';position:absolute;inset:-4px auto auto 0;height:3px;width:var(--guard,0);background:#ffd2c8;box-shadow:0 0 8px #ff8a7a;transition:width .15s}
-#boss span{position:absolute;top:15px;left:0;font:500 clamp(10px,.95vw,15px) 'IBM Plex Mono';letter-spacing:.2em;color:#ffb8ae;white-space:nowrap}
-#boss i{position:absolute;top:15px;right:0;width:20px;height:4px;background:#ff3a30}#boss i:nth-of-type(2){right:26px}#boss i:nth-of-type(3){right:52px}
-#boss[data-stage="1"] i:nth-of-type(3),#boss[data-stage="2"] i:nth-of-type(n+2),#boss.beaten i{background:#4a1a18}
-/* What is coming: the attack, what to do about it, and a strip that fills until it lands. */
-#boss #tell{position:absolute;top:44px;left:50%;transform:translateX(-50%);width:max-content;min-width:min(74%,330px);padding:7px 14px 11px;text-align:center;background:linear-gradient(90deg,#0000,#070304d9 18%,#070304d9 82%,#0000);color:var(--tone,#ff2a18)}
-#tell[hidden]{display:none!important}#tell b{all:unset;display:block;font:400 clamp(20px,2.3vw,36px)/1.05 Anton;letter-spacing:.09em;color:var(--tone);text-shadow:0 0 16px var(--tone);animation:tell .22s steps(2) infinite}#tell em{display:block;font:500 clamp(10px,.95vw,15px) 'IBM Plex Mono';letter-spacing:.14em;color:#ffece4;margin-top:3px;text-transform:uppercase}
-#tell s{position:absolute;left:0;right:0;bottom:3px;height:4px;background:var(--tone);transform-origin:50% 50%;box-shadow:0 0 12px var(--tone)}@keyframes tell{50%{opacity:.62}}
-/* The EMP takes his display down with everything else. */
-#hud.burnt>*{animation:burnt .9s steps(5) forwards}@keyframes burnt{0%{opacity:1}20%{opacity:.1}38%{opacity:.8;transform:translateX(9px)}55%{opacity:.05}72%{opacity:.5;transform:translateX(-14px)}100%{opacity:0}}
-@media(max-width:570px),(max-height:480px){#boss{height:7px;width:40vw}#boss span{letter-spacing:.08em}}
-/* The charged punch: shown only while somebody is in reach and the arm is full. */
-#punch{left:50%;top:63%;transform:translateX(-50%);pointer-events:auto;width:auto;height:2.5em;padding:0 1.1em 0 .5em;gap:.7em;font:600 clamp(12px,1.15vw,19px) 'IBM Plex Mono';letter-spacing:.14em;text-transform:uppercase;color:#eafdff;border:1px solid #7fe9ff;background:linear-gradient(90deg,#0d5f78e6,#06202ccc);clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);animation:charged .5s infinite alternate}
-#punch[hidden],#blast[hidden]{display:none}
-#blast{bottom:calc(12.6% + 10em);white-space:pre;border-color:#b77affb0;color:#eadcff;background:linear-gradient(90deg,#7b3fd0b8 var(--meter,0%),#140a22c8 0)}
-#blast.ready{border-color:#d9b8ff;color:#fff;background:linear-gradient(90deg,#8d4df0e6,#4a1f96d9);box-shadow:0 0 16px #a45cff8c}
-#punch b{all:unset;display:grid;place-items:center;min-width:1.7em;height:1.7em;background:#aef4ff;color:#04222c}#punch b:empty{display:none}
-@keyframes charged{from{box-shadow:inset 0 0 8px #54daff66}to{box-shadow:inset 0 0 22px #54daffcc}}
-@media(pointer:coarse){#punch{height:56px;padding:0 1.3em;top:58%}}
-/* Settings and the key list */
-#panel{width:min(84vw,470px)}#panel:has(#info:not([hidden])){width:min(86vw,860px)}
-#info:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 34px}
-#panel #info label{margin:.3em 0;min-height:32px;letter-spacing:.03em}
-h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);margin:1.5em 0 .5em}h3:first-child{margin-top:0}
-:is(#prefs,#dev) label{margin:.95em 0;letter-spacing:.05em}:is(#prefs,#dev) input[type=range]{margin-left:auto;flex:0 0 34%}:is(#prefs,#dev) output{flex:0 0 3.4em;text-align:right;color:#a8eeff}
-#prefs #graphicsLine output{flex:0 0 7.2em}#prefs #graphicsLine input{flex:0 0 26%}#prefs #graphicsNote{margin:-.4em 0 1em;font-size:12px;line-height:1.5;opacity:.7;text-transform:none}
-:is(#prefs,#dev) input[type=checkbox]{appearance:none;width:42px;height:22px;margin:0;border:1px solid #ffffff59;background:linear-gradient(#eeeee7b0,#eeeee7b0) 3px 50%/15px 14px no-repeat,#0007;cursor:pointer;transition:background-position .12s}
-:is(#prefs,#dev) input[type=checkbox]:checked{border-color:var(--red);background:linear-gradient(#070909,#070909) 22px 50%/15px 14px no-repeat,var(--red)}
-#keys,#plain,#freshKeys{height:42px;font-size:18px;border:1px solid #ffffff40;justify-content:center}#plain,#freshKeys{margin-top:1.2em}
-#keyNote{text-transform:none;letter-spacing:.01em;color:#a8eeff;font-size:13px;line-height:1.45;position:sticky;top:0;z-index:1;background:#03080b;padding:8px 0;margin-top:-.6em}
-
-.key{width:auto;min-width:92px;height:30px;padding:0 .7em;justify-content:center;font:500 13px 'IBM Plex Mono';letter-spacing:.03em;border:1px solid #ffffff40;background:#ffffff0a;flex:none}
-.key.waiting{background:var(--red);border-color:var(--red);color:#070909;animation:blink 1s infinite}
-.gamepad :is(#keyTools,#keyNote){display:none}
-@media(max-height:620px){:is(#prefs,#dev) label{margin:.7em 0}#panel #info label{min-height:28px}.key{height:26px;font-size:11px}#panel:has(#info:not([hidden])){width:min(80vw,760px);padding-bottom:0}#panel #back{height:40px;margin-top:12px}#panel #info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
-#info p{grid-column:1/-1;margin:.8em 0 0;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;color:#ddd}
-
-.filming #sync{background:#0205076b!important}
-#sync,#lost{position:fixed;inset:0;z-index:8;background:#020507;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
-#sync span{letter-spacing:.28em}#sync i{--p:0;width:min(52vw,320px);height:3px;border-radius:0;margin:0;animation:none;box-shadow:none;background:linear-gradient(90deg,var(--red) calc(var(--p)*100%),#ffffff24 0)}
-#lost{z-index:20;padding:0 8vw}#lost strong{font:400 min(11vw,15vh)/1.1 Anton;letter-spacing:-.02em;color:var(--red)}#lost p{max-width:620px;margin:0;line-height:1.6;letter-spacing:.04em;text-transform:none}
-#lost button{width:min(74vw,340px);background:var(--red);color:#070909;clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}#lost button:hover,#lost button:focus-visible{background:#fff}
-#lost #lostWhy{font-size:12px;opacity:.6;-webkit-user-select:text;user-select:text}
-
-/* Menus longer than the screen: the list scrolls and Back stays put underneath it. Everything in it
-   has to let a finger drag through, or the swipe stops at the first word it lands on. */
-#panel{display:flex;flex-direction:column;max-height:78vh;max-height:78dvh;padding-bottom:18px}
-#scroll,#home{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--red) #ffffff14}
-#scroll,#scroll *,#home,#home *{touch-action:pan-y}
-#scroll{flex:1;min-height:0;padding:0 12px 14px 0;margin-right:-12px;mask-image:linear-gradient(#000 calc(100% - 22px),#0000)}
-#panel #back{flex:none;margin:10px 0 0}#scroll>:last-child{padding-bottom:10px}
-#info h3{grid-column:1/-1;margin:.9em 0 .3em}#info h3:first-child{margin-top:.2em}
-#home{max-height:86vh;max-height:86dvh;padding-right:14px}
-#touchPage,#sameSizes{height:42px;font-size:18px;border:1px solid #ffffff40;justify-content:center}#touchPage{border-color:var(--red);margin-bottom:1.4em}
-@media(max-height:620px){#panel{max-height:80dvh;padding-top:14px}#panel h2{margin-top:0}}
-@media(max-height:480px){#home{max-height:76dvh}#panel #back{margin-top:6px}}
-/* Touch controls: the page shrinks to a strip so that the buttons themselves can be seen. */
-#sizes label{margin:.9em 0;letter-spacing:.05em}#sizes input{margin-left:auto;flex:0 0 40%;height:28px}#sizes output{flex:0 0 3.4em;text-align:right;color:#a8eeff}
-#sizeNote{min-height:1.5em;margin:0 0 .5em;font-size:12px;line-height:1.5;color:#a8eeff;text-transform:none;letter-spacing:.01em}
-.sizing :is(header,footer,#full){display:none}
-.sizing main{z-index:4;top:7%;left:4%;transform:none}.sizing #panel{width:min(38vw,430px);padding:16px 20px}
-.sizing h2{font-size:30px;margin:0}
-#ghosts{position:fixed;inset:0;z-index:3;pointer-events:none;background:#04080ab8}
-#ghosts div{position:absolute;display:flex;align-items:center;justify-content:center;white-space:pre;border:1px solid #82cbd9a0;background:#06161bb0;color:#dffcff;font-family:'IBM Plex Mono';letter-spacing:.06em}
-#ghosts .round{border-radius:50%;border-color:#fff9;background:#0007;font-family:'Barlow Condensed';font-weight:600;letter-spacing:.11em}
-#ghosts .move{border-color:var(--red);box-shadow:0 0 14px #ff392e55}#ghosts .surge{border-color:#ffb35a80;color:#ffe2bd}#ghosts .scan{border-color:#ff7159;color:#ffe9db}
-#info .glass span{font-size:1.35em}
-@media(max-height:560px){.sizing main{top:2%;left:3%}.sizing #panel{width:min(40vw,340px);padding:6px 14px 8px}.sizing h2{display:none}#sizes label{margin:.1em 0;font-size:12px}#sizeNote{font-size:11px;min-height:1.3em;margin:0;line-height:1.3}
- .sizing #scroll{overflow:visible;padding:0;margin:0;mask-image:none}.sizing #scroll>:last-child{padding:0}#sameSizes,.sizing #panel #back{height:36px;font-size:15px;white-space:nowrap;letter-spacing:.06em;padding:0 .6em;width:calc(50% - 4px)}.sizing #panel #back{position:absolute;right:14px;bottom:8px;width:calc(50% - 18px);margin:0}}
-@media(max-aspect-ratio:1/1){.sizing #panel{width:min(48vw,430px);padding:14px}.sizing h2{font-size:24px}#sizes label{flex-wrap:wrap;gap:4px}#sizes input{order:3;flex:1 0 100%;margin:0}}
-
-/* Developer mode: one long page of switches, and the mark on the screen while it is on */
-#dev p{white-space:pre-line;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;color:#a8eeff;margin:.4em 0 1.2em;-webkit-user-select:text;user-select:text}
-#dev .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;margin-bottom:1em}
-#dev button{height:42px;font-size:17px;letter-spacing:.06em;border:1px solid #ffffff40;justify-content:center;padding:0 .5em;white-space:nowrap}
-#dev #devGo{background:var(--red);color:#070909;border:0;margin-bottom:1em}#dev #devGo:is(:hover,:focus-visible){background:#fff}
-#dev #devCopy{margin:1.4em 0 .6em}#dev .idle{opacity:.55}#dev .mine{color:#ffc873}#dev .mine output{color:#ffc873}
-#devTag{pointer-events:auto;top:calc(10% + 4.6em);left:3.6%;width:auto;min-width:44px;height:auto;padding:.35em .7em;font:500 clamp(10px,.86vw,14px)/1.5 'IBM Plex Mono';letter-spacing:.06em;text-align:left;white-space:pre;color:#ffc873;border:1px solid #ffc87370;background:#120c04b0}
-.clean :is(#hud>*,header){opacity:0!important}
-.clean .over header{opacity:1!important}
-@media(max-height:620px){#dev button{height:38px;font-size:15px}}
+/* ---------------------------------------------------------------- touch: where each button sits is worked out in touchpad.js */
+#touch{display:none}
+@media(pointer:coarse){
+#touch{display:block;inset:0}.gamepad #touch{display:none}
+#touch button,#ghosts .round{position:absolute;z-index:0;justify-content:center;pointer-events:auto;color:#fff}
+#touch button::before,#ghosts .round::before,#ghosts div:not(.round)::before{content:'';position:absolute;z-index:-1;inset:0 9%;background:#08090b9c;border:1.5px solid #ffffffb8;transform:skewX(var(--lean))}
+#touch button:active::before,#touch button[aria-pressed=true]::before{background:#fff}#touch button:active,#touch button[aria-pressed=true]{color:var(--ink)}
+#touch #fire::before,#ghosts .fire::before{background:#e8202ac8;border-color:#ff8a8f}#touch #fire:active::before{background:#fff}
+#touch #move::before,#ghosts .move::before{inset:0;transform:none;border-radius:50%;background:#08090b70}
+/* Two cuts through the ring of the stick, along the same slope as everything else */
+#touch #move::after,#ghosts .move::after{content:'';position:absolute;z-index:-1;left:50%;top:-7%;bottom:-7%;width:14%;margin-left:-7%;transform:rotate(28deg);background:linear-gradient(var(--red) 0 13%,#0000 0 87%,var(--red) 0)}
+#touch #move svg,#ghosts .move svg{width:1.9em;height:1.9em;fill:currentColor;stroke:none}
+#hud.bare #fire svg{display:none}#hud.bare #fire::after{content:'Hit';font:italic 700 22px 'Barlow Condensed';text-transform:uppercase}
+.tile,#mode,#ghosts div:not(.round){gap:.35em;pointer-events:auto;text-shadow:none}
+.tile::before,#ghosts div:not(.round)::before{inset:0 6px;border:0;background-color:#08090bc4}#ghosts div:not(.round)::before{border:1px solid #ffffff59}.tile.on::before{background-color:#fff}
+#mode{z-index:0;justify-content:center}#mode::before{content:'';position:absolute;z-index:-1;inset:0 6px;background:#08090bc4;transform:skewX(var(--lean))}#mode .k{display:inline;font-size:1.35em}#mode em{font-size:1.3em;font-weight:600;font-style:normal}
+.tile .k{font-size:1.35em}.tile b,.tile.long b{font-size:1.4em}.tile em{position:static;padding:0;font-size:1.3em;font-weight:600;text-transform:uppercase}.tile.on em{color:inherit;text-shadow:none}
+#surge::before{inset:0 6px}#surge em{font-size:1.45em}#surge .k{font-size:1.35em}#hint{bottom:var(--clear,34%)}
+.over nav button,nav button{height:max(44px,calc(var(--u)*58))}
+}
+/* ---------------------------------------------------------------- small and upright screens */
+@media(max-height:560px){
+body{--u:clamp(.42px,.1111vh,.62px)}
+h1{font-size:calc(var(--u)*150*var(--fit))}#city{margin:calc(var(--u)*14) 0 calc(var(--u)*20) calc(var(--u)*12);font-size:13px}#brief{font-size:14px;margin-bottom:8px}
+nav button{height:36px!important;width:290px;margin-bottom:2px;padding:0 34px 0 20px;font-size:21px}#home{width:min(56vw,480px)}
+body{--edge:min(56vw,calc(var(--u)*1080))}
+body:has(#panel:not([hidden])),body:has(#panel #info:not([hidden])){--edge:80vw}#panel,#panel:has(#info:not([hidden])){width:min(64vw,620px);max-height:94dvh}#info{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 24px}#intel{font-size:12px;padding-top:.3em;padding-bottom:.3em}#status{display:none}h2{font-size:32px}#panel label{min-height:30px}#scroll button{height:38px}#back{height:40px;margin-top:4px}
+#hp strong{font-size:calc(var(--h)*46)}#ammo strong{font-size:calc(var(--h)*78)}#dashes{left:calc(3.25% + var(--h)*180);bottom:calc(var(--h)*96)}
+#stance{bottom:calc(var(--h)*148)}
+.sizing main{top:2%;left:3%}.sizing #panel{width:min(40vw,340px);padding:6px 14px 8px}.sizing h2{display:none}.sizing #panel label{min-height:0}#sizeNote{font-size:13px;margin:0}
+#sameSizes,.sizing #panel #back{width:calc(50% - 4px);height:36px;margin:0;padding:0 .6em;font-size:17px;justify-content:center}.sizing #panel #back{position:absolute;right:14px;bottom:8px;width:calc(50% - 18px)}.sizing #back .k{display:none}
+}
+@media(max-aspect-ratio:1/1){
+body{--u:clamp(.5px,min(.14vw,.095vh),1.25px);--h:clamp(.5px,.1vw,1px)}
+#cover{background-position:0 0,64% 0;background-size:auto,auto 62%;background-repeat:no-repeat}
+body::before,body::after{left:-10vw!important;width:120vw!important;transform:skewY(-9deg);transform-origin:0 0}
+body::before{top:calc(100% - var(--u)*930);bottom:-20vh;border:0;border-top:max(2px,calc(var(--u)*3)) solid #fff}
+body::after{top:calc(100% - var(--u)*948);bottom:auto;height:max(3px,calc(var(--u)*6))}
+.play::before,.play::after,.titles::before,.titles::after,.filming::before,.filming::after{transform:translateY(130vh) skewY(-9deg)}
+main{top:auto;bottom:max(18px,calc(var(--u)*46));left:6%;transform:none}#home{width:calc(94vw + var(--u)*60)}nav button{width:min(84vw,calc(var(--u)*560))}
+body:has(#panel:not([hidden]))::before{top:8vh}body:has(#panel:not([hidden]))::after{top:calc(8vh - var(--u)*18)}#panel{width:88vw!important;max-height:86dvh}
+#hp,#shield{--blade:170}#hud:has(#boss:not([hidden])) #task{margin-top:112px;max-width:44vw}#boss{left:44%}
+.sizing main{top:4%;bottom:auto}.sizing #panel{width:min(52vw,430px)!important}#sizes label{flex-wrap:wrap;gap:0}#sizes input{order:3;flex:1 0 100%}
+}
+@media(max-width:570px){#hp{bottom:12%}#hp strong{font-size:22px}#shield{bottom:calc(12% + var(--h)*7)}#dashes{left:calc(3.25% + var(--h)*180);bottom:calc(12% + var(--h)*58)}#stance{bottom:31%}#ammo{bottom:12.4%}#ammo strong{font-size:calc(var(--h)*72)}#ammo::before,#ammo s{--step:calc(min(216/var(--max),20)*var(--h))}#hint{bottom:53%}}
+.gamepad.play,.gamepad .play{cursor:none}
+.clean :is(#hud>*){opacity:0!important}

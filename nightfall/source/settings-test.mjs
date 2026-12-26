@@ -8,7 +8,7 @@ try{
  p.on('pageerror',e=>errors.push(e.message))
  await p.goto(url);await p.waitForSelector('#start')
  const slide=(id,v)=>p.evaluate(([id,v])=>{const i=document.getElementById(id);i.value=v;i.dispatchEvent(new Event('input'))},[id,v])
- const key=a=>p.innerText(`[data-act=${a}]`),note=()=>p.innerText('#keyNote'),pick=a=>p.click(`[data-act=${a}]`)
+ const key=async a=>(await p.innerText(`[data-act=${a}]`)).toUpperCase(),note=()=>p.innerText('#keyNote'),pick=a=>p.click(`[data-act=${a}]`)
  await p.click('#settings');await slide('speed',2.4);await slide('aimSpeed',100);await p.check('#invert');await slide('music',2)
  await p.click('#keys')
  await pick('dash');await p.keyboard.press('v');assert.equal(await key('dash'),'V');assert.equal(await key('punch'),'F') // they change places

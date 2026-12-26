@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {tag} from './keybinds'
+import {tile} from './hud'
 
 const range=28,speed=22,duration=7,cycle=11
 const $=id=>document.getElementById(id)
@@ -114,7 +115,9 @@ function radar(targets,cam,w,h,age){
  return [dx*Math.cos(bearing)+dz*Math.sin(bearing),dz*Math.cos(bearing)-dx*Math.sin(bearing)]
  }
  ctx.save()
- ctx.translate(w*.964-r,h*.19+r)
+ // On glass the right edge belongs to the thumb
+ const glass=matchMedia('(pointer:coarse)').matches
+ ctx.translate(glass&&h<=560?w*.62:w*.964-r-(glass?140:0),glass&&h<=560?h*.36+r:h*.19+r)
  const circle=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI)}
  ctx.lineWidth=1
  circle(0,0,r);ctx.fillStyle='#140507bd';ctx.fill()
@@ -143,10 +146,7 @@ function radar(targets,cam,w,h,age){
 }
 export function analyse(renderer,cam,rt,enemies,time,pad,slowLeft=0){
  const age=time-start,active=age<duration
- const key=pad.using?'D-pad ↑':matchMedia('(pointer:coarse)').matches?'◎':tag('pulse')
- const text=key+'  PULSE'+(age<cycle?'  '+Math.ceil(cycle-age)+'s':'')
- if($('scan').textContent!==text)$('scan').textContent=text
- $('scan').classList.toggle('charging',age<cycle)
+ tile('scan',pad.using?'↑':matchMedia('(pointer:coarse)').matches?'':tag('pulse'),'Pulse',{value:age<cycle?Math.ceil(cycle-age)+'s':'',meter:Math.min(1,age/cycle),on:active,off:!active&&age<cycle})
  screen.hidden=$('intel').hidden=!active
  uniforms.scan.value=active?Math.min(1,(duration-age)*3):0
  if(!active)return
