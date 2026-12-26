@@ -321,10 +321,39 @@ export function buildTextures(THREE, renderer){
     for (let k = 0; k < 9; k++) { const px = r()*512; x.fillStyle = `rgba(0,0,0,${0.3 + r()*0.4})`; x.fillRect(px, 0, 20 + r()*60, 512); }
     x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, 380, 512, 132);
     { const [bc, bx] = mk(512, 512); bx.filter = 'blur(6px)'; bx.drawImage(c, 0, 0); TX.backRoom = tex(bc, { repeat: false }); }
-    const [sc, sx] = mk(256, 256);
-    const sg = sx.createLinearGradient(0, 0, 0, 256); sg.addColorStop(0, '#0a1020'); sg.addColorStop(1, '#030306');
-    sx.fillStyle = sg; sx.fillRect(0, 0, 256, 256);
-    for (let k = 0; k < 5; k++) { sx.fillStyle = 'rgba(255,190,120,0.5)'; sx.beginPath(); sx.arc(30 + k*50, 90 + r()*20, 3, 0, 7); sx.fill(); }
+    // the view up the steps: a wet road, then the terrace across the street under sodium lamps, night sky above
+    const SW = 512, SH = 672; const [sc, sx] = mk(SW, SH);
+    const sg = sx.createLinearGradient(0, 0, 0, SH); sg.addColorStop(0, '#05070d'); sg.addColorStop(0.45, '#0e1220'); sg.addColorStop(0.72, '#2a1e1a'); sg.addColorStop(1, '#120c0a');
+    sx.fillStyle = sg; sx.fillRect(0, 0, SW, SH);
+    const roadY = SH*0.8;  // street level, just above the top step
+    // terrace opposite: four bays of London stock brick with sash windows
+    for (let b = 0; b < 4; b++) {
+      const bx0 = -30 + b*150, top = SH*0.16 + (b % 2)*14;
+      sx.fillStyle = ['#1b1512', '#211915', '#1a1411', '#1e1713'][b]; sx.fillRect(bx0, top, 152, roadY - top);
+      sx.fillStyle = '#0c0908'; sx.fillRect(bx0, top - 10, 152, 12); // parapet
+      for (let fl = 0; fl < 3; fl++) for (let w = 0; w < 2; w++) {
+        const wx = bx0 + 28 + w*62, wy = top + 30 + fl*92, lit = r() < 0.4;
+        sx.fillStyle = '#060506'; sx.fillRect(wx - 3, wy - 3, 40, 66);
+        if (lit) { const lg = sx.createLinearGradient(0, wy, 0, wy + 60); lg.addColorStop(0, '#ffcf8a'); lg.addColorStop(1, '#c9743a'); sx.fillStyle = lg; sx.fillRect(wx, wy, 34, 60);
+          if (r() < 0.6) { sx.fillStyle = 'rgba(120,40,30,0.75)'; sx.fillRect(wx, wy, 12, 60); } }
+        else { sx.fillStyle = '#121620'; sx.fillRect(wx, wy, 34, 60); }
+        sx.fillStyle = '#070606'; sx.fillRect(wx, wy + 29, 34, 3); sx.fillRect(wx + 16, wy, 2, 60);
+      }
+      // shop front at street level, shutter down on most
+      sx.fillStyle = b === 2 ? '#6a4a2a' : '#2a2a2c'; sx.fillRect(bx0 + 10, roadY - 74, 130, 70);
+      if (b !== 2) for (let k = 0; k < 14; k++) { sx.fillStyle = 'rgba(0,0,0,0.35)'; sx.fillRect(bx0 + 10, roadY - 74 + k*5, 130, 1.5); }
+    }
+    // sodium lamp post and its glow
+    const lx = SW*0.72; sx.fillStyle = '#050505'; sx.fillRect(lx, SH*0.3, 6, roadY - SH*0.3); sx.fillRect(lx - 30, SH*0.3, 36, 5);
+    const lgw = sx.createRadialGradient(lx - 28, SH*0.31, 2, lx - 28, SH*0.31, 150); lgw.addColorStop(0, 'rgba(255,190,110,0.95)'); lgw.addColorStop(0.1, 'rgba(255,150,70,0.45)'); lgw.addColorStop(1, 'rgba(255,120,50,0)');
+    sx.globalCompositeOperation = 'lighter'; sx.fillStyle = lgw; sx.fillRect(0, 0, SW, SH); sx.globalCompositeOperation = 'source-over';
+    // wet road with streaky reflections of the lamp and windows
+    const rg = sx.createLinearGradient(0, roadY, 0, SH); rg.addColorStop(0, '#2a1e16'); rg.addColorStop(1, '#0c0a09'); sx.fillStyle = rg; sx.fillRect(0, roadY, SW, SH - roadY);
+    sx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 40; k++) { const xx = lx - 28 + (r() - 0.5)*30; sx.fillStyle = `rgba(255,150,70,${0.05 + r()*0.12})`; sx.fillRect(xx, roadY + r()*(SH - roadY), 4 + r()*10, 2); }
+    sx.globalCompositeOperation = 'source-over';
+    // kerb at the top of the steps
+    sx.fillStyle = '#3a3532'; sx.fillRect(0, roadY - 2, SW, 5);
     TX.street = tex(sc, { repeat: false });
     const hz = noiseCanvas(256, 128, 3, 101, 3); const hx = hz.getContext('2d');
     hx.globalCompositeOperation = 'destination-in';
@@ -481,7 +510,7 @@ export function buildTextures(THREE, renderer){
       if (img) { px.globalAlpha = 0.28; const ar = img.width/img.height; px.drawImage(img, 256 - 128*ar, 0, 256*ar, 256); px.globalAlpha = 1; const fg = px.createLinearGradient(0, 0, 0, 256); fg.addColorStop(0, 'rgba(10,9,11,0.2)'); fg.addColorStop(1, 'rgba(10,9,11,0.85)'); px.fillStyle = fg; px.fillRect(0, 0, 512, 256); }
       px.fillStyle = accent; px.fillRect(0, 6, 512, 6); px.fillRect(0, 244, 512, 6);
       // rings under the stick and the six buttons (panel x -0.328..0.328 -> 0..512, z -0.171..0.171 -> 256..0)
-      const P = (lx, lz) => [(lx + 0.328)/0.656*512, (0.171 - lz)/0.342*256];
+      const P = (lx, lz) => [(lx + 0.328)/0.656*512, (lz + 0.171)/0.342*256]; // plane lies with v=1 at local -z
       const [jx, jy] = P(-0.17, 0); px.strokeStyle = 'rgba(240,230,210,0.55)'; px.lineWidth = 3; px.beginPath(); px.arc(jx, jy, 34, 0, 7); px.stroke();
       for (const [bxx, bz] of [[0.02, 0.025], [0.075, 0.035], [0.13, 0.035], [0.035, -0.03], [0.09, -0.02], [0.145, -0.02]]) { const [qx, qy] = P(bxx, bz); px.fillStyle = 'rgba(0,0,0,0.55)'; px.beginPath(); px.arc(qx, qy, 17, 0, 7); px.fill(); px.strokeStyle = accent; px.lineWidth = 2; px.stroke(); }
       px.fillStyle = 'rgba(240,232,214,0.85)'; px.textAlign = 'left'; px.font = 'bold 15px Rubik, Arial, sans-serif'; px.fillText('1 PLAYER', 18, 232); px.textAlign = 'right'; px.fillText('PUSH START', 494, 232);
@@ -492,7 +521,7 @@ export function buildTextures(THREE, renderer){
     const drawMarquee = (accent, img) => {
       // backlit translucent print: key art behind, the title big and bold
       mx.fillStyle = '#0d0b0c'; mx.fillRect(0, 0, 640, 190);
-      if (img) { const ar = img.width/img.height; mx.globalAlpha = 0.9; mx.filter = 'saturate(1.15) contrast(1.05)'; mx.drawImage(img, 0, (190 - 640/ar)/2 - 30, 640, 640/ar); mx.filter = 'none'; mx.globalAlpha = 1; }
+      if (img) { const ar = img.width/img.height; mx.globalAlpha = 1; mx.filter = 'blur(5px) brightness(0.6) saturate(1.25)'; /* soft, so the art's own logo never doubles our title */ mx.drawImage(img, 0, (190 - 640/ar)/2 - 30, 640, 640/ar); mx.filter = 'none'; mx.globalAlpha = 1; }
       const vg = mx.createLinearGradient(0, 0, 0, 190); vg.addColorStop(0, 'rgba(0,0,0,0.15)'); vg.addColorStop(0.55, 'rgba(0,0,0,0.35)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
       mx.fillStyle = vg; mx.fillRect(0, 0, 640, 190);
       mx.textAlign = 'center'; mx.textBaseline = 'middle';
@@ -539,16 +568,16 @@ export function buildTextures(THREE, renderer){
           sx.fillStyle = sf; sx.fillRect(0, 0, ARTW, ARTH);
         } else {
           // laminate side with a big slanted logo decal and racing stripes in the game's colour
-          sx.save(); sx.translate(ARTW*0.52, ARTH*0.42); sx.rotate(-Math.PI/2*0.12);
+          sx.save(); sx.translate(ARTW*0.5, ARTH*0.66); sx.rotate(-Math.PI/2*0.12);
           sx.fillStyle = accent; for (let k = 0; k < 3; k++) sx.fillRect(-ARTW*0.7, ARTH*0.1 + k*ARTW*0.07, ARTW*1.4, ARTW*0.035);
-          const fs = fitFont(sx, g.title.toUpperCase(), ARTW*0.82, ARTW*0.2, 'Bungee, Impact, sans-serif');
+          const fs = fitFont(sx, g.title.toUpperCase(), ARTW*0.74, ARTW*0.18, 'Bungee, Impact, sans-serif');
           sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.lineJoin = 'round';
           sx.lineWidth = fs*0.26; sx.strokeStyle = '#f4ead2'; sx.strokeText(g.title.toUpperCase(), 0, 0);
           sx.lineWidth = fs*0.12; sx.strokeStyle = '#0b0809'; sx.strokeText(g.title.toUpperCase(), 0, 0);
           sx.fillStyle = accent; sx.fillText(g.title.toUpperCase(), 0, 0);
           // a cut-out of the key art as a sticker below the logo
           const ar = img.width/img.height, sw2 = ARTW*0.7, sh2 = sw2/ar;
-          sx.translate(0, -ARTH*0.2 - sh2/2); sx.fillStyle = '#f4ead2'; sx.fillRect(-sw2/2 - 6, -sh2/2 - 6, sw2 + 12, sh2 + 12); sx.drawImage(img, -sw2/2, -sh2/2, sw2, sh2);
+          sx.translate(0, -ARTH*0.16 - sh2/2); sx.fillStyle = '#f4ead2'; sx.fillRect(-sw2/2 - 6, -sh2/2 - 6, sw2 + 12, sh2 + 12); sx.drawImage(img, -sw2/2, -sh2/2, sw2, sh2);
           sx.restore();
         }
         wearIt(sx, ARTW, ARTH, r, 0.12);
@@ -560,6 +589,107 @@ export function buildTextures(THREE, renderer){
       img.src = `thumbs/${g.repo}.webp`;
     });
     return { map, front, panel, marquee, screen, ready, trim, style };
+  };
+
+  /* ---------- wheat-pasted fly-poster clusters ----------
+     Real arches are layered: old posters torn back to the paste, newer gig-style posters slapped over them.
+     Each cluster is one 1.0 x 1.1 m sheet: colour (with a torn alpha edge), and a normal map for the paste wrinkles. */
+  TX.posterWall = (games, seed) => {
+    const W = 640, H = 704, PX = W / 1.0; // px per metre
+    const r = rng(seed);
+    const [c, x] = mk(W, H);
+    const [hc, hx] = mk(W, H);   // height: wrinkles + paper edges
+    const map = tex(c, { repeat: false });
+    const [nc] = mk(W, H); const normal = tex(nc, { srgb: false, repeat: false });
+    const picks = []; for (let k = 0; k < 3; k++) picks.push(games[Math.floor(r()*games.length)]);
+    const imgs = new Array(picks.length).fill(null);
+    const tornPath = (ctx, w, h, rr, jag) => {
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      for (let t = 0; t <= 1.0001; t += 0.04) ctx.lineTo(t*w, rr()*jag);
+      for (let t = 0; t <= 1.0001; t += 0.04) ctx.lineTo(w - rr()*jag, t*h);
+      for (let t = 1; t >= -0.0001; t -= 0.04) ctx.lineTo(t*w, h - rr()*jag);
+      for (let t = 1; t >= -0.0001; t -= 0.04) ctx.lineTo(rr()*jag, t*h);
+      ctx.closePath();
+    };
+    // fixed layout so redraws after the art loads land in the same place
+    const L = [];
+    const rr0 = rng(seed*7 + 1);
+    for (let k = 0; k < 4; k++) L.push({ old: true, x: rr0()*W*0.7 - 40, y: rr0()*H*0.6 - 30, w: 0.42*PX, h: 0.59*PX, rot: (rr0() - 0.5)*0.06, hue: Math.floor(rr0()*4), tear: rr0() });
+    const slots = [[0.04, 0.03], [0.5, 0.0], [0.24, 0.42]];
+    picks.forEach((g, k) => L.push({ game: k, x: slots[k][0]*W + (rr0() - 0.5)*20, y: slots[k][1]*H + rr0()*20, w: 0.42*PX, h: 0.594*PX, rot: (rr0() - 0.5)*0.05, tear: rr0() }));
+    const draw = () => {
+      x.clearRect(0, 0, W, H); hx.fillStyle = '#000'; hx.fillRect(0, 0, W, H);
+      const rd = rng(seed*13 + 5);
+      // paste-stained backing of torn-off older layers
+      for (const p of L) {
+        x.save(); x.translate(p.x + p.w/2, p.y + p.h/2); x.rotate(p.rot); x.translate(-p.w/2, -p.h/2);
+        hx.save(); hx.translate(p.x + p.w/2, p.y + p.h/2); hx.rotate(p.rot); hx.translate(-p.w/2, -p.h/2);
+        tornPath(x, p.w, p.h, rd, 7); x.save(); x.clip();
+        if (p.old) {
+          const bg = ['#d9cfb8', '#c9b48a', '#9fb3c2', '#d8c2c0'][p.hue];
+          x.fillStyle = bg; x.fillRect(0, 0, p.w, p.h);
+          x.fillStyle = ['#7a1c18', '#1f2f5a', '#222', '#5a3a12'][p.hue];
+          x.font = `${Math.round(p.w*0.16)}px Bungee, Impact, sans-serif`; x.textAlign = 'center';
+          x.fillText(['CLUB', 'LIVE', 'RAVE', 'SALE'][p.hue], p.w/2, p.h*0.3); x.fillText(['NIGHT', 'MUSIC', 'ON', 'NOW'][p.hue], p.w/2, p.h*0.48);
+          x.fillRect(p.w*0.15, p.h*0.62, p.w*0.7, p.h*0.02);
+          // most of it torn away: scrape back to grey paste
+          x.globalCompositeOperation = 'destination-out';
+          for (let k = 0; k < 7; k++) { x.beginPath(); const cx = rd()*p.w, cy = rd()*p.h, rad = p.w*(0.15 + rd()*0.35);
+            for (let a = 0; a < 6.3; a += 0.4) x.lineTo(cx + Math.cos(a)*rad*(0.6 + rd()*0.6), cy + Math.sin(a)*rad*(0.6 + rd()*0.6)); x.fill(); }
+          x.globalCompositeOperation = 'source-over';
+        } else {
+          const g = picks[p.game], img = imgs[p.game];
+          x.fillStyle = '#0d0b0c'; x.fillRect(0, 0, p.w, p.h);
+          const artH = p.h*0.64;
+          if (img) { // cover-crop the 16:9 key art into the portrait panel
+            const s = Math.max(p.w / img.width, artH / img.height), dw = img.width*s, dh = img.height*s;
+            x.drawImage(img, (p.w - dw)/2, (artH - dh)/2, dw, dh);
+            const fade = x.createLinearGradient(0, artH*0.7, 0, artH); fade.addColorStop(0, 'rgba(13,11,12,0)'); fade.addColorStop(1, 'rgba(13,11,12,1)');
+            x.fillStyle = fade; x.fillRect(0, artH*0.7, p.w, artH*0.3 + 1);
+          }
+          x.textAlign = 'center';
+          let fs = Math.round(p.w*0.15); x.font = `${fs}px Bungee, Impact, sans-serif`;
+          const title = g.title.toUpperCase(); while (x.measureText(title).width > p.w*0.88 && fs > 10) { fs--; x.font = `${fs}px Bungee, Impact, sans-serif`; }
+          x.fillStyle = '#f4e9cf'; x.fillText(title, p.w/2, artH + p.h*0.1);
+          x.font = `600 ${Math.round(p.w*0.05)}px Rubik, Arial, sans-serif`; x.fillStyle = '#f2c14e';
+          x.fillText((g.genre || '').toUpperCase(), p.w/2, artH + p.h*0.17);
+          x.fillStyle = 'rgba(244,233,207,0.75)'; x.font = `500 ${Math.round(p.w*0.04)}px Rubik, Arial, sans-serif`;
+          x.fillText('NOW PLAYING · TROCADERO ARCADE', p.w/2, artH + p.h*0.27);
+          x.fillText('UNDER THE ARCHES · OPEN LATE', p.w/2, artH + p.h*0.32);
+          // a torn-off corner on some
+          if (p.tear > 0.45) { x.globalCompositeOperation = 'destination-out'; x.beginPath(); const tx = p.tear > 0.7 ? p.w : 0;
+            x.moveTo(tx, p.h); x.lineTo(tx + (tx ? -1 : 1)*p.w*(0.25 + rd()*0.2), p.h); for (let t = 0; t < 1; t += 0.1) x.lineTo(tx + (tx ? -1 : 1)*p.w*0.25*(1 - t) + (rd() - 0.5)*10, p.h - p.h*0.22*t); x.lineTo(tx, p.h - p.h*0.25); x.fill(); x.globalCompositeOperation = 'source-over'; }
+        }
+        x.restore(); x.restore();
+        // paper edge ridge + wrinkles in the height map
+        tornPath(hx, p.w, p.h, rd, 7); hx.fillStyle = 'rgba(70,70,70,1)'; hx.fill();
+        hx.strokeStyle = 'rgba(120,120,120,0.9)'; hx.lineWidth = 3; hx.stroke();
+        for (let k = 0; k < 9; k++) { // paste bubbles and creases
+          const y0 = rd()*p.h, x0 = rd()*p.w; hx.strokeStyle = `rgba(${150 + rd()*80|0},${150 + rd()*80|0},${150 + rd()*80|0},${0.25 + rd()*0.3})`;
+          hx.lineWidth = 2 + rd()*5; hx.beginPath(); hx.moveTo(x0, y0); hx.bezierCurveTo(x0 + rd()*60 - 30, y0 + rd()*60, x0 + rd()*80 - 40, y0 + 40 + rd()*80, x0 + rd()*40 - 20, y0 + 90 + rd()*60); hx.stroke();
+        }
+        hx.restore();
+      }
+      // grime, sun fade and drips over everything
+      const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(40,30,20,0.25)'); gr.addColorStop(0.6, 'rgba(40,30,20,0)'); gr.addColorStop(1, 'rgba(30,22,14,0.35)');
+      x.globalCompositeOperation = 'source-atop'; x.fillStyle = gr; x.fillRect(0, 0, W, H);
+      for (let k = 0; k < 26; k++) { x.fillStyle = `rgba(30,24,16,${0.05 + rd()*0.12})`; const dx = rd()*W, dy = rd()*H*0.6; x.fillRect(dx, dy, 1 + rd()*3, 40 + rd()*220); }
+      x.globalCompositeOperation = 'source-over';
+      // normals from the height map
+      const hd = hx.getImageData(0, 0, W, H).data, nctx = nc.getContext('2d'), out = nctx.createImageData(W, H), o = out.data;
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const k = j*W + i, hL = hd[(j*W + Math.max(i - 1, 0))*4], hR = hd[(j*W + Math.min(i + 1, W - 1))*4];
+        const hU = hd[(Math.max(j - 1, 0)*W + i)*4], hD = hd[(Math.min(j + 1, H - 1)*W + i)*4];
+        let nx = (hL - hR)/255*2.2, ny = (hD - hU)/255*2.2, nz = 1; const il = 1/Math.hypot(nx, ny, nz);
+        o[k*4] = (nx*il*0.5 + 0.5)*255; o[k*4 + 1] = (ny*il*0.5 + 0.5)*255; o[k*4 + 2] = (nz*il*0.5 + 0.5)*255; o[k*4 + 3] = 255;
+      }
+      nctx.putImageData(out, 0, 0);
+      map.needsUpdate = true; normal.needsUpdate = true;
+    };
+    draw();
+    const ready = Promise.all(picks.map((g, k) => new Promise(res => { const im = new Image(); im.onload = () => { imgs[k] = im; res(); }; im.onerror = res; im.src = `thumbs/${g.repo}.webp`; })))
+      .then(draw);
+    return { map, normal, ready };
   };
 
   return TX;

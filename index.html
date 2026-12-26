@@ -117,7 +117,7 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 .hall .h-b{white-space:nowrap;font:500 14px Rubik,sans-serif;color:#f3e9d8;background:rgba(20,12,10,.62);border:1px solid rgba(255,180,120,.35);border-radius:8px;padding:8px 12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer}
 .hall .h-b:hover,.hall .h-b:focus-visible{border-color:#ffc43a;color:#fff;outline:none}
 .hall .h-fs{padding:6px 8px;display:grid;place-items:center}.hall .h-fs svg{width:22px;height:22px}
-.hall .h-card{position:absolute;left:max(18px,env(safe-area-inset-left),var(--safe));bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px));width:min(420px,calc(100vw - 36px));padding:16px 18px 18px;border-radius:12px;background:linear-gradient(180deg,rgba(28,14,12,.78),rgba(12,8,8,.86));border:1px solid rgba(255,170,110,.28);box-shadow:0 12px 40px rgba(0,0,0,.55);color:#f6efe4;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.hall .h-card{position:absolute;left:max(18px,env(safe-area-inset-left),var(--safe));bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px));width:min(420px,calc(100vw - 36px));padding:16px 18px 18px;border-radius:12px;background:linear-gradient(180deg,rgba(26,13,11,.9),rgba(10,7,7,.94));border:1px solid rgba(255,170,110,.28);box-shadow:0 12px 40px rgba(0,0,0,.55);color:#f6efe4;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .hall .h-card.pop{animation:hpop .28s ease-out}
 @keyframes hpop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .hall .h-genre{font:600 12px Rubik,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#ffc43a}
@@ -126,8 +126,9 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 .hall .h-play{display:inline-flex;align-items:center;gap:10px;font:400 18px Bungee,sans-serif;color:#fff;background:#d11f2c;border:0;border-radius:9px;padding:10px 20px 10px 12px;cursor:pointer;box-shadow:0 0 0 2px rgba(255,255,255,.12) inset,0 6px 22px rgba(209,31,44,.45)}
 .hall .h-play:hover,.hall .h-play:focus-visible{background:#ec2b39;outline:2px solid #ffc43a;outline-offset:2px}
 .hall .h-k{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#1d9d4a;font:700 14px Rubik,sans-serif}
-.hall .h-hint{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;padding:0 16px;font:400 13px Rubik,sans-serif;color:rgba(240,228,210,.78);text-shadow:0 1px 6px #000;pointer-events:none}
+.hall .h-hint{position:absolute;left:0;right:0;bottom:0;padding-bottom:max(16px,env(safe-area-inset-bottom));padding-top:30px;background:linear-gradient(0deg,rgba(0,0,0,.62),rgba(0,0,0,0));display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;padding-left:16px;padding-right:16px;font:400 13px Rubik,sans-serif;color:rgba(240,228,210,.78);text-shadow:0 1px 6px #000;pointer-events:none}
 .hall .h-hint b{color:#ffc43a;font-weight:600}
+.hall .h-credit{position:absolute;left:0;right:0;bottom:max(1px,calc(env(safe-area-inset-bottom) - 12px));text-align:center;font:400 8.5px Rubik,sans-serif;color:rgba(240,228,210,.4);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
 .hall .h-stick{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,200,150,.35);background:rgba(20,10,8,.25);pointer-events:none}
 .hall .h-stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:rgba(255,196,58,.55);box-shadow:0 0 18px rgba(255,196,58,.4)}
 .hall .h-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;display:grid;place-items:center;color:#f6efe4;font:400 22px Bungee,sans-serif;text-align:center}
@@ -184,6 +185,7 @@ if(on){R.classList.add('hall-on','hall-boot');setTimeout(()=>{if(R.classList.con
 <footer class="wrap">
  <span class="keys"><span><span class="k a">A</span>or Enter to play</span><span><span class="k">✥</span>D-pad, stick or arrows to move</span><button id="xbox-guide" title="Xbox controls for the highlighted game (F2)"><span class="k x">X</span>Xbox controls</button></span>
  <span>Each game runs from its own <a href="https://github.com/phil526">GitHub</a> page.</span>
+ <span class="credit">Props: NVIDIA SimReady Assets (<a href="https://huggingface.co/datasets/nvidia/simready-assets">huggingface.co/datasets/nvidia/simready-assets</a>), CC BY 4.0. Simplified and re-textured for Trocadero Arcade.</span>
 </footer>
 
 <script>

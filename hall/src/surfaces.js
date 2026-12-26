@@ -50,8 +50,8 @@ export function brickMaps(S, seed){
   const [rc, rx] = mk(S, S); const rim = rx.createImageData(S, S); const R = rim.data;
   const courses = 24, ch = S / courses, sw = S / 8, hw = sw / 2, mh = S * 0.0034; // mortar half width
   const PAL = [ // sRGB brick faces seen in old London arches: brown, plum, burnt, a few yellow stocks
-    [100, 56, 42], [110, 64, 47], [90, 51, 40], [120, 74, 54], [80, 49, 41], [102, 66, 53],
-    [128, 94, 68], [72, 45, 39], [112, 58, 42], [118, 82, 61], [88, 57, 48], [124, 72, 52],
+    [104, 74, 56], [112, 84, 62], [92, 66, 52], [122, 96, 70], [82, 60, 50], [100, 78, 62],
+    [130, 104, 76], [74, 54, 46], [108, 70, 52], [118, 92, 70], [88, 66, 56], [116, 80, 58],
   ];
   for (let y = 0; y < S; y++) {
     const row = Math.floor(y / ch), fy = y - row*ch;
@@ -79,14 +79,14 @@ export function brickMaps(S, seed){
       const soot = 0.62 + 0.5*N.fbm(x*0.008 + 3, y*0.006, S*0.008, 4);
       const damp = smooth(0.6, 0.8, N.fbm(x*0.004 + 9, y*0.012 + 4, S*0.004, 3));
       let r, g, b;
-      const mortar = [142, 132, 118];
+      const mortar = [128, 122, 110];
       const mk2 = 0.62 + sand*0.3;
       const t = face;
       r = (p[0]*flash*speck)*t + mortar[0]*mk2*(1 - t);
       g = (p[1]*flash*speck)*t + mortar[1]*mk2*(1 - t);
       b = (p[2]*flash*speck)*t + mortar[2]*mk2*(1 - t);
       const ao = 0.55 + 0.45*smooth(-2.5, 2.5, edge);
-      const efl = (1 - t) * smooth(0.68, 0.82, N.fbm(x*0.02 + 1, y*0.05, S*0.02, 3)) * 0.45; // lime bloom in the joints
+      const efl = (1 - t) * smooth(0.6, 0.78, N.fbm(x*0.02 + 1, y*0.05, S*0.02, 3)) * 0.7; // lime bloom in the joints
       const k = soot * ao * (1 - damp*0.25);
       const i4 = (y*S + x)*4;
       C[i4] = Math.min(255, r*k + efl*120); C[i4+1] = Math.min(255, g*k + efl*115); C[i4+2] = Math.min(255, b*k + efl*105); C[i4+3] = 255;
@@ -104,49 +104,53 @@ export function brickMaps(S, seed){
    which is what breaks a wet reflection into the shimmering strips you see on a real floor.
    Data map: R = water held (joints, dips), G = dry roughness, B = height. */
 export function paverMaps(S, seed){
+  // 90-degree herringbone of 200 x 100 mm clay pavers; one tile = 1.6 m = 16 x 16 cells of 100 mm
   const N = makeNoise(seed);
   const H = new Float32Array(S*S);
   const [cc, cx] = mk(S, S); const col = cx.createImageData(S, S); const C = col.data;
   const [dc, dx] = mk(S, S); const dat = dx.createImageData(S, S); const D = dat.data;
-  const rows = 16, rh = S/rows, pw = S/8, gh = S*0.0032;
-  const PAL = [[104, 50, 38], [120, 60, 44], [88, 44, 36], [132, 72, 52], [76, 42, 36], [112, 66, 54], [96, 40, 32], [140, 84, 60]];
-  for (let y = 0; y < S; y++) {
-    const row = Math.floor(y/rh), fy = y - row*rh, off = (row & 1) ? pw/2 : 0;
-    for (let x = 0; x < S; x++) {
-      let u = x - off; if (u < 0) u += S;
-      const cI = Math.floor(u/pw) % 8, fx = u - Math.floor(u/pw)*pw;
-      const id = N.hash(cI + row*17, row*5 + 1), id2 = N.hash(cI*7 + 2, row*3 + 9), id3 = N.hash(cI*11 + 5, row*19 + 7);
-      const ex = Math.min(fx, pw - fx), ey = Math.min(fy, rh - fy);
-      const ero = (N.fbm(x*0.07, y*0.07, S*0.07, 3) - 0.5)*6;
-      const jit = (id - 0.5)*2.2;                                                    // pavers never sit on a perfect grid
-      const corner = Math.hypot(Math.min(fx, pw - fx), Math.min(fy, rh - fy)) < (id3 > 0.8 ? 9 : 3) ? -4 : 0; // knocked corners
-      const edge = Math.min(ex, ey) - gh - jit + ero*0.6 + corner;
-      const face = smooth(-0.5, 4.5, edge);
-      // per-paver tilt and a worn dish in the middle
-      const tx = (id2 - 0.5)*0.9, ty = (id3 - 0.5)*0.9;
-      const cxn = fx/pw - 0.5, cyn = fy/rh - 0.5;
-      const dish = -(1 - (cxn*cxn*3 + cyn*cyn*3))*0.12*(0.5 + id);
-      const grain = N.fbm(x*0.3, y*0.3, S*0.3, 3);
-      const h = face > 0 ? 0.35 + face*(0.5 + tx*cxn*0.35 + ty*cyn*0.35 + dish + grain*0.06) : 0.15 + N.noise(x*0.8, y*0.8, S*0.8)*0.06;
-      H[y*S + x] = h;
-      const p = PAL[Math.floor(id*PAL.length)];
-      const worn = 0.85 + grain*0.3;
-      const scuff = smooth(0.55, 0.75, N.fbm(x*0.02 + 5, y*0.02 + 2, S*0.02, 4));     // lighter, polished traffic wear
-      const grime = 0.62 + 0.55*N.fbm(x*0.01 + 7, y*0.01 + 1, S*0.01, 4);
-      const mortar = [58, 52, 48];
-      const t = face;
-      const ao = 0.45 + 0.55*smooth(-2, 3, edge);
-      let r = (p[0]*worn*(1 + scuff*0.25))*t + mortar[0]*(1 - t);
-      let g = (p[1]*worn*(1 + scuff*0.25))*t + mortar[1]*(1 - t);
-      let b = (p[2]*worn*(1 + scuff*0.25))*t + mortar[2]*(1 - t);
-      // flattened chewing gum: pale grey discs, the giveaway of a real London floor
-      const gq = N.hash(Math.floor(x/24) + 400, Math.floor(y/24) + 900);
-      if (gq > 0.985) { const gx = (Math.floor(x/24) + 0.5)*24 + (gq - 0.99)*600, gy = (Math.floor(y/24) + 0.5)*24; const gd = Math.hypot(x - gx, y - gy); if (gd < 3 + gq*3) { const m = 1 - smooth(1.5, 5, gd); r = r*(1 - m) + 92*m; g = g*(1 - m) + 90*m; b = b*(1 - m) + 86*m; } }
-      const k = grime*ao, i4 = (y*S + x)*4;
-      C[i4] = Math.min(255, r*k); C[i4+1] = Math.min(255, g*k); C[i4+2] = Math.min(255, b*k); C[i4+3] = 255;
-      const water = clamp01((1 - t)*0.95 + Math.max(0, -dish)*1.4*t);
-      D[i4] = water*255; D[i4+1] = clamp01(0.62 + grain*0.2 - scuff*0.25)*255; D[i4+2] = clamp01(h)*255; D[i4+3] = 255;
-    }
+  const cell = S/16, gh = S*0.0034;
+  const PAL = [[112, 60, 44], [124, 70, 50], [96, 52, 40], [134, 80, 58], [84, 48, 40], [116, 74, 58], [102, 50, 38], [140, 90, 64]];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    // herringbone: in diagonal bands, bricks alternate horizontal (2x1 cells) and vertical (1x2 cells)
+    const gx = x/cell, gy = y/cell;
+    const ix = Math.floor(gx), iy = Math.floor(gy);
+    const k = ((ix - iy) % 4 + 4) % 4;            // position along the staircase
+    let bx0 = ix, by0 = iy, bw = 1, bh = 1;
+    if (k === 0) { bw = 2; } else if (k === 1) { bx0 = ix - 1; bw = 2; }   // horizontal pavers
+    else if (k === 2) { by0 = iy - 1; bh = 2; } else { bh = 2; }           // vertical pavers
+    const fx = (gx - bx0)*cell, fy = (gy - by0)*cell, pw = bw*cell, ph = bh*cell;
+    const bid = ((bx0 % 16) + 16) % 16 + (((by0 % 16) + 16) % 16)*17;
+    const id = N.hash(bid, 1), id2 = N.hash(bid, 2), id3 = N.hash(bid, 3);
+    const ex = Math.min(fx, pw - fx), ey = Math.min(fy, ph - fy);
+    const ero = (N.fbm(x*0.07, y*0.07, S*0.07, 3) - 0.5)*6;
+    const jit = (id - 0.5)*2.0;
+    const corner = Math.hypot(Math.min(fx, pw - fx), Math.min(fy, ph - fy)) < (id3 > 0.8 ? 8 : 3) ? -4 : 0;
+    const edge = Math.min(ex, ey) - gh - jit + ero*0.6 + corner;
+    const face = smooth(-0.5, 4.5, edge);
+    const tx = (id2 - 0.5)*0.9, ty = (id3 - 0.5)*0.9;
+    const cxn = fx/pw - 0.5, cyn = fy/ph - 0.5;
+    const dish = -(1 - (cxn*cxn*3 + cyn*cyn*3))*0.12*(0.5 + id);
+    const grain = N.fbm(x*0.3, y*0.3, S*0.3, 3);
+    const h = face > 0 ? 0.35 + face*(0.5 + tx*cxn*0.35 + ty*cyn*0.35 + dish + grain*0.06) : 0.15 + N.noise(x*0.8, y*0.8, S*0.8)*0.06;
+    H[y*S + x] = h;
+    const p = PAL[Math.floor(id*PAL.length)];
+    const worn = 0.85 + grain*0.3;
+    const scuff = smooth(0.55, 0.75, N.fbm(x*0.02 + 5, y*0.02 + 2, S*0.02, 4));
+    const grime = 0.62 + 0.55*N.fbm(x*0.01 + 7, y*0.01 + 1, S*0.01, 4);
+    const sand = 0.8 + N.noise(x*1.1, y*1.1, S*1.1)*0.4;
+    const mortar = [96*sand, 86*sand, 72*sand];      // sand-filled joints, not grout
+    const t = face;
+    const ao = 0.5 + 0.5*smooth(-2, 3, edge);
+    let r = (p[0]*worn*(1 + scuff*0.25))*t + mortar[0]*(1 - t);
+    let g = (p[1]*worn*(1 + scuff*0.25))*t + mortar[1]*(1 - t);
+    let b = (p[2]*worn*(1 + scuff*0.25))*t + mortar[2]*(1 - t);
+    const gq = N.hash(Math.floor(x/24) + 400, Math.floor(y/24) + 900);
+    if (gq > 0.985) { const gx2 = (Math.floor(x/24) + 0.5)*24, gy2 = (Math.floor(y/24) + 0.5)*24; const gd = Math.hypot(x - gx2, y - gy2); if (gd < 3 + gq*3) { const m = 1 - smooth(1.5, 5, gd); r = r*(1 - m) + 92*m; g = g*(1 - m) + 90*m; b = b*(1 - m) + 86*m; } }
+    const kk = grime*ao, i4 = (y*S + x)*4;
+    C[i4] = Math.min(255, r*kk); C[i4+1] = Math.min(255, g*kk); C[i4+2] = Math.min(255, b*kk); C[i4+3] = 255;
+    const water = clamp01((1 - t)*0.9 + Math.max(0, -dish)*1.4*t);
+    D[i4] = water*255; D[i4+1] = clamp01(0.66 + grain*0.2 - scuff*0.25)*255; D[i4+2] = clamp01(h)*255; D[i4+3] = 255;
   }
   cx.putImageData(col, 0, 0); dx.putImageData(dat, 0, 0);
   return { color: cc, normal: normalFromHeight(H, S, S/1024 * 3.2), data: dc };
