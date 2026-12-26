@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {V} from './city'
 import {burst,fork,puff,strike} from './sparks'
+import {smash as pulp} from './gore'
 import {chip,flare,strikeAt} from './shots'
 import {ripple,shed,stunned} from './grenades'
 
@@ -177,7 +178,7 @@ function slam(f,ctx){
  at.addScaledVector(n,.12);burst(at,n,46,6.2,0xffb545);chip(at,n,16);for(let i=0;i<4;i++)fork(at,.6);flare(at.clone().addScaledVector(n,.4),15,0xffb060,7,9)
  for(let i=0;i<9;i++)puff(a.set(at.x+(Math.random()-.5)*.9,at.y+(Math.random()-.6)*1.1,at.z+(Math.random()-.5)*.9).addScaledVector(n,.1),.95,1.5+Math.random(),0x6d7174)
  }else for(let i=0;i<5;i++)puff(a.set(at.x+(Math.random()-.5)*.8,.15,at.z+(Math.random()-.5)*.8),.7,1.3,0x5b6064)
- ctx.at('wallSlam',at,n?1.25:.7);const near=at.distanceTo(ctx.player);ctx.kick(n?2.1*Math.max(.25,1-near/16):.8);f.hit=.16
+ if(n)pulp(e,a.copy(at).addScaledVector(n,-.12),n);ctx.at('wallSlam',at,n?1.25:.7);const near=at.distanceTo(ctx.player);ctx.kick(n?2.1*Math.max(.25,1-near/16):.8);f.hit=.16
 }
 // Limbs trail behind a body that has been hit in the middle, and open out against the wall.
 const bones=new WeakMap()

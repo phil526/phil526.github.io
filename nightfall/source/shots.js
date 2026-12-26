@@ -65,6 +65,7 @@ export function strikeAt(from,dir,walls,ceiling){
  if(ceiling&&dir.y>.001){const d=(ceiling-from.y)/dir.y;if(d<best){best=d;normal.set(0,-1,0)}}
  return {distance:best,normal,solid:best<60&&normal.lengthSq()>0}
 }
+// enemy: 1 for a machine, 2 for somebody who bleeds, who throws fewer sparks.
 // from: muzzle. to: where the hit test ended. surface: normal, or null for open air.
 export function fireBolt(from,to,surface,enemy,power=1,hot=false){
  const b=bolts.find(o=>!o.visible)||newBolt()
@@ -91,7 +92,7 @@ export function tickShots(dt,cam,real=dt){
  if(b.left>0)continue
  b.visible=false
  const n=b.surface||tmp.copy(b.dir).negate().clone()
- if(b.enemy){strike(b.to,n,b.power>1);chip(b.to,n,b.power>1?9:4)}
+ if(b.enemy){strike(b.to,n,b.power>1,b.enemy>1?.35:1);chip(b.to,n,b.power>1?9:4)}
  else if(b.surface){burst(b.to,n,b.power>1?24:7,2.6);scorch(b.to,n,b.power>1?.62:.24)}
  else continue
  flare(b.to.clone().addScaledVector(n,.25),b.enemy?(b.power>1?14:5.5):b.power>1?30:11,b.enemy||b.hot?0xffb050:0x49e8ff)

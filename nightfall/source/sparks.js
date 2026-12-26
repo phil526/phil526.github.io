@@ -61,10 +61,10 @@ export function puff(at,size=.5,life=1.5,color=0x24272b){
  s.v.set((Math.random()-.5)*.3,.45+Math.random()*.4,(Math.random()-.5)*.3)
 }
 // A round striking metal.
-export function strike(at,normal,heavy){
- burst(at,normal,heavy?60:34,heavy?6.4:4.8,0xffb545);burst(at,normal,heavy?18:10,heavy?3.6:2.4,0xfff0c0)
+export function strike(at,normal,heavy,k=1){
+ burst(at,normal,(heavy?60:34)*k,heavy?6.4:4.8,0xffb545);burst(at,normal,(heavy?18:10)*k,heavy?3.6:2.4,0xfff0c0)
  for(let i=0;i<(heavy?4:2);i++)fork(at,heavy?.6:.34)
- const s=stars[starTurn=(starTurn+1)%stars.length];s.visible=true;s.position.copy(at).addScaledVector(normal,.05);s.age=0;s.big=heavy?.62:.34;s.material.rotation=Math.random()*3
+ const s=stars[starTurn=(starTurn+1)%stars.length];s.visible=true;s.position.copy(at).addScaledVector(normal,.05);s.age=0;s.big=(heavy?.62:.34)*(.5+.5*k);s.material.rotation=Math.random()*3
 }
 // where: a function giving the machine's middle. It spits and smokes until it stops.
 export function fail(where,seconds=1.7){failing.push({where,left:seconds,next:0})}

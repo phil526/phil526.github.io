@@ -38,6 +38,8 @@ The street is a thunderstorm at night. Apartment blocks use a world-space facade
 MIKAGE (御影), the name on the buildings, is a placeholder.
 
 ## Loading, and losing the picture
+`gore.js` is what comes off people and machines: soldiers bleed and lose limbs, androids, drones and sentries only break into parts (`graze` for a hit, `ruin` for a kill, `smash` for a wall). A limb is cut out of the model it comes off, everything wet is one draw and all the small pieces another, and there is a switch in Settings.
+
 `dev.js` is developer mode (Developer in the main and pause menus): one table of switches and sliders, read by the rest of the game as `dev.name`, always the normal value while the mode is off. It also has buttons for things to do now, and a jump to any place. While it is on, checkpoints go to a copy in memory (`saves`), so the real ones are never touched. The ` key, View on the pad or the DEV mark on the screen opens it in play. Kept under `nightfall.dev`. To add one: a row in GROUPS, then use `dev.name` where it matters.
 
 `quality.js` holds the graphics levels (Automatic, Lowest, Low, Medium, High) in one table: picture width, frame limit, texture size, mirrors, shadows, lens blur, crowd. Automatic goes by the card's name and starts one step lower after a lost picture or a page that vanished in play (`ceiling` in the saved settings). `?quality=0..3` forces a level for testing. New textures go through `T.TextureLoader` or `texture()` so they are shrunk on the lower levels. `prologue.js pieces()` loads the opening one piece at a time and waits for the card after each: never put several heavy renders into one step.
