@@ -6,7 +6,7 @@
 // This file holds the chapter flow, the two scripted scenes, the helicopter and the opening alarm.
 import * as T from 'three'
 import * as A from './audio.js'
-import { glow, cone } from './kit.js'
+import { glow, cone, glowTex } from './kit.js'
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const $ = id => document.getElementById(id)
@@ -17,54 +17,113 @@ export const SQUAD = ['RICHARDS', 'OWENS']   // Carl Richards and Rick Owens; th
 
 // ------------------------------------------------------------------------------------------- the helicopter
 // A twin-skid utility gunship of our own: a dark grey pod with a tinted canopy, a tapered tail boom and fin,
-// stub wings with rocket pods, a chin gun and a searchlight. The rotors spin as blurred discs with four blades.
+// stub wings with rocket pods, a chin turret and a searchlight. Round 4: the cabin door on its left side slides
+// open on a red-lit cabin with a door gunner behind a pintle-mounted rotary gun (that is what fires into the
+// room), strobes and nav lights that glow, a hot exhaust, and a rotor disc you can actually see.
+function rotorTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')
+  x.translate(128, 128)
+  for (let i = 0; i < 70; i++) { const r = 20 + Math.random() * 106; x.strokeStyle = `rgba(255,255,255,${.04 + Math.random() * .12})`; x.lineWidth = 1 + Math.random() * 3; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.stroke() }
+  // the tip path: a brighter ring where the blade tips smear
+  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 124, 0, Math.PI * 2); x.stroke()
+  const t = new T.CanvasTexture(c); return t
+}
 export function makeHeli() {
   const g = new T.Group()
-  const body = new T.MeshStandardMaterial({ color: 0x2b2f2c, roughness: .55, metalness: .45 })
-  const dark = new T.MeshStandardMaterial({ color: 0x141515, roughness: .6, metalness: .5 })
-  const glass = new T.MeshStandardMaterial({ color: 0x0a0f12, roughness: .08, metalness: .9, emissive: 0x0a1418, emissiveIntensity: .6 })
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m }
-  // the nose points along +z
+  const body = new T.MeshStandardMaterial({ color: 0x3b413c, roughness: .5, metalness: .5 })
+  const dark = new T.MeshStandardMaterial({ color: 0x161717, roughness: .55, metalness: .55 })
+  const glass = new T.MeshStandardMaterial({ color: 0x0a0f12, roughness: .06, metalness: .95, emissive: 0x0c1a20, emissiveIntensity: 1 })
+  const cabin = new T.MeshStandardMaterial({ color: 0x0a0505, roughness: .9, emissive: 0x7a0c06, emissiveIntensity: 1.6 })
+  const suit = new T.MeshStandardMaterial({ color: 0x1a1c18, roughness: .85 })
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, par = g) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); return m }
+  // the nose points along +z; the left side (+x) carries the open door
   const pod = add(new T.CapsuleGeometry(1.05, 2.6, 8, 20), body, 0, 0, 0, Math.PI / 2); pod.scale.set(1, 1, .92)
   add(new T.SphereGeometry(1.0, 20, 14, 0, Math.PI * 2, 0, Math.PI * .55), glass, 0, .15, 1.55, Math.PI / 2 + .35).scale.set(.95, 1, .85)
   add(new T.BoxGeometry(1.5, .5, 2.4), body, 0, 1.05, -.2)                              // engine deck
   for (const sd of [-1, 1]) add(new T.CylinderGeometry(.22, .26, 1.2, 12), dark, sd * .55, 1.25, -.5, Math.PI / 2) // intakes
-  const boom = add(new T.CylinderGeometry(.2, .42, 5.4, 12), body, 0, .45, -4.2, Math.PI / 2)
+  // exhausts glow from the engines' heat
+  for (const sd of [-1, 1]) { add(new T.CylinderGeometry(.17, .2, .4, 12), dark, sd * .5, 1.15, -1.55, Math.PI / 2 - .3); add(new T.CircleGeometry(.15, 14), new T.MeshBasicMaterial({ color: new T.Color(3.2, 1.2, .35) }), sd * .5, 1.08, -1.76, Math.PI - .3) }
+  add(new T.CylinderGeometry(.2, .42, 5.4, 12), body, 0, .45, -4.2, Math.PI / 2)
   add(new T.BoxGeometry(.12, 1.5, 1.0), body, 0, 1.1, -6.7, -.35)                       // fin
   add(new T.BoxGeometry(1.8, .08, .5), body, 0, .6, -6.4)                               // tail plane
-  // stub wings, rocket pods and a chin gun
+  // the open cabin: a red-lit hole in the left flank, the slid-back door, side windows
+  add(new T.BoxGeometry(.06, 1.25, 1.55), cabin, 1.02, -.05, -.05)
+  add(new T.BoxGeometry(.08, 1.32, 1.62), body, 1.12, -.02, -1.55)                       // door, slid back
+  add(new T.BoxGeometry(.04, .38, .5), glass, 1.17, .3, -1.55)
+  add(new T.BoxGeometry(.04, .42, .55), glass, -1.03, .3, -.05)                          // right side window
+  for (const z of [-.85, .75]) add(new T.BoxGeometry(.1, 1.35, .06), dark, 1.05, -.05, z) // door frame
+  add(new T.BoxGeometry(.1, .06, 1.6), dark, 1.05, .62, -.05)
+  // the door gunner: helmet with a visor, shoulders, arms on the spade grips
+  const gun = new T.Group(); gun.position.set(1.05, -.1, -.05); g.add(gun)
+  add(new T.BoxGeometry(.42, .55, .36), suit, -.22, .1, 0, 0, 0, 0, gun)
+  add(new T.SphereGeometry(.15, 12, 10), dark, -.2, .52, 0, 0, 0, 0, gun)
+  add(new T.BoxGeometry(.05, .1, .24), glass, -.07, .5, 0, 0, 0, 0, gun)
+  for (const sd of [-1, 1]) add(new T.BoxGeometry(.32, .09, .09), suit, -.02, .2, sd * .15, 0, 0, -.25, gun)
+  // a rotary gun on a pintle, pointing out of the door (+x)
+  add(new T.CylinderGeometry(.03, .03, .55, 8), dark, .05, -.18, 0, 0, 0, 0, gun)       // pintle post
+  const rot = new T.Group(); rot.position.set(.32, .14, 0); gun.add(rot)
+  add(new T.BoxGeometry(.38, .16, .16), dark, -.05, 0, 0, 0, 0, 0, rot)
+  const drum = new T.Group(); drum.position.x = .36; rot.add(drum)
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new T.CylinderGeometry(.014, .014, .62, 6), dark, .28, Math.cos(a) * .045, Math.sin(a) * .045, 0, 0, Math.PI / 2, drum) }
+  add(new T.TorusGeometry(.05, .012, 6, 12), dark, .5, 0, 0, 0, Math.PI / 2, 0, drum)
+  add(new T.BoxGeometry(.22, .2, .14), new T.MeshStandardMaterial({ color: 0x3e4430, roughness: .7 }), -.12, -.14, .16, 0, 0, 0, rot) // ammo can
+  const muzzle = new T.Object3D(); muzzle.position.set(.95, 0, 0); rot.add(muzzle)
+  const flash = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: new T.Color(9, 5, 1.6), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); flash.position.copy(muzzle.position); flash.scale.setScalar(0); rot.add(flash)
+  // stub wings, rocket pods and skids
   for (const sd of [-1, 1]) {
-    add(new T.BoxGeometry(1.4, .1, .7), body, sd * 1.4, .05, -.1, 0, 0, sd * -.08)
-    add(new T.CylinderGeometry(.2, .2, 1.1, 10), dark, sd * 1.95, -.2, -.05, Math.PI / 2)
-    // skids
+    add(new T.BoxGeometry(1.4, .1, .7), body, sd * 1.4, .05, -.1 + (sd > 0 ? -1.05 : 0), 0, 0, sd * -.08)
+    add(new T.CylinderGeometry(.2, .2, 1.1, 10), dark, sd * 1.95, -.2, -.05 + (sd > 0 ? -1.05 : 0), Math.PI / 2)
     add(new T.CylinderGeometry(.05, .05, 3.6, 8), dark, sd * .95, -1.35, .1, Math.PI / 2)
     for (const z of [-.8, .9]) add(new T.CylinderGeometry(.04, .04, .7, 6), dark, sd * .82, -1.0, z, 0, 0, sd * .35)
   }
-  const turret = add(new T.SphereGeometry(.28, 12, 10), dark, 0, -.75, 1.9)
-  const barrel = new T.Group(); barrel.position.set(0, -.8, 2.05); g.add(barrel)
-  for (const a of [0, 2.1, 4.2]) { const b = new T.Mesh(new T.CylinderGeometry(.03, .03, .9, 6), dark); b.rotation.x = Math.PI / 2; b.position.set(Math.cos(a) * .06, Math.sin(a) * .06, .45); barrel.add(b) }
-  const muzzle = new T.Object3D(); muzzle.position.set(0, 0, .95); barrel.add(muzzle)
+  add(new T.SphereGeometry(.28, 12, 10), dark, 0, -.75, 1.9)
   // searchlight under the nose
-  const lamp = add(new T.CylinderGeometry(.16, .2, .25, 12), dark, .55, -.85, 1.5, Math.PI / 2)
-  const lens = new T.Mesh(new T.CircleGeometry(.15, 16), new T.MeshBasicMaterial({ color: 0xffffff })); lens.position.set(.55, -.85, 1.63); g.add(lens)
-  // navigation lights
+  add(new T.CylinderGeometry(.16, .2, .25, 12), dark, .62, -.85, 1.5, Math.PI / 2)
+  const lens = new T.Mesh(new T.CircleGeometry(.15, 16), new T.MeshBasicMaterial({ color: new T.Color(4, 4, 4) })); lens.position.set(.62, -.85, 1.63); g.add(lens)
+  // navigation lights and strobes, each with a glow
+  const glowAt = (c, x, y, z, s) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: c, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.setScalar(s); g.add(sp); return sp }
   const nav = (c, x, y, z) => { const s = new T.Mesh(new T.SphereGeometry(.06, 8, 6), new T.MeshBasicMaterial({ color: c })); s.position.set(x, y, z); g.add(s); return s }
-  const beacon = nav(0xff2010, 0, 1.4, -1.2); nav(0xff2010, -2.05, .1, -.1); nav(0x20ff40, 2.05, .1, -.1)
-  // rotors: a faint disc for the blur and four thin blades
+  const beacon = nav(0xff2010, 0, 1.4, -1.2); nav(0xff2010, -2.05, .1, -.1); nav(0x20ff40, 2.05, .1, -1)
+  const bGlow = glowAt(new T.Color(6, .5, .3), 0, 1.4, -1.2, 1.4)
+  glowAt(new T.Color(3, .3, .2), -2.05, .1, -.1, .7); glowAt(new T.Color(.3, 3, .6), 2.05, .1, -1, .7)
+  const strobe = glowAt(new T.Color(9, 9, 9), 0, 1.15, -6.9, 0)
+  // rotors: a lit disc with blur rings and four thin blades
   const mast = new T.Group(); mast.position.set(0, 1.55, -.1); g.add(mast)
-  const disc = new T.Mesh(new T.CircleGeometry(5.6, 40), new T.MeshBasicMaterial({ color: 0x101010, transparent: true, opacity: .22, depthWrite: false, side: T.DoubleSide })); disc.rotation.x = -Math.PI / 2; mast.add(disc)
+  const discMat = new T.MeshBasicMaterial({ map: rotorTex(), color: 0x8a8c88, transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide })
+  const disc = new T.Mesh(new T.CircleGeometry(5.6, 48), discMat); disc.rotation.x = -Math.PI / 2; mast.add(disc)
   const blades = new T.Group(); mast.add(blades)
   for (let i = 0; i < 4; i++) { const b = new T.Mesh(new T.BoxGeometry(.28, .04, 5.5), dark); b.position.z = 2.75; const p = new T.Group(); p.rotation.y = i * Math.PI / 2; p.add(b); blades.add(p) }
   const tail = new T.Group(); tail.position.set(.15, 1.15, -6.75); g.add(tail)
-  const td = new T.Mesh(new T.CircleGeometry(.9, 24), disc.material); td.rotation.y = Math.PI / 2; tail.add(td)
+  const td = new T.Mesh(new T.CircleGeometry(.9, 24), discMat); td.rotation.y = Math.PI / 2; tail.add(td)
   for (let i = 0; i < 2; i++) { const b = new T.Mesh(new T.BoxGeometry(.03, 1.7, .14), dark); b.rotation.x = i * Math.PI / 2; tail.add(b) }
-  g.traverse(o => { if (o.isMesh) o.frustumCulled = false })
+  g.traverse(o => { if (o.isMesh || o.isSprite) o.frustumCulled = false })
   return {
     g, muzzle, lens, beacon,
-    spin(dt, t) { blades.rotation.y += dt * 28; tail.rotation.x += dt * 40; beacon.visible = (t * 1.4 % 1) < .15 },
+    spin(dt, t) {
+      blades.rotation.y += dt * 28; tail.rotation.x += dt * 40; drum.rotation.x += dt * (this.firing ? 60 : 0)
+      const on = (t * 1.4 % 1) < .15; beacon.visible = on; bGlow.scale.setScalar(on ? 1.6 : 0)
+      strobe.scale.setScalar((t * .9 % 1) < .05 ? 3 : 0)
+      flash.scale.setScalar(this.firing && Math.random() < .7 ? .9 + Math.random() * .8 : 0)
+    },
+    // where the gunner is aiming (a world point)
+    aim(p) { const l = rot.parent.worldToLocal(p.clone()); rot.rotation.set(0, -Math.atan2(l.z, l.x) * .9, Math.atan2(l.y - .14, Math.hypot(l.x, l.z)) * .9) },
     muzzleWorld() { return muzzle.getWorldPosition(V()) },
     lampWorld() { return lens.getWorldPosition(V()) },
   }
+}
+// the city burning on the horizon behind the window, so the helicopter stands out against it at night
+function skyCard() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d')
+  const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#05060a'); gr.addColorStop(.45, '#1a1218'); gr.addColorStop(.7, '#6a2c14'); gr.addColorStop(.82, '#b05a20'); gr.addColorStop(1, '#2a140a')
+  x.fillStyle = gr; x.fillRect(0, 0, 1024, 256)
+  // smoke columns lit from below
+  for (let i = 0; i < 7; i++) { const cx = 60 + Math.random() * 900, w = 40 + Math.random() * 70; const sg = x.createLinearGradient(0, 200, 0, 20); sg.addColorStop(0, 'rgba(120,60,30,.55)'); sg.addColorStop(1, 'rgba(20,14,14,0)'); x.fillStyle = sg; x.beginPath(); x.moveTo(cx - w * .3, 205); x.quadraticCurveTo(cx - w, 100, cx - w * .2 + Math.random() * 60, 10); x.lineTo(cx + w * .6 + Math.random() * 60, 10); x.quadraticCurveTo(cx + w, 110, cx + w * .3, 205); x.fill() }
+  // rooftops, masts and a few lit windows
+  x.fillStyle = '#07070a'; let px = 0
+  while (px < 1024) { const w = 20 + Math.random() * 60, h = 14 + Math.random() * 46; x.fillRect(px, 230 - h, w, 40 + h); if (Math.random() < .2) x.fillRect(px + w / 2, 230 - h - 22, 2, 22); for (let k = 0; k < 4; k++) if (Math.random() < .5) { x.fillStyle = Math.random() < .5 ? '#d89040' : '#e8c070'; x.fillRect(px + 3 + Math.random() * (w - 6), 236 - h + Math.random() * h, 2, 2); x.fillStyle = '#07070a' } px += w }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
+  const m = new T.Mesh(new T.PlaneGeometry(220, 55), new T.MeshBasicMaterial({ map: t, fog: false, depthWrite: false }))
+  m.material.color.setScalar(1.15); return m
 }
 
 // ------------------------------------------------------------------------------------------- the chapter
@@ -143,14 +202,14 @@ export class Chapter {
     const s = $('sub'); s.textContent = text; s.classList.add('on'); clearTimeout(this.subT); this.subT = setTimeout(() => s.classList.remove('on'), dur * 1000)
   }
   fade(k) { $('fade').style.opacity = k }
-  quit() { this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }
+  quit() { this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; this.wash?.stop(.2); this.wash = null; this.G.slowT = 0; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }
 
   // ----------------------------------------------------------------------------------------- the trap
   trap() {
     const G = this.G, P = G.player, cam = this.h.camera, W = this.h.W, map = this.house, TR = map.trap
     G.state = 'scene'; this.h.ui.show('scene')
     if (document.pointerLockElement) document.exitPointerLock()
-    const Y = TR.y
+    const Y = TR.y, night = this.time !== 'day'
     // the team mates come in behind you and stop
     const spots = [V(-1.3, Y, -79.4), V(2.2, Y, -78.4)]
     G.allies.forEach((a, i) => {
@@ -163,24 +222,31 @@ export class Chapter {
       }
     })
     for (const e of G.enemies) e.dead = true
-    // the helicopter waits below the window
-    const H = makeHeli(); H.g.position.set(-2, Y - 14, TR.z1 - 11); H.g.rotation.y = 0; G.scene.add(H.g); this.heli = H
-    const spot = G.world.lamp(V(0, Y, TR.z1 - 8), 0xf6f8ff, 0, 70, { spot: true, shadow: true }); spot.angle = .34
-    spot.target = V(0, Y + 1, TR.z0)
+    // the city burning behind the window (by day the grey sky does the same job)
+    let sky = null
+    if (night) { sky = skyCard(); sky.position.set(0, Y + 4, TR.z1 - 75); G.scene.add(sky) }
+    // the helicopter waits below the window, side on, so the open door and its gunner face the room
+    const H = makeHeli(); H.g.scale.setScalar(1.3); H.g.position.set(-6, Y - 16, TR.z1 - 12); G.scene.add(H.g); this.heli = H
+    const spot = G.world.lamp(V(0, Y, TR.z1 - 8), 0xf6f8ff, 0, 70, { spot: true, shadow: true }); spot.angle = .3
+    spot.target = V(0, Y + 3, TR.z0)
     const flare = glow(G.world, V(), 0xffffff, 0)
-    const beam = cone(G.world, V(), 9, 2.2, 0xe8eeff, 0, V(0, 0, 1))
-    this.rotor = A.rotor()
+    const beam = cone(G.world, V(), 16, 2.6, 0xe8eeff, 0, V(0, 0, 1))
+    this.rotor = A.rotor(); this.wash = A.hum('heli-close', 1.2, .8)
     const start = { yaw: P.yaw, pitch: P.pitch, pos: cam.position.clone() }
     const yaw0 = 0   // looking at the window (-z)
-    let t = 0, fireT = 0, downed = [false, false], hitMe = false, lines = {}
+    let t = 0, fireT = 0, downed = [false, false], hitMe = false, blown = false, lines = {}, dustT = 0, shake = 0
     const say = (at, text, dur, vo, o) => { if (t >= at && !lines[at]) { lines[at] = 1; this.line(text, vo, dur, o) } }
     // the team searches the room first (chair, tray, camera, table), then the rotors come: D shifts everything after
     const D = 8.6
     const aim = (x, y, z) => { const c = start.pos, dx = x - c.x, dz = z - c.z; return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(y - c.y, Math.hypot(dx, dz)) } }
-    const looks = [[0, aim(0, Y + .5, -80.5)], [3.4, aim(1, Y + .1, -80.2)], [6.2, aim(-4.7, Y + .85, -83.4)], [9.4, aim(-2.4, Y + 1.3, -78.3)], [D + 4.6, { yaw: yaw0 + .05, pitch: .02 }]]
+    const looks = [[0, aim(0, Y + .5, -80.5)], [3.4, aim(1, Y + .1, -80.2)], [6.2, aim(-4.7, Y + .85, -83.4)], [9.4, aim(-2.4, Y + 1.3, -78.3)], [D + 3.6, { yaw: yaw0 + .05, pitch: .06 }]]
     const room = () => V((Math.random() - .5) * 12, Y + .3 + Math.random() * 2.6, TR.z0 - .5 - Math.random() * 9)
+    const winC = V(0, Y + (TR.win.y0 + TR.win.y1) / 2, TR.z1 + .1)
+    // plaster and splinters knocked out of the walls and ceiling, and dust that fills the room
+    const chunks = (p, n, up = 1) => { const B = G.nades, mats = [0x8a847a, 0x5a4a3a, 0x9a968c]; for (let i = 0; i < n; i++) { const m = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: mats[i % 3], roughness: .95 })), sz = .02 + Math.random() * .06; m.scale.set(sz, sz * .6, sz * 1.2); m.position.copy(p); G.scene.add(m); B.bits.push({ m, t: 0, v: V((Math.random() - .5) * 4, Math.random() * 3 * up, (Math.random() - .5) * 4 + 1), spin: V(Math.random() * 12, Math.random() * 12, 0), floor: Y + .02, rest: false }) } }
+    const dust = (p, big) => G.nades.cloud(p, { emit: .3, life: big ? 16 : 9, tail: 5, rMax: big ? 2.6 : 1.2, max: big ? 6 : 2, color: night ? 0x9a948a : 0xb8b2a6, emissive: 0x0a0908, o: big ? .5 : .4, size: big ? [1.4, 4] : [.6, 2], rise: .05 })
     G.scn = {
-      sat: 1, dark: 0,
+      sat: 1, dark: 0, ko: 0, lid: 0, heart: 0, breath: 0, glare: 0,
       update: dt => {
         t += dt
         const u = this.h.pipe.u
@@ -188,50 +254,98 @@ export class Chapter {
         let yaw = start.yaw, pitch = start.pitch
         for (const [at, L] of looks) if (t > at) { const k = ease((t - at) / 1.6); yaw = lerpAng(yaw, L.yaw, k); pitch += (L.pitch - pitch) * k }
         let px = start.pos.x, py = start.pos.y, pz = start.pos.z, roll = 0
-        if (t > D + 9.2) { const f = ease((t - D - 9.2) / 1.3); py -= f * 1.2; roll = f * 1.3; pitch += (-.06 - pitch) * f; yaw += f * .15 }
-        cam.position.set(px, py, pz); cam.rotation.set(pitch, yaw, roll, 'YXZ')
+        if (t > D + 9.2) { const f = ease((t - D - 9.2) / 1.1); py -= f * 1.15; roll = f * .85; pitch += (.2 - pitch) * f; yaw += f * .12 }
+        // the building shakes with the rotors, then the gun hammers it
+        const wash = Math.max(0, Math.min(1, (t - D - 2) / 5)) * (t < D + 14 ? 1 : Math.max(0, 1 - (t - D - 14) / 3))
+        shake = Math.max(shake * Math.exp(-dt * 5), wash * .25)
+        const j = shake * .02
+        cam.position.set(px + (Math.random() - .5) * j, py + (Math.random() - .5) * j, pz)
+        cam.rotation.set(pitch + (Math.random() - .5) * j * 1.5, yaw + (Math.random() - .5) * j * 1.5, roll, 'YXZ')
         P.pos.set(px, Y, pz)
         // dialogue
         say(.6, `${SQUAD[0]}: Room's empty. Where's the package?`, 2.6, 'vo-empty')
         say(3.4, `${SQUAD[1]}: Chair, cut ropes, food... like someone was kept here.`, 4.6, 'vo-signs')
         say(8.6, 'MATTHEWS: No. It\'s staged. There was never anyone here.', 4.6, 'vo-staged')
-        say(D + 5, `${SQUAD[0]}: Rotors! Helicopter, outside the window!`, 2.6, 'vo-heli')
-        // rotor noise rises from below, then the helicopter climbs into the window
-        this.rotor.set(Math.min(1, Math.max(0, (t - D - 2.6) / 4)))
-        const rise = ease((t - D - 5.4) / 2.6)
-        H.g.position.set(-3 + rise * 3.4, Y - 14 + rise * 15.7, TR.z1 - 10 + rise * 3.4)
-        H.g.rotation.set(.1 - rise * .08, .5 - rise * .32, Math.sin(t * .9) * .04)
+        say(D + 4.4, `${SQUAD[0]}: Rotors! Helicopter, outside the window!`, 2.6, 'vo-heli')
+        // rotor noise rises from below; dust trickles off the ceiling and the panes buzz in their frames
+        this.rotor.set(Math.min(1, Math.max(0, (t - D - 2.2) / 4)) * (t > D + 14 ? Math.max(.25, 1 - (t - D - 14) / 4) : 1))
+        this.wash.set(wash)
+        dustT -= dt
+        if (wash > .2 && dustT <= 0) { dustT = .25 / wash; G.nades.sprite(G.nades.dustMat, V((Math.random() - .5) * 10, Y + 3.2, TR.z0 - 1 - Math.random() * 8), .15, 2.2, { v: V(0, -1.2, 0), g: 1.5, grow: 1.2, fade: .35, drag: .4 }) }
+        if (!blown) for (const pn of map.panes) pn.position.z = TR.z1 + .02 + Math.sin(t * 60 + pn.position.x) * .004 * wash
+        // the helicopter climbs into the window, turning its open door to the room
+        const rise = ease((t - D - 4.4) / 3.2)
+        const leave = ease((t - D - 13.5) / 4)
+        H.g.position.set(-6 + rise * 6.4 - leave * 14, Y - 16 + rise * 18.3 - leave * 3, TR.z1 - 12 + rise * 2.4 - leave * 6)
+        H.g.rotation.set(Math.sin(t * .7) * .03 + leave * .1, -Math.PI / 2 + .62 - rise * .32 + leave * .9, -.12 + rise * .1 + Math.sin(t * .9) * .035 - leave * .3)
         H.spin(dt, t)
-        const lp = H.lampWorld(), on = rise > .6 ? 1 : 0; spot.p.copy(lp); spot.power = on * 1100; flare.position.copy(lp); flare.scale.setScalar(on * (5 + Math.random() * .4))
-        beam.position.copy(lp); beam.quaternion.setFromUnitVectors(V(0, -1, 0), spot.target.clone().sub(lp).normalize()); beam.material.uniforms.k.value = on * .09
-        spot.target.lerp(t < D + 9 ? cam.position.clone().add(V(Math.sin(t * 1.3) * 2.5, -.5, 0)) : cam.position.clone(), Math.min(1, dt * 3))
+        // its searchlight: up across the ceiling as it rises, then hunting through the room
+        const lp = H.lampWorld(), on = rise > .15 ? Math.min(1, (rise - .15) * 3) * (1 - leave) : 0
+        spot.p.copy(lp).addScaledVector(spot.target.clone().sub(lp).normalize(), .6); spot.power = on * 1400; flare.position.copy(lp); flare.scale.setScalar(on * (.45 + G.scn.glare * 1.1 + Math.random() * .1))
+        beam.position.copy(lp); beam.quaternion.setFromUnitVectors(V(0, -1, 0), spot.target.clone().sub(lp).normalize()); 
+        const hunt = t < D + 7.4 ? V(Math.sin(t * .8) * 4, Y + 3 - rise * 1.5, TR.z0 - 2) : t < D + 9 ? cam.position.clone().add(V(Math.sin(t * 1.3) * 2.5, -.5, 0)) : cam.position.clone().add(V(0, -.6, 0))
+        spot.target.lerp(hunt, Math.min(1, dt * 2.5))
+        const toCam = cam.position.clone().sub(lp).normalize(), bd = spot.target.clone().sub(lp).normalize()
+        G.scn.glare = on * Math.pow(Math.max(0, toCam.dot(bd)), 12) * .9
+        // the fake light shaft reads as a white disc when you look straight down it, so it fades out there (the glare takes over)
+        beam.material.uniforms.k.value = on * .12 * Math.max(0, 1 - Math.pow(Math.max(0, toCam.dot(bd)), 3))
         this.hp = H.g.position.clone()
-        // the gun opens up: glass first, then the room, then the team, then you
-        if (t > D + 7.6 && t < D + 11.6) {
+        // the gun opens up: the window blows in, then the room, then the team, then you
+        H.firing = t > D + 7.6 && t < D + 11.8
+        const tgt = t < D + 8.2 ? winC.clone().add(V((Math.random() - .5) * 6, 0, 2)) : t < D + 9.3 ? (G.allies[t < D + 8.9 ? 0 : 1]?.chestP || cam.position).clone() : room()
+        H.aim(tgt)
+        if (t > D + 7.6 && !blown) {
+          blown = true; shake = 2.2
+          A.play('blowout', { vol: 1.8 }); A.play('debris', { vol: 1, delay: .5 })
+          G.shockAt?.(winC, .7)
+          for (const pn of map.panes) if (pn.visible) { pn.visible = false; G.fx.shatter(pn, V(0, .25, 1), G.world, { n: 46, speed: 3.6 }) }
+          // a spray of glittering glass dust caught in the searchlight
+          const gm = G.nades.whiteMat
+          for (let i = 0; i < 60; i++) G.nades.sprite(gm, winC.clone().add(V((Math.random() - .5) * 9, (Math.random() - .5) * 2, 0)), .035, .6 + Math.random() * .9, { v: V((Math.random() - .5) * 3, Math.random() * 2, 3 + Math.random() * 6), g: 9, drag: .6, fade: 1 }).material.color.setRGB(1.4, 1.6, 1.8)
+          for (let i = 0; i < 4; i++) { chunks(winC.clone().add(V((Math.random() - .5) * 8, (Math.random() - .5) * 2, .2)), 6); }
+          dust(winC.clone().add(V(-2.5, -1.2, 1.5)), true); dust(winC.clone().add(V(2.5, -1.2, 1.5)), true)
+        }
+        if (H.firing) {
           fireT -= dt
           if (fireT <= 0) {
-            fireT = .06 + Math.random() * .03
-            const from = H.muzzleWorld(), to = room()
-            G.fx.tracer(from, to, true); A.heavyGun(from)
-            const d = to.clone().sub(from).normalize(), hh = G.world.ray(from, d, 40); if (hh) G.fx.impact(from.clone().addScaledVector(d, hh.t), hh.n)
+            fireT = .055 + Math.random() * .03
+            const from = H.muzzleWorld(), to = t < D + 9.3 ? tgt.clone().add(V((Math.random() - .5) * .8, (Math.random() - .5) * .8, 0)) : room()
+            G.fx.tracer(from, to, true); A.heavyGun(from); G.boom?.(from, 420, 0xffb060)
+            const d = to.clone().sub(from).normalize(), hh = G.world.ray(from, d, 40)
+            if (hh) { const hp = from.clone().addScaledVector(d, hh.t); G.fx.impact(hp, hh.n); if (Math.random() < .35) chunks(hp.clone().addScaledVector(hh.n, .05), 3); if (Math.random() < .12) dust(hp.clone().setY(Y), false) }
             if (Math.random() < .3) G.fx.blood(to, d, G.world)
+            shake = Math.max(shake, .9)
           }
-          if (t > D + 7.7) for (const pn of map.panes) if (pn.visible) { pn.visible = false; A.play('glass', { pos: pn.position, vol: .9 }) }
         }
         G.allies.forEach((a, i) => {
           const at = D + 8.3 + i * .65
           if (t > at && !downed[i]) { downed[i] = true; a.scriptDead = true; a.die(false); G.fx.blood(a.chestP, V(0, 0, 1), G.world) }
         })
-        if (t > D + 9.15 && !hitMe) { hitMe = true; P.hurt = 1; P.jolt = 2; A.voice('hurt'); A.play('hit-me', { vol: 1 }); W.rig.visible = false; G.fx.blood(cam.position.clone().add(V(0, -.3, -.4)), V(0, -.2, 1), G.world) }
-        if (hitMe) { P.hurt = Math.max(P.hurt, .55 + Math.sin(t * 2.2) * .2); A.muffle(true) }
+        // you are hit: the world slows, goes white for a heartbeat, and you drop
+        if (t > D + 9.15 && !hitMe) {
+          hitMe = true; P.hurt = 1; shake = 3; A.voice('hurt'); A.play('hit-me', { vol: 1.1 }); W.rig.visible = false
+          G.fx.blood(cam.position.clone().add(V(0, -.3, -.4)), V(0, -.2, 1), G.world); G.slowT = 1.3; u.flash.value = 3
+          P.deaf = 6; A.ear('ring', .55)
+        }
+        if (hitMe) {
+          const s = t - D - 9.15
+          P.hurt = Math.max(P.hurt, .35 + Math.sin(t * 2.2) * .12); A.muffle(true)
+          // slipping in and out: the eyes roll shut and drag back open, each time a little heavier
+          const lidCycle = s < 1.6 ? 0 : Math.pow(Math.max(0, Math.sin((s - 1.6) * .85)), 3) * Math.min(1, .55 + (s - 1.6) * .06)
+          G.scn.lid = Math.min(1, Math.max(lidCycle, ease((t - D - 16.6) / 1.6)))
+          G.scn.ko = Math.min(1, .45 + Math.min(.4, s * .08) + Math.sin(t * .7) * .12)
+          G.scn.heart = Math.min(1, s * .5); G.scn.breath = s > 2 ? Math.min(.8, (s - 2) * .3) : 0
+        }
         // the colour drains, the radio speaks, the lights go out
-        G.scn.sat = 1 - ease((t - D - 9.5) / 3) * .85
-        G.scn.dark = ease((t - D - 10) / 3) * .6
-        say(D + 12, 'RADIO, UNKNOWN VOICE: Package delivered. Nobody walks out of there.', 3.4, 'vo-radio', { vol: 1.1 })
+        G.scn.sat = 1 - ease((t - D - 9.5) / 3) * .8
+        G.scn.dark = ease((t - D - 10) / 4) * .45
+        say(D + 12, 'RADIO, UNKNOWN VOICE: Package delivered. Nobody walks out of there.', 3.4, 'vo-radio', { vol: 1.1, low: 3200 })
         say(D + 15.6, 'MATTHEWS: They knew we were coming... we were sold out.', 3.6, 'vo-sold', { low: 2600 })
-        if (t > D + 11.6) this.rotor.set(.7)
-        this.fade(ease((t - D - 17.8) / 2))
-        if (t > D + 20.4) { G.scene.remove(H.g); this.rotor.stop(); this.rotor = null; this.hospital() }
+        this.fade(ease((t - D - 18) / 1.8))
+        if (t > D + 20.4) {
+          G.scene.remove(H.g); if (sky) G.scene.remove(sky); this.rotor.stop(); this.rotor = null; this.wash.stop(.3); this.wash = null; G.slowT = 0
+          this.hospital()
+        }
       },
     }
   }
@@ -262,7 +376,7 @@ export class Chapter {
     }
     A.muffle(true)
     G.scn = {
-      sat: .45, dark: .25,
+      sat: .45, dark: .2, ko: .7, lid: 1, heart: .8, breath: .5, glare: 0,
       update: dt => {
         t += dt
         const k = Math.min(1, t / 17), z = z0 + (z1 - z0) * k
@@ -271,9 +385,12 @@ export class Chapter {
         cam.position.set(x + Math.sin(t * 1.7) * .03, 1.05 + Math.sin(t * 7) * .01, z)
         cam.rotation.set(1.02 + Math.sin(t * .6) * .08, Math.PI + Math.sin(t * .4) * .15, Math.sin(t * .8) * .06, 'YXZ')
         medics.forEach((m, i) => { m.g.position.set(x + (i ? .85 : -.85), 0, z + (i ? -.5 : .4)); m.yaw = Math.PI; m.g.rotation.y = Math.PI + (i ? .4 : -.4) })
-        // the eyes open and close
-        const blink = t < 1.2 ? 1 - t / 1.2 : (t > 5.2 && t < 6.6) ? Math.sin((t - 5.2) / 1.4 * Math.PI) : (t > 10.5 && t < 12.3) ? Math.sin((t - 10.5) / 1.8 * Math.PI) * .9 : t > 15 ? ease((t - 15) / 2.2) : 0
-        this.fade(blink)
+        // the eyes drag open, roll shut, open again: each time the world is further away
+        const blink = t < 2 ? 1 - ease(t / 2) * .85 : (t > 5.2 && t < 7) ? Math.max(.15, Math.sin((t - 5.2) / 1.8 * Math.PI)) : (t > 10.5 && t < 12.6) ? Math.max(.12, Math.sin((t - 10.5) / 2.1 * Math.PI) * .95) : t > 15 ? .1 + ease((t - 15) / 2) * .9 : .12 + Math.sin(t * 1.9) * .05
+        G.scn.lid = blink
+        G.scn.ko = Math.min(1, .36 + Math.sin(t * .55) * .12 + blink * .25 + Math.max(0, t - 14) * .06)
+        G.scn.glare = .12 + Math.sin(t * 2.4) * .05
+        this.fade(Math.max(0, 1 - t / .5) + ease((t - 16.6) / 1.4))
         say(1.4, 'MEDIC: Stay with us. Can you hear me? Stay with me!', 3.2, 'vo-medic', { low: 1800 })
         say(6.8, 'DOCTOR: Two gunshot wounds. He\'s lost a lot of blood.', 3.2, 'vo-doctor1', { low: 2200 })
         say(12.4, 'DOCTOR: Theatre two. Now. Move!', 2.6, 'vo-doctor2', { low: 2200 })

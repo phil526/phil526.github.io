@@ -104,6 +104,7 @@ body.touch #dot { display: block; }
 .tb-torch { right: calc(6vw + 190px); bottom: calc(10vh + 92px); width: 60px; height: 60px; font-size: 13px; }
 .tb-frag { right: calc(6vw + 128px); bottom: calc(16vh + 172px); width: 56px; height: 56px; font-size: 11px; }
 .tb-flash { right: calc(6vw + 60px); bottom: calc(16vh + 196px); width: 56px; height: 56px; font-size: 11px; }
+.tb-smoke { right: calc(6vw + 270px); bottom: calc(16vh + 210px); width: 56px; height: 56px; font-size: 10px; }
 .tb-nv { right: calc(6vw + 268px); bottom: calc(10vh + 60px); width: 52px; height: 52px; font-size: 12px; }
 #ammo em#kit { margin-top: 4px; letter-spacing: .14em; }
 #ammo em#kit i { opacity: .8; margin-left: 12px; }

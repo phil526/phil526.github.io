@@ -54,6 +54,18 @@ Play: https://phil526.github.io/take-back/ (also on trocaderoarcade.com).
   out, 8 s less each time; hits while down shorten it.
 - Melee (V / right stick): kicks the door in front, else a rifle-butt strike within 2 m (160 damage), else breaks glass.
 - kit.dressFacades(): plinth, gutter, downpipe, air conditioners, meter boxes, vents and cables on outside walls.
+- Round 4 effects. post.js Bodycam uniforms: ko (half conscious: swimming, radial smear, double vision, tunnel,
+  drained colour), lid (eyelids closing top and bottom), shock (blast ring), dirt/glare (lens smudges that catch
+  bright light, red halation), haze (inside a smoke screen), ghost + GrabPass (flashbang after-image: a frozen copy of
+  the picture). main.js drives them each frame from P.deaf, P.ghost, being down, low health or G.scn.ko/lid/heart/
+  breath/glare in story scenes. audio.js daze(k) closes a low-pass on the world mix, body(heart, breath) plays the
+  in-head loops; muffle(true) holds it for story scenes. G.slowT gives slow motion.
+- throwables.js: frag (fireball, dust ring, debris chunks, lingering lit smoke, deafness), flashbang (after-image),
+  smoke grenade (B / D-pad left / SMOKE; 2 per map, crates refill): 13 s of output, 32 s in all; Lambert billboards so
+  lamps and the torch light it; blocks(a, b) is checked in actors.sees so it blinds both sides; hazeAt() for the camera.
+- chapter.js trap: helicopter side-on with an open red-lit door, door gunner and rotary gun (H.aim), burning-city sky
+  card at night, rotor wash shake and ceiling dust, windows blow inward (fx.shatter n/speed), plaster chunks and dust
+  clouds, slow-motion hit, then eyelids and blur; hospital uses lid/ko instead of black fades.
 - fx.js, audio.js (every sound is a recording, see public/audio/CREDITS.txt), input.js (keyboard/mouse, Xbox pad in Edge, touch), ui.js.
 
 ## Build and publish

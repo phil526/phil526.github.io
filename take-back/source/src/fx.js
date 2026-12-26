@@ -66,21 +66,21 @@ export class FX {
   }
   // a pane breaks: shards burst out along the round's path and fall to the floor, where they lie and glint;
   // a few jagged pieces stay stuck in the frame
-  shatter(g, dir, world) {
+  shatter(g, dir, world, o = {}) {
     if (!this.shardMat) {
-      this.shardMat = new T.MeshStandardMaterial({ color: 0xa8b8b6, roughness: .05, metalness: .2, transparent: true, opacity: .55, side: T.DoubleSide, depthWrite: false })
+      this.shardMat = new T.MeshStandardMaterial({ color: 0xc0d0ce, roughness: .04, metalness: .3, emissive: 0x0c1212, transparent: true, opacity: .75, side: T.DoubleSide, depthWrite: false })
       const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 1, 0, 0, .3, 1, 0], 3)); tri.computeVertexNormals(); this.shardGeo = tri
     }
     const pw = g.geometry.parameters, u = V(1, 0, 0).applyQuaternion(g.quaternion), n = V(0, 0, 1).applyQuaternion(g.quaternion)
     const push = dir.lengthSq() > .01 ? dir.clone().normalize() : n.clone()
     const floor = world.ground(g.position.x + push.x * .6, g.position.z + push.z * .6, g.position.y - pw.height / 2 + .2, 3)
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < (o.n || 22); i++) {
       const s = new T.Mesh(this.shardGeo, this.shardMat), sz = .04 + Math.random() * .12
       s.scale.set(sz, sz * (.6 + Math.random()), 1)
       s.position.copy(g.position).addScaledVector(u, (Math.random() - .5) * pw.width).add(V(0, (Math.random() - .5) * pw.height, 0))
       s.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6)
       this.scene.add(s)
-      this.live.push({ m: s, t: 0, life: 7 + Math.random() * 3, v: push.clone().multiplyScalar(1 + Math.random() * 2.5).add(V((Math.random() - .5) * 1.2, Math.random() * .8, (Math.random() - .5) * 1.2)), g: 9.8, kind: 'shard', floor, spin: V(Math.random() * 14, Math.random() * 14, Math.random() * 14) })
+      this.live.push({ m: s, t: 0, life: 7 + Math.random() * 3, v: push.clone().multiplyScalar((o.speed || 1) * (1 + Math.random() * 2.5)).add(V((Math.random() - .5) * 1.2, Math.random() * .8, (Math.random() - .5) * 1.2)), g: 9.8, kind: 'shard', floor, spin: V(Math.random() * 14, Math.random() * 14, Math.random() * 14) })
     }
     // what is left in the frame: a few jagged teeth round the edge
     for (let i = 0; i < 5; i++) {

@@ -1,7 +1,7 @@
 // Sound: recorded gunshots with a room or street tail, distance and direction for everything in the world,
 // an ambience bed per map. Every sound is a recording (ElevenLabs sound effects); nothing is synthesised.
 const base = (import.meta.env.BASE_URL || './') + 'audio/'
-let ctx, master, sfx, amb, vo, buffers = {}, ambNode = null, unlocked = false
+let ctx, master, dull, sfx, amb, vo, buffers = {}, ambNode = null, unlocked = false
 const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-street', 'guard1', 'guard2', 'guard3', 'guard-far', 'reload', 'reload-done', 'dry', 'cock', 'glass',
   'amb-night', 'amb-day', 'amb-inside', 'amb-hospital', 'pistol', 'shout1', 'shout2', 'shout3', 'hurt1', 'hurt2', 'die1', 'die2', 'impact1', 'impact2', 'flesh1', 'flesh2', 'step-dirt', 'step-hard',
   // Chapter 1 voice lines (ElevenLabs speech)
@@ -10,13 +10,17 @@ const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-stre
   'frag', 'flashbang', 'ring', 'pin', 'bounce', 'nvon',
   'cm-r-contact', 'cm-r-flankL', 'cm-r-flankR', 'cm-r-clear', 'cm-r-down', 'cm-o-contact', 'cm-o-flankL', 'cm-o-flankR', 'cm-o-reload', 'cm-o-clear', 'cm-o-down', 'cm-m-frag', 'cm-m-flash', 'cm-r-mandown', 'cm-r-revive', 'cm-o-mandown', 'cm-o-revive', 'cm-r-ammo',
   // round 3: doors, melee, pickups, revive, and recordings in place of the old synthesised sounds
-  'kick', 'door-burst', 'door-open', 'casing', 'whiz', 'hit-me', 'hmg', 'butt', 'ammo', 'medic', 'glass2', 'torch', 'nvoff', 'ui-tick', 'ui-go', 'siren', 'heli']
+  'kick', 'door-burst', 'door-open', 'casing', 'whiz', 'hit-me', 'hmg', 'butt', 'ammo', 'medic', 'glass2', 'torch', 'nvoff', 'ui-tick', 'ui-go', 'siren', 'heli',
+  // round 4: smoke grenade, trap blow-out, half-conscious breathing and heartbeat
+  'heart', 'smoke', 'blowout', 'breath', 'heli-close', 'debris']
 export const S = { vol: .9, ready: false }
 
 export function unlock() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)()
-    master = ctx.createGain(); master.gain.value = S.vol; master.connect(ctx.destination)
+    // the world mix runs through a low-pass that closes when you are stunned or fading out (daze)
+    dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 22000; dull.Q.value = .9; dull.connect(ctx.destination)
+    master = ctx.createGain(); master.gain.value = S.vol; master.connect(dull)
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master)
     sfx = ctx.createGain(); sfx.connect(comp); amb = ctx.createGain(); amb.gain.value = .55; amb.connect(master)
     // voice lines skip the compressor and the wounded muffle, so they stay clear over gunfire
@@ -27,7 +31,7 @@ export function unlock() {
   if (ctx.state !== 'running') ctx.resume()
   unlocked = true
 }
-export const setVolume = v => { S.vol = v; if (master) master.gain.value = v; if (vo) vo.gain.value = v }
+export const setVolume = v => { S.vol = v; if (master) master.gain.value = v * (1 - .55 * dazeK); if (vo) vo.gain.value = v }
 export const has = n => !!buffers[n]
 
 let listener = { x: 0, z: 0, yaw: 0 }
@@ -94,10 +98,10 @@ export function menuGo() { play('ui-go', { vol: .45, vary: 0 }) }
 
 // ------------------------------------------------------------------------------------ story sounds (recorded)
 // a looped recording with a level that can move: returns { set(level), stop() }
-function loop(name, vol, fadeIn = .4) {
+function loop(name, vol, fadeIn = .4, bus) {
   if (!ctx || !buffers[name]) return { set() { }, stop() { } }
   const src = ctx.createBufferSource(); src.buffer = buffers[name]; src.loop = true; src.loopStart = .05; src.loopEnd = buffers[name].duration - .05
-  const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(sfx); src.start(0, .05)
+  const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(bus || sfx); src.start(0, .05)
   return {
     set(k) { g.gain.setTargetAtTime(k * vol, ctx.currentTime, fadeIn) },
     stop(f = .5) { g.gain.setTargetAtTime(0, ctx.currentTime, f); setTimeout(() => { try { src.stop() } catch (e) { } }, f * 5000) },
@@ -111,12 +115,33 @@ export function siren(len = 14, vol = .05) {
 }
 // Helicopter: a recorded hover loop. set(level 0..1) moves it in and out.
 export function rotor() { return loop('heli', 1.1) }
+// any recorded loop with a level that can move (the close rotor wash, a smoke canister's hiss)
+export const hum = (name, vol, fadeIn) => loop(name, vol, fadeIn)
 // The helicopter's door gun: a recorded heavy machine gun burst.
 // (the recording is a whole burst, so a run of calls only restarts it once it has played out)
 let hmgT = 0
 export function heavyGun(pos) { if (!ctx || ctx.currentTime - hmgT < 2.1) return; hmgT = ctx.currentTime; play('hmg', { pos, vol: 2.6, vary: .08 }) }
-// Muffled: everything heard as if half conscious.
-export function muffle(on) { if (!master) return; master.gain.setTargetAtTime(on ? S.vol * .45 : S.vol, ctx.currentTime, .6) }
+// Dazed hearing, 0 (clear) to 1 (nearly gone): the world mix loses its top end and level together, the way your
+// ears go after a blast or as you pass out. The game sets it every frame from what is happening to you;
+// muffle(true) holds it down for the story scenes whatever else is going on.
+let held = 0, dazeK = 0
+export function daze(k) {
+  if (!ctx) return
+  k = Math.max(0, Math.min(1, Math.max(k, held)))
+  if (Math.abs(k - dazeK) < .004) return
+  dazeK = k
+  dull.frequency.setTargetAtTime(22000 * Math.pow(300 / 22000, Math.pow(k, .8)), ctx.currentTime, .12)
+  master.gain.setTargetAtTime(S.vol * (1 - .55 * k), ctx.currentTime, .15)
+}
+export function muffle(on) { held = on ? .72 : 0; daze(dazeK) }
+// inside your own head: a heartbeat and ragged breathing, each 0..1, heard clear of the muffle
+let heartL = null, breathL = null
+export function body(heart, breath) {
+  if (!ctx) return
+  if (heart > .01 && !heartL && buffers.heart) heartL = loop('heart', 1.3, .5, vo)
+  if (breath > .01 && !breathL && buffers.breath) breathL = loop('breath', .75, .7, vo)
+  heartL?.set(heart); breathL?.set(breath)
+}
 
 // A spoken line. o.low muffles it (heard through a haze), o.vol scales it. Returns the source or null if not loaded.
 let lastLine = null

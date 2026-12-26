@@ -169,9 +169,9 @@ export class Breach {
     for (const c of this.crates) {
       c.cool -= 1 / 60
       if (flat(P.pos, c.p) > 1.35 || Math.abs(P.pos.y - c.p.y) > 1 || c.cool > 0) continue
-      const st = W.state, need = st.carbine.reserve < SPECS.carbine.reserve || st.pistol.reserve < SPECS.pistol.reserve || P.kit.frag < 3 || P.kit.flash < 3
+      const st = W.state, need = st.carbine.reserve < SPECS.carbine.reserve || st.pistol.reserve < SPECS.pistol.reserve || P.kit.frag < 3 || P.kit.flash < 3 || (P.kit.smoke ?? 2) < 2
       if (!need) continue
-      st.carbine.reserve = SPECS.carbine.reserve; st.pistol.reserve = SPECS.pistol.reserve; P.kit.frag = 3; P.kit.flash = 3
+      st.carbine.reserve = SPECS.carbine.reserve; st.pistol.reserve = SPECS.pistol.reserve; P.kit.frag = 3; P.kit.flash = 3; P.kit.smoke = 2
       c.cool = 2
       A.play('ammo', { pos: c.p, vol: 1.1, vary: .05 })
       ui.toast?.('Ammo and grenades topped up')
