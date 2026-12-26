@@ -67,6 +67,12 @@ try{
  await p.evaluate(()=>__nf.checkpoint.save({floor:2,kind:'main',gun:0,life:90}))
  await fall();assert.match(await p.innerText('#start'),/checkpoint/i);await tap(0);assert.equal(await p.evaluate(()=>__nf.floor),2);await p.waitForSelector('#hud',{timeout:60000})
  await fall();await tap(13);await tap(0);assert.equal(await p.evaluate(()=>__nf.floor),0);await p.waitForSelector('#hud',{timeout:60000})
+ // Developer mode: switched on from the pause menu, then the View button goes there and back.
+ await p.evaluate(()=>{g.axes=[0,0,0,0];__nf.enter(1);__nf.tick(.04,60,false)});await tap(8);assert(await p.evaluate(()=>__nf.state.active),'View does nothing while it is off')
+ await tap(9);await reach('developer');await tap(0);assert.equal(await p.innerText('h2'),'DEVELOPER')
+ await p.focus('#dev-speed');await tap(15);assert.equal(await p.inputValue('#dev-speed'),'110');assert(await p.isChecked('#devOn'))
+ await tap(8);assert(await p.evaluate(()=>__nf.state.active));await tap(8);assert(await p.isVisible('#dev'));await tap(1);assert(await p.isVisible('#home'))
+ await p.evaluate(()=>devPlain.click());assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('nightfall.dev')).on),false)
  await p.evaluate(()=>g.connected=false)
  await p.waitForSelector('#quit',{timeout:5000})
  console.log('Controller checks passed')

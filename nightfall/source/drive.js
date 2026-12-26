@@ -1,9 +1,10 @@
 import * as T from 'three'
+import {dev} from './dev'
 
 // The hunter's cybernetic legs: momentum, a burst dash, overdrive, a slide out of a sprint
 // and a jump with one thruster boost in the air.
 const {damp}=T.MathUtils
-export const drive={vx:0,vz:0,vy:0,feet:0,ground:0,air:false,dash:0,slide:0,charges:2,land:0,boosted:false,coyote:0,speed:0}
+export const drive={vx:0,vz:0,vy:0,feet:0,ground:0,air:false,dash:0,slide:0,charges:2,land:0,boosted:false,coyote:0,speed:0,roof:0}
 const d=drive
 let refill=0,dirX=0,dirZ=-1
 const DASH=.17,SLIDE=.85,REFILL=1.35
@@ -12,7 +13,7 @@ const DASH=.17,SLIDE=.85,REFILL=1.35
 export const surge={charge:.6,left:0,mix:0}
 const BURST=7,CHARGE=26
 export const PACE={walk:[5.2,9],run:[8,14.5],crouch:[2.8,4.6],aim:[3.2,5.4]}
-export const pace=k=>PACE[k][surge.left>0?1:0]
+export const pace=k=>PACE[k][surge.left>0?1:0]*dev.speed
 export function resetSurge(charge=.6){surge.charge=charge;surge.left=surge.mix=0}
 export function overdrive(){if(surge.charge<1||surge.left>0)return false;surge.left=BURST;d.charges=2;return true}
 export const jolt=k=>{if(!surge.left)surge.charge=Math.min(1,surge.charge+k)}
@@ -44,9 +45,9 @@ export function slide(){
 }
 // Returns 1 for a jump, 2 for the boosted second jump, 0 when neither can happen.
 export function jump(yaw){
- if(!d.air||d.coyote>0){d.vy=surge.left?6.9:5.4;d.air=true;d.coyote=0;d.boosted=false;d.slide=0;return 1}
+ if(!d.air||d.coyote>0){d.vy=(surge.left?6.9:5.4)*Math.sqrt(dev.jump);d.air=true;d.coyote=0;d.boosted=false;d.slide=0;return 1}
  if(d.boosted)return 0
- d.boosted=true;d.vy=6.3
+ d.boosted=true;d.vy=6.3*Math.sqrt(dev.jump)
  const v=Math.hypot(d.vx,d.vz)
  if(v>1){d.vx+=d.vx/v*3.2;d.vz+=d.vz/v*3.2}
  return 2
@@ -64,7 +65,7 @@ export function advance(dt,p,wx,wz,top,walls,canStand,floorAt,crash){
  refill=d.charges<2?refill+dt:0
  if(refill>=(surge.left?.35:REFILL)){refill=0;d.charges++}
  if(d.dash>0){
- d.dash-=dt;const burst=surge.left?30:22;d.vx=dirX*burst;d.vz=dirZ*burst;d.vy=Math.max(d.vy,0)
+ d.dash-=dt;const burst=(surge.left?30:22)*dev.dash;d.vx=dirX*burst;d.vz=dirZ*burst;d.vy=Math.max(d.vy,0)
  if(d.dash<=0){d.dash=0;d.vx=dirX*burst*.52;d.vz=dirZ*burst*.52}
  }else if(d.slide>0){
  d.slide-=dt
@@ -85,8 +86,8 @@ export function advance(dt,p,wx,wz,top,walls,canStand,floorAt,crash){
  d.coyote=Math.max(0,d.coyote-dt);d.land=damp(d.land,0,9,dt)
  if(!d.air&&d.feet>d.ground+.34){d.air=true;d.vy=0;d.boosted=false;d.coyote=.11}
  if(d.air){
- d.vy-=15.5*dt;d.feet+=d.vy*dt
- const cap=floorAt(p.x,p.z)+2.35
+ d.vy-=15.5*dev.gravity*dt;d.feet+=d.vy*dt
+ const cap=floorAt(p.x,p.z)+(dev.jump>1||dev.gravity<1?Math.max(2.35,d.roof):2.35)
  if(d.feet>cap){d.feet=cap;d.vy=Math.min(0,d.vy)}
  if(d.feet<=d.ground&&d.vy<=0){d.land=Math.min(1,-d.vy/8);d.feet=d.ground;d.vy=0;d.air=false}
  }else d.feet=d.ground

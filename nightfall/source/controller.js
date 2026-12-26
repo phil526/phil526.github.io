@@ -18,7 +18,7 @@ function mode(on){
  document.documentElement.classList.toggle('gamepad',on)
  document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
  if(!on){listKeys();return}
- $('info').innerHTML=['Move|Left stick','Look|Right stick','Run|Click L3','Overdrive, when charged|Click R3','Punch close by, press on to kick and slash|X / Square','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Swap weapon|Y / Triangle','Frag grenade|D-pad ←','Shock grenade|D-pad →','Cloak on / off|D-pad ↓','Aim|LT / L2','Rapid fire / single shots|LT + D-pad ↑','Charged shot, on single|Hold RT','Crouch, slide at a run|B / Circle','Lean|LT + D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Use, lift button|A / Cross','Pause|Menu / Options','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join('')
+ $('info').innerHTML=['Move|Left stick','Look|Right stick','Run|Click L3','Overdrive, when charged|Click R3','Punch close by, press on to kick and slash|X / Square','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Swap weapon|Y / Triangle','Frag grenade|D-pad ←','Shock grenade|D-pad →','Cloak on / off|D-pad ↓','Aim|LT / L2','Rapid fire / single shots|LT + D-pad ↑','Charged shot, on single|Hold RT','Crouch, slide at a run|B / Circle','Lean|LT + D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Use, lift button|A / Cross','Pause|Menu / Options','Developer menu, while it is on|View / Share','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join('')
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
@@ -38,7 +38,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow,punch){
  const down=g?.buttons.map(b=>b.pressed||b.value>.35)||[]
  if(swallow){swallow=false;previous=down.map(()=>true)}
  const pressed=i=>down[i]&&!previous[i]
- const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(12),bullet=pressed(5),pressed4=pressed(4)
+ const select=pressed(0),back=pressed(1),start=pressed(9),refill=pressed(2),scan=pressed(12),bullet=pressed(5),pressed4=pressed(4),view=pressed(8)
  // One click of the stick starts a sprint; easing off the stick ends it.
  if(pressed(10))running=true
  if(z>-.35)running=false
@@ -48,7 +48,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow,punch){
  pad.stance=active?(back?0:lean&&pressed(14)?-1:lean&&pressed(15)?1:undefined):undefined
  Object.assign(pad,{swap:active&&pressed(3),cloak:active&&pressed(13),frag:active&&!lean&&pressed(14),shock:active&&!lean&&pressed(15),surge:active&&pressed(11),mode:active&&lean&&scan})
  previous=down
- Object.assign(pad,{x,z,turn,tilt,take:select,fire:!!down[7],focus:!!down[6],jump:active&&select,dash:active&&pressed4,sprint:running})
+ Object.assign(pad,{x,z,turn,tilt,take:select,view,fire:!!down[7],focus:!!down[6],jump:active&&select,dash:active&&pressed4,sprint:running})
  if(!g)return
  index=g.index
  if(!document.hasFocus())return

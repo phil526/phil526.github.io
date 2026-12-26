@@ -12,7 +12,7 @@ const ACTIONS=[
  ['swap','Swap weapon','Wheel'],['rifle','Rifle','Digit1'],['cannon','Hand cannon','Digit2'],['smg','Submachine gun','Digit3'],
  ['frag','Frag grenade','KeyG'],['shock','Shock grenade','KeyH'],['punch','Punch, then kick and slash','KeyV'],
  ['blast','Arm blast, once the Source has given it','Digit4'],['surge','Overdrive, when charged','Tab'],['cloak','Cloak on / off','KeyT'],['pulse','Threat pulse','KeyQ'],['slow','Bullet time','KeyB'],
- ['use','Use, lift button','KeyE',1],['wipe','Wipe lens','KeyL'],['pause','Pause (Esc always works)','KeyP']]
+ ['use','Use, lift button','KeyE',1],['wipe','Wipe lens','KeyL'],['dev','Developer menu, while it is on','Backquote'],['pause','Pause (Esc always works)','KeyP']]
 const TITLE=Object.fromEntries(ACTIONS.map(([a,t])=>[a,t.split(/,| \(/)[0]])),HOLD=new Set(ACTIONS.filter(a=>a[3]).map(a=>a[0]))
 const fresh=()=>Object.fromEntries(ACTIONS.map(([a,,key])=>[a,key]))
 // Browsers act on these themselves: Ctrl and W, held to crouch and walk, would close the tab.
@@ -24,7 +24,7 @@ const index=()=>{byKey=Object.fromEntries(Object.entries(binds).map(([a,k])=>[k,
  if(own&&typeof own==='object'){
  const next={...binds};for(const a in next)if(typeof own[a]==='string')next[a]=own[a]
  // An action newer than his saved keys may find its key taken: give it a free one
- for(const a of ['smg','blast'])if(typeof own[a]!=='string'&&Object.entries(next).some(([b,k])=>b!==a&&k===next[a]))next[a]=['Digit3','Digit4','Digit5','Digit6','Digit7','KeyU','KeyI','KeyO','KeyJ','KeyK'].find(k=>!Object.values(next).includes(k))
+ for(const a of ['smg','blast','dev'])if(typeof own[a]!=='string'&&Object.entries(next).some(([b,k])=>b!==a&&k===next[a]))next[a]=['Digit3','Digit4','Digit5','Digit6','Digit7','KeyU','KeyI','KeyO','KeyJ','KeyK'].find(k=>!Object.values(next).includes(k))
  const all=Object.values(next);if(new Set(all).size===all.length&&!all.some(k=>TAKEN.test(k))&&![...HOLD].some(a=>next[a]==='Wheel'))binds=next
  }
 }

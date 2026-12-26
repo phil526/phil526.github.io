@@ -342,6 +342,7 @@ export function walker(level,ctx,renderer){
   // For the strip under its health bar: name, what to do, how far, and the colour
   tell:()=>warned?[...TELL[warned],warnK]:null,
   order:n=>next(ctx.player,n),
+  knock(){if(phase==='fight'&&!floored())topple(null,2.6)},
   clear(){phase='quiet';G.visible=dark.visible=false;calm();wave_.visible=false;for(const s of shells)s.live=s.m.visible=s.r.visible=false;wave=null},
   // Asleep on the crane
   hang(){phase='hang';act='';stage=step=0;e.hp=HP;e.stun=0;e.part=null;e.alert=true;coverHP=26;rig.whole();taught=armedOut=false;leg=null;high=want=HANG;sink=yaw=aim=pitch=lean=leanV=roll=rollV=leanTo=rollTo=hot=heat=spinV=lit=anger=gape=poise=bounce=0;flick=1;mat.u.lids.value=9;push.set(0,0,0);mat.u.burnt.value=0;e.p.set(HOME[0],0,HOME[1]);G.visible=true;G.position.set(0,0,0);tuck(HANG);if(!ctx.enemies.includes(e))ctx.enemies.push(e)},
