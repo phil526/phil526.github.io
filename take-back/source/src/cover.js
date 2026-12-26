@@ -16,7 +16,7 @@ export function buildCover(w) {
   for (const b of w.boxes) {
     const h = b.max.y - b.min.y, sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, y = b.min.y
     if (sx < .25 && sz < .25) continue
-    const low = h > .68 && h < 1.4 && Math.max(sx, sz) < 9, tall = h > 1.65 && Math.min(sx, sz) < 1.6 && Math.max(sx, sz) < 9
+    const low = h > .68 && h < 1.4 && Math.max(sx, sz) < 9, tall = h > 1.65 && Math.min(sx, sz) < 1.6   // any wall: its ends make corners (door frames, corridor ends)
     if (!low && !tall) continue
     const c = V((b.min.x + b.max.x) / 2, y, (b.min.z + b.max.z) / 2)
     // the four faces: normal, the face's centre line, its half length and the axis along it
@@ -84,4 +84,46 @@ export function pick(w, nav, pts, s, t, o = {}) {
   }
   if (best) best.path = nav.path(fl, best.p, sp.y)
   return best
+}
+
+// No cover point will do (a bare corridor): find a corner on the fly. The nearest cell the soldier can walk to
+// that the threat cannot see at head height, with a cell beside it that the threat can see (to lean out from).
+// Never closer to the threat than he stands now, never within 4 m of it.
+const tC = V(), tD = V()
+export function corner(w, nav, s, t, o = {}) {
+  const sp = s.g.position, max = o.max ?? 11, fl = nav.flood(sp, max), C = .5
+  const dNow = Math.hypot(sp.x - t.x, sp.z - t.z), cells = []
+  // spots other soldiers have claimed (or are standing in): one man to a corner
+  const taken = []; for (const e of s.game.enemies) if (e !== s && !e.dead) { if (e.cover) taken.push(e.cover.p); else taken.push(e.g.position) }
+  for (const n of fl.values()) if (n.d <= max) cells.push(n)
+  cells.sort((a, b) => a.d - b.d)
+  let tests = 0
+  for (const n of cells) {
+    if (tests > 220) break
+    const x = (n.ix + .5) * C, z = (n.iz + .5) * C, dt = Math.hypot(x - t.x, z - t.z)
+    if (dt < 4 || dt < Math.min(dNow, 9) - 1.5 || dt > 30) continue
+    if (taken.some(q => Math.hypot(q.x - x, q.z - z) < 1.1)) continue
+    tests++
+    tC.set(x, sp.y + .9, z); if (w.clear(tC, t)) continue
+    // hidden crouching but not standing: something waist-high in between, so crouch behind it and stand to shoot
+    tC.y = sp.y + 1.5
+    if (w.clear(tC, t)) {
+      const ax = t.x - x, az = t.z - z, L = Math.hypot(ax, az)
+      const c = { p: V(x, sp.y, z), n: V(-ax / L, 0, -az / L), low: true, h: 1, y: sp.y, dyn: true }
+      c.path = nav.path(fl, c.p, sp.y)
+      return c
+    }
+    // a lean spot one step to the side that sees the threat
+    const ax = t.x - x, az = t.z - z, L = Math.hypot(ax, az), sx = -az / L, sz = ax / L
+    for (const sd of [1, -1]) for (const k of [.8, 1.1]) {
+      const lx = x + sx * sd * k, lz = z + sz * sd * k
+      if (!fl.get(Math.floor(lx / C) + ':' + Math.floor(lz / C))) continue
+      tests++
+      tD.set(lx, sp.y + 1.45, lz); if (!w.clear(tD, t)) continue
+      const c = { p: V(x, sp.y, z), n: V(-ax / L, 0, -az / L), low: false, lean: V(lx, sp.y, lz), h: 2, y: sp.y, dyn: true }
+      c.path = nav.path(fl, c.p, sp.y)
+      return c
+    }
+  }
+  return null
 }

@@ -98,7 +98,17 @@ export class UI {
   toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.toastT); this.toastT = setTimeout(() => e.classList.remove('on'), 2400) }
   prompt(t) { const e = $('prompt'); if (this.promptS === t) return; this.promptS = t; e.innerHTML = t || ''; e.classList.toggle('on', !!t) }
   down(on, t, who) { const e = $('down'); e.classList.toggle('on', on); if (on) $('downT').textContent = who ? `${who} is coming to you · ${Math.ceil(t)}` : `Bleeding out · ${Math.ceil(t)}` }
-  marker(x, y, label, on, kind) { const m = $('wp'); m.classList.toggle('on', on); if (!on) return; m.style.transform = `translate(${x}px,${y}px)`; m.dataset.k = kind; $('wpL').textContent = label }
+  // edge: the angle (radians, 0 = right, clockwise) the arrow points when the waypoint is held at the screen edge
+  marker(x, y, label, on, kind, edge = null) {
+    const m = $('wp'); m.classList.toggle('on', on); if (!on) return
+    m.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
+    if (m.dataset.k !== kind) m.dataset.k = kind
+    m.classList.toggle('r', x > innerWidth - 90); m.classList.toggle('l', x < 90)
+    m.classList.toggle('edge', edge !== null); if (edge !== null) m.style.setProperty('--a', edge.toFixed(3) + 'rad')
+    if (this.wpS !== label) { this.wpS = label; $('wpL').textContent = label }
+  }
+  // an enemy callout: small, off to the lower left, fainter the further away he is
+  bark(t, d = 10) { const e = $('bark'); if (!e) return; e.textContent = t; e.style.opacity = Math.max(.45, 1 - d / 50).toFixed(2); e.classList.add('on'); clearTimeout(this.barkT); this.barkT = setTimeout(() => { e.classList.remove('on'); e.style.opacity = '' }, 2300) }
   hitmark(head) { const h = $('hit'); h.className = head ? 'head' : ''; h.style.transition = 'none'; h.style.opacity = 1; requestAnimationFrame(() => { h.style.transition = 'opacity .25s'; h.style.opacity = 0 }) }
   debrief(d) {
     $('dTitle').textContent = d.title + ': secured'

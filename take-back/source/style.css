@@ -67,11 +67,21 @@ table.keys th { opacity: .55; font-weight: 600; }
 #obj.faded { opacity: .72; }
 #obj em { display: block; font: 13px 'IBM Plex Mono', monospace; letter-spacing: .08em; color: #e8c878; font-style: normal; margin-top: 3px; }
 #wp { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .4s; pointer-events: none; will-change: transform; }
-#wp.on { opacity: .9; }
-#wp i { position: absolute; left: -7px; top: -7px; width: 10px; height: 10px; border: 2px solid #e8c878; transform: rotate(45deg); box-shadow: 0 0 4px #000; }
-#wp[data-k="enemy"] i { border-color: #e07a5a; }
-#wp span { position: absolute; left: -30px; top: 10px; width: 60px; text-align: center; font: 12px 'IBM Plex Mono', monospace; color: #e8c878; text-shadow: 0 1px 2px #000; }
+#wp.on { opacity: .95; }
+#wp i { position: absolute; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid #f0cf7c; transform: rotate(45deg); box-shadow: 0 0 6px rgba(0,0,0,.8), inset 0 0 4px rgba(240,207,124,.5); animation: wpPulse 1.6s ease-in-out infinite; }
+#wp i::after { content: ''; position: absolute; left: 4px; top: 4px; width: 6px; height: 6px; background: #f0cf7c; }
+#wp b { display: none; position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; transform: rotate(var(--a, 0rad)); }
+#wp b::before { content: ''; position: absolute; right: -14px; top: 4px; border-left: 14px solid #f0cf7c; border-top: 8px solid transparent; border-bottom: 8px solid transparent; filter: drop-shadow(0 0 3px #000); }
+#wp.edge b { display: block; }
+#wp.edge i { animation: none; }
+#wp[data-k="enemy"] i { border-color: #e07a5a; animation: none; }
+#wp[data-k="enemy"] i::after { background: #e07a5a; }
+#wp[data-k="enemy"] b::before { border-left-color: #e07a5a; }
+#wp span { position: absolute; left: -70px; top: 14px; width: 140px; text-align: center; font: 600 13px 'IBM Plex Mono', monospace; letter-spacing: .04em; color: #f0cf7c; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
 #wp[data-k="enemy"] span { color: #e07a5a; }
+#wp.r span { left: -150px; text-align: right; }
+#wp.l span { left: 4px; text-align: left; }
+@keyframes wpPulse { 0%, 100% { transform: rotate(45deg) scale(1); } 50% { transform: rotate(45deg) scale(1.25); } }
 #obj small { display: block; font: 12px 'IBM Plex Mono', monospace; letter-spacing: .2em; opacity: .7; margin-bottom: 2px; }
 #dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(240,236,226,.75); box-shadow: 0 0 2px #000; }
 #hit { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; opacity: 0; background: linear-gradient(45deg, transparent 45%, #f0ece2 45%, #f0ece2 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #f0ece2 45%, #f0ece2 55%, transparent 55%); -webkit-mask: radial-gradient(circle, transparent 4px, #000 5px); mask: radial-gradient(circle, transparent 4px, #000 5px); }
@@ -157,3 +167,7 @@ body.touch #dot { display: block; }
 #down b { display: block; font-size: 30px; letter-spacing: .3em; color: #e07a5a; text-shadow: 0 2px 8px #000; }
 #down span { display: block; margin-top: 8px; font: 600 15px/1 ui-monospace, Menlo, monospace; letter-spacing: .12em; color: rgba(233,228,216,.9); text-shadow: 0 1px 3px #000; }
 .story .ghost { align-self: flex-start; min-width: 220px; padding: 10px 14px; font-size: 18px; letter-spacing: .06em; background: transparent; color: #e9e4d8; border: 1px solid rgba(233,228,216,.5); }
+
+/* enemy callouts */
+#bark { position: absolute; left: 4vw; bottom: 22vh; max-width: 40ch; font: italic 600 15px 'IBM Plex Mono', monospace; color: #d9b49a; text-shadow: 0 1px 3px #000, 0 0 8px #000; opacity: 0; transition: opacity .3s; pointer-events: none; }
+#bark:not(.on) { opacity: 0 !important; }
