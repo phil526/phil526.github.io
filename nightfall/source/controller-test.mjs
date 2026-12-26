@@ -31,8 +31,8 @@ try{
  await p.evaluate(()=>{__nf.enter(1);for(const e of __nf.enemies.slice(1)){e.hp=0;e.g.visible=false}__nf.teleport(0,25,Math.PI/2,0);__nf.tick(.04,60,false)})
  const go=n=>p.evaluate(n=>__nf.tick(.04,n,false),n),state=()=>p.evaluate(()=>{const {gun,charge,pouch,cloak,drive}=__nf.state;return {gun,charge,pouch:[...pouch],cloak,drive}})
  await tap(3);await go(14);assert.equal((await state()).gun,1)
- await tap(7);assert.equal((await state()).charge,5);await go(30)
- await tap(2);assert.match(await p.innerText('#ammo'),/recharging/i);await go(60);assert.equal((await state()).charge,6)
+ await tap(7);assert.equal((await state()).charge,6);await go(30)
+ await tap(2);assert.match(await p.innerText('#ammo'),/recharging/i);await go(60);assert.equal((await state()).charge,7)
  await tap(14);await go(25);await tap(15);await go(25);assert.deepEqual((await state()).pouch,[3,3])
  await tap(13);assert.equal((await state()).cloak,true);await tap(13);assert.equal((await state()).cloak,false)
  await tap(4);assert((await state()).drive.charges<2);await go(30)
@@ -43,10 +43,10 @@ try{
  await p.evaluate(()=>g.axes=[0,0,0,0]);await go(40)
  await tap(1);assert.match(await p.innerText('#stance'),/CROUCHED/i)
  await tick(6,true);await tap(14);assert.match(await p.innerText('#stance'),/LEAN/i);await tick(6,false)
- // The submachine gun: 36 rounds, held down it empties fast; Y again comes back round to the rifle.
+ // The submachine gun: 45 rounds, held down it empties fast; Y again comes back round to the rifle.
  for(let i=0;i<3&&(await state()).gun!==2;i++){await tap(3);await go(20)}
- assert.equal((await state()).gun,2);assert.equal((await state()).charge,36);await tick(7,true);await go(25);await tick(7,false);const spray=36-(await state()).charge;assert(spray>=13&&spray<=24,'keeps firing: '+spray)
- await go(4);const rest=(await state()).charge;await go(10);assert.equal((await state()).charge,rest,'stops with the trigger');await tap(2);await go(60);assert.equal((await state()).charge,36)
+ assert.equal((await state()).gun,2);assert.equal((await state()).charge,45);await tick(7,true);await go(25);await tick(7,false);const spray=45-(await state()).charge;assert(spray>=13&&spray<=24,'keeps firing: '+spray)
+ await go(4);const rest=(await state()).charge;await go(10);assert.equal((await state()).charge,rest,'stops with the trigger');await tap(2);await go(60);assert.equal((await state()).charge,45)
  // The rifle: rapid fire down the sight, single shots once the selector is set with D-pad up.
  const left=async()=>(await state()).charge
  await p.evaluate(()=>{for(const e of __nf.enemies){e.hp=0;e.g.visible=false}});for(let i=0;i<3&&(await state()).gun;i++){await tap(3);await go(20)};assert.equal((await state()).gun,0)
