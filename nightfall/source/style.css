@@ -111,8 +111,9 @@ h1{margin-bottom:.22em}
 #cloak[aria-pressed=true]{background:#0f5b6ee0;border-color:#9ff6ff;box-shadow:inset 0 0 14px #54daff99}
 /* Waking in the tank: green fluid that drains past his eyes, the glass in front of him, and his own eyelids */
 #tank{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;--level:0;--lids:1}
-#tank .fluid{position:absolute;inset:-4% 0 -6%;transform:translateY(calc(var(--level)*112%));background:linear-gradient(rgba(150,255,214,.34),rgba(34,190,128,.40) 9%,rgba(9,96,64,.62) 70%,rgba(2,38,26,.80));border-top:3px solid rgba(214,255,238,.75);box-shadow:0 -10px 40px rgba(120,255,200,.35)}
+#tank .fluid{position:absolute;inset:-4% 0 -6%;transform:translateY(calc(var(--level)*112%));background:linear-gradient(rgba(150,255,214,.26),rgba(34,190,128,.27) 9%,rgba(9,110,74,.42) 70%,rgba(2,44,30,.62));border-top:3px solid rgba(214,255,238,.75);box-shadow:0 -10px 40px rgba(120,255,200,.35)}
 #tank .glass{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,6,4,.92),rgba(180,255,226,.16) 13%,transparent 20%,transparent 30%,rgba(220,255,242,.10) 32%,transparent 36%,transparent 70%,rgba(220,255,242,.13) 73%,transparent 76%,rgba(180,255,226,.14) 87%,rgba(0,6,4,.92))}
+#tank.broken .glass{display:none}#tank .foam{position:absolute;inset:0;opacity:var(--foam,0);background:radial-gradient(circle at 50% 46%,rgba(244,255,251,.95),rgba(180,255,226,.45) 34%,rgba(120,240,196,0) 72%)}
 #tank i{position:absolute;background:none;box-shadow:none;transform:none;bottom:-6%;width:1.3vmin;height:1.3vmin;border:1px solid rgba(220,255,240,.7);border-radius:50%;animation:bubble 3.4s linear infinite}
 #tank i:nth-child(1){left:22%}#tank i:nth-child(2){left:31%;animation-delay:-1.1s;scale:.6}#tank i:nth-child(3){left:44%;animation-delay:-2.3s;scale:1.4}#tank i:nth-child(4){left:52%;animation-delay:-.6s;scale:.7}#tank i:nth-child(5){left:63%;animation-delay:-1.8s}#tank i:nth-child(6){left:71%;animation-delay:-2.9s;scale:1.7}#tank i:nth-child(7){left:79%;animation-delay:-.2s;scale:.8}
 @keyframes bubble{to{transform:translate(1.4vw,-112vh)}}

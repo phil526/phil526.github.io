@@ -64,13 +64,8 @@ export function glazing(root,walls){
  for(const m of [mesh,left,shard]){m.frustumCulled=false;root.add(m)}
  shard.renderOrder=2
  }
- function smash(p,dir,force=1){
- if(!p.alive)return false
- const siblings=p.box.glass
- for(const s of siblings){
- s.alive=false;mesh.setMatrixAt(s.index,zero)
- left.setMatrixAt(s.index,matrix(s))
- const count=siblings.length>1?14:30
+ // Throws pieces of a sheet of glass, whether or not it was ever one of the panes here.
+ function spray(s,dir,force,count){
  for(let i=0;i<count;i++){
  const o=shards[cursor=(cursor+1)%SHARDS],u=(Math.random()-.5)*s.w*.94,k=(Math.random()-.5)*s.h*.94
  o.p.set(s.x+(s.along?0:u),s.y+k,s.z+(s.along?u:0))
@@ -78,6 +73,15 @@ export function glazing(root,walls){
  o.a.set(i*GOLD,i*1.7,i);o.r.set(Math.random()*12-6,Math.random()*12-6,Math.random()*12-6)
  o.s=.07+Math.random()**2*.34;o.live=6
  }
+ }
+ function smash(p,dir,force=1){
+ if(!p.alive)return false
+ const siblings=p.box.glass
+ for(const s of siblings){
+ s.alive=false;mesh.setMatrixAt(s.index,zero)
+ left.setMatrixAt(s.index,matrix(s))
+ const count=siblings.length>1?14:30
+ spray(s,dir,force,count)
  }
  const at=walls.indexOf(p.box);if(at>=0)walls.splice(at,1)
  mesh.instanceMatrix.needsUpdate=left.instanceMatrix.needsUpdate=true
@@ -127,5 +131,5 @@ export function glazing(root,walls){
  for(const g of panes)if(g.alive&&g.box.distanceToPoint(p)<reach)n+=smash(g,dir,1.5)
  return n
  }
- return {panes,pane,finish,smash,blast,reset,update,shoot,crash,set onBreak(f){onBreak=f}}
+ return {panes,pane,finish,smash,spray,blast,reset,update,shoot,crash,set onBreak(f){onBreak=f}}
 }

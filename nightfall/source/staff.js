@@ -19,7 +19,7 @@ const SHIFT={
 const turn=x=>Math.atan2(Math.sin(x),Math.cos(x)),eye=new T.Vector3()
 const at=(s,i,what)=>{const z=middle(i);return what==='bench'?{x:s*15.1-.75,z:z+2.62,look:Math.PI}:what==='pair'?{x:s*16.4,z:z-.9,look:Math.PI}:{x:s*16.4,z:z-1.95,look:-s*Math.PI/2}}
 let crew=[],chats=[],talking=null
-const settle=(w,post)=>{Object.assign(w,{post,mood:'work',way:null,hide:null,told:false,begged:false,calm:0,out:null,cue:{sight:post.sight,near:post.near}});w.p.set(post.x,0,post.z);w.g.rotation.y=post.look}
+const settle=(w,post)=>{Object.assign(w,{post,mood:'work',way:null,hide:null,told:false,begged:false,calm:0,out:null,holds:null,gaze:null,back:false,cue:{sight:post.sight,near:post.near}});w.p.set(post.x,0,post.z);w.g.rotation.y=post.look}
 export function shift(level,n){
  for(const list of Object.values(pool))for(const w of list){w.g.visible=false;w.saying=null}
  for(const k in used)delete used[k]
@@ -37,7 +37,9 @@ export function shift(level,n){
 }
 function walk(w,level,clip,v,dt){
  const q=w.way?.[0];if(!q){w.way=null;return true}
- const dx=q.x-w.p.x,dz=q.z-w.p.z,d=Math.hypot(dx,dz);if(d<.28){w.way.shift();return !w.way.length}
+ const dx=q.x-w.p.x,dz=q.z-w.p.z,d=Math.hypot(dx,dz);if(d<(w.back?.06:.28)){w.way.shift();return !w.way.length}
+ // Backing away from something: he keeps facing it
+ if(w.back){face(w,w.post.look,dt);const s=Math.min(d,v*dt);w.p.x+=dx/d*s;w.p.z+=dz/d*s;w.travel(clip,-v);return false}
  const off=turn(Math.atan2(dx,dz)-w.g.rotation.y);w.g.rotation.y+=off*(1-Math.exp(-dt*7));const s=Math.min(d,v*dt*Math.max(.15,Math.cos(off)));w.p.x+=dx/d*s;w.p.z+=dz/d*s;w.travel(clip,v);return false
 }
 const face=(w,a,dt,k=6)=>{w.g.rotation.y+=turn(a-w.g.rotation.y)*(1-Math.exp(-dt*k))}
@@ -54,15 +56,25 @@ function refuge(w,level,p){
 }
 // One of them says a line. Whoever is speaking uses his hands, unless he was told to do something else.
 export function utter(key,ctx,o){
- const w=crew.find(w=>w.name===key.replace(/\d/,''));if(!w)return 0
+ const w=crew.find(w=>w.name===key.replace(/\d+/,''));if(!w)return 0
  const s=speak(key,w,{...ctx,...o});w.busy=s;w.as=o?.clip||'talk';talking={w,left:s+.25};return s
+}
+// Stage directions, for as long as they are at work: where to walk (way), at what pace, backwards or not, which way to
+// look at the end of it, which clip to hold and what to keep their eyes on. at: be there already.
+export function direct(name,{way,v=1.25,back=false,look,clip,gaze,does,at=false}){
+ const w=crew.find(w=>w.name===name);if(!w||w.mood!=='work')return
+ if(way){const [x,z]=way.at(-1);w.post={...w.post,x,z};w.back=back;w.pace=v;if(at){w.way=null;w.p.set(x,0,z)}else w.way=way.map(([x,z])=>({x,z}))}
+ if(look!==undefined){w.post={...w.post,look};if(at)w.g.rotation.y=look}
+ if(clip!==undefined)w.holds=clip
+ if(gaze!==undefined)w.gaze=gaze
+ if(does)w.does=does
 }
 // Pairs who talk to each other until something interrupts them
 function gossip(dt,p,ctx){
  if(talking&&(talking.left-=dt)<=0)talking=null
  for(const c of chats){
   if(c.next>=c.lines.length||talking||!c.when(p)||(c.wait-=dt)>0)continue
-  const key=c.lines[c.next],w=crew.find(w=>w.name===key.replace(/\d/,''));if(!w||!w.g.visible&&!c.tone||w.mood!=='work'&&!c.hushed)  {c.next=99;continue}
+  const key=c.lines[c.next],w=crew.find(w=>w.name===key.replace(/\d+/,''));if(!w||!w.g.visible&&!c.tone||w.mood!=='work'&&!c.hushed)  {c.next=99;continue}
   c.next++;c.wait=.3;utter(key,ctx,{tone:c.tone})
  }
 }
@@ -98,13 +110,16 @@ export function staff(dt,p,time,ctx){
    if(w.way){if(walk(w,level,'patrol',1.25,dt)){w.way=null;w.wait=5+Math.random()*4}}
    else{face(w,w.post.look,dt,4);w.play('tablet',{fade:.4});if((w.wait-=dt)<0){w.leg^=1;w.way=level.route(w.p,w.leg?w.other:w.post)}}
   }
+  else if(w.way){if(walk(w,level,'patrol',w.pace,dt))w.way=null}
   else{
    const post=w.post;face(w,post.look,dt,4);const off=Math.hypot(post.x-w.p.x,post.z-w.p.z);if(off>.05){w.p.x+=(post.x-w.p.x)*Math.min(1,dt*3);w.p.z+=(post.z-w.p.z)*Math.min(1,dt*3)}
    if(w.busy>0)w.play(w.as,{fade:.35})
+   else if(w.holds)w.play(w.holds,{fade:.5})
    else if(w.does==='stand'){if((w.wait-=dt)<0){w.wait=w.pausing?4+Math.random()*4:5;w.pausing=!w.pausing}w.play(w.pausing?'folded':'stand',{fade:.6})}
    else if(w.does==='pair'||w.pair){if((w.wait-=dt)<0){w.wait=3.5+Math.random()*3;w.turn=!w.turn}w.play((w.does==='pair')===!!w.turn?'talk':'idle',{fade:.5})}
    else{if((w.wait-=dt)<0){w.wait=w.pausing?7+Math.random()*6:3;w.pausing=!w.pausing}w.play(w.pausing?w.does==='bench'?'look':'idle':w.does==='bench'?'type':'tablet',{fade:.45})}
   }
+  if(w.mood!=='work'&&w.mood!=='fright')w.gaze=null
   w.tick(dt)
  }
 }
