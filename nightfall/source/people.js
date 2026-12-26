@@ -5,6 +5,7 @@
 // street. Others stand about: phoning under awnings, smoking against walls, chatting, looking up at
 // the signs, cooking at the noodle stall. Gunfire sends everyone running; umbrellas get dropped.
 import * as T from 'three'
+import {start as quality} from './quality'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {clone as skClone} from 'three/addons/utils/SkeletonUtils.js'
@@ -46,7 +47,7 @@ const CAST={
  netrunner:{walk:['walkPhone','walk'],stand:['lean','phone','lookUp'],pause:['phone','lookUp']},
  executive:{walk:['walkUmbrella','walkPhone'],stand:['phoneCall','talk','watch'],pause:['watch','phoneCall'],umbrella:'neonAmber'},
 }
-const Z0=37,Z1=122,SEE=46,MAXSHOWN=13
+const Z0=37,Z1=122,SEE=46,MAXSHOWN=quality.crowd
 
 // ---------------------------------------------------------------- props
 const shaftMat=new T.MeshStandardMaterial({color:0x202226,roughness:.4,metalness:.6})

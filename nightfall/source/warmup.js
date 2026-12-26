@@ -6,12 +6,24 @@ import * as T from 'three'
 // give up on the picture altogether.
 const later=ms=>new Promise(r=>setTimeout(r,ms))
 const within=(work,ms)=>Promise.race([work,later(ms)])
-// Starts on the shaders of a scene as drawn into `target`. Calling it again only adds what is new.
-export function shaders(renderer,world,eye,target){
- const old=renderer.getRenderTarget();renderer.setRenderTarget(target)
- let work;try{work=renderer.compileAsync(world,eye)}catch(e){console.error(e);work=Promise.resolve()}
+// Builds the shaders of a scene as drawn into `target`, a few at a time: dozens at once can hold a
+// small card up for so long that the browser takes it for dead. Calling it again only adds what is new.
+const BATCH=6
+export async function shaders(renderer,world,eye,target){
+ const kinds=new Map();world.traverse(o=>{for(const m of o.material?[o.material].flat():[]){const k=[m.uuid,!!o.isInstancedMesh,!!o.instanceColor,!!o.isSkinnedMesh,!!o.morphTargetInfluences,!!o.receiveShadow,Object.keys(o.geometry?.attributes||{}).length].join();if(!kinds.has(k))kinds.set(k,o)}})
+ const list=[...new Set(kinds.values())],end=performance.now()+90000
+ for(let i=0;i<list.length&&performance.now()<end&&!renderer.getContext().isContextLost();i+=BATCH){
+ const some=list.slice(i,i+BATCH),old=renderer.getRenderTarget(),built=renderer.info.programs.length;renderer.setRenderTarget(target)
+ let work;try{work=renderer.compileAsync({traverse:f=>some.forEach(f),traverseVisible(){}},eye,world)}catch(e){console.error(e)}
  renderer.setRenderTarget(old)
- return within(work.catch(()=>{}),25000)
+ if(renderer.info.programs.length>built)await within(Promise.resolve(work).catch(()=>{}),30000)
+ }
+}
+// Resolves once the card has finished everything it was given, or after four seconds.
+export async function idle(renderer){
+ const gl=renderer.getContext(),end=performance.now()+4000,mark=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
+ do await later(12);while(mark&&!gl.isContextLost()&&performance.now()<end&&gl.clientWaitSync(mark,0,0)===gl.TIMEOUT_EXPIRED)
+ if(mark)gl.deleteSync(mark)
 }
 function pictures(renderer,world){
  const out=new Set(),add=v=>{if(v?.isTexture&&!v.isRenderTargetTexture&&!v.isVideoTexture&&(v.image?.width||v.isCompressedTexture)&&renderer.properties.get(v).__version!==v.version)out.add(v)}
@@ -21,14 +33,14 @@ function pictures(renderer,world){
 // Everything a scene needs, ready to draw. progress goes from 0 to 1.
 export async function ready(renderer,places,progress=()=>{}){
  let done=0;const step=()=>progress(Math.min(1,++done/(places.length*2)))
- await Promise.all(places.map(([world,eye,target])=>shaders(renderer,world,eye,target).then(step)))
+ for(const place of places){await shaders(renderer,...place);step()}
  for(const [world] of places){
  let sent=0
  for(const t of pictures(renderer,world)){
  renderer.initTexture(t);sent+=t.image.width*t.image.height*(t.image.depth||1)
  // about one 2048 px picture a frame
- if(sent>4e6){sent=0;await later(16)}
+ if(sent>2e6){sent=0;await idle(renderer)}
  }
- step();await later(16)
+ step();await idle(renderer)
  }
 }

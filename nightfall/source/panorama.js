@@ -2,7 +2,7 @@ import * as T from 'three'
 import {koi,strand,share} from './skyway'
 import {detailMaps,fogMap} from './surfaces'
 import {downtown} from './downtown'
-import {light} from './lost'
+import {q} from './quality'
 import advertURL from '../assets/advert-BbnsHMdX.webp'
 
 // Neo Tokyo from the lifts: the whole city laid out below and climbing past the glass, drawn
@@ -218,7 +218,7 @@ function build(){
  return {world,dome,lamps,helix,fish,low,high,frame,live}
 }
 let city,view
-const eyes=()=>{view??=new T.WebGLRenderTarget(4,4,{samples:light()?0:4,type:T.HalfFloatType});return view}
+const eyes=()=>{view??=new T.WebGLRenderTarget(4,4,{samples:q().viewSmooth,type:T.HalfFloatType});return view}
 // The city, for getting it ready ahead of the first ride.
 export function foresee(){city??=build();return [city.world,eye,eyes()]}
 const eye=new T.PerspectiveCamera(),size=new T.Vector2(),shift=new T.Matrix4()
@@ -226,7 +226,7 @@ const eye=new T.PerspectiveCamera(),size=new T.Vector2(),shift=new T.Matrix4()
 // base: how high that level's own floor already stands in the scene.
 export function lookOut(renderer,cam,x,z,high,t,base=0){
  city??=build();eyes()
- renderer.getDrawingBufferSize(size);const k=Math.min(1,(light()?800:1280)/size.x),w=Math.round(size.x*k),h=Math.round(size.y*k);if(view.width!==w||view.height!==h)view.setSize(w,h)
+ renderer.getDrawingBufferSize(size);const k=Math.min(1,q().view/size.x),w=Math.round(size.x*k),h=Math.round(size.y*k);if(view.width!==w||view.height!==h)view.setSize(w,h)
  eye.fov=cam.fov;eye.aspect=cam.aspect;eye.near=.35;eye.far=6000;eye.updateProjectionMatrix();cam.updateWorldMatrix(true,false);eye.matrixAutoUpdate=false;eye.matrix.multiplyMatrices(shift.makeTranslation(-x,high-base,-z),cam.matrixWorld);eye.matrixWorldNeedsUpdate=true;eye.updateMatrixWorld(true)
  const {dome,lamps,helix,fish,low,high:up,world,frame,live}=city,over=high>(CLOUD[0]+CLOUD[1])/2;u.t.value=t;share.clock.value=t;lamps.material.uniforms.tall.value=h/Math.tan(cam.fov*Math.PI/360);frame.visible=high>4;live(t,over)
  dome.position.set(0,high,0);helix.turn(t);helix.visible=!over

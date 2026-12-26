@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {light} from './lost'
+import {plain} from './quality'
 
 // Everything printed in the building: the stickers, notices and floor paint, and the lit signs.
 // Two hundred small marks share one sheet, drawn in units of 256 to a picture.
@@ -10,7 +10,7 @@ const LATIN="'Barlow Condensed','Arial Narrow',sans-serif",HEAVY="Anton,Impact,s
 let seed=1
 const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647
 // Half the size for tablets and for whoever has chosen lighter graphics.
-const fine=()=>light()||matchMedia('(pointer:coarse)').matches?.5:1
+const fine=()=>plain||matchMedia('(pointer:coarse)').matches?.5:1
 let sheet
 export function stickerMap(){
  if(sheet)return sheet

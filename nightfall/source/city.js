@@ -8,6 +8,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {facadeMaterial,FLOOR,BASE,BAY} from './facade'
 import {outdoors} from './surfaces'
 import {dressStreet} from './debris'
+import {fit,mirror} from './quality'
 export const facadeMat=facadeMaterial()
 import surfaceURL from '../assets/surfaces-CID2gnXC.png'
 import detailURL from '../assets/detail-u0zd7Gj5.png'
@@ -39,8 +40,8 @@ function block(x,y,z,w,h,d,c=0x253440,lit=false,tex=-1){
  sections(z,d,(cz,depth)=>batches.get(key).push([x,y,cz,w,h,depth,c,lit,tex]))
 }
 export function texture(w,h,draw){
- const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
- draw(canvas.getContext('2d'),w,h)
+ const canvas=document.createElement('canvas'),k=fit(w,h),g=canvas.getContext('2d');canvas.width=Math.round(w*k);canvas.height=Math.round(h*k)
+ g.scale(k,k);draw(g,w,h)
  const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;return t
 }
 const halo=texture(128,128,g=>{
@@ -128,7 +129,7 @@ function ground(){
  vec3 col=tar*(1.-puddle*.85)+r*sheen*mix(.55+grit*.5,1.,puddle);
  gl_FragColor=vec4(col,1.);
  `)}})
- road.name="wetRoad";road.position.z=66;road.rotation.x=-Math.PI/2;scene.add(road)
+ road.name="wetRoad";road.position.z=66;road.rotation.x=-Math.PI/2;scene.add(mirror(road))
 }
 const warm=0xffdfac,white=0xdafaff,grey=0xb7bfc1
 function neon(x,z,text,col){

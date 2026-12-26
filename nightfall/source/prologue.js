@@ -6,6 +6,8 @@ import {flyingCar,carReady} from './car'
 import {loadHero,hunter,stranger,heroLight} from './hero'
 import {cityReady,skyway} from './skyway'
 import {loadHome,home as furnished,lamps} from './home'
+import {q,start as quality,plain} from './quality'
+import {ready,shaders,idle} from './warmup'
 
 // The opening, played with the game's own graphics: his dark apartment, the
 // holodeck that switches itself on, the go-between nobody can make out, the
@@ -107,7 +109,7 @@ function apartment(api){
  const rifle=api.rifle?.()
  if(rifle){rifle.position.set(-.27,.455,.62);rifle.rotation.set(0,.16,Math.PI/2);rifle.scale.setScalar(.92);world.add(rifle)}
  // Lamps for the two people; the room itself carries its own light
- const beamOf=(c,at,aim,angle,power,shadow)=>{const l=new T.SpotLight(c,power,0,angle,.6,1.6);l.position.set(...at);l.target.position.set(...aim);world.add(l,l.target);if(shadow){l.castShadow=true;l.shadow.mapSize.set(1024,1024);l.shadow.camera.near=.4;l.shadow.camera.far=14;l.shadow.bias=-.0006;l.shadow.normalBias=.012;l.shadow.radius=5}return l}
+ const beamOf=(c,at,aim,angle,power,shadow)=>{const l=new T.SpotLight(c,power,0,angle,.6,1.6);l.position.set(...at);l.target.position.set(...aim);world.add(l,l.target);if(shadow&&quality.shadow){l.castShadow=true;l.shadow.mapSize.set(quality.shadow,quality.shadow);l.shadow.camera.near=.4;l.shadow.camera.far=14;l.shadow.bias=-.0006;l.shadow.normalBias=.012;l.shadow.radius=5}return l}
  const red=beamOf(0xff2028,[3.4,2.7,-4.4],[-1.1,.9,.4],.3,60,true),holo=beamOf(0x86c4ff,[1.5,1.25,.36],[-1.1,.95,.42],.62,0,true),cold=beamOf(0x8fc4ec,[.3,2.5,-3.1],[-1.1,.9,.4],.6,16)
  const lamp=new T.PointLight(0xff9a4c,.7,5,1.6);lamp.position.set(1.0,1.0,-2.1);const soft=new T.PointLight(0x9cc0e0,.5,6,1.2);soft.position.set(.7,1.5,2.6);world.add(lamp,soft)
  // The beam that carries the picture, and the sparks it starts with
@@ -156,10 +158,10 @@ function apartment(api){
  red.intensity=34*(.35+.65*blinkOff);holo.intensity=lit*13;cold.intensity=30;core.material.opacity=v*.5;cone.visible=v>.01;rays.visible=true;const shown=smoothstep(t,21.7,22.3)*(1-smoothstep(t,31.2,31.8));chip.visible=shown>0;lines.uniforms.on.value=shown*(flick(t*.7)>.25?.4:1);chip.scale.setScalar(.38+.28*shown);chip.rotation.set(.95,.55+.35*Math.sin(t*.9),.42+.2*Math.sin(t*.7),'ZXY');motes.position.y=.05*Math.sin(t*.2);motes.material.opacity=.18+.2*v
  heroLight.side.set(.35,.35,-1);heroLight.edge.setRGB(.30,.52,.70);heroLight.fill.setRGB(.060+.055*lit,.068+.075*lit,.084+.10*lit)
  },
- // Photographs the room for everything polished to reflect, with the holodeck off and on.
- reflections(renderer,hide){
- const pm=new T.PMREMGenerator(renderer),at={size:256,position:new T.Vector3(.3,1.15,.9)},was=hide.map(o=>o?.visible);hide.forEach(o=>{if(o)o.visible=false})
- flat?.reflect(api.env);const maps=[0,1].map(v=>{out.light(v,3);cone.visible=rays.visible=pour.visible=false;return pm.fromScene(world,.012,.05,30,at).texture});hide.forEach((o,i)=>{if(o)o.visible=was[i]});pm.dispose();out.maps=maps;out.shine(0);return maps
+ // Photographs the room for everything polished to reflect, once with the holodeck off (0) and once on (1).
+ reflection(renderer,hide,v){
+ const pm=new T.PMREMGenerator(renderer),at={size:plain?128:256,position:new T.Vector3(.3,1.15,.9)},was=hide.map(o=>o?.visible);hide.forEach(o=>{if(o)o.visible=false})
+ flat?.reflect(api.env);out.light(v,3);cone.visible=rays.visible=pour.visible=false;const map=pm.fromScene(world,.012,.05,30,at).texture;hide.forEach((o,i)=>{if(o)o.visible=was[i]});pm.dispose();return map
  },
  shine(on){if(!out.maps||out.shown===on)return;out.shown=on;flat?.reflect(out.maps[on]);out.people?.(out.maps[on])}}
  return out
@@ -169,27 +171,40 @@ export function prologue(api){
  const cam=new T.PerspectiveCamera(40,1,.025,700),eye=new T.Vector3(),look=new T.Vector3()
  const car=flyingCar(api.env);let hero,caller,home,sky,t=0,done=new Set(),shot=-1
  const box=new T.Box3(new T.Vector3(PARKED[0]-1.2,0,PARKED[1]-2.4),new T.Vector3(PARKED[0]+1.2,1.15,PARKED[1]+2.4))
+ // Silent while the pictures are made ready: those frames must not set off the sounds that go with them
+ let quiet=false,dry=false;const show=(...a)=>{if(!dry)api.show(...a)},sfx=(...a)=>{if(!quiet)api.sfx(...a)}
  const once=(at,fn)=>{if(t>=at&&!done.has(at)){done.add(at);fn()}}
  const from=(a,b,k)=>eye.set(lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)),to=(a,b,k)=>look.set(lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k))
  // blur: how shallow the lens is; it stays focused on whatever it is aimed at unless told how far
  const lens={focus:2,blur:0},aim=(fov,shake=0,blur=.016,focus=0)=>{lens.blur=blur;lens.focus=focus||eye.distanceTo(look);cam.fov=fov;cam.position.copy(eye);cam.lookAt(look);cam.rotation.x+=shake*.004*Math.sin(t*9.1);cam.rotation.z+=shake*.004*Math.sin(t*7.3);cam.updateProjectionMatrix()}
  // The room hangs between the towers: this turns a place in it into a place in the city.
  const berth=new T.Matrix4().makeRotationY(-.10).setPosition(-5.2,3.2,-16),spare=new T.Vector3(),pane=new T.Box3(new T.Vector3(-2.1,.57,-2.95),new T.Vector3(2.1,2.53,-2.85)),frustum=new T.Frustum(),outlook=new T.PerspectiveCamera()
- let view,passer
+ let view,passer,frame=0
  // Lightning, now and then: two quick strokes and a long fade.
  const strikes=[1.5,19.2,33.6],bolt=t=>{let v=0;for(const s of strikes){const u=t-s;if(u>0&&u<1.4)v=Math.max(v,u<.07?1:u<.14?.25:u<.2?.9:.8*Math.exp(-(u-.2)*4.5))}return v}
- // What can be seen from his window, taken once from between the towers.
- function photograph(){
- const r=api.renderer,rt=new T.WebGLRenderTarget(2048,1024,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,type:T.HalfFloatType}),eye=new T.PerspectiveCamera(78,2,.1,900)
- eye.position.set(-5,4,-18);eye.lookAt(4,-3,-120);eye.updateMatrixWorld();clock.value=3;sky.tick(3,eye.position);sky.helix.visible=false;
- // The air over the canyon first, for the wet walls and the car to reflect
- const pm=new T.PMREMGenerator(r),air=pm.fromScene(sky.world,.01,.1,500,{size:256,position:new T.Vector3(0,2,-70)}).texture;pm.dispose();sky.shine(air);sky.air=air;sky.rain.visible=false;const old=r.getRenderTarget();r.setRenderTarget(rt);r.render(sky.world,eye);r.setRenderTarget(old);sky.rain.visible=true;still.value=rt.texture;sky.helix.visible=true;live.value=0
- r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;home.people=m=>hero?.env(m);home.reflections(r,[hero?.root,caller?.root])
+ // What the film needs made ahead of time, in the order it is needed. Each of these is a heavy
+ // piece of work for the graphics card, so they are handed over one at a time and the next waits
+ // until the card has finished: all at once is what makes a small card give up.
+ const shut=()=>[hero?.root,caller?.root]
+ function pieces(){
+ const r=api.renderer,rt=api.target(),here=()=>shaders(r,sky.world,cam,rt),inside=()=>shaders(r,home.world,cam,rt),stand=new T.PerspectiveCamera(78,2,.1,900),maps=[]
+ const place=()=>{stand.position.set(-5,4,-18);stand.lookAt(4,-3,-120);stand.updateMatrixWorld();clock.value=3;sky.tick(3,stand.position)}
+ return [
+ ()=>{sky=skyway(api.env);place()},()=>ready(r,[[sky.world,cam,rt]]),
+ // The air over the canyon, for the wet walls and the car to reflect
+ ()=>{place();sky.helix.visible=false;if(plain)sky.far();const pm=new T.PMREMGenerator(r),air=pm.fromScene(sky.world,.01,.1,500,{size:plain?128:256,position:new T.Vector3(0,2,-70)}).texture;pm.dispose();sky.shine(air);sky.air=air;sky.helix.visible=true},here,
+ // What can be seen from his window, taken once from between the towers
+ ()=>{const photo=new T.WebGLRenderTarget(plain?1024:2048,plain?512:1024,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,type:T.HalfFloatType}),old=r.getRenderTarget();place();sky.helix.visible=sky.rain.visible=false;r.setRenderTarget(photo);r.render(sky.world,stand);r.setRenderTarget(old);sky.helix.visible=sky.rain.visible=true;still.value=photo.texture;live.value=0},
+ ()=>{home=apartment(api);home.people=m=>hero?.env(m);cast();home.flat?.reflect(api.env)},()=>ready(r,[[home.world,cam,rt]]),
+ ()=>{maps[0]=home.reflection(r,shut(),0)},()=>{maps[1]=quality.shadow?home.reflection(r,shut(),1):maps[0]},()=>{home.maps=maps;home.shine(0)},inside,
+ // One frame of each place, so the cuts do not stutter
+ // each set up first without drawing it, for the shaders of whoever has just walked in
+ ...[1,OPEN-1,OPEN+2,OPEN+8,OPEN+12,OPEN+FLIGHT+2].flatMap(at=>[()=>{dry=true;tick(at,.01);dry=false},at<OPEN||at>OPEN+FLIGHT?here:inside,()=>tick(at,.01)])]
  }
  // The same view, drawn again for each frame that has the window in it.
  function outdoors(){
  cam.updateMatrixWorld();if(!frustum.setFromProjectionMatrix(outlook.projectionMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(pane))return
- const r=api.renderer,h=r.getDrawingBufferSize(new T.Vector2()),k=Math.min(1,1280/h.x);view??=new T.WebGLRenderTarget(4,4,{samples:4,type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const r=api.renderer,h=r.getDrawingBufferSize(new T.Vector2()),k=Math.min(1,q().view/h.x);view??=new T.WebGLRenderTarget(4,4,{samples:quality.viewSmooth,type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const w=Math.round(h.x*k),H=Math.round(h.y*k);if(view.width!==w||view.height!==H)view.setSize(w,H)
  outlook.fov=cam.fov;outlook.aspect=cam.aspect;outlook.near=Math.max(1,cam.position.z+2.9);outlook.far=700;outlook.updateProjectionMatrix();outlook.matrixAutoUpdate=false;outlook.matrix.multiplyMatrices(berth,cam.matrixWorld);outlook.matrixWorldNeedsUpdate=true;outlook.updateMatrixWorld()
  spare.setFromMatrixPosition(outlook.matrixWorld);sky.strand(7,-235);sky.tick(t+OPEN,spare);sky.rain.position.set(spare.x,spare.y+((-t*13)%5),spare.z-5);sky.rain.rotation.set(0,0,0)
@@ -205,7 +220,10 @@ export function prologue(api){
  function start(){
  api.hands(false);api.finer?.(true);t=0;done=new Set();shot=-1;const i=api.walls.indexOf(box);if(i>=0)api.walls.splice(i,1)
  if(!hero){hero=hunter();hero?.env(api.env);caller=stranger(ghost)}
- sky??=skyway(api.env);if(!home){home=apartment(api);photograph()}resetSparks(home.world)
+ if(home){resetSparks(home.world);cast()}
+ }
+ // The two of them in the room, as the film finds them.
+ function cast(){
  if(hero&&caller){home.world.add(hero.root,caller.root);hero.root.position.set(-1.28,0,.42);hero.root.rotation.set(0,Math.PI/2,0);hero.play('slump',0);caller.root.position.set(1.55,.1,.35);caller.root.scale.set(1.04,.98,1.04);caller.root.rotation.set(0,-Math.PI/2+.15,0)}
  }
  function tick(time,dt){
@@ -214,23 +232,23 @@ export function prologue(api){
  }
  // Down out of the rain between the towers, past the hologram, to one lit window.
  function city(dt){
- const u=t+OPEN,w=sky.home;lit([-.4,.5,.6],[.16,.22,.30],[.05,.05,.06]);once(-OPEN,()=>api.sfx('fly',5.6))
+ const u=t+OPEN,w=sky.home;lit([-.4,.5,.6],[.16,.22,.30],[.05,.05,.06]);once(-OPEN,()=>sfx('fly',5.6))
  if(u<3.9){const k=u/3.9,e=k*k*(3-2*k);from([5.4,31,-6],[-1.5,16.5,-27],.55*k+.45*e);to([-1.5,13,-92],[.4,5,-92],e);aim(lerp(50,46,k),.5,.004)}
  else{const k=smoothstep(u,3.7,7);from([w.x+15,w.y+3.4,w.z+9],[w.x+4.3,w.y+.35,w.z+1.3],k);look.set(w.x,lerp(w.y-.3,w.y,k),w.z);aim(lerp(44,36,k),.5)}
  sky.strand();sky.tick(time_(),eye);sky.rain.position.set(eye.x,eye.y+((-u*13)%5),eye.z);sky.rain.rotation.set(0,u<3.9?0:Math.PI/2,0)
- api.show(sky.world,cam,{...lens,time:time_(),black:Math.max(1-u/1.2,u<3.9?smoothstep(u,3.72,3.88)*.85:1-smoothstep(u,3.9,4.2)-.15,smoothstep(u,5.9,6.35)),lens:.5})
+ show(sky.world,cam,{...lens,time:time_(),black:Math.max(1-u/1.2,u<3.9?smoothstep(u,3.72,3.88)*.85:1-smoothstep(u,3.9,4.2)-.15,smoothstep(u,5.9,6.35)),lens:.5})
  }
  const time_=()=>t+OPEN
  function room(dt){
  const off=t>35.6?0:1,on=t<5.6?0:t<7.3?.75*(flick(t)>.12?1:.12)*smoothstep(t,5.6,5.8):off*Math.min(1,.55+(t-7.3)*.6),v=t>35.2&&t<35.6?(flick(t*1.3)>.15?.8:.1):on
  const spot=new T.Vector3(1.55,.16,.35)
- once(5.55,()=>{api.sfx('spark');api.sfx('hum',true)});for(const a of [5.6,6.05,6.3,6.9])once(a,()=>{burst(spot.clone(),new T.Vector3(-.3,1,.2),22,3.2,0x9fe8ff);if(a>5.7)api.sfx('spark',.5)})
- once(5.95,()=>hero?.play('look',.55));once(7.3,()=>api.sfx('form'));for(const [a,,k] of SAID)if(a<FLIGHT)once(a,()=>api.sfx('say',k))
- once(14.6,()=>hero?.play('refuse',.8));once(21.6,()=>hero?.play('look',.7));once(26.2,()=>hero?.play('slump',1.3));once(31.6,()=>hero?.play('look',.8));once(35.2,()=>api.sfx('spark',.6));once(35.6,()=>api.sfx('hum',false))
+ once(5.55,()=>{sfx('spark');sfx('hum',true)});for(const a of [5.6,6.05,6.3,6.9])once(a,()=>{burst(spot.clone(),new T.Vector3(-.3,1,.2),22,3.2,0x9fe8ff);if(a>5.7)sfx('spark',.5)})
+ once(5.95,()=>hero?.play('look',.55));once(7.3,()=>sfx('form'));for(const [a,,k] of SAID)if(a<FLIGHT)once(a,()=>sfx('say',k))
+ once(14.6,()=>hero?.play('refuse',.8));once(21.6,()=>hero?.play('look',.7));once(26.2,()=>hero?.play('slump',1.3));once(31.6,()=>hero?.play('look',.8));once(35.2,()=>sfx('spark',.6));once(35.6,()=>sfx('hum',false))
  // He looks worn out until the picture forms, then sets his jaw; his mouth moves on his own lines
  hero?.face(t<5.8?'tired':t<10.6?'wary':t<17.4?'hard':t<31?'wary':'hard',speaking(t,'hunter')?1:0)
  if(hero){hero.tick(dt);caller.mixer.update(dt);caller.root.visible=t>7.2&&t<35.6}
- for(const s of strikes)once(s+.9,()=>api.sfx('thunder'));for(const s of [5.7,13.1,20.5,27.9,35.3])once(s,()=>api.sfx('pass'));storm.value=bolt(t)
+ for(const s of strikes)once(s+.9,()=>sfx('thunder'));for(const s of [5.7,13.1,20.5,27.9,35.3])once(s,()=>sfx('pass'));storm.value=bolt(t)
  tickSparks(dt);home.light(v,t);home.shine(v>.4?1:0);if(t>7.2&&t<9)beam.value=clamp((t-7.2)/1.2,0,1)
  // Shots
  if(t<3.6){const k=smoothstep(t,-1.2,4.4);from([.55,1.3,3.9],[.35,1.22,3.0],k);to([-.05,1.05,-1],[-.1,1.0,-1],k);aim(46)}
@@ -245,14 +263,14 @@ export function prologue(api){
  else if(t<31.9){const k=smoothstep(t,27.6,32.4);from([-1.75,1.30,1.25],[-1.35,1.36,1.02],k);to([1.4,1.36,.28],[1.45,1.46,.30],k);aim(lerp(34,28,k),0,.012)}
  else if(t<35.5){const k=(t-31.9)/3.6;from([-.12,.86,1.25],[-.28,.92,1.12],k);to([-1.05,.94,.43],[-1.06,1.0,.43],k);aim(33)}
  else {const k=(t-35.5)/2;from([.75,1.3,3.5],[.75,1.32,3.75],k);to([-.15,1.0,-.6],[-.15,1.0,-.6],k);aim(46)}
- if(!api.blind?.())outdoors()
- api.show(home.world,cam,{...lens,time:t,black:Math.max(1-t/1.6,smoothstep(t,36.2,36.75)),lens:0})
+ if(!dry&&!api.blind?.()&&quality.window&&(live.value<.5||frame++%quality.window===0))outdoors()
+ show(home.world,cam,{...lens,time:t,black:Math.max(1-t/1.6,smoothstep(t,36.2,36.75)),lens:0})
  }
  // The light that outlines him, for each place he is seen in
  const lit=(side,edge,fill)=>{heroLight.side.set(...side);heroLight.edge.setRGB(...edge);heroLight.fill.setRGB(...fill)}
  function flight(dt){
  const u=t-FLIGHT;if(passer)passer.visible=false;sky.strand(-2,-318,-262);const inside=u>5.9&&u<8.5;lit([-.4,.5,.6],[.16,.22,.30],[.05,.05,.06]);if(car.parent!==sky.world){sky.world.add(car);car.pose(0,1,1);car.shine(sky.air);hero?.env(sky.air)}
- once(FLIGHT,()=>api.sfx('fly',LANDING-FLIGHT))
+ once(FLIGHT,()=>sfx('fly',LANDING-FLIGHT))
  // Along the canyon, past the window side, then a dive for the lanterns
  const dive=smoothstep(u,8.3,11.8),z=-14-u*24+dive*20,x=1.6*Math.sin(u*.62+.4),y=6-u*.55-dive*26,bank=-.62*Math.cos(u*.62+.4)*.42
  car.position.set(x,y+.06*Math.sin(u*2.3),z);car.rotation.set(-.03-.42*smoothstep(u,8.2,9.8)*(1-.6*smoothstep(u,10.4,11.4)),-.10*Math.cos(u*.62+.4),bank,'YXZ')
@@ -265,11 +283,11 @@ export function prologue(api){
  const k=smoothstep(u,5.9,8.5);car.updateMatrixWorld();eye.set(lerp(.16,.09,k),lerp(1.08,1.03,k),lerp(.58,.46,k)).applyMatrix4(car.matrixWorld);look.set(-.30,.86,-1.6).applyMatrix4(car.matrixWorld);aim(58,1.4,.004,9)}
  else{const k=smoothstep(u,8.5,11.2);eye.set(x*.6-2.1+k*1.2,y+2.4+k*2.6,z+6.6);look.set(x*.7,y-1.2-k*3.2,z-7);aim(56,1.6,.006)}
  sky.tick(t,eye);sky.rain.position.set(eye.x,eye.y+((-u*13)%5),eye.z);sky.rain.rotation.set(0,u>3.6&&u<5.9?Math.PI+.6:0,0)
- api.show(sky.world,cam,{...lens,time:t,black:Math.max(1-u/.5,smoothstep(u,10.8,11.2)),lens:inside?.15:.55,rush:.09+.10*dive})
+ show(sky.world,cam,{...lens,time:t,black:Math.max(1-u/.5,smoothstep(u,10.8,11.2)),lens:inside?.15:.55,rush:.09+.10*dive})
  }
  function street(dt){
  const u=t-LANDING;car.hud(false);lit(u<5.9?[-.9,.55,-.5]:[.2,.5,-1],[.70,.42,.32],[.075,.066,.070]);if(car.parent!==api.scene){api.scene.add(car);car.rotation.set(0,0,0);car.shine(api.env);hero?.env(api.env);if(hero){hero.root.scale.setScalar(.95)}}
- once(LANDING,()=>api.sfx('land'));once(LANDING+2.6,()=>api.sfx('doors'));for(const [a,,k] of SAID)if(a>LANDING)once(a,()=>api.sfx('say',k))
+ once(LANDING,()=>sfx('land'));once(LANDING+2.6,()=>sfx('doors'));for(const [a,,k] of SAID)if(a>LANDING)once(a,()=>sfx('say',k))
  const drop=1-smoothstep(u,-.3,2.3),open=clamp((u-2.6)/1.5,0,1)
  car.position.set(PARKED[0],drop*drop*4.6+.12*(1-smoothstep(u,1.7,2.6))+.012*Math.sin(t*3)*(1-open),PARKED[1]+drop*1.1);car.rotation.x=.07*drop;car.pose(open,Math.max(.25,1-smoothstep(u,1.6,2.8)))
  hero?.face('hard',speaking(t,'hunter')?1:0)
@@ -290,16 +308,22 @@ export function prologue(api){
  else{const k=smoothstep(u,5.9,9.2),h=smoothstep(u,8.3,9.4);from([-.15,1.62,119.6],[START[0]-.02,1.66,117.2],k);eye.lerp(new T.Vector3(START[0],1.6,START[1]+.15),h);to([.9,1.35,112],[START[0]+.35,1.5,106],k);aim(lerp(50,77,h),.7);if(hero)hero.root.visible=h<.42}
  if(hero&&u<8)hero.root.visible=true
  api.street(t,dt,cam)
- api.show(api.scene,cam,{...lens,time:t,black:1-u/.45,lens:.8,rush:u>8.2?Math.sin(clamp((u-8.2)/1.2,0,1)*Math.PI)*.9:0})
+ show(api.scene,cam,{...lens,time:t,black:1-u/.45,lens:.8,rush:u>8.2?Math.sin(clamp((u-8.2)/1.2,0,1)*Math.PI)*.9:0})
  }
  // Hands the pictures and shapes of places no longer on screen back to the graphics card's
  // memory. They go up again by themselves if the film is ever played twice.
  function release(){
+ if(!home||!sky)return
  view?.dispose()
  const free=o=>{if(o===home?.rifle)return;if((o.isMesh||o.isPoints||o.isLine)&&!o.isSprite){o.geometry.dispose();for(const m of [o.material].flat())for(const v of Object.values(m))if(v?.isTexture&&!v.isRenderTargetTexture&&v!==skyline)v.dispose()}o.children.forEach(free)}
  for(const o of [home?.world,sky?.world,hero?.root,caller?.root])if(o)free(o)
  }
- // Draw one frame of each place ahead of time so the cuts do not stutter.
- function warm(){for(const at of [1,OPEN-1,OPEN+2,OPEN+FLIGHT+2])tick(at,.01);t=0}
- return {get debug(){return {home,sky,hero}},start(){start();warm();done=new Set();start()},tick,park,length:OPEN+END,car,stop(){api.sfx('hum',false);resetSparks(api.scene);api.hands(true);api.finer?.(false);park();release()}}
+ // Gets everything onto the graphics card and starts. going() says whether he is still waiting for it.
+ async function prepare(going,progress){
+ quiet=true;try{start();const list=home?[]:pieces();let n=0
+ for(const piece of list){if(!going())return;await piece();await idle(api.renderer);progress(++n/list.length)}
+ }finally{quiet=false}
+ done=new Set();start()
+ }
+ return {get debug(){return {home,sky,hero}},prepare,tick,park,length:OPEN+END,car,stop(){sfx('hum',false);resetSparks(api.scene);api.hands(true);api.finer?.(false);park();release()}}
 }

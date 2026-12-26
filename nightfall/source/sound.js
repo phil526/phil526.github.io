@@ -22,7 +22,7 @@ const FILES={
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
 }
 const buf={},turn={}
-let ctx,out,fx,musicGain,rainGain,rainTone,musicTone
+let ctx,out,fx,musicGain,rainGain,rainRise,rainTone,musicTone
 export const ready=name=>!!buf[name]?.length
 export function startSound(audio,master,musicLevel){
  if(ctx)return
@@ -32,7 +32,7 @@ export function startSound(audio,master,musicLevel){
  limit.threshold.value=-8;limit.knee.value=8;limit.ratio.value=6;limit.attack.value=.002;limit.release.value=.2
  out=master;fx=ctx.createGain();fx.connect(limit).connect(out)
  rainTone=ctx.createBiquadFilter();rainTone.type='lowpass';rainTone.frequency.value=18000
- rainGain=ctx.createGain();rainGain.gain.value=0;rainTone.connect(rainGain).connect(out)
+ rainGain=ctx.createGain();rainGain.gain.value=0;rainRise=ctx.createGain();rainRise.gain.value=0;rainTone.connect(rainGain).connect(rainRise).connect(out)
  musicTone=ctx.createBiquadFilter();musicTone.type='lowpass';musicTone.frequency.value=18000
  musicGain=ctx.createGain();musicGain.gain.value=0;musicTone.connect(musicGain).connect(out)
  setMusic(musicLevel)
@@ -187,11 +187,17 @@ export function quietDrones(){alarm(false);if(ctx)for(const h of hums.values())h
 export function resetDrones(){for(const h of hums.values()){try{h.s.stop()}catch{}}hums.clear()}
 // Rain is loud on the street, a muffled patter inside the lab. The score
 // stays quiet underneath and closes in a little indoors.
+// The very first rain is let in from silence over a few seconds; nothing is heard of it before.
+let raining=false
+export function letRain(seconds){
+ if(raining||!rainRise)return
+ raining=true;const t=ctx.currentTime,g=rainRise.gain;g.setValueAtTime(0,t);g.linearRampToValueAtTime(.12,t+seconds*.4);g.linearRampToValueAtTime(1,t+seconds)
+}
 // Story scenes have their own sound, so the score and rain drop right back.
-let inStory=false
+let inStory=false,told=-99
 export function storyMix(on){
  if(on===inStory||!ctx||!rainGain)return
- inStory=on
+ inStory=on;told=ctx.currentTime
  if(on){const t=ctx.currentTime;musicGain.gain.setTargetAtTime(.06*musicLevel,t,.3);rainGain.gain.setTargetAtTime(.1,t,.3)}
 }
 // The opening scene. Every line in it is spoken: the hologram's edge on the caller's
@@ -215,13 +221,14 @@ export function scene(kind,v){
  }else if(kind==='fly'){
  const b=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
  const n=ctx.createBufferSource();n.buffer=b;n.loop=true;const f=filter('bandpass',420,.6),g=amp(0),e=osc('sawtooth',62),e2=osc('sawtooth',93.4),l=filter('lowpass',300,3),eg=amp(.1);n.connect(f).connect(g).connect(fx);e.connect(l);e2.connect(l);l.connect(eg).connect(g)
- f.frequency.linearRampToValueAtTime(900,t+v*.35);f.frequency.linearRampToValueAtTime(380,t+v);g.gain.linearRampToValueAtTime(.5,t+.5);g.gain.setTargetAtTime(.0,t+v-.5,.4);n.start(t);for(const o of [n,e,e2])o.stop(t+v+1.2)
+ f.frequency.linearRampToValueAtTime(900,t+v*.35);f.frequency.linearRampToValueAtTime(380,t+v);const soft=v<8;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(soft?.10:.36,t+(soft?3.6:1.6));g.gain.setTargetAtTime(.0,t+v-.5,.4);n.start(t);for(const o of [n,e,e2])o.stop(t+v+1.2)
  }
 }
 export function ambience(outdoors,floor,slow){
  if(!ctx||!rainGain||inStory)return
- const t=ctx.currentTime
- rainGain.gain.setTargetAtTime(outdoors?.5:floor?.05:.16,t,.6)
+ const t=ctx.currentTime;letRain(5)
+ // Coming out of a story scene the street's rain closes in slowly
+ rainGain.gain.setTargetAtTime(outdoors?.42:floor?.05:.16,t,outdoors&&t-told<12?3.5:.6)
  rainTone.frequency.setTargetAtTime(outdoors?(slow?2400:18000):floor?700:1300,t,.4)
  musicGain.gain.setTargetAtTime(.42*musicLevel*(outdoors?1:.85),t,.8)
  musicTone.frequency.setTargetAtTime(slow?1800:outdoors?18000:5200,t,.5)

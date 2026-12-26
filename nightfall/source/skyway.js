@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {current} from './quality'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {glow,texture,tube} from './city'
@@ -12,7 +13,7 @@ import marketURL from '../assets/market-DRZ64UfT.webp'
 // below. Whole fronts are covered with modelled window bays (tools/make_city.py); every window
 // has a room behind it, worked out in the shader from where the eye is looking. Far towers are
 // plain boxes that draw the same bays and the same rooms flat.
-const STREET=-36,SHOP=4.8,BAY=3,FLOOR=3.2,CANYON=12.5,DETAIL=74,SPOTS=8
+const STREET=-36,SHOP=4.8,BAY=3,FLOOR=3.2,CANYON=12.5,DETAIL=[34,46,74,74][current()],SPOTS=8
 const STYLES=['office','flat','home','balcony']
 // Openings of the four kinds of bay (x0,x1,y0,y1) and how deep the glass sits, as in make_city.py
 const HOLES='mat4(-1.44,1.44,.92,2.86,-1.08,1.08,.95,2.55,-.55,.95,1.05,2.45,-1.15,1.15,.10,2.55)'
@@ -306,6 +307,7 @@ export function skyway(env){
  // Moves the advertisement down the canyon; and the koi with it; no
  // argument puts them back where they stand
  strand(x=HELIX[0],z=HELIX[2],pool=-152){swim=pool;helix.position.set(x,0,z);for(const s of helixSpots){s.p.x=x;s.p.z=z}},
+ far(){for(const b of plans)if(b.bays)b.bays.visible=false},
  shine(map){for(const m of glossy)m.envMap=map},
  // eye: where it is seen from, so that only what is near is built out
  tick(t,eye){

@@ -5,6 +5,7 @@ import {V,glow} from './city'
 import {monitor} from './workspace'
 import {glazing} from './glass'
 import {detailMaps,fogMap} from './surfaces'
+import {mirror,start as quality,plain as lean} from './quality'
 import {STICKERS,stickerMap,CELLS} from './signage'
 import {grilles} from './grilles'
 export {detailMaps}
@@ -109,9 +110,9 @@ export function surface(u,recipe){
  vec3 tx=an.x>.5?vec3(0.,0.,1.):vec3(1.,0.,0.),ty=an.y>.5?vec3(0.,0.,1.):vec3(0.,1.,0.);
  float seen=length(wp+origin-cameraPosition),close_=1.-smoothstep(4.,13.,seen),clear_=1.-smoothstep(16.,42.,seen),marks=0.;
  // Up close every surface has a second, finer grain; paint and steel carry the marks of use.
- if(seen<3.2){vec3 grit=texture(relief,vec3(guv*size*13.7+.57,float(layer))).rgb;float k_=1.-smoothstep(1.4,3.2,seen);tilt+=(grit.rg*2.-1.)*(layer==1?.03:.22)*k_;rel.b+=(grit.b-.5)*.40*k_;}
+${lean?'':` if(seen<3.2){vec3 grit=texture(relief,vec3(guv*size*13.7+.57,float(layer))).rgb;float k_=1.-smoothstep(1.4,3.2,seen);tilt+=(grit.rg*2.-1.)*(layer==1?.03:.22)*k_;rel.b+=(grit.b-.5)*.40*k_;}
  if(close_>0.){vec3 fine_=texture(relief,vec3(guv*size*4.3+.21,float(layer))).rgb;tilt+=(fine_.rg*2.-1.)*(layer==1?.05:.30)*close_;rel.b+=(fine_.b-.5)*.55*close_;}
- if(layer!=1&&lux<.5){vec3 worn=texture(relief,vec3(guv*vec2(.31,.47)+.4,5.)).rgb;marks=smoothstep(.60,.76,worn.b);tilt+=(worn.rg*2.-1.)*.30*clear_;}
+ if(layer!=1&&lux<.5){vec3 worn=texture(relief,vec3(guv*vec2(.31,.47)+.4,5.)).rgb;marks=smoothstep(.60,.76,worn.b);tilt+=(worn.rg*2.-1.)*.30*clear_;}`}
  tilted=normalize(flatN+tx*tilt.x+ty*tilt.y);
  shine=layer==1?.92:layer==2?.72:layer==3?.1:.5;
  float mott=texture2D(grime,guv*.17).r;
@@ -173,6 +174,7 @@ export function surface(u,recipe){
 // Wet-look polished floor: the reflection grows towards the horizon.
 // skip: what is not worth drawing a second time in the reflection.
 export function polish(root,w,d,strength,x=0,z=0,skip){
+ if(!quality.polish)return new T.Object3D()
  const sh=Reflector.ReflectorShader
  const floor=new Reflector(new T.PlaneGeometry(w,d),{textureWidth:512,textureHeight:300,multisample:0,shader:{...sh,
  vertexShader:sh.vertexShader.replace('varying vec4 vUv;','varying vec4 vUv;varying vec3 vW;').replace('vUv = textureMatrix','vW=(modelMatrix*vec4(position,1.)).xyz;vUv = textureMatrix'),
@@ -187,7 +189,7 @@ export function polish(root,w,d,strength,x=0,z=0,skip){
  gl_FragColor=vec4(c,${strength.toFixed(2)}*(.16+.62*pow(1.-abs(view.y),2.6)));`)}})
  floor.material.transparent=true;floor.material.depthWrite=false
  if(skip){const mirror=floor.onBeforeRender;floor.onBeforeRender=function(...a){for(const o of skip)o.visible=false;mirror.apply(this,a);for(const o of skip)o.visible=true}}
- floor.rotation.x=-Math.PI/2;floor.position.set(x,.006,z);root.add(floor)
+ floor.rotation.x=-Math.PI/2;floor.position.set(x,.006,z);root.add(mirror(floor))
  return floor
 }
 // Collects a room's pieces and turns them into a handful of draw calls.
