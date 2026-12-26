@@ -10,6 +10,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import sleeperURL from './models/sleeper.glb?url'
 import {fittings,scans} from './clinic'
 import {kit,pathing,polish,room,glazing,white,bone,steel,ink,STONE,STEEL,RAW,PAINT,TILE,VINYL,QUILT,HEX} from './kit'
+import {tank} from './tank'
 
 // Fifty years on: the military laboratory he breaks out of, ten rooms in a line from the tank he
 // wakes in to the street. It is put up as five levels cut where the stairs and ramps already part
@@ -231,7 +232,7 @@ export function buildConfinement(n,f,helpers){
  s.films=[]
  // ---- the waking room. His own tank leans back on a cradle in the middle, open towards the way out.
  block(0,3.2,.1,24.4,6.4,.3,0xc4cac9,{seam:true});wall(-12,12,0,7,0,.4);s.sign(0,4.7,-.08,7,1.1,'被験体 K  //  SUBJECT K',0x8fffd0,Math.PI);s.films.push(['chest',-5.8,2.5,-.1,2,2,Math.PI],['arm',-3.5,2.5,-.1,2,2,Math.PI],['spine',3.5,2.5,-.1,2,2,Math.PI],['head',5.8,2.5,-.1,2,2,Math.PI]);grille('fan',-9,4.9,-.06,2,1.1,Math.PI);grille('fan',9,4.9,-.06,2,1.1,Math.PI)
- const T0=-7
+ const T0=-7,front=tank(root,glow)
  for(const a of [0,1,2,3])block(0,.16,T0,1.9,.32,4.4,0x4a555b,{ry:a*Math.PI/4,coat:STEEL});lamp(0,.335,T0,3.2,.02,3.2,0x59ffb0);shade(0,T0,5,5)
  block(0,.62,T0+.75,1.7,.9,2.2,0x59646b,{coat:STEEL,rx:-.35});block(0,1.0,T0+1.0,1.5,.34,2.4,0xb9c0c0,{coat:STEEL,rx:-.55});for(const e of [-1,1]){block(e*.82,1.15,T0+.55,.12,.42,2.7,0x8b969c,{coat:STEEL,rx:-.55});lamp(e*.89,1.25,T0+.55,.02,.05,2.5,0x59ffb0,{rx:-.55});block(e*1.25,1.9,T0+1.7,.3,3.8,.34,0x8b969c,{coat:STEEL});for(let i=0;i<4;i++)block(e*(1.0-.12*i),3.1+.2*i,T0+1.35,.07,3.4,.07,[0x15181b,0x9a3324,0xc8a03a,0x15181b][i],{coat:RAW,rz:e*.12})}
  block(0,3.9,T0+1.7,3,.4,.6,0x8b969c,{coat:STEEL});lamp(0,3.68,T0+1.7,2.2,.03,.3,0xdffff0);wall(-1,1,0,2.4,T0+.2,T0+2.2);wall(-1.5,-1,0,4,T0+1.4,T0+2);wall(1,1.5,0,4,T0+1.4,T0+2)
@@ -289,11 +290,11 @@ export function buildConfinement(n,f,helpers){
  sticker('exit',-15.9,2.6,-55.5,.9,.9,Math.PI/2)
  across(s,-63,-16.2,12.2,4.4,[{x:7.5,label:'階段  STAIRS ▲',back:'観察廊下'}]);const out=door(s,7.5,-63,3.2,3.1)
  steps(k,-67,-81,5,7.5,30,7.5);block(7.5,9.6,-81.6,5.4,5,.3,0xb9c0c0,{seam:true});s.sign(7.5,10.6,-81.4,3.2,.7,'遺伝子研究  GENE LAB',0x8fe9ff);for(const e of [-1,1]){block(7.5+e*2.75,2.2,-67,.5,4.4,.3,0xb9c0c0,{coat:STEEL});wall(7.5+e*2.5,7.5+e*3,0,4.4,-67.2,-66.9)}
- const calm=p=>p.z>-26&&p.x<12.4,l=finish(s,f,n,{ceiling:0,hall:9,climb:[-67,-81,7.5],start:{wake:[0,-10.4,0],airlock:[18.5,-21,0]},leave:-80.4,to:9,shine:[46.4,63,.5,7,-31.5],rainTime:helpers.rainTime,extra:{gates:{first,second,ward,out},brace,
+ const calm=p=>p.z>-26&&p.x<12.4,l=finish(s,f,n,{ceiling:0,hall:9,climb:[-67,-81,7.5],start:{wake:[0,-10.4,0],airlock:[18.5,-21,0]},leave:-80.4,to:9,shine:[46.4,63,.5,7,-31.5],rainTime:helpers.rainTime,extra:{gates:{first,second,ward,out},brace,tank:front,
  crew:[{who:'okoro',x:-1.02,z:-8.75,look:.66,does:'unit',flee:[{x:10.6,z:-20.2},first,{x:18,z:-20.4},p=>p.x>11.6,{x:24.8,z:-38.6,look:-.6,does:'stand',mood:'down',deaf:true,near:'okoro5'}]},
   {who:'ishii',x:1.06,z:-8.8,look:-.62,does:'unit',flee:[{x:10.4,z:-21.4},first,{x:17,z:-21.6},p=>p.x>11.6,{x:26.2,z:-40.2,look:-.9,does:'stand',mood:'down',deaf:true,near:'ishii7'}]},
-  {who:'mori',x:.10,z:-9.35,look:.0,does:'stand',near:'mori7'},
-  {who:'voss',x:-1.7,z:-29.3,look:0,does:'stand',deaf:true,seen:calm,later:{when:p=>p.z<-30,x:-2.9,z:-50.4,look:0,does:'bench',deaf:true,seen:p=>p.z<-40,near:'voss3'}},
+  {who:'mori',x:.10,z:-9.5,look:.0,does:'stand',near:'mori7'},
+  {who:'voss',x:-3.3,z:-12,look:.6,does:'unit',flee:[{x:9.6,z:-20.6},first,{x:17,z:-20.8},p=>p.x>11.6,{x:-2.9,z:-50.4,look:0,does:'bench',deaf:true,seen:p=>p.z<-40,near:'voss3'}]},
   {who:'tanaka',x:1.9,z:-29.2,look:-.1,does:'unit',deaf:true,seen:calm,later:{when:p=>p.z<-30,x:-1.2,z:-50.5,look:-.5,does:'unit',deaf:true,seen:p=>p.z<-40,sight:'tanaka4'}}],
  chats:[{lines:['okoro3','ishii4'],when:p=>p.x>12.4&&p.z>-25,tone:900,hushed:true},{lines:['tanaka1','voss1','tanaka2'],when:p=>p.z<-48.6&&p.z>-62,tone:2600}],
  refuges:[[3.4,-24.8],[-10.8,-21.6],[-4.6,-24.8],[9.6,-24.6],[-6.8,-51.6],[1.4,-51.6],[11.2,-49],[3.2,-49.2]]}})

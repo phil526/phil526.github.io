@@ -14,6 +14,7 @@ const FILES={
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  hover:['drone-hover'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
  glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],caller1:['caller-1'],caller2:['caller-2'],caller3:['caller-3'],caller4:['caller-4'],caller5:['caller-5'],caller6:['caller-6'],hunter1:['hunter-1'],hunter2:['hunter-2'],hunter3:['hunter-3'],hunter4:['hunter-4'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],frag:['frag'],shock:['shock'],cloak:['cloak'],
+ tankHit:['tank-hit'],tankFlood:['tank-flood'],tankBreath:['tank-breath'],
  punchCharge:['punch-charge'],punchHit:['punch-hit'],kickHit:['kick-hit1','kick-hit2'],slash:['slash1','slash2'],slashHit:['slash-hit1','slash-hit2'],wallSlam:['wall-slam'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
@@ -242,6 +243,16 @@ export function menuAmbience(){
 }
 // What the doctors say. The recordings are fetched when he gets to the laboratory, not before.
 const lines={}
+// His own breath in the mask, for as long as he has it on.
+let breathing=null
+export function breathe(on){
+ if(!!breathing===on||!ctx||on&&!buf.tankBreath?.length)return
+ if(on){const g=ctx.createGain();g.gain.value=0;g.gain.setTargetAtTime(.5,ctx.currentTime,.6);g.connect(fx);breathing={g,s:loop('tankBreath',g)}}
+ else{const {g,s}=breathing;breathing=null;g.gain.setTargetAtTime(0,ctx.currentTime,.06);s?.stop(ctx.currentTime+.4)}
+}
+// Whoever is in the middle of a line stops.
+let talker=null
+export function hush(){try{talker?.stop()}catch{}talker=null}
 export function fetchVoices(names){
  if(!ctx)return
  for(const n of names)lines[n]??=(async()=>{
@@ -254,5 +265,5 @@ export function fetchVoices(names){
 export function voice(name,p,yaw,q,{gain=1,tone=0}={}){
  const l=lines[name];if(!ctx||!l?.b)return null
  const {d,pan}=place(p,yaw,q),s=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter(),side=ctx.createStereoPanner()
- s.buffer=l.b;g.gain.value=1.5*gain/(1+d*.07);side.pan.value=pan*.8;f.type='lowpass';f.frequency.value=tone||17000/(1+d*.03);s.connect(f).connect(g).connect(side).connect(fx);s.start();return l.loud
+ s.buffer=l.b;g.gain.value=1.5*gain/(1+d*.07);side.pan.value=pan*.8;f.type='lowpass';f.frequency.value=tone||17000/(1+d*.03);s.connect(f).connect(g).connect(side).connect(fx);s.start();talker=s;return l.loud
 }

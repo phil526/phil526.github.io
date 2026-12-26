@@ -5,6 +5,8 @@ import {track} from './tracks'
 import {energy} from './charge'
 import {edge,leg,slashing} from './melee'
 import {carbine,sidearm} from './plain'
+import {bareHands} from './bare'
+import {breather} from './mask'
 import modelURL from './models/viewmodel.glb?url'
 import smgURL from './models/smg.glb?url'
 import smgBase from './models/smg_base.webp'
@@ -83,6 +85,12 @@ export function hunter(rig,renderer,ready){
  return new T.MeshStandardMaterial({map:tex(base,true),normalMap:tex(normal),aoMap:o,roughnessMap:o,metalnessMap:o,metalness:1,roughness:1,envMap:env,envMapIntensity:2.1})
  }
  const skins={gun:surface(gunBase,gunOrm,gunNormal),pistol:surface(pistolBase,pistolOrm,pistolNormal),smg:surface(smgBase,smgOrm,smgNormal),arms:surface(armsBase,armsOrm,armsNormal)}
+ // Fifty years in the laboratory: what was left of his own fingers is metal now.
+ const metal={value:0}
+ skins.arms.onBeforeCompile=q=>{q.uniforms.steel=metal;q.fragmentShader='uniform float steel;float plated;\n'+q.fragmentShader
+ .replace('#include <map_fragment>','#include <map_fragment>\n{vec3 c=diffuseColor.rgb;plated=steel*smoothstep(.10,.28,(c.r-c.b)/max(.02,c.r))*smoothstep(.03,.10,c.r);diffuseColor.rgb=mix(c,vec3(.46,.52,.57)*(.35+1.5*dot(c,vec3(.33))),plated);}')
+ .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.30,plated);')
+ .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,1.,plated);')}
  const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder)
  for(const url of [modelURL,smgURL])loader.load(url,({scene})=>{
  const found=[];scene.updateMatrixWorld(true)
@@ -92,7 +100,7 @@ export function hunter(rig,renderer,ready){
  if(!n)continue // the window glass is made here instead
  const [part,kind]=n.name.split('_'),world=o.matrixWorld.clone()
  o.material=mats[kind]||(part.startsWith('arm')?skins.arms:/^p|drum/.test(part)?skins.pistol:part[0]==='s'?skins.smg:skins.gun)
- homes[part].add(o);world.decompose(o.position,o.quaternion,o.scale);o.frustumCulled=false
+ homes[part].add(o);o.userData.arm=part==='armL';world.decompose(o.position,o.quaternion,o.scale);o.frustumCulled=false
  if(o.morphTargetInfluences?.length&&part==='armL')morph=o
  if(part==='armL'&&!mats[kind])power.cover(o)
  }
@@ -180,6 +188,26 @@ export function hunter(rig,renderer,ready){
  })
  const holo=new T.Mesh(new T.PlaneGeometry(.094,.047),new T.MeshBasicMaterial({map:holoTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
  holo.position.set(-.150,-.005,-.085);holo.rotation.set(-.25,.35,.12);hand.inner.add(holo)
+ // ---- both hands bare. The other hand is the left one's mirror image, made the first time he needs it.
+ const bare=bareHands(),other=new T.Group();other.scale.x=-1;rig.parent.add(other);let far,farMorph,farPower,mask,wasBare=false
+ function second(){
+ far=pivot(other,HAND);farPower=energy(far.inner)
+ for(const o of hand.inner.children){
+ if(o.material!==skins.arms&&o.material!==mats.cyan&&o.material!==mats.red||o.parent!==hand.inner||!o.userData.arm)continue
+ const c=o.clone();far.inner.add(c);if(c.morphTargetInfluences?.length&&!farMorph&&c.material===skins.arms)farMorph=c;if(c.material===skins.arms)farPower.cover(c)
+ }
+ mask=breather(rig.parent,env)
+ }
+ function unarmed(s){
+ if(!s.bare&&!wasBare)return
+ const on=!!s.bare;if(on!==wasBare){wasBare=on;other.visible=on;right.visible=!on;if(on)bare.reset();else{long.visible=gun===0;short.visible=gun===1;stub.visible=gun===2;mask?.tick(0,0,null)}}
+ if(!on)return
+ if(!far&&morph)second()
+ long.visible=short.visible=stub.visible=false;bare.tick(s.dt,s.t,s.bare)
+ if(far){far.position.copy(bare.r.p);far.quaternion.copy(bare.r.q);if(farMorph)farMorph.morphTargetInfluences[0]=bare.r.open;const film=s.bare.film;farPower.tick(s.t,film?{glow:film.glow,fill:1,flash:film.flash}:{glow:0,fill:1,flash:0},0);mask.tick(s.dt,s.t,film)}
+ // The left one goes through the space of the gun he is not holding, so the blows can take it from there.
+ rig.updateMatrix();hand.position.copy(bare.l.p).applyMatrix4(back.copy(rig.matrix).invert());hand.quaternion.copy(rig.quaternion).invert().multiply(bare.l.q)
+ }
  let gun=0,last=[],lastClock,spin=0,view=1
  // The army's guns stand in for his own two on the same mounts: everything of his is put out of sight
  // and theirs drawn there instead, all but the sight glass.
@@ -196,9 +224,9 @@ export function hunter(rig,renderer,ready){
  return {
  // The laboratories are far brighter than the street, so the metal answers them.
  issue,
- light(k){for(const m of Object.values(skins))m.envMapIntensity=k;limb.skin.envMapIntensity=k*1.7},
+ light(k,lab=false){metal.value=lab?1:0;for(const m of Object.values(skins))m.envMapIntensity=k;limb.skin.envMapIntensity=k*1.7},
  copy:()=>long.clone(),
- show(i){gun=i;long.visible=i===0;short.visible=i===1;stub.visible=i===2},
+ show(i){gun=i;if(wasBare)return;long.visible=i===0;short.visible=i===1;stub.visible=i===2},
  // s: rounds, loading 0..1 (0 = not reloading), rack 0..1, toss 0..1, kick, slow, t
  update(s){
  const k=s.loading,rifle=gun===0,wasp=gun===2
@@ -209,7 +237,7 @@ export function hunter(rig,renderer,ready){
  // Reach out and push a button, then back to wherever the hand was.
  const u=s.press,b=track('press',u),w=Math.min(1,u*5,(1-u)*5);for(let i=0;i<7;i++)grip[i]+=(b[i]-grip[i])*w
  }
- set(hand,grip)
+ set(hand,grip);unarmed(s);if(s.bare)grip[6]=bare.l.open
  if(s.punch.u){
  // The blow is aimed from the eye, so take it back into the space of the gun he is holding aside.
  const m=s.punch,u=m.u,w=smooth(Math.min(1,u*8,(1-u)*4));let open
@@ -228,10 +256,10 @@ export function hunter(rig,renderer,ready){
  rig.updateWorldMatrix(true,false);rig.worldToLocal(s.grab.at.getWorldPosition(held));const w=s.grab.hold
  hand.position.lerp(held,w);hand.rotation.set(hand.rotation.x+(s.grab.tilt-hand.rotation.x)*w,hand.rotation.y+(-1.95-hand.rotation.y)*w,hand.rotation.z*(1-w));grip[6]+=(s.grab.open-grip[6])*w
  }
- power.tick(s.t,s.punch,s.surge)
+ const film=s.bare?.film;power.tick(s.t,film?{glow:film.glow,fill:1,flash:film.flash}:s.punch,s.surge)
  if(morph)morph.morphTargetInfluences[0]=grip[6]
- left.visible=gun!==1||grip[1]>-.42||!!s.grab
- view+=((k||s.toss||s.press||s.grab||s.punch.u?0:1)-view)*.2;holo.scale.setScalar(Math.max(.001,view));holo.visible=view>.03
+ left.visible=gun!==1||grip[1]>-.42||!!s.grab||!!s.bare
+ view+=((s.bare||k||s.toss||s.press||s.grab||s.punch.u?0:1)-view)*.2;holo.scale.setScalar(Math.max(.001,view));holo.visible=view>.03
  triggers[gun].rotation.x=-.22*Math.min(1,s.kick)
  mats.cyan.color.setHex(0x5cf0ff).multiplyScalar(1.25);if(s.surge>.01)mats.cyan.color.lerp(surgeTone,s.surge*.9)
  if(rifle){

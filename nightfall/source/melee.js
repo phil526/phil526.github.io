@@ -36,6 +36,8 @@ const lead=new T.Quaternion(),reach=new V().copy(TIP).sub(ROOT)
 export function slashing(way,u,place,turn){
  at(way>0?OVER:BACK,u,row);place.set(row[0],row[1],row[2]);turn.setFromRotationMatrix(basis(blade,f.set(row[3],row[4],row[5]),n.set(row[6],row[7],row[8])).multiply(own));lead.setFromAxisAngle(UP,-row[10]);return row[9]
 }
+// The turn that points the forearm along f with the back of the hand facing n.
+export const aimed=(f,n,out,m)=>out.setFromRotationMatrix(basis(m,f,n).multiply(own))
 const NOISE=`float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`
 // Light that covers what is behind it a little as well as adding to it, so it reads on a white wall.
 const lit=(uniforms,body)=>new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms,

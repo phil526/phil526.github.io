@@ -285,7 +285,7 @@ function enter(n,{car,kind,z,at}={}){
  floor=n
  level=levels[n]??(levels[n]=buildFloor(n))
  const data=floors[n]
- arms.light(n===7?1.9:n&&n!==5?2.6:1.6)
+ arms.light(n===7?1.9:n&&n!==5?2.6:1.6,n>=breakout.FIRST)
  level.root.add(cam);resetShots(level.root);resetTrails(level.root);resetGrenades(level.root);resetPunch(level.root);charging=climb=throwing=0
  pouch=[POUCH,POUCH]
  enemies.length=0
@@ -499,6 +499,7 @@ const brawl=()=>({player:cam.position,yaw,enemies,walls:level.walls,clear,surge:
  sound:(key,gain)=>key==='dash'?S.dash():S.arm(key,gain)||beep(130,34,.4,'sawtooth'),at:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.035),kick:k=>{kick=Math.max(kick,k)},
  smash:(at,dir,reach)=>level.glass?.crash(at,dir,reach)||0,animate:(e,dt)=>animateTroop(e,dt,0,reflex.clock),full:()=>beep(420,1180,.12,'sine')})
 function punch(){
+ if(active&&filming())return breakout.strike()
  if(!active||ride||trap||emp||lift.busy||swap||rack||throwing)return false
  if(!swing(brawl()))return false
  loading=charging=0;zoom=false;$('sight').setAttribute('aria-pressed',false);return true
@@ -611,7 +612,7 @@ function clear(a,b){
 // shots for careful aim: each pull fires one bolt, and holding it charges a heavy bolt
 // that goes through everything in line.
 function trigger_(){
- if(bare())return
+ if(bare()){const now=pad.fire||firing;if(now&&!trigger)punch();trigger=!!now;return}
  const down=(pad.fire||firing)&&!swap&&!rack&&!throwing&&!fist.act,aiming=zoom||pad.focus
  if(!down){charging=0;trigger=false;return}
  if(gun===1){charging=0;if(!trigger){trigger=true;shoot()}return}
@@ -784,7 +785,7 @@ function update(dt){
  if(trap<=0){trap=0;challenged();return}
  }
  if(emp>0){emp+=dt;keys={};joy=[0,0];firing=zoom=false;pad.x=pad.z=pad.turn=pad.tilt=0;pad.mode=pad.fire=pad.focus=pad.jump=pad.dash=pad.swap=pad.frag=pad.shock=pad.cloak=false;pad.stance=undefined;$('hud').classList.add('burnt')}
- const cine=filming()&&breakout.eyes(),tank=$('tank');tank.hidden=!cine?.under;$('hud').classList.toggle('film',!!cine);if(cine?.under){tank.style.setProperty('--level',cine.level);tank.style.setProperty('--lids',cine.lids)}const pinch=tickFist(dt,brawl()),fighting=fist.act&&fist.act!=='back'
+ const cine=filming()&&breakout.eyes(),tank=$('tank');tank.hidden=!cine?.under;$('hud').classList.toggle('film',!!cine);if(cine?.under){tank.style.setProperty('--level',cine.level);tank.style.setProperty('--lids',cine.lids);tank.style.setProperty('--foam',cine.foam);tank.classList.toggle('broken',!!cine.broken)}const pinch=tickFist(dt,brawl()),fighting=fist.act&&fist.act!=='back'
  const aiming=(zoom||pad.focus)&&!fist.act
  const sensitivity=dt*.7*$('stickSpeed').value*(aiming?.47:1)
  yaw-=pad.turn*Math.abs(pad.turn)*sensitivity
@@ -828,7 +829,7 @@ function update(dt){
  arms.tick(dt,elapsed)
  rush=T.MathUtils.damp(rush,drive.dash>0?1:drive.slide>0?.62:drive.speed>9?.34+.2*surge.mix:0,drive.dash>0?26:7,dt)
  const bodyX=p.x,bodyZ=p.z
- if(cine){cam.position.set(cine.x,cine.y,cine.z);yaw=T.MathUtils.clamp(yaw,-cine.turn,cine.turn);pitch=T.MathUtils.clamp(pitch,-cine.tilt,cine.tilt)}
+ if(cine){cam.position.set(cine.x,cine.y,cine.z);yaw=T.MathUtils.clamp(yaw,-cine.turn,cine.turn);pitch=T.MathUtils.clamp(pitch,-cine.tilt,cine.tilt);if(cine.nod!==undefined)pitch+=(cine.nod-pitch)*(1-Math.exp(-dt*7))}
  peek(cam,yaw,dt,stanceNow,canStand)
  const deltaWorld=step(dt,pad.using,pinch),worldTime=reflex.clock
  const outdoors=!floor&&p.z>-6
@@ -841,7 +842,7 @@ function update(dt){
  tickLifts(dt,p,use&&!trap,lifts);if(level.lab)escape(dt,p,use,worldTime,stanceNow.low);else if(level.grid)grid(dt,p,use,worldTime);if(use&&lift.press)take=false
  if(!active||ride)return
  flash.visible=kick>.54&&!bare()
- arms.update({rounds:charge,max:weapons[gun].max,loading:loading?1-loading/weapons[gun].load:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,kick,slow:reflex.mix,t:elapsed,press:lift.press,punch:fist,grab:lift.grab,surge:surge.mix,charge:charging})
+ arms.update({dt,bare:bare()?{film:breakout.scene(),punch:fist,move:Math.min(9,Math.hypot(bodyX-beforeX,bodyZ-beforeZ)/Math.max(.001,dt)),run}:null,rounds:charge,max:weapons[gun].max,loading:loading?1-loading/weapons[gun].load:0,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,kick,slow:reflex.mix,t:elapsed,press:lift.press,punch:fist,grab:lift.grab,surge:surge.mix,charge:charging})
  flash.position.copy(arms.muzzles[gun]);flash.scale.setScalar([.5,1.15,.42][gun])
  if(!floor){
  outside(worldTime,dt,p,outdoors,deltaWorld,cam)
@@ -952,10 +953,10 @@ function farewell(){
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);renderer.setRenderTarget(null);renderer.render(post,cam);rig.visible=true
 }
 function escape(dt,p,use,time,low){
- if(use&&/^(Punch|Break)/.test(labPrompt)&&!fist.act)punch(),use=false
+ if(use&&/^Punch/.test(labPrompt)&&!fist.act)punch(),use=false
  numb=Math.max(0,numb-dt)
  labPrompt=breakout.tick(dt,p,{use,hit:fist.act==='jab'&&fist.t+frameTime>=.08,time,low,say,life,enemies,p,player:p,clear,move,hidden:cloak.on,zap:zapped,drop:leaveGuns,hurt,arm:outfit,
- sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.03),yaw,kick:k=>{kick=Math.max(kick,k)},gift,teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
+ sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.03),yaw,kick:k=>{kick=Math.max(kick,k)},gift,going:[...joy,pad.x,pad.z].some(v=>Math.abs(v)>.4)||['forward','back','left','right'].some(k=>held(keys,k)),pip:(f,k)=>beep(f,f,.09+.05*k,'sine'),teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
  leave:to=>ascend(to),walker:iron,end:()=>{breakout.forget();farewell();stop('You are out')}})
 }
 // Which way next, for the line at the top of the screen.

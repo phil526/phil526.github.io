@@ -123,8 +123,21 @@ function rig(name){
 // Everyone else built the same way (tools/make_elite.py): loaded when first asked for. An actor plays its clips by
 // name, one fading into the next, and is told where to stand; whoever owns it decides what it does.
 const wanted={}
+// The people who only stand and work share one recording of somebody throwing his weight from leg to leg, which
+// has their heads going from side to side like a pendulum. Their hands keep all of it, the rest of them very little.
+const STANDING=/\|(stand|folded|point|talk|idle|tablet|type)$/,ARMS=/^(clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/
+function steady(clips){
+ const q=new T.Quaternion(),mid=new T.Quaternion()
+ if(clips.some(c=>c.name.endsWith('|type')))for(const c of clips)if(STANDING.test(c.name))for(const t of c.tracks){
+  if(ARMS.test(t.name))continue
+  const v=t.values,n=t.getValueSize(),mean=new Array(n).fill(0),keep=/^(head|neck)/.test(t.name)?.3:.1
+  for(let i=0;i<v.length;i+=n){let same=0;for(let j=0;j<n;j++)same+=v[i+j]*v[j];for(let j=0;j<n;j++)mean[j]+=v[i+j]*(n===4&&same<0?-1:1)*n/v.length}
+  if(n===4){mid.fromArray(mean).normalize();for(let i=0;i<v.length;i+=4)q.fromArray(v,i).slerp(mid,1-keep).toArray(v,i)}
+  else if(n===3)for(let i=0;i<v.length;i++)v[i]=mean[i%3]+(v[i]-mean[i%3])*keep
+ }
+}
 export function cast(name){
- return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;if(!own(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name)}).catch(e=>console.warn(name,e))
+ return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;steady(g.animations);if(!own(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name)}).catch(e=>console.warn(name,e))
 }
 export function actor(name){
  const g=new T.Group(),shade=blob();g.add(shade)
@@ -144,18 +157,43 @@ export function actor(name){
   // saying: how far the mouth is open at each moment of a line, at 30 a second, see voice() in sound.js
   saying:null,said:0,lid:1+Math.random()*4,
   say(line){a.saying=line;a.said=0},
+  // Where he is looking, or null: head and neck turn to it over whatever the clip has them doing.
+  gaze:null,
   tick(dt){
-   a.mixer?.update(dt);if(!a.faces?.length)return
+   if(a.look)a.look.undo()
+   a.mixer?.update(dt);a.look?.turn(dt,a.gaze,g);if(!a.faces?.length)return
    let open=0;if(a.saying){a.said+=dt;const i=Math.floor(a.said*30);if(i>=a.saying.length)a.saying=null;else open=a.saying[i]}
    if((a.lid-=dt)<0)a.lid=2.2+Math.random()*3.6;const shut=a.lid<.16?Math.sin(Math.PI*a.lid/.16):0
    for(const m of a.faces){m.morphTargetInfluences[0]+=(open-m.morphTargetInfluences[0])*(1-Math.exp(-dt*26));m.morphTargetInfluences[1]=shut}
    if(a.pad)a.pad.visible=a.clip==='tablet'}}
- cast(name).then(()=>{if(!src[name])return;const m=rig(name);Object.assign(a,m,{g,ready:true});a.hilt=node(m.root,name+'_hilt');a.tip=node(m.root,name+'_tip');g.add(m.root);if(DOCTORS.includes(name))a.pad=slate(bone(m.root,'hand_l'),a.actions)
+ cast(name).then(()=>{if(!src[name])return;const m=rig(name);Object.assign(a,m,{g,ready:true});a.hilt=node(m.root,name+'_hilt');a.tip=node(m.root,name+'_tip');if(DOCTORS.includes(name))a.look=looker(m);g.add(m.root);if(DOCTORS.includes(name))a.pad=slate(bone(m.root,'hand_l'),a.actions)
   if(a.first){const [c,o]=a.first;a.play(c,{...o,fade:0})}else a.play('idle',{fade:0})})
  return a
 }
 // The tablet they read from, held in the left hand and only there while they are reading.
 const slab=new T.BoxGeometry(.17,.245,.009),face=new T.PlaneGeometry(.152,.225)
+const gq=new T.Quaternion(),gp=new T.Quaternion(),gw=new T.Quaternion(),gv=new T.Vector3(),gf=new T.Vector3(),ga=new T.Vector3()
+function looker(m){
+ const list=[[m.neck,.4],[m.head,.75]].filter(([b])=>b).map(([b,k])=>({b,k,own:b.quaternion.clone(),ahead:new T.Vector3(0,0,1).applyQuaternion(b.getWorldQuaternion(gq).invert())})),at=new T.Vector3();let hold=0,t=Math.random()*9
+ return {
+  undo(){for(const o of list)o.b.quaternion.copy(o.own)},
+  turn(dt,to,g){
+   for(const o of list)o.own.copy(o.b.quaternion)
+   t+=dt;m.root.position.y=.0025*Math.sin(t*1.7)
+   if(to){if(hold<.01)at.copy(to);else at.lerp(to,1-Math.exp(-dt*5))}
+   hold+=((to?1:0)-hold)*(1-Math.exp(-dt*3.5));if(hold<.01)return
+   g.updateWorldMatrix(false,true)
+   for(const o of list){
+    // Turn what the head faces towards the point, as far as a neck goes.
+    o.b.updateWorldMatrix(true,false);o.b.getWorldQuaternion(gw);o.b.getWorldPosition(gv);gf.copy(o.ahead).applyQuaternion(gw);ga.subVectors(at,gv).normalize()
+    const angle=gf.angleTo(ga);if(angle<.001)continue
+    gq.setFromUnitVectors(gf,ga);gp.identity().slerp(gq,Math.min(1,.95/angle)*o.k*hold)
+    // From the world into the bone's own parent.
+    o.b.parent.getWorldQuaternion(gq);o.b.quaternion.premultiply(gq.clone().invert().multiply(gp).multiply(gq))
+   }
+  }
+ }
+}
 function slate(hand){
  if(!hand)return null
  const g=new T.Group(),back=new T.Mesh(slab,new T.MeshStandardMaterial({color:0x15191d,roughness:.4,metalness:.5})),glass=new T.Mesh(face,new T.MeshBasicMaterial({color:0x9fe9ff}))
