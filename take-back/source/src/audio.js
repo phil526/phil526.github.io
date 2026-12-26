@@ -1,5 +1,5 @@
 // Sound: recorded gunshots with a room or street tail, distance and direction for everything in the world,
-// an ambience bed per map, and small synthesised sounds (steps, impacts, casings) so nothing is ever silent.
+// an ambience bed per map. Every sound is a recording (ElevenLabs sound effects); nothing is synthesised.
 const base = (import.meta.env.BASE_URL || './') + 'audio/'
 let ctx, master, sfx, amb, vo, buffers = {}, ambNode = null, unlocked = false
 const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-street', 'guard1', 'guard2', 'guard3', 'guard-far', 'reload', 'reload-done', 'dry', 'cock', 'glass',
@@ -8,7 +8,9 @@ const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-stre
   'vo-spotted', 'vo-spotted-day', 'vo-push', 'vo-inside', 'vo-offices', 'vo-topfloor', 'vo-empty', 'vo-signs', 'vo-staged', 'vo-heli', 'vo-radio', 'vo-sold', 'vo-medic', 'vo-doctor1', 'vo-doctor2',
   // kit and squad comms
   'frag', 'flashbang', 'ring', 'pin', 'bounce', 'nvon',
-  'cm-r-contact', 'cm-r-flankL', 'cm-r-flankR', 'cm-r-clear', 'cm-r-down', 'cm-o-contact', 'cm-o-flankL', 'cm-o-flankR', 'cm-o-reload', 'cm-o-clear', 'cm-o-down', 'cm-m-frag', 'cm-m-flash']
+  'cm-r-contact', 'cm-r-flankL', 'cm-r-flankR', 'cm-r-clear', 'cm-r-down', 'cm-o-contact', 'cm-o-flankL', 'cm-o-flankR', 'cm-o-reload', 'cm-o-clear', 'cm-o-down', 'cm-m-frag', 'cm-m-flash', 'cm-r-mandown', 'cm-r-revive', 'cm-o-mandown', 'cm-o-revive', 'cm-r-ammo',
+  // round 3: doors, melee, pickups, revive, and recordings in place of the old synthesised sounds
+  'kick', 'door-burst', 'door-open', 'casing', 'whiz', 'hit-me', 'hmg', 'butt', 'ammo', 'medic', 'glass2', 'torch', 'nvoff', 'ui-tick', 'ui-go', 'siren', 'heli']
 export const S = { vol: .9, ready: false }
 
 export function unlock() {
@@ -48,46 +50,14 @@ export function play(name, o = {}) {
   src.start(ctx.currentTime + (o.delay || 0))
   return src
 }
-// Synthesised: a short filtered noise burst.
-export function noise(o = {}) {
-  if (!ctx) return
-  const len = o.len || .08, n = ctx.createBuffer(1, ctx.sampleRate * len | 0, ctx.sampleRate), d = n.getChannelData(0)
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, o.decay || 3)
-  const src = ctx.createBufferSource(); src.buffer = n
-  const f = ctx.createBiquadFilter(); f.type = o.type || 'bandpass'; f.frequency.value = o.freq || 900; f.Q.value = o.q || 1.2
-  const { g, pan } = spatial(o.pos, o.vol ?? .3)
-  const gain = ctx.createGain(); gain.gain.value = g
-  src.connect(f); f.connect(gain)
-  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; gain.connect(p); p.connect(sfx) } else gain.connect(sfx)
-  src.start(ctx.currentTime + (o.delay || 0))
-}
-export function tone(freq, len, o = {}) {
-  if (!ctx) return
-  const os = ctx.createOscillator(); os.type = o.type || 'sine'; os.frequency.value = freq
-  if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, ctx.currentTime + len)
-  const g = ctx.createGain(); g.gain.setValueAtTime(o.vol ?? .1, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + len)
-  os.connect(g); g.connect(sfx); os.start(); os.stop(ctx.currentTime + len)
-}
-// Ambience bed: a recorded loop if there is one, otherwise wind made from filtered noise.
+// (the old synthesised noise and tone helpers are gone: every sound is a recording)
+// Ambience bed: a recorded loop. If it is still loading, it starts as soon as it arrives.
 export function ambience(name, vol = .5) {
   if (!ctx) return
   if (ambNode) { try { ambNode.stop() } catch (e) { } ambNode = null }
-  const go = () => {
-    let src
-    if (buffers[name]) { src = ctx.createBufferSource(); src.buffer = buffers[name]; src.loop = true; const g = ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(amb) }
-    else {
-      const len = 4, b = ctx.createBuffer(2, ctx.sampleRate * len, ctx.sampleRate)
-      for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let v = 0; for (let i = 0; i < d.length; i++) { v = v * .995 + (Math.random() * 2 - 1) * .02; d[i] = v * 2.5 } }
-      src = ctx.createBufferSource(); src.buffer = b; src.loop = true
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = name === 'amb-inside' ? 300 : 650
-      const g = ctx.createGain(); g.gain.value = vol * .6; src.connect(f); f.connect(g); g.connect(amb)
-    }
-    src.start(); ambNode = src
-  }
   ambWant = name
-  go()
-  // the recording may still be loading: swap it in when it arrives
-  if (!buffers[name]) { let n = 0; const t = setInterval(() => { if (ambWant !== name || ++n > 20) return clearInterval(t); if (buffers[name]) { clearInterval(t); ambience(name, vol) } }, 1000) }
+  if (buffers[name]) { const src = ctx.createBufferSource(); src.buffer = buffers[name]; src.loop = true; const g = ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(amb); src.start(); ambNode = src; return }
+  let n = 0; const t = setInterval(() => { if (ambWant !== name || ++n > 30) return clearInterval(t); if (buffers[name]) { clearInterval(t); ambience(name, vol) } }, 500)
 }
 let ambWant = null
 export function stopAmbience() { ambWant = null; if (ambNode) { try { ambNode.stop() } catch (e) { } ambNode = null } }
@@ -97,7 +67,6 @@ export function gunshot(kind, inside, pos) {
   if (kind === 'carbine') {
     play('carbine' + (1 + (Math.random() * 3 | 0)), { vol: 1, vary: .05 })
     play(inside ? 'carbine-room' : 'carbine-street', { vol: inside ? .55 : .45, delay: .01 })
-    if (!buffers.carbine1) noise({ len: .18, freq: 1200, q: .4, vol: .9, decay: 4 })
   } else if (kind === 'pistol') {
     if (buffers.pistol) play('pistol', { vol: 1 }); else play('guard' + (1 + (Math.random() * 3 | 0)), { vol: 1.1, rate: 1.05 })
     play(inside ? 'carbine-room' : 'carbine-street', { vol: .35, delay: .01, rate: 1.1 })
@@ -107,56 +76,45 @@ export function gunshot(kind, inside, pos) {
   }
 }
 export function step(hard, vol = .12, pos) {
-  if (buffers[hard ? 'step-hard' : 'step-dirt']) play(hard ? 'step-hard' : 'step-dirt', { vol: vol * 2.4, pos, vary: .25 })
-  else noise({ len: .06, freq: hard ? 1600 : 500, q: hard ? 2 : .7, vol, pos, decay: 5 })
+  play(hard ? 'step-hard' : 'step-dirt', { vol: vol * 2.4, pos, vary: .25 })
 }
 export function impact(pos, flesh) {
   const n = flesh ? 'flesh' + (1 + (Math.random() * 2 | 0)) : 'impact' + (1 + (Math.random() * 2 | 0))
-  if (buffers[n]) play(n, { pos, vol: flesh ? 1.2 : .8, vary: .2 })
-  else noise({ len: flesh ? .07 : .05, freq: flesh ? 300 : 2400, q: flesh ? .8 : 3, vol: .5, pos })
+  play(n, { pos, vol: flesh ? 1.2 : .8, vary: .2 })
 }
-export function casing(delay = .35) { tone(5200 + Math.random() * 1400, .05, { vol: .025, type: 'triangle' }); setTimeout(() => tone(4800 + Math.random() * 900, .04, { vol: .018, type: 'triangle' }), delay * 1000) }
+// brass on the floor, a moment after the shot (a slice of the recording so each one differs)
+export function casing(delay = .35) { if (!ctx || !buffers.casing) return; const src = ctx.createBufferSource(); src.buffer = buffers.casing; src.playbackRate.value = .9 + Math.random() * .25; const g = ctx.createGain(); g.gain.value = .16; src.connect(g); g.connect(sfx); const off = Math.random() * .9; src.start(ctx.currentTime + delay, off, .55) }
 export function voice(kind, pos) {
   const n = kind + (1 + (Math.random() * (kind === 'shout' ? 3 : 2) | 0))
   if (buffers[n]) play(n, { pos, vol: 1.4, vary: .1 })
 }
-export function menuTick() { tone(1320, .05, { vol: .05, type: 'square' }) }
-export function menuGo() { tone(660, .09, { vol: .06, type: 'square' }); setTimeout(() => tone(990, .12, { vol: .05, type: 'square' }), 70) }
+// menus: a radio selector click, and a rifle being charged to start
+export function menuTick() { play('ui-tick', { vol: .5, vary: .08 }) }
+export function menuGo() { play('ui-go', { vol: .45, vary: 0 }) }
 
-// ------------------------------------------------------------------------------------ story sounds (synthesised)
-// A two-tone wail rising and falling, like a camp alarm. Returns a stop function.
-export function siren(len = 14, vol = .05) {
-  if (!ctx) return () => { }
-  const os = ctx.createOscillator(); os.type = 'sawtooth'
-  const lfo = ctx.createOscillator(); lfo.frequency.value = .28; const depth = ctx.createGain(); depth.gain.value = 260
-  lfo.connect(depth); depth.connect(os.frequency); os.frequency.value = 640
-  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500
-  const g = ctx.createGain(), t = ctx.currentTime
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 1.2); g.gain.setValueAtTime(vol, t + len - 2); g.gain.linearRampToValueAtTime(0, t + len)
-  os.connect(f); f.connect(g); g.connect(sfx); os.start(); lfo.start(); os.stop(t + len); lfo.stop(t + len)
-  return () => { try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .2); os.stop(ctx.currentTime + 1); lfo.stop(ctx.currentTime + 1) } catch (e) { } }
-}
-// Helicopter: low noise chopped by the blade rate, plus a turbine whine. set(level 0..1) moves it in and out.
-export function rotor() {
-  if (!ctx) return { set() { }, stop() { } }
-  const len = 2, b = ctx.createBuffer(1, ctx.sampleRate * len, ctx.sampleRate), d = b.getChannelData(0)
-  let v = 0; for (let i = 0; i < d.length; i++) { v = v * .97 + (Math.random() * 2 - 1) * .1; d[i] = v * 3 }
-  const src = ctx.createBufferSource(); src.buffer = b; src.loop = true
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420
-  const chop = ctx.createGain(); chop.gain.value = .5
-  const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 17; const lg = ctx.createGain(); lg.gain.value = .5
-  lfo.connect(lg); lg.connect(chop.gain)
-  const whine = ctx.createOscillator(); whine.type = 'triangle'; whine.frequency.value = 2300; const wg = ctx.createGain(); wg.gain.value = .012
-  const g = ctx.createGain(); g.gain.value = 0
-  src.connect(lp); lp.connect(chop); chop.connect(g); whine.connect(wg); wg.connect(g); g.connect(sfx)
-  src.start(); lfo.start(); whine.start()
+// ------------------------------------------------------------------------------------ story sounds (recorded)
+// a looped recording with a level that can move: returns { set(level), stop() }
+function loop(name, vol, fadeIn = .4) {
+  if (!ctx || !buffers[name]) return { set() { }, stop() { } }
+  const src = ctx.createBufferSource(); src.buffer = buffers[name]; src.loop = true; src.loopStart = .05; src.loopEnd = buffers[name].duration - .05
+  const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(sfx); src.start(0, .05)
   return {
-    set(k) { g.gain.setTargetAtTime(k * .9, ctx.currentTime, .4) },
-    stop() { g.gain.setTargetAtTime(0, ctx.currentTime, .5); setTimeout(() => { try { src.stop(); lfo.stop(); whine.stop() } catch (e) { } }, 2500) },
+    set(k) { g.gain.setTargetAtTime(k * vol, ctx.currentTime, fadeIn) },
+    stop(f = .5) { g.gain.setTargetAtTime(0, ctx.currentTime, f); setTimeout(() => { try { src.stop() } catch (e) { } }, f * 5000) },
   }
 }
-// A heavy machine gun burst from far off (the recorded guard shot, pitched down).
-export function heavyGun(pos) { play('guard' + (1 + (Math.random() * 3 | 0)), { pos, vol: 2.4, rate: .72, vary: .08 }); noise({ len: .12, freq: 160, q: .5, vol: .5, pos }) }
+// the camp alarm: a recorded siren wailing across the compound. Returns a stop function.
+export function siren(len = 14, vol = .05) {
+  const L = loop('siren', vol * 9, 1.2); L.set(1)
+  const t = setTimeout(() => L.stop(1), (len - 2) * 1000)
+  return () => { clearTimeout(t); L.stop(.3) }
+}
+// Helicopter: a recorded hover loop. set(level 0..1) moves it in and out.
+export function rotor() { return loop('heli', 1.1) }
+// The helicopter's door gun: a recorded heavy machine gun burst.
+// (the recording is a whole burst, so a run of calls only restarts it once it has played out)
+let hmgT = 0
+export function heavyGun(pos) { if (!ctx || ctx.currentTime - hmgT < 2.1) return; hmgT = ctx.currentTime; play('hmg', { pos, vol: 2.6, vary: .08 }) }
 // Muffled: everything heard as if half conscious.
 export function muffle(on) { if (!master) return; master.gain.setTargetAtTime(on ? S.vol * .45 : S.vol, ctx.currentTime, .6) }
 

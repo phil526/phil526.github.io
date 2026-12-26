@@ -17,7 +17,7 @@ export class Nav {
       const x = (ix + .5) * C, z = (iz + .5) * C, w = this.w
       const g = w.ground(x, z, y + .4, .7)
       let ok = Math.abs(g - y) < .45 && this.floorUnder(x, z, g)
-      if (ok) { const p = V(x, g, z); w.collide(p, .3, 1.6, .45); ok = Math.hypot(p.x - x, p.z - z) < .06 }
+      if (ok) { const p = V(x, g, z); w.noDoors = true; w.collide(p, .3, 1.6, .45); w.noDoors = false; ok = Math.hypot(p.x - x, p.z - z) < .06 }
       v = ok; this.cells.set(k, v)
     }
     return v
@@ -72,7 +72,8 @@ export class Nav {
     const d = V(b.x - a.x, 0, b.z - a.z).normalize(), s = V(-d.z, 0, d.x).multiplyScalar(.28)
     for (const o of [0, 1, -1]) for (const h of [.5, 1.3]) {
       tA.set(a.x + s.x * o, a.y + h, a.z + s.z * o); tB.set(b.x + s.x * o, b.y + h, b.z + s.z * o)
-      if (!w.clear(tA, tB)) return false
+      w.noDoors = true; const ok = w.clear(tA, tB); w.noDoors = false
+      if (!ok) return false
     }
     return true
   }

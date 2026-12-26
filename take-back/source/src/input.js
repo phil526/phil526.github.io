@@ -10,7 +10,7 @@ const keys = new Set(), down = new Set()
 let mdx = 0, mdy = 0, mouseL = false, mouseR = false
 const KEYMAP = {
   KeyR: 'reload', Digit1: 'w1', Digit2: 'w2', KeyQ: 'swap', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'torch', KeyT: 'torch',
-  Escape: 'pause', KeyP: 'pause', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'accept', Space: 'accept', Backspace: 'back', KeyV: 'melee', KeyH: 'hud', KeyG: 'frag', KeyX: 'flash', KeyN: 'nv', Digit4: 'flash', Digit3: 'frag',
+  Escape: 'pause', KeyP: 'pause', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'accept', Space: 'accept', Backspace: 'back', KeyV: 'melee', KeyE: 'use', KeyH: 'hud', KeyG: 'frag', KeyX: 'flash', KeyN: 'nv', Digit4: 'flash', Digit3: 'frag',
 }
 const EDGE = { GamepadA: 'accept', GamepadB: 'back', GamepadDPadUp: 'up', GamepadDPadDown: 'down', GamepadDPadLeft: 'left', GamepadDPadRight: 'right', GamepadMenu: 'pause', GamepadView: 'pause' }
 addEventListener('keydown', e => {

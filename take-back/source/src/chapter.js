@@ -222,7 +222,7 @@ export class Chapter {
           const at = D + 8.3 + i * .65
           if (t > at && !downed[i]) { downed[i] = true; a.scriptDead = true; a.die(false); G.fx.blood(a.chestP, V(0, 0, 1), G.world) }
         })
-        if (t > D + 9.15 && !hitMe) { hitMe = true; P.hurt = 1; P.jolt = 2; A.voice('hurt'); A.noise({ len: .2, freq: 180, q: .5, vol: .6 }); W.rig.visible = false; G.fx.blood(cam.position.clone().add(V(0, -.3, -.4)), V(0, -.2, 1), G.world) }
+        if (t > D + 9.15 && !hitMe) { hitMe = true; P.hurt = 1; P.jolt = 2; A.voice('hurt'); A.play('hit-me', { vol: 1 }); W.rig.visible = false; G.fx.blood(cam.position.clone().add(V(0, -.3, -.4)), V(0, -.2, 1), G.world) }
         if (hitMe) { P.hurt = Math.max(P.hurt, .55 + Math.sin(t * 2.2) * .2); A.muffle(true) }
         // the colour drains, the radio speaks, the lights go out
         G.scn.sat = 1 - ease((t - D - 9.5) / 3) * .85

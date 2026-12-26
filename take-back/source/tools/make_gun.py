@@ -76,9 +76,9 @@ def surface(name, base, rough, metal, wear=0.0, wearcol=(.42, .44, .46), grime=.
 def flat(name, col, strength=1.0):
     m, t, N, L = nodes(name); b = N['Principled BSDF']; b.inputs['Base Color'].default_value = col + (1,); b.inputs['Emission Color'].default_value = col + (1,); b.inputs['Emission Strength'].default_value = strength; return m
 MAT = {
-    'anod': surface('anod', (.030, .031, .033), .46, .55, wear=.85, wearcol=(.46, .47, .49), radius=.0009, scratch=.6, tone=.14),
-    'park': surface('park', (.022, .023, .022), .62, .7, wear=.6, wearcol=(.30, .31, .31), radius=.0008, grime=.5),
-    'poly': surface('poly', (.024, .025, .026), .66, .0, wear=.22, wearcol=(.075, .078, .08), bump=.45, bscale=520, radius=.0012),
+    'anod': surface('anod', (.030, .031, .033), .46, .55, wear=1.0, wearcol=(.50, .51, .53), radius=.0010, scratch=.85, tone=.16, grime=.5),
+    'park': surface('park', (.022, .023, .022), .62, .7, wear=.8, wearcol=(.34, .35, .35), radius=.0009, grime=.6, scratch=.6),
+    'poly': surface('poly', (.024, .025, .026), .66, .0, wear=.35, wearcol=(.09, .093, .095), bump=.6, bscale=560, radius=.0013, grime=.55, scratch=.6),
     'stipple': surface('stipple', (.022, .023, .024), .78, .0, wear=.15, wearcol=(.07, .07, .075), bump=1.4, bscale=900, radius=.0012),
     'rubber': surface('rubber', (.016, .016, .017), .85, .0, bump=.8, bscale=600, radius=.0015, grime=.5),
     'edge': surface('edge', (.20, .205, .21), .30, .95, wear=.5, wearcol=(.55, .56, .57)),
@@ -88,11 +88,12 @@ MAT = {
     'skin': surface('skin', (.42, .235, .165), .5, .0, grime=.42, bump=.5, bscale=620, tone=.15, radius=.002),
     'nail': surface('nail', (.47, .31, .24), .32, .0, grime=.35),
     'cloth': surface('cloth', (.021, .022, .025), .9, .0, bump=1.2, bscale=900, tone=.3, grime=.45),
+    'webbing': surface('webbing', (.075, .072, .048), .92, .0, bump=1.3, bscale=1500, tone=.25, grime=.55, radius=.0015),
     'velcro': surface('velcro', (.03, .032, .035), .95, .0, bump=1.5, bscale=1400, tone=.2),
-    'fde': surface('fde', (.200, .148, .092), .62, .0, wear=.8, wearcol=(.46, .46, .47), radius=.0010, scratch=.45, tone=.17, grime=.6, bump=.35, bscale=780, wearrough=.35),
-    'fdepoly': surface('fdepoly', (.185, .138, .088), .72, .0, wear=.25, wearcol=(.26, .21, .15), bump=.5, bscale=520, radius=.0013, grime=.55),
+    'fde': surface('fde', (.200, .148, .092), .62, .0, wear=1.0, wearcol=(.48, .48, .49), radius=.0012, scratch=.75, tone=.22, grime=.8, bump=.55, bscale=820, wearrough=.32),
+    'fdepoly': surface('fdepoly', (.185, .138, .088), .72, .0, wear=.45, wearcol=(.27, .22, .16), bump=.7, bscale=560, radius=.0014, grime=.7, scratch=.6),
     'gold': surface('gold', (.62, .42, .13), .28, 1.0, wear=.25, wearcol=(.75, .62, .35), radius=.0008, grime=.45, tone=.08),
-    'slide': surface('slide', (.034, .035, .038), .34, .85, wear=.35, wearcol=(.46, .47, .49), radius=.0008, scratch=.25, tone=.08, grime=.35, bump=.12, bscale=900),
+    'slide': surface('slide', (.034, .035, .038), .34, .85, wear=.6, wearcol=(.52, .53, .55), radius=.0010, scratch=.55, tone=.12, grime=.5, bump=.2, bscale=950),
     'red': flat('red', (1.0, .08, .03)), 'glass': flat('glass', (.05, .08, .1), 0),
 }
 GLOW = ('red', 'glass')
@@ -426,6 +427,13 @@ def rifle():
     add('trigger', poly([(.0040, -.031), (.0085, -.031), (.0060, -.040), (.0010, -.0475), (-.0010, -.0465), (.0030, -.038)], .0042), 'park', mods=[bevel(.0008, 2)])
     add(P, poly([(.030, -.030), (.066, -.030), (.074, -.045), (.082, -.075), (.090, -.105), (.094, -.120), (.088, -.131), (.060, -.132), (.054, -.124), (.050, -.105), (.046, -.086), (.044, -.074), (.039, -.065), (.041, -.057), (.037, -.046), (.032, -.038)], .0295), 'stipple', mods=[bevel(.0080, 4)])
     add(P, poly([(.084, -.128), (.096, -.124), (.096, -.134), (.086, -.136)], .0270), 'poly', mods=[bevel(.0030, 2)])     # grip cap
+    # ---- sling: olive webbing from the front QD swivel, slack under the gun, to the stock's QD swivel
+    sl = [(-.0225, -.0075, -.392), (-.0250, -.030, -.375), (-.0290, -.085, -.300), (-.0310, -.135, -.170), (-.0310, -.150, -.020), (-.0290, -.120, .150), (-.0250, -.070, .265), (-.0215, -.043, .300)]
+    sb = tube(sl, .0125, 8, 8); bmesh.ops.scale(sb, vec=(.22, 1, 1), verts=sb.verts, space=Matrix.Translation((-.027, 0, 0)).inverted())
+    add(P, sb, 'webbing', True)
+    for q in (sl[0], sl[-1]): add(P, rod((q[0] - .001, q[1], q[2]), (q[0] - .006, q[1], q[2]), .0055, .0050, 16), 'edge', True)
+    add(P, cube(-.0300, -.0995, -.243, .0050, .0120, .0110, (math.radians(38), 0, 0)), 'park', mods=[bevel(.0008)])     # slider buckle
+    add(P, cube(-.0310, -.1500, .040, .0045, .0055, .0140), 'webbing', mods=[bevel(.0010)])                               # doubled-back tail
     # ---- folding stock: hinge block, telescoping body with lightening holes, cheek riser, butt pad
     add(P, poly([(.090, .024), (.120, .024), (.122, -.026), (.090, -.030)], .0300), 'anod', mods=[bevel(.0030, 2)])
     add(P, rod((-.0160, .010, .106), (.0160, .010, .106), .0042, None, 18), 'park')

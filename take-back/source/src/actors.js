@@ -171,7 +171,7 @@ export class Soldier {
       const range = (G.map.night ? 26 : 42) + (P.torch ? 22 : 0) + (this.alert ? 25 : 0)
       const ang = Math.atan2(P.pos.x - this.g.position.x, P.pos.z - this.g.position.z) - this.yaw
       const inFov = this.alert || Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 1.15 || d < 4
-      this.canSee = !P.dead && inFov && this.sees(pe.clone().add(V(0, -.2, 0)), range)
+      this.canSee = !P.dead && !P.down && inFov && this.sees(pe.clone().add(V(0, -.2, 0)), range)
       if (this.canSee) {
         if (!this.alert) { this.react = G.diff.react * (.7 + Math.random() * .6); G.alertNear(this.g.position, 14, this); this.shout(G) }
         this.alert = 1; this.seen += .18; this.lastSeen = P.pos.clone()
@@ -306,17 +306,39 @@ export class Soldier {
       const aim = P.eye.clone().add(V(0, -.35, 0))
       if (!hitIt) aim.add(V((Math.random() - .5) * 1.6, (Math.random() - .5) * 1.0, (Math.random() - .5) * 1.6))
       G.fx.tracer(from, aim, true)
+      { const dd = aim.clone().sub(from), L = dd.length(); dd.divideScalar(L); const wh = G.world.ray(from, dd, L); G.breach.shootGlass(from, dd, wh ? wh.t : L) }
       if (hitIt) G.hurtPlayer(G.diff.dmg * (.8 + Math.random() * .4), from)
       else { G.fx.whiz(from, aim); const dir = aim.clone().sub(from).normalize(), h = G.world.ray(from, dir, 80); if (h) G.fx.impact(from.clone().addScaledVector(dir, h.t), h.n, false) }
     } else if (this.target) {
       const aim = this.target.chestP.clone().add(V((Math.random() - .5) * .8, (Math.random() - .5) * .6, (Math.random() - .5) * .8))
       G.fx.tracer(from, aim, true)
       const dir = aim.clone().sub(from).normalize(), h = G.world.ray(from, dir, 80)
+      G.breach.shootGlass(from, dir, h ? h.t : from.distanceTo(aim))
       if (h) G.fx.impact(from.clone().addScaledVector(dir, h.t), h.n, false)
     }
   }
+  // the player is down: the nearest team mate runs to him (round the furniture), kneels and patches him up
+  reviveMind(dt, G) {
+    const P = G.player, sp = this.g.position, to = P.pos.clone().sub(sp); to.y = 0
+    const d = to.length()
+    if (d > 22) { const t = G.trailPoint(4); sp.copy(t) }
+    if (d > 1.05) {
+      this.rT = (this.rT || 0) - dt
+      if (this.rT <= 0 || !this.rpath) { this.rT = 1; const fl = G.nav.flood(sp, 30); this.rpath = G.nav.path(fl, P.pos.clone(), sp.y) || [P.pos.clone()] }
+      while (this.rpath.length > 1 && Math.hypot(this.rpath[0].x - sp.x, this.rpath[0].z - sp.z) < .4) this.rpath.shift()
+      const goal = this.rpath[0] || P.pos, dir = goal.clone().sub(sp); dir.y = 0; dir.normalize()
+      this.face(goal, dt, 9); this.move(dir, d > 3 ? 4.8 : 2.4, dt); this.play('jog', .2, false, 1.15)
+      this.crouch = false; P.reviveK = Math.max(0, (P.reviveK || 0) - dt * .5)
+      return
+    }
+    this.face(P.pos, dt, 8); this.crouch = true; this.play('crouchIdle', .3)
+    if (!this.medic) { this.medic = true; G.audio.play('medic', { pos: sp, vol: 1.1 }) }
+    P.reviveK = (P.reviveK || 0) + dt / 4
+    if (P.reviveK >= 1) { this.medic = false; this.crouch = false; this.rpath = null; G.getUp(this) }
+  }
   allyMind(dt, G) {
     const P = G.player
+    if (P.down && G.reviver === this) return this.reviveMind(dt, G)
     this.think -= dt
     if (this.think <= 0) {
       this.think = .25

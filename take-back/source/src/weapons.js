@@ -263,6 +263,7 @@ export class Weapons {
     const p = this.model.eject.clone().applyMatrix4(this.model.g.matrix); m.position.copy(p)
     this.rig.add(m); this.casings.push({ m, v: V(.6 + Math.random() * .4, .5 + Math.random() * .3, .15), r: V(Math.random() * 20, Math.random() * 20, 0), life: .6 })
   }
+  melee(kind) { this.t.bash = .5; this.t.bashKind = kind }
   update(dt, st) {
     const t = this.t
     t.ads += ((st.aim && t.reload <= 0 && !st.sprint ? 1 : 0) - t.ads) * Math.min(1, dt * 12)
@@ -280,6 +281,9 @@ export class Weapons {
       magOut = k > .25 && k < .7 ? 1 : 0
       if (t.reload <= 0) { const a = this.ammo, s = this.spec, need = s.mag - a.ammo, take = Math.min(need, a.reserve); a.ammo += take; a.reserve -= take; this.reloaded = true }
     }
+    // melee: the rifle butt swings out and in, or the gun drops away while you kick
+    let bash = 0
+    if (t.bash > 0) { t.bash -= dt; const k = 1 - t.bash / .5; bash = k < .3 ? 1 - Math.pow(1 - k / .3, 3) : 1 - (k - .3) / .7 }
     // springs back from recoil
     this.kick.multiplyScalar(Math.exp(-dt * 16)); this.kickRot.multiplyScalar(Math.exp(-dt * 11))
     this.sway.x += (-st.look.x * 2.2 - this.sway.x) * Math.min(1, dt * 10); this.sway.y += (-st.look.y * 2.2 - this.sway.y) * Math.min(1, dt * 10)
@@ -292,13 +296,14 @@ export class Weapons {
     pos.x += Math.sin(t.bob) * .012 * mv * (1 - ads * .7) + this.sway.x * .02
     pos.y += -Math.abs(Math.cos(t.bob)) * .012 * mv * (1 - ads * .7) + this.sway.y * .02 - reloadDip * .07 - (t.swap > 0 ? Math.sin(Math.min(1, t.swap / .5) * Math.PI) * .25 : 0)
     pos.z += this.kick.z
+    if (bash) { if (t.bashKind === 'kick') { pos.y -= bash * .14; pos.x += bash * .05 } else { pos.x -= bash * .09; pos.z -= bash * .13; pos.y += bash * .02 } }
     pos.y -= sp * .05; pos.x -= sp * .06
     // breathing
     const br = performance.now() / 1000
     pos.y += Math.sin(br * 1.4) * .002 * (1 - ads * .5)
     this.rig.position.copy(pos)
     const tl = pistol ? P.pTilt : P.cTilt
-    this.rig.rotation.set(tl.x * (1 - ads) + this.kickRot.x * (1 - ads * .3) + reloadDip * (pistol ? .45 : .3) + sp * -.55 + this.sway.y * .1, tl.y * (1 - ads) + this.kickRot.y + reloadDip * (pistol ? 0 : .12) + sp * .6 + this.sway.x * .12, reloadDip * (pistol ? .6 : .32) + sp * .35 + Math.sin(t.bob) * .01 * mv + tl.z * (1 - ads), 'XYZ')
+    this.rig.rotation.set((t.bashKind === 'kick' ? -.5 : .15) * bash + tl.x * (1 - ads) + this.kickRot.x * (1 - ads * .3) + reloadDip * (pistol ? .45 : .3) + sp * -.55 + this.sway.y * .1, tl.y * (1 - ads) + this.kickRot.y + reloadDip * (pistol ? 0 : .12) + sp * .6 + this.sway.x * .12 + (t.bashKind === 'kick' ? 0 : 1.05) * bash, reloadDip * (pistol ? .6 : .32) + sp * .35 + Math.sin(t.bob) * .01 * mv + tl.z * (1 - ads) + (t.bashKind === 'kick' ? .3 : .55) * bash, 'XYZ')
     // moving parts: bolt and slide cycle with each shot, the magazine drops and the left hand fetches a new one
     if (this.modelled) {
       const c = this.c, p = this.p, kk = Math.max(0, t.kick)
