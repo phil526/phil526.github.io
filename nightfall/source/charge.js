@@ -11,12 +11,16 @@ export function energy(hand){
  const material=place=>new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{...u,place:{value:place}},
  vertexShader:`uniform mat4 place;varying vec3 at,n,eye;
  #include <morphtarget_pars_vertex>
+ #include <skinning_pars_vertex>
  void main(){
  #include <beginnormal_vertex>
  #include <morphinstance_vertex>
  #include <morphnormal_vertex>
+ #include <skinbase_vertex>
+ #include <skinnormal_vertex>
  #include <begin_vertex>
  #include <morphtarget_vertex>
+ #include <skinning_vertex>
  at=(place*vec4(transformed,1.)).xyz;n=normalize(normalMatrix*objectNormal);
  vec4 m=modelViewMatrix*vec4(transformed,1.);m.xyz+=n*.0016;eye=-m.xyz;gl_Position=projectionMatrix*m;
  }`,
@@ -41,10 +45,16 @@ export function energy(hand){
  const spot=(v,s,wide)=>v.lerpVectors(ELBOW,FIST,s).add(mid.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(wide))
  return {
  // One skin over each solid piece of the arm. It shares the piece's shape, fingers included.
- cover(o){const s=new T.Mesh(o.geometry,material(new T.Matrix4().compose(o.position,o.quaternion,o.scale)));s.position.copy(o.position);s.quaternion.copy(o.quaternion);s.scale.copy(o.scale);s.frustumCulled=false;s.renderOrder=3;if(o.morphTargetInfluences)s.morphTargetInfluences=o.morphTargetInfluences;hand.add(s);skins.push(s)},
+ // place: where the piece lies in the arm's space, when it does not hang straight from it.
+ cover(o,place){
+ const m=material(place?place.clone():new T.Matrix4().compose(o.position,o.quaternion,o.scale)),s=o.isSkinnedMesh?new T.SkinnedMesh(o.geometry,m):new T.Mesh(o.geometry,m)
+ s.position.copy(o.position);s.quaternion.copy(o.quaternion);s.scale.copy(o.scale);s.frustumCulled=false;s.renderOrder=3;s.under=o
+ if(o.isSkinnedMesh)s.bind(o.skeleton,o.bindMatrix);if(o.morphTargetInfluences)s.morphTargetInfluences=o.morphTargetInfluences
+ ;(place?o.parent:hand).add(s);skins.push(s)
+ },
  tick(t,{glow,fill:charge,flash},surge){
  const seen=glow>.02||flash>.01;u.power.value=glow;u.fill.value=charge;u.flash.value=flash;u.time.value=t;u.tone.value.lerpColors(cold,hot,surge*.85)
- for(const s of skins)s.visible=seen
+ for(const s of skins)s.visible=seen&&s.under.visible
  halo.visible=glow>.3&&charge>=1||glow>.8||flash>.02;halo.material.color.copy(u.tone.value).multiplyScalar(Math.max(0,glow-.3)*.45+flash*.42);halo.scale.setScalar(.16+.10*glow+.05*flash)
  if(t<next&&t>next-1)return
  next=t+.035;const had=used;used=0
