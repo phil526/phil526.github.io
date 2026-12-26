@@ -60,6 +60,13 @@ try{
  for(const page of ['controls','settings']){await t.tap('#'+page);const r=await t.evaluate(()=>{const r=document.querySelector('#scroll').getBoundingClientRect();return {x:r.left+40,y:r.bottom-30,to:r.top+20}});await swipe(r.x,r.y,r.to);assert(await t.evaluate(()=>document.querySelector('#scroll').scrollTop)>60,page+' scrolls');if(page==='controls')await t.tap('#back')}
  await t.evaluate(()=>document.querySelector('#touchPage').click());assert(await t.isVisible('#ghosts'))
  const size=(id,v)=>t.evaluate(([id,v])=>{const i=document.getElementById(id);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));return +i.value},[id,v]);assert.equal(await size('stickSize',150),150);const big=await size('buttonSize',200);assert(big>110&&big<200)
- await t.reload();await t.waitForSelector('#start');assert.deepEqual(await t.evaluate(()=>[+stickSize.value,+buttonSize.value,Math.round(parseFloat(move.style.width))]),[150,big,99]);await c.close()}
+ await t.reload();await t.waitForSelector('#start');assert.deepEqual(await t.evaluate(()=>[+stickSize.value,+buttonSize.value,Math.round(parseFloat(move.style.width))]),[150,big,99])
+ // A second finger works while the first one holds the joystick, once per touch, and the tap on Pause never reaches the menu.
+ await t.tap('#start',{noWaitAfter:true});await t.waitForTimeout(1500);await t.keyboard.press('Escape');await t.waitForSelector('#hud',{timeout:90000});await t.waitForTimeout(500)
+ await t.evaluate(()=>{__nf.enter(2);__nf.freeze(true);__nf.tick(.05,45,true)});const pads=await t.evaluate(()=>{window.did=[];const o={};for(const b of document.querySelectorAll('#hud button')){if(!b.offsetWidth)continue;const r=b.getBoundingClientRect();o[b.id]={x:r.left+r.width/2,y:r.top+r.height/2,id:1};const f=b.onclick;if(f)b.onclick=e=>{did.push(b.id);return f.call(b,e)}}return o})
+ const thumb={...pads.move,id:0},touch=(type,...touchPoints)=>s.send('Input.dispatchTouchEvent',{type,touchPoints}),both=['burst','leap','duck','sight','frag','swap'];await touch('touchStart',thumb);thumb.y-=60;await touch('touchMove',thumb)
+ for(const id of both){await touch('touchStart',thumb,pads[id]);await touch('touchEnd',pads[id]);await t.evaluate(()=>__nf.tick(.05,2,false))}
+ assert.deepEqual(await t.evaluate(()=>did),both);assert(await t.evaluate(()=>+dashes.dataset.n)<2);await touch('touchEnd');await t.touchscreen.tap(pads.scan.x,pads.scan.y);assert.equal(await t.evaluate(()=>did.length),both.length+1)
+ await t.touchscreen.tap(pads.pause.x,pads.pause.y);await t.waitForTimeout(300);assert(await t.evaluate(()=>hud.hidden&&panel.hidden));await c.close()}
  assert.deepEqual(errors,[]);console.log('Settings checks passed')
 }finally{await browser.close()}
