@@ -113,6 +113,14 @@ company, does the dirty work; Matthews is branded a traitor and his bodycam card
   each other (`G.factionWar`), rifle off a dead contractor, the safe (0419), east stairs. Part B on hospital.js:
   escort Varga down the back corridor, the helicopter's searchlight over the bay. Part C on maps/road.js (hidden):
   on rails in the back of the ambulance (`G.rail`), trucks are `G.targets` (kill the driver, the shooters, or wreck it).
+- Chapter 2 doubled (26 Dec): five parts, each its own restart point. wards -> maps/basement.js (hidden; pharmacy,
+  plant rooms, generator hall: `map.gen.on()` brings the tube lights back, then a hold against waves, the morgue
+  where Varga hides, the service lift) -> hospital (more Halberd in the corridor and bay, then the gatehouse and a
+  gate hold; Varga brings the ambulance to the gate) -> road (9 trucks over ~2 minutes; a roadblock rams the
+  ambulance off the road) -> maps/docks.js (hidden; rain, the crash at the dock gate, container yard under the
+  crane's searchlight, warehouse, then hold the jetty against waves and the helicopter while Varga starts the boat).
+  New lines in these parts are subtitles only (ElevenLabs credits ran out on 26 Dec).
+  Lamps with power 0 no longer take a slot in the light pool (main.js updateLights).
 - ch3.js + maps/city.js (hidden), Chapter 3 "Dark Network": the news screen, rooftops under two searchlights, the
   night market with a Halberd drone (shootable, `G.targets`), the dead metro (NV), the safe house: Nadia Kerr cracks
   the card while you hold the door for 90 seconds. Checkpoints (`opts.cp`): market, metro, safe house.

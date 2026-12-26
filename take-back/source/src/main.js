@@ -406,7 +406,7 @@ function updateLights(dt) {
   const P = G.player, w = G.world, t = G.time
   // nearest lamps get the real lights; others just glow
   const lamps = w.lamps
-  const pts = lamps.filter(l => !l.spot), sps = lamps.filter(l => l.spot)
+  const pts = lamps.filter(l => !l.spot && l.power > 0), sps = lamps.filter(l => l.spot)
   const score = l => l.p.distanceToSquared(P.pos) / (l.power + 1)
   pts.sort((a, b) => score(a) - score(b)); sps.sort((a, b) => score(a) - score(b))
   for (let i = 0; i < pool.length; i++) {

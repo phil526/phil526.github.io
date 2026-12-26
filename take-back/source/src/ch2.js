@@ -4,14 +4,15 @@
 // contractors tear into each other while he takes a rifle off one of them and opens the captain's safe for his
 // bodycam card. Varga leads him down the back corridor to an ambulance under a helicopter's searchlight, and the
 // chapter ends in the back of that ambulance, shooting at the trucks chasing it to the river.
-//   Part A: the wards at night (map 'wards', time night)  ·  Part B: the back corridor and bay (map 'hospital')
-//   Part C: the chase (map 'road', on rails)
+//   Part A: the wards at night (map 'wards', time night)  ·  Part B: the basement, generator and morgue (map
+//   'basement')  ·  Part C: the back corridor, the bay and the gatehouse (map 'hospital')  ·  Part D: the chase (map
+//   'road', on rails)  ·  Part E: the river docks, the container yard, the warehouse and the boat (map 'docks')
 import * as T from 'three'
 import * as A from './audio.js'
 import { Soldier } from './actors.js'
 import { kitMats, table, locker, glow, cone, sandbags, graffiti } from './kit.js'
 import { buildTheatre, TH } from './theatre.js'
-import { V, halberdCrate, crowTag, powerCut, spawn, follower, later, searchlight } from './storykit.js'
+import { V, halberdCrate, crowTag, powerCut, spawn, follower, later, searchlight, makeRain } from './storykit.js'
 import { makeHeli, skyCard } from './chapter.js'
 
 const $ = id => document.getElementById(id)
@@ -34,6 +35,8 @@ export function prep(ch, w, map, opts) {
   if (opts.map === 'wards') prepWards(ch, w, map, S)
   if (opts.map === 'hospital') prepHospital(ch, w, map, S)
   if (opts.map === 'road') prepRoad(ch, w, map, S)
+  if (opts.map === 'basement') prepBasement(ch, w, map, S)
+  if (opts.map === 'docks') prepDocks(ch, w, map, S)
 }
 
 function prepWards(ch, w, map, S) {
@@ -92,18 +95,24 @@ function prepWards(ch, w, map, S) {
     { p: V(-4.2, 0, -18.6), yaw: -Math.PI / 2, group: 1, idle: 'radio' },
     { p: V(-4.4, 0, -25.2), yaw: Math.PI * .6, group: 1, look: 'scout', torch: true },
     { p: V(-.9, 0, -33.6), yaw: Math.PI, group: 1 },
+    { p: V(-4.6, 0, -12.6), yaw: Math.PI / 2, group: 1, crouch: true },
+    { p: V(-3.2, 0, -28.4), yaw: Math.PI * .4, group: 1, idle: 'rest' },
     // the first floor, before the lights go
     { p: V(7.4, FY, -41), yaw: Math.PI / 2, group: 2, idle: 'rest' },
     { p: V(13.5, FY, -41.2), yaw: -Math.PI / 2, group: 2, idle: 'radio', look: 'officer' },
     { p: V(18, FY, -44.8), yaw: Math.PI * .7, group: 2 },
     { p: V(22.5, FY, -40.8), yaw: -Math.PI / 2, group: 2, look: 'scout', patrol: [V(22.5, FY, -40.8), V(16, FY, -41)] },
     { p: V(25, FY, -41.4), yaw: -Math.PI / 2, group: 2, rush: true },
+    { p: V(3.4, FY, -46.2), yaw: Math.PI, group: 2, crouch: true },
+    { p: V(18.4, FY, -46.6), yaw: Math.PI * .8, group: 2, look: 'scout' },
     // Halberd already holding the day room when you get there
     { p: V(32.6, FY, -46.4), yaw: -Math.PI * .6, group: 4, faction: 'halberd', crouch: true },
     { p: V(35.4, FY, -38.2), yaw: -Math.PI / 2, group: 4, faction: 'halberd', look: 'scout' },
     { p: V(38.5, FY, -44.2), yaw: -Math.PI / 2, group: 4, faction: 'halberd', crouch: true },
     { p: V(41.2, FY, -47.6), yaw: -Math.PI * .7, group: 4, faction: 'halberd', look: 'officer' },
     { p: V(44.4, FY, -41.6), yaw: -Math.PI / 2, group: 4, faction: 'halberd', rush: true },
+    { p: V(30.8, FY, -37.4), yaw: -Math.PI * .4, group: 4, faction: 'halberd' },
+    { p: V(43.4, FY, -47.4), yaw: -Math.PI * .6, group: 4, faction: 'halberd', crouch: true },
   ]
   map.objectives = [
     { text: 'Find your kit in the records room', reach: [-3.7, -31, -1.3, -28.4] },
@@ -127,6 +136,9 @@ function prepHospital(ch, w, map, S) {
     H({ p: V(-.8, 0, -31), yaw: 0, group: 1, patrol: [V(-.8, 0, -31), V(-.6, 0, -40)] }),
     H({ p: V(.2, 0, -42), yaw: 0, group: 1, crouch: true, look: 'scout' }),
     H({ p: V(-1.6, 0, -36.5), yaw: 0, group: 1, look: 'officer' }),
+    H({ p: V(-1.5, 0, -21.4), yaw: 0, group: 1, crouch: true }),
+    H({ p: V(-.2, 0, -26.6), yaw: 0, group: 1, look: 'scout' }),
+    H({ p: V(.3, 0, -39), yaw: 0, group: 1, crouch: true }),
     // the bay: yaw 0 faces +z, back at the exit
     H({ p: V(-6.4, 0, -55.6), yaw: .3, group: 2, crouch: true }),
     H({ p: V(-10.5, 0, -63), yaw: .4, group: 2, look: 'scout' }),
@@ -134,12 +146,27 @@ function prepHospital(ch, w, map, S) {
     H({ p: V(.8, 0, -68.6), yaw: 0, group: 2, patrol: [V(.8, 0, -68.6), V(-4, 0, -64)] }),
     H({ p: V(-2.6, 0, -75.4), yaw: .1, group: 2, rush: true }),
     H({ p: V(4.4, 0, -76.6), yaw: -.1, group: 2, look: 'officer' }),
+    H({ p: V(-13, 0, -57.4), yaw: .5, group: 2, crouch: true }),
+    H({ p: V(13.2, 0, -58.6), yaw: -.5, group: 2, look: 'scout' }),
+    // the gatehouse by the back gate: they hold it until the bay falls, then fight for it
+    H({ p: V(8.2, 0, -76.4), yaw: .2, group: 3, crouch: true }),
+    H({ p: V(-6.4, 0, -77.8), yaw: 0, group: 3, crouch: true }),
+    H({ p: V(1.6, 0, -78.6), yaw: 0, group: 3, look: 'officer' }),
+    H({ p: V(12.4, 0, -73.8), yaw: -.4, group: 3, look: 'scout' }),
   ]
+  // the gatehouse: a block hut inside the fence with its window lit, sandbags in front
+  const m = kitMats(), hut = new T.MeshStandardMaterial({ color: 0x8e8a80, roughness: .85 })
+  w.box(hut, 9.6, 0, -78, 2.6, 2.5, 2.6); w.box(m.concrete, 9.6, 2.5, -78, 3, .2, 3, { collide: false })
+  w.box(new T.MeshStandardMaterial({ color: 0x2a2010, emissive: 0xffc890, emissiveIntensity: 1.6 }), 8.28, 1.1, -78, .02, .8, 1.4, { collide: false })
+  w.lamp(V(7.6, 1.8, -78), 0xffc890, 5, 7)
+  sandbags(w, m, 7.4, -75.6, .2, 3, 2); sandbags(w, m, -6.4, -76.4, 0, 3, 2)
   map.objectives = [
     { text: 'Follow the back corridor with Dr Varga', clear: [1] },
     { text: 'Go out through the exit', reach: [-2.4, -47.4, 1, -44.8] },
     { text: 'Clear the ambulance bay', clear: [2] },
-    { text: 'Get in the back of the ambulance', reach: [5.2, -60.8, 8.4, -58] },
+    { text: 'Take the gatehouse', clear: [3] },
+    { text: 'Hold the gate while Varga brings the ambulance', cond: () => S.gateDone },
+    { text: 'Get in the back of the ambulance', reach: [-1.7, -74.6, 1.7, -71.6] },
   ]
 }
 
@@ -181,6 +208,8 @@ export function onStart(ch, map, opts) {
     later(G, 1.2, () => ch.line('DR VARGA: Stay close to me. They\'re in the corridor ahead.', 'v2-varga8', 3.3))
   }
   if (opts.map === 'road') chase(ch, map)
+  if (opts.map === 'basement') basementStart(ch, map)
+  if (opts.map === 'docks') docksStart(ch, map)
 }
 
 // ------------------------------------------------------------------------------------------------- objectives
@@ -220,18 +249,24 @@ export function objective(ch, key, i) {
   }
   if (key === 'hospital') {
     if (i === 1) heli(ch)
+    if (i === 3) gateHold(ch)
+    if (i === 4) ambulanceArrives(ch)
   }
+  if (key === 'basement') basementObjective(ch, i)
+  if (key === 'docks') docksObjective(ch, i)
 }
 export function done(ch, key) {
   const G = ch.G
-  if (key === 'wards') { stop(ch); ch.h.startMap({ ...G.last, map: 'hospital', loadTitle: 'Chapter 2 · Code Black' }); return true }
+  if (key === 'wards') { stop(ch); ch.h.startMap({ ...G.last, map: 'basement', loadTitle: 'Chapter 2 · Lower Ground' }); return true }
+  if (key === 'basement') { stop(ch); ch.h.startMap({ ...G.last, map: 'hospital', loadTitle: 'Chapter 2 · Code Black' }); return true }
+  if (key === 'docks') { end(ch); return true }
   if (key === 'hospital') {
     G.state = 'scene'; ch.h.ui.show('scene')
     ch.line('DR VARGA: The ambulance! Get in the back, I\'ll drive!', 'v2-varga10', 2.8)
     let t = 0; G.scn = { sat: 1, dark: 0, ko: 0, lid: 0, update: dt => { t += dt; ch.fade(ease(t / 1.6)); if (t > 2.6 && !G.scn.gone) { G.scn.gone = true; stop(ch); ch.h.startMap({ ...G.last, map: 'road', loadTitle: 'Chapter 2 · Out the back gate', keepFade: true }) } } }
     return true
   }
-  if (key === 'road') { end(ch); return true }
+  if (key === 'road') { stop(ch); G.rail = null; ch.h.startMap({ ...G.last, map: 'docks', loadTitle: 'Chapter 2 · The River', keepFade: true }); return true }
   return false
 }
 
@@ -366,13 +401,13 @@ function cleaners(ch) {
 // ------------------------------------------------------------------------------------- Part B: the helicopter
 // Out the exit: the gunship from the house hangs over the bay, sweeping it with its light. Stay in its light and the
 // door gun opens up; smoke blinds it.
-function heli(ch) {
+function heli(ch, o = {}) {
   const G = ch.G, S = ch.c2, w = G.world, P = G.player
   const H = makeHeli(); G.scene.add(H.g); S.objs.push(H.g); S.heli = H
   const rotor = A.rotor(); rotor.set(0); S.loops.push(rotor)
   const wash = A.hum('heli-close', .7, 1.5); wash.set(0); S.loops.push(wash)
   let t = 0, fireT = 0, warned = false, voss = false
-  const home = V(-2, 15, -64)
+  const home = o.home || V(-2, 15, -64), sw = o.sweep || [0, -62, 10, 9]
   w.update.push(dt => {
     if (S.dead) return
     t += dt
@@ -384,12 +419,12 @@ function heli(ch) {
   })
   const SL = searchlight(G, {
     src: () => H.lampWorld(), power: 1200, dist: 70, angle: .13, len: 26, r: 3.4,
-    sweep: tt => V(Math.sin(tt * .45) * 10, 0, -62 + Math.sin(tt * .31) * 9),
+    sweep: tt => V(sw[0] + Math.sin(tt * .45) * sw[2], 0, sw[1] + Math.sin(tt * .31) * sw[3]),
     onLit: (s, dt) => {
       if (s.lit > .6 && !s.hunting) {
         s.hunting = true; G.alertNear(P.pos, 30)
         if (!warned) { warned = true; later(G, .4, () => ch.line('DR VARGA: The helicopter\'s light! Use smoke, it can\'t see through smoke!', 'v2-varga9', 4)) }
-        if (!voss) { voss = true; later(G, 4.8, () => ch.line('RADIO, HALBERD: He\'s moving with the doctor. Burn them both.', 'v2-voss2', 2.6)) }
+        if (!voss && !o.quiet) { voss = true; later(G, 4.8, () => ch.line('RADIO, HALBERD: He\'s moving with the doctor. Burn them both.', 'v2-voss2', 2.6)) }
       }
       if (s.hunting && !s.inside && s.lit <= 0) s.hunting = false
       // the door gun: a burst every couple of seconds while it has you
@@ -407,6 +442,7 @@ function heli(ch) {
     },
   })
   S.light = SL
+  return H
 }
 
 // ---------------------------------------------------------------------------------------- Part C: the chase
@@ -445,28 +481,37 @@ function chase(ch, map) {
   G.world.update.push(dt => {
     if (S.dead || G.state === 'pause') return
     t += dt
-    ch.fade(Math.max(0, 1 - t / 1.2) + (S.endT ? ease((t - S.endT - 6) / 1.6) : 0))
-    speed = S.endT ? Math.max(6, speed - dt * 2) : 17 + Math.sin(t * .3) * 1.5
+    ch.fade(Math.max(0, 1 - t / 1.2))
+    speed = S.crashT ? Math.max(0, speed - dt * 30) : 17 + Math.sin(t * .3) * 1.5
     z -= speed * dt; sway = Math.sin(t * 1.3) * .12 + Math.sin(t * 3.1) * .03
     amb.g.position.set(sway * .6, Math.abs(Math.sin(t * 9)) * .012, z); amb.g.rotation.set(Math.sin(t * 7) * .004, sway * .05, sway * .02)
     amb.update(dt, t); hz.position.set(0, 34, z + 380)
-    if (t > 100) for (const tr of S.trucks) tr.leaving = true   // they give up in the end
+    if (t > 165) for (const tr of S.trucks) tr.leaving = true   // they give up in the end
     inner.p.copy(amb.g.position).add(V(0, 2, .8)); rear.p.copy(amb.g.position).add(V(0, 2.9, 2.7)); rear.target.copy(amb.g.position).add(V(0, 0, 24)); blue.p.copy(amb.g.position).add(V(0, 3.2, -1)); blue.power = (t * 2.4 % 1) < .5 ? 18 : 0
     // the trucks come in waves
-    if (!S.waves) S.waves = [[6, 1], [26, 1], [46, 2]]
+    if (!S.waves) S.waves = [[6, 1], [26, 1], [46, 2], [72, 1], [92, 2], [114, 2]]
     for (const wv of S.waves) if (!wv.done && t > wv[0]) { wv.done = true; for (let i = 0; i < wv[1]; i++) S.trucks.push(truck(ch, z + 70 + i * 22, i % 2 ? 2.2 : -2.2)) }
     for (const tr of S.trucks) tr.update(dt, z, speed)
     say(2.2, 'DR VARGA: Hold on! They\'re right behind us!', 2.4, 'v2-varga11')
     say(9.5, 'DR VARGA: Shoot the drivers! Take out the trucks!', 2.8, 'v2-varga12')
     say(28.5, 'DR VARGA: Another one! Coming up fast!', 2.4, 'v2-varga13')
     say(43, 'RADIO, HALBERD: All units: the ambulance. Do not let it reach the river.', 3.8, 'v2-voss3')
+    say(73.5, 'DR VARGA: Another one! Coming up fast!', 2.4, 'v2-varga13')
+    say(80, 'MATTHEWS: How far to the river?', 2.4)
+    say(83, 'DR VARGA: Two kilometres! Keep them off us!', 2.6)
+    say(93.5, 'DR VARGA: Two of them! Both sides!', 2.4)
+    say(115.5, 'DR VARGA: Hold on! They\'re right behind us!', 2.4, 'v2-varga11')
     const alive = S.trucks.filter(tr => !tr.dead).length
-    if (!S.endT && t > 50 && S.waves.every(w => w.done) && alive === 0) {
+    if (!S.endT && t > 120 && S.waves.every(w => w.done) && alive === 0) {
       S.endT = t
       later(G, 1.5, () => ch.line('DR VARGA: We\'re clear... I think we\'re clear.', 'v2-varga14', 2.6))
       later(G, 5, () => ch.line('OVERWATCH: Let him run. Burn him on every channel. By morning, he\'s the traitor. Make him the story.', 'v2-ow1', 7.2, { vol: 1.1 }))
-      later(G, 12.6, () => { S.over = true })
+      // the last truck was never chasing: it was waiting on the dock road. It rams the ambulance off the road
+      later(G, 12.8, () => ch.line('DR VARGA: Lights ahead! They\'ve blocked the road! Hold on!', null, 2.4))
+      later(G, 14.6, () => { A.play('crash', { vol: 1.6 }); S.crashT = t })
+      later(G, 15.6, () => { S.over = true })
     }
+    if (S.crashT) { const k = t - S.crashT; amb.g.rotation.z = Math.min(.5, k * 1.4); ch.fade(Math.min(1, k * 1.3)) }
   })
 }
 // the ambulance itself: a white box body with stripes, an open back, a lit interior with a stretcher and lockers
@@ -579,6 +624,196 @@ function truck(ch, z0, lane) {
   return tr
 }
 
+// ------------------------------------------------------------------------------- Part C: the gate and the ambulance
+// The gatehouse falls; Varga runs for the ambulance while a Halberd lorry pulls up outside the gate and empties.
+function gateHold(ch) {
+  const G = ch.G, S = ch.c2, w = G.world, P = G.player
+  const varga = G.allies.find(a => a.faction === 'doctor')
+  ch.line('DR VARGA: The gate\'s ours! Keep them out of the bay, I\'ll bring the ambulance round!', null, 3.6)
+  if (varga) { varga.script = (dt, s) => { const goal = V(6.8, 0, -51.5), to = goal.clone().sub(s.g.position); to.y = 0; if (to.length() > .5) { s.face(goal, dt, 6); s.move(to.normalize(), 4.2, dt); s.play('jog', .25) } else s.g.visible = false } }
+  // headlights swing in beyond the gate: the lorry
+  const hl = w.lamp(V(1.4, 1.3, -86), 0xfff0d8, 0, 30, { spot: true, target: V(0, 0, -70) })
+  let t = 0; w.update.push(dt => { if (S.dead) return; t += dt; hl.power = Math.min(60, t * 30) })
+  later(G, 2.4, () => ch.line('MATTHEWS: Truck at the gate! More of them!', null, 2.6))
+  const pts = [V(-1.2, 0, -84.5), V(1.4, 0, -85), V(3, 0, -86), V(-2.8, 0, -85.8), V(0, 0, -87), V(2.2, 0, -88)]
+  pts.forEach((p, i) => later(G, 3 + i * 1.3, () => {
+    const s = spawn(G, { p, yaw: 0, faction: 'halberd', look: ['rifleman', 'scout', 'rifleman', 'officer', 'rifleman', 'scout'][i], group: 6 })
+    s.alert = 1; s.react = .5 + Math.random() * .6; s.lastSeen = P.pos.clone()
+  }))
+  w.update.push(() => { if (t > 12 && !S.gateDone && G.enemies.filter(e => e.group === 6).length === pts.length && G.enemies.filter(e => e.group === 6).every(e => e.dead) && t > 24) S.gateDone = true })
+}
+function ambulanceArrives(ch) {
+  const G = ch.G, S = ch.c2, w = G.world
+  const amb = ambulance(); amb.g.position.set(0, 0, -76.6); G.scene.add(amb.g); S.objs.push(amb.g)
+  let t = 0; w.update.push(dt => { if (S.dead) return; t += dt; amb.update(dt, t + 40) })
+  const eng = A.hum('amb-engine', .45, 1); eng.set(1); S.loops.push(eng)
+  ch.line('DR VARGA: Get in! Get in the back!', null, 2.4)
+}
+
+// ------------------------------------------------------------------------------------ Part B: the lower ground
+// Down the east stairs: the pharmacy, the plant rooms, the generator, the morgue where Varga hid, the service lift.
+function prepBasement(ch, w, map, S) {
+  const H = (o) => ({ faction: 'halberd', ...o })
+  map.kit = { frag: 1, flash: 1, smoke: 1 }; map.loot = true
+  map.allies = [{ p: V(-5.6, 0, -77.4), yaw: Math.PI / 2, look: 'voss', faction: 'doctor' }]
+  map.enemies = [
+    // the pharmacy: Brigade looters filling bags by the emergency lamps (yaw 0 faces +z, back towards you)
+    { p: V(-3.9, 0, -5.2), yaw: Math.PI, group: 1, idle: 'rest' },
+    { p: V(3.9, 0, -8), yaw: Math.PI / 2, group: 1 },
+    { p: V(0, 0, -12.2), yaw: 0, group: 1, idle: 'radio', look: 'officer' },
+    { p: V(-6.5, 0, -14.4), yaw: Math.PI * .8, group: 1, crouch: true },
+    { p: V(6.4, 0, -11.6), yaw: Math.PI, group: 1, patrol: [V(6.4, 0, -11.6), V(6.4, 0, -2.6)] },
+    // the plant rooms: Halberd with torches, hunting for the doctor
+    H({ p: V(0, 0, -31), yaw: 0, group: 2, torch: true, patrol: [V(0, 0, -31), V(0, 0, -19)] }),
+    H({ p: V(-3.6, 0, -24.4), yaw: Math.PI / 2, group: 2, crouch: true }),
+    H({ p: V(-8.8, 0, -27.6), yaw: Math.PI * .7, group: 2, torch: true, look: 'scout' }),
+    H({ p: V(3.8, 0, -35.4), yaw: -Math.PI / 2, group: 2, torch: true }),
+    H({ p: V(7.2, 0, -38.8), yaw: -Math.PI * .7, group: 2, crouch: true }),
+    H({ p: V(.6, 0, -40.6), yaw: 0, group: 2, look: 'officer' }),
+    // the generator hall
+    H({ p: V(-2, 0, -48.6), yaw: 0, group: 3, crouch: true }),
+    H({ p: V(8.6, 0, -56.6), yaw: -Math.PI * .8, group: 3 }),
+    H({ p: V(0, 0, -59.6), yaw: 0, group: 3, look: 'scout' }),
+    H({ p: V(-8.4, 0, -57.4), yaw: Math.PI * .8, group: 3, crouch: true }),
+    // the morgue, sweeping it drawer by drawer
+    H({ p: V(-3, 0, -66.4), yaw: 0, group: 5, torch: true }),
+    H({ p: V(3, 0, -70.4), yaw: -Math.PI / 2, group: 5, torch: true }),
+    H({ p: V(-2.6, 0, -75.2), yaw: Math.PI / 2, group: 5, crouch: true }),
+    H({ p: V(4.6, 0, -75.8), yaw: 0, group: 5, look: 'officer' }),
+  ]
+  map.objectives = [
+    { text: 'Clear the pharmacy', clear: [1] },
+    { text: 'Head down the plant corridor', reach: [-1.6, -20.5, 1.6, -16.4] },
+    { text: 'Clear the plant rooms', clear: [2] },
+    { text: 'Clear the generator hall', clear: [3] },
+    { text: 'Restart the backup generator', reach: [-10.1, -48.2, -8.8, -44.8] },
+    { text: 'Hold the hall until the lift has power', cond: () => S.genDone },
+    { text: 'Clear the morgue', clear: [5] },
+    { text: 'Find Dr Varga in the morgue', reach: [-7, -79, -3.6, -75.6] },
+    { text: 'Take the service lift up with Varga', reach: [-1.5, -81.8, 1.5, -79.4] },
+  ]
+}
+function basementStart(ch, map) {
+  const G = ch.G, S = ch.c2
+  const varga = G.allies.find(a => a.faction === 'doctor')
+  // she is hiding behind the drawers until you find her
+  varga.hp = 1e9; varga.damage = () => { varga.flinch = .3 }; varga.civ = true
+  varga.script = (dt, s) => { s.play('cower', .4); s.face(V(-3, 0, -70), dt, 2) }
+  later(G, 1.6, () => ch.line('DR VARGA (RADIO): Matthews... I\'m in the basement. They came down after me. I\'m hiding in the morgue.', null, 5))
+  later(G, 7.2, () => ch.line('DR VARGA (RADIO): The power cut locked the back corridor. The generator is past the plant rooms. The lift needs it.', null, 5.2))
+  later(G, 13, () => ch.line('MATTHEWS: Hold on. I\'m coming down.', null, 2.2))
+}
+function basementObjective(ch, i) {
+  const G = ch.G, S = ch.c2, w = G.world, P = G.player, map = G.map
+  if (i === 0) ch.line('MATTHEWS: They were cleaning the place out. Morphine, antibiotics... anything they can sell.', null, 4)
+  if (i === 2) ch.line('RADIO, HALBERD: Team two, no contact in the plant rooms... Team two, respond.', null, 3.8)
+  if (i === 4) {
+    // the handle comes down: the generators cough, catch and roar; every light in the basement comes on
+    A.play('powerdown', { vol: 1, rate: .6 }); map.gen.on()
+    const hum = A.hum('amb-engine', .38, 3); hum.set(1); S.loops.push(hum)
+    later(G, 1.2, () => ch.line('MATTHEWS: Lights. Now everyone knows exactly where I am.', null, 3))
+    later(G, 4.6, () => ch.line('RADIO, HALBERD: Power\'s back on in the basement. He\'s at the generator. Move!', null, 3.6))
+    let t = 0
+    const wave = (at, pts) => pts.forEach((p, k) => later(G, at + k * 1.1, () => {
+      const s = spawn(G, { p, yaw: 0, faction: 'halberd', look: ['rifleman', 'scout', 'officer', 'rifleman'][k % 4], group: 4, torch: k % 2 === 0 })
+      s.alert = 1; s.react = .6 + Math.random() * .6; s.lastSeen = P.pos.clone()
+    }))
+    wave(5, [V(15.6, 0, -55), V(14.4, 0, -54.6), V(16.2, 0, -55.4), V(13.4, 0, -55.2)])      // the east passage
+    wave(22, [V(0, 0, -66), V(-2.4, 0, -67.6), V(2.6, 0, -68), V(0, 0, -70)])               // up from the morgue
+    wave(34, [V(15.6, 0, -55), V(14.2, 0, -54.6), V(0, 0, -66.4)])
+    w.update.push(dt => { if (S.genDone || S.dead) return; t += dt; if (t > 40 && G.enemies.filter(e => e.group === 4).length >= 11 && G.enemies.filter(e => e.group === 4).every(e => e.dead)) { S.genDone = true; ch.line('MATTHEWS: The lift should have power now.', null, 2.6) } })
+  }
+  if (i === 6) ch.line('MATTHEWS: Dr Varga? It\'s Matthews. They\'re down.', null, 2.8)
+  if (i === 7) {
+    const varga = G.allies.find(a => a.faction === 'doctor')
+    follower(G, varga, { gap: 2.2 })
+    ch.line('DR VARGA: Matthews... I thought they had you. The lift comes up in the back corridor. From there it\'s the ambulance.', null, 5.2)
+  }
+}
+
+// --------------------------------------------------------------------------------------- Part E: the river docks
+// The ambulance is off the road at the dock gate. Varga is cut but walking; there is a boat at the end of the jetty.
+function prepDocks(ch, w, map, S) {
+  const H = (o) => ({ faction: 'halberd', ...o })
+  map.kit = { frag: 2, flash: 1, smoke: 2 }; map.loot = true
+  map.allies = [{ p: V(1.2, 0, 4.6), yaw: Math.PI, look: 'voss', faction: 'doctor' }]
+  map.enemies = [
+    // the dock gate: the Brigade's guards, woken by the crash
+    { p: V(5.4, 0, -13.6), yaw: 0, group: 1, crouch: true },
+    { p: V(-5.6, 0, -13.8), yaw: 0, group: 1, crouch: true },
+    { p: V(1, 0, -17.4), yaw: 0, group: 1, look: 'officer' },
+    { p: V(9.6, 0, -16.4), yaw: -.4, group: 1, look: 'scout' },
+    { p: V(-2.2, 0, -21.6), yaw: 0, group: 1, rush: true },
+    // the container yard: Halberd spread through the lanes, under the crane's light
+    H({ p: V(-11.4, 0, -24.4), yaw: .3, group: 2 }),
+    H({ p: V(11.2, 0, -27.4), yaw: -.3, group: 2, crouch: true }),
+    H({ p: V(-4.4, 0, -36.6), yaw: 0, group: 2, crouch: true }),
+    H({ p: V(4.6, 0, -42.4), yaw: 0, group: 2, look: 'scout' }),
+    H({ p: V(-11, 0, -46.2), yaw: .2, group: 2, patrol: [V(-11, 0, -46.2), V(-11, 0, -27)] }),
+    H({ p: V(11.4, 0, -47.6), yaw: -.2, group: 2, look: 'officer' }),
+    H({ p: V(0, 0, -57), yaw: 0, group: 2, rush: true }),
+    H({ p: V(-4.6, 0, -50.4), yaw: 0, group: 2, crouch: true }),
+    // the warehouse
+    H({ p: V(-6.6, 0, -68), yaw: 0, group: 3, crouch: true }),
+    H({ p: V(6.6, 0, -70.4), yaw: 0, group: 3 }),
+    H({ p: V(-2.8, 0, -76.6), yaw: 0, group: 3, look: 'scout' }),
+    H({ p: V(3.4, 0, -79.6), yaw: .2, group: 3, crouch: true }),
+    H({ p: V(-6.6, 0, -84.4), yaw: 0, group: 3 }),
+    H({ p: V(6.6, 0, -85.4), yaw: 0, group: 3, look: 'officer' }),
+  ]
+  map.objectives = [
+    { text: 'Get through the dock gate', clear: [1] },
+    { text: 'Cross the container yard', clear: [2] },
+    { text: 'Clear the warehouse', clear: [3] },
+    { text: 'Get Varga to the jetty', reach: [-1.6, -103, 1.6, -100.4] },
+    { text: 'Hold the jetty while Varga starts the boat', cond: () => S.boatReady },
+    { text: 'Get on the boat', reach: [-1.5, -114, 1.5, -108] },
+  ]
+}
+function docksStart(ch, map) {
+  const G = ch.G, S = ch.c2, w = G.world
+  const varga = G.allies.find(a => a.faction === 'doctor')
+  follower(G, varga, { gap: 2.4 })
+  // the ambulance, slewed into a bollard, its back doors burst open and its lights still going
+  const amb = ambulance(), wr = map.wreck; amb.g.position.set(wr.x, .05, wr.z); amb.g.rotation.set(.03, wr.r, .07); G.scene.add(amb.g); S.objs.push(amb.g)
+  let at = 0; w.update.push(dt => { if (S.dead) return; at += dt; amb.update(dt, at) })
+  S.rain = makeRain(G.scene, 1400); S.objs.push(S.rain.obj)
+  w.update.push(dt => { if (!S.rain || S.dead) return; const cam = ch.h.camera, inside = map.zone(cam.position); S.rain.obj.visible = !inside; if (!inside) S.rain.update(dt, cam) })
+  ch.fade(1); let ft = 0; w.update.push(dt => { if (ft < 2) { ft += dt; ch.fade(Math.max(0, 1 - ft / 1.6)) } })
+  later(G, 1.4, () => ch.line('MATTHEWS: Varga... Varga, are you hurt?', null, 2.4))
+  later(G, 4.2, () => ch.line('DR VARGA: Just cut. I\'m fine. There are boats on the quay past the warehouse. We can go by the river.', null, 5))
+  // the crane's searchlight sweeps the yard; let it hold you and the yard knows where you are
+  searchlight(G, {
+    src: () => map.craneLamp, power: 900, dist: 60, angle: .16, len: 20, r: 3.6,
+    sweep: tt => V(Math.sin(tt * .35) * 13, 0, -38 + Math.sin(tt * .27) * 14),
+    onLit: (s) => { if (s.lit > .7 && !s.hunting) { s.hunting = true; G.alertNear(G.player.pos, 34); ch.line('RADIO, HALBERD: Crane has him! Yard, east side!', null, 2.6) } if (s.hunting && s.lit <= 0) s.hunting = false },
+  })
+}
+function docksObjective(ch, i) {
+  const G = ch.G, S = ch.c2, w = G.world, P = G.player, map = G.map
+  if (i === 0) ch.line('DR VARGA: The containers... keep to the lanes, that light is on the crane.', null, 3.6)
+  if (i === 1) ch.line('RADIO, HALBERD: Yard team is down. Warehouse, he\'s coming to you. Kill the doctor too.', null, 4)
+  if (i === 2) ch.line('DR VARGA: There! The launch at the end of the jetty!', null, 2.6)
+  if (i === 3) {
+    // Varga goes aboard and works on the engine; you hold the quay
+    const varga = G.allies.find(a => a.faction === 'doctor')
+    varga.script = (dt, s) => { const goal = V(0, 0, -111.6), to = goal.clone().sub(s.g.position); to.y = 0; if (to.length() > .4) { s.face(goal, dt, 6); s.move(to.normalize(), 3.6, dt); s.play('jog', .25) } else { s.face(V(map.boat.x, 0, map.boat.z), dt, 4); s.play('type', .4) } }
+    ch.line('DR VARGA: Give me a minute with the engine! Don\'t let them reach the jetty!', null, 3.4)
+    later(G, 4, () => ch.line('MATTHEWS: Rotors. They brought the helicopter.', null, 2.6))
+    later(G, 3, () => { heli(ch, { home: V(-6, 18, -96), sweep: [0, -94, 12, 6], quiet: true }) })
+    const pts = [[6, [V(-2, 0, -86), V(2.4, 0, -86.4), V(0, 0, -84.4)]], [18, [V(-19, 0, -94), V(-18, 0, -91.6), V(19, 0, -93.4)]], [30, [V(2, 0, -85.4), V(-2.6, 0, -85), V(18.4, 0, -91.4), V(-18.6, 0, -95)]]]
+    let n = 0
+    for (const [at, list] of pts) list.forEach((p, k) => { n++; later(G, at + k * 1, () => { const s = spawn(G, { p, yaw: 0, faction: 'halberd', look: ['rifleman', 'scout', 'officer'][k % 3], group: 4 }); s.alert = 1; s.react = .6 + Math.random() * .5; s.lastSeen = P.pos.clone() }) })
+    let t = 0; w.update.push(dt => { if (S.boatReady || S.dead) return; t += dt
+      if (t > 44 && G.enemies.filter(e => e.group === 4).length >= n && G.enemies.filter(e => e.group === 4).every(e => e.dead)) {
+        S.boatReady = true; map.boat.lamp.power = 6
+        const eng = A.hum('amb-engine', .4, 1.5); eng.set(1); S.loops.push(eng)
+        ch.line('DR VARGA: It\'s running! Matthews, get on!', null, 2.6)
+      }
+    })
+  }
+}
+
 // -------------------------------------------------------------------------------------------------- the end
 function end(ch) {
   const G = ch.G
@@ -586,6 +821,6 @@ function end(ch) {
   A.muffle(false); ch.fade(0); clearTimeout(ch.subT); $('sub').classList.remove('on')
   G.state = 'menu'
   ch.card('CHAPTER 2 COMPLETE', 'Critical Condition',
-    `The ambulance makes the river. Behind it, Saint Brannoc's burns, and somewhere above it a voice Matthews knows from the radio is already writing his story for him.<br><br>He has the card. Everything his bodycam saw at the house is on it: the empty chair, the photographs, the helicopter with no flag. Now he needs someone who can read it, and who will still believe him.<br><br><small>Chapter 3: Dark Network. A city that has been told he is a traitor.</small>`,
+    `The launch slides out from the jetty into the dark, its lights off, Varga at the wheel. Behind them the docks are burning, and somewhere above it a voice Matthews knows from the radio is already writing his story for him.<br><br>He has the card. Everything his bodycam saw at the house is on it: the empty chair, the photographs, the helicopter with no flag. Now he needs someone who can read it, and who will still believe him.<br><br><small>Chapter 3: Dark Network. A city that has been told he is a traitor.</small>`,
     'Continue to Chapter 3', () => { ch.begin(ch.diff, 'night', 3) }, ['Back to menu', () => { ch.active = false; ch.h.toMenu() }])
 }

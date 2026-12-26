@@ -6,6 +6,8 @@ import * as hospital from './hospital.js'
 import * as house from './house.js'
 import * as road from './road.js'
 import * as city from './city.js'
+import * as basement from './basement.js'
+import * as docks from './docks.js'
 const thumbs = import.meta.glob('../../thumbs/*.jpg', { query: '?url', import: 'default', eager: true })
 const entry = (k, mod) => ({ ...mod.meta, build: mod.build, thumb: thumbs['../../thumbs/' + k + '.jpg'] })
 export const MAPS = {
@@ -16,4 +18,6 @@ export const MAPS = {
   house: entry('house', house),   // Chapter 1 only (hidden from the map cards)
   road: entry('road', road),      // Chapter 2 only
   city: entry('city', city),      // Chapter 3 only
+  basement: entry('basement', basement),   // Chapter 2 only
+  docks: entry('docks', docks),            // Chapter 2 only
 }
