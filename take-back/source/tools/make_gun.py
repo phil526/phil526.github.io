@@ -89,10 +89,10 @@ MAT = {
     'nail': surface('nail', (.47, .31, .24), .32, .0, grime=.35),
     'cloth': surface('cloth', (.021, .022, .025), .9, .0, bump=1.2, bscale=900, tone=.3, grime=.45),
     'velcro': surface('velcro', (.03, .032, .035), .95, .0, bump=1.5, bscale=1400, tone=.2),
-    'fde': surface('fde', (.205, .150, .092), .55, .35, wear=.7, wearcol=(.40, .40, .41), radius=.0010, scratch=.55, tone=.12, grime=.55),
+    'fde': surface('fde', (.200, .148, .092), .62, .0, wear=.8, wearcol=(.46, .46, .47), radius=.0010, scratch=.45, tone=.17, grime=.6, bump=.35, bscale=780, wearrough=.35),
     'fdepoly': surface('fdepoly', (.185, .138, .088), .72, .0, wear=.25, wearcol=(.26, .21, .15), bump=.5, bscale=520, radius=.0013, grime=.55),
     'gold': surface('gold', (.62, .42, .13), .28, 1.0, wear=.25, wearcol=(.75, .62, .35), radius=.0008, grime=.45, tone=.08),
-    'slide': surface('slide', (.016, .016, .018), .36, .8, wear=.5, wearcol=(.42, .43, .45), radius=.0008, scratch=.7, tone=.1, grime=.4),
+    'slide': surface('slide', (.034, .035, .038), .34, .85, wear=.35, wearcol=(.46, .47, .49), radius=.0008, scratch=.25, tone=.08, grime=.35, bump=.12, bscale=900),
     'red': flat('red', (1.0, .08, .03)), 'glass': flat('glass', (.05, .08, .1), 0),
 }
 GLOW = ('red', 'glass')
@@ -385,6 +385,11 @@ def rifle():
         for z0, z1 in (((-.098, -.060), (.044, .086)) if s > 0 else ((.044, .086),)):
             cut(up, cube(s * .0150, .0110, (z0 + z1) / 2, .0016, .0090, z1 - z0))        # machined pockets on the receiver flanks
         for i in range(3): add(P, rod((s * .0146, .0160, -.020 + i * .030), (s * .0154, .0160, -.020 + i * .030), .0018, None, 8), 'edge')
+    for s in (-1, 1):
+        for z in (-.130, -.180, -.230, -.280, -.330, -.375): screw(P, s * .0150, .0130, z, s, .0024)
+        screw(P, s * .0140, -.0060, .060, s, .0026)
+    add(P, poly([(-.090, -.040), (-.040, -.040), (-.040, -.030), (-.090, -.030)], .0010, -.0146), 'edge', mods=[bevel(.0003)])   # serial plate
+    text(P, 'SN 0417-TB', -.0152, -.035, -.065, .0028, 'black', -1)
     text(P, 'TB-17H   CAL 7.62x51', -.0156, -.0015, -.160, .0036, 'white_w', -1)
     text(P, 'TAKE BACK ARMS', -.0156, -.0015, .030, .0030, 'white_w', -1)
     add(P, cube(-.0158, -.0060, -.392, .0030, .0110, .014), 'park', mods=[bevel(.0010)]); add(P, rod((-.0172, -.0060, -.392), (-.0200, -.0060, -.392), .0042, None, 18), 'edge')   # QD sling socket
@@ -429,7 +434,7 @@ def rifle():
     cut(st, oval(.300, -.040, .040, .010, -.03, .03, .55), oval(.175, .003, .040, .012, -.03, .03), oval(.228, .003, .040, .012, -.03, .03))
     add(P, poly([(.196, .0240), (.300, .0255), (.302, .0330), (.204, .0315)], .0320), 'fdepoly', mods=[bevel(.0050, 3)])   # cheek riser
     add(P, poly([(.206, .0312), (.296, .0326), (.297, .0372), (.210, .0356)], .0270), 'stipple', mods=[bevel(.0040, 3)])  # rubber cheek pad
-    for k in range(5): add(P, cube(0, .0330 + k * .0001, .132 + k * .013, .0300, .0016, .0040), 'fdepoly', mods=[bevel(.0006)])   # grip ribs on the stock spine
+    for k in range(5): add(P, cube(0, .0228 + k * .00015, .132 + k * .011, .0300, .0018, .0040), 'fdepoly', mods=[bevel(.0006)])   # grip ribs on the stock spine
     for s in (-1, 1): add(P, rod((s * .0160, .0285, .250), (s * .0172, .0285, .250), .0026, None, 10), 'edge')
     for s in (-1, 1):
         for k, y in enumerate((.0150, .0080)): add(P, poly([(.130, y), (.320, y + .002), (.320, y + .0035), (.130, y + .0015)], .0016, s * .0186), 'fdepoly', mods=[bevel(.0005)])
@@ -443,8 +448,8 @@ def rifle():
     LX, LY = -.0420, .0050
     add(P, poly([(-.392, -.005), (-.346, -.005), (-.346, .012), (-.392, .012)], .010, -.0250), 'black', mods=[bevel(.0010)])
     knurl_ring(P, (-.0300, .0040, -.372), (-.0300, .0040, -.362), .0045, 10, 'black')
-    add(P, rod((LX, LY, -.330), (LX, LY, -.410), .0172, None, 36), 'black', True)
-    for i in range(10): add(P, rod((LX, LY, -.350 - i * .0045), (LX, LY, -.3525 - i * .0045), .0180, None, 36), 'black', True)
+    add(P, rod((LX, LY, -.330), (LX, LY, -.410), .0172, None, 36), 'fde', True)
+    for i in range(10): add(P, rod((LX, LY, -.350 - i * .0045), (LX, LY, -.3525 - i * .0045), .0180, None, 36), 'fde', True)
     bz = add(P, rod((LX, LY, -.408), (LX, LY, -.440), .0232, .0218, 44), 'black', True)
     cut(bz, *[cube(LX + .0232 * math.cos(a), LY + .0232 * math.sin(a), -.439, .006, .006, .006, (0, 0, a)) for a in [i * math.pi / 3 for i in range(6)]])
     add(P, rod((LX, LY, -.330), (LX, LY, -.318), .0150, None, 24), 'rubber', True)
@@ -561,11 +566,18 @@ def pistol():
     cut(sl, cube(.0060, .0410, -.050, .0130, .010, .034))                                                  # ejection port
     cut(sl, cube(0, TOPS, -.118, .0110, .010, .024), cube(0, TOPS, -.150, .0110, .010, .020))               # lightening windows
     cut(sl, rod((0, .022, -.192), (0, .022, -.160), .0074, None, 28))
+    cut(sl, cube(0, .0255, -.136, .0210, .0170, .066))                                                     # hollow nose, so the gold barrel shows through the windows
+    for s in (-1, 1): cut(sl, cube(s * .0125, .0250, -.114, .0060, .0110, .020), cube(s * .0125, .0250, -.148, .0060, .0110, .024))   # side windows
+    add(S, rod((0, .0235, -.170), (0, .0235, -.098), .0086, None, 32), 'gold', True)                     # bull barrel section, fills the side windows
     for s in (-1, 1):
-        cut(sl, *[cube(s * .0130, .027, .0160 - i * .0030, .0018, .024, .0013, (.0, .0, 0)) for i in range(9)])       # rear serrations
-        cut(sl, *[cube(s * .0130, .029, -.124 - i * .0034, .0018, .020, .0014, (.35, .0, 0)) for i in range(9)])     # angled front serrations
+        cut(sl, *[cube(s * .0130, .027, .0150 - i * .0042, .0024, .024, .0021, (.0, .0, 0)) for i in range(6)])       # rear serrations
+        cut(sl, *[cube(s * .0130, .036, -.168 + i * .0042, .0024, .010, .0020, (.35, .0, 0)) for i in range(4)])     # short angled front serrations above the windows
         add(S, poly([(-.176, TOPS - .006), (-.100, TOPS - .006), (-.100, TOPS - .0035), (-.176, TOPS - .0035)], .0008, s * .0132), 'edge')   # bright flat on the slide flank
     add(S, cube(0, TOPS + .0010, -.135, .0090, .0020, .085), 'slide', mods=[bevel(.0005)])                 # flat sighting rib
+    # back of the slide, which is what you mostly see at the hip: steel cover plate, striker dot, wrap-round serrations
+    add(S, cube(0, .0230, .0234, .0170, .0190, .0016), 'edge', mods=[bevel(.0006)])
+    add(S, rod((0, .0270, .0241), (0, .0270, .0248), .0022, None, 16), 'gold')
+    for i in range(5): add(S, cube(0, .0160 + i * .0034, .0244, .0150, .0010, .0006), 'park')
     for i in range(18): add(S, cube(0, TOPS + .0021, -.096 - i * .0045, .0088, .0004, .0012), 'park')
     add(S, cube(.0045, .0390, -.050, .0120, .0060, .032), 'gold', mods=[bevel(.0008)])                     # barrel hood, bright
     b = add(S, rod((0, .022, -.186), (0, .022, -.050), .0070, None, 28), 'gold', True)                     # barrel, seen through the windows
@@ -602,6 +614,16 @@ def pistol():
     add(F, poly([(.016, -.110), (.056, -.110), (.058, -.122), (.014, -.122)], .0290), 'poly', mods=[bevel(.0020, 2)])   # magazine base pad
     add('ptrigger', poly([(-.024, -.006), (-.017, -.006), (-.017, -.024), (-.022, -.026), (-.025, -.025)], .0068), 'gold', mods=[bevel(.0010, 2)])
     text(F, '.45 ACP', -.0126, -.010, -.140, .0040, 'white_w', -1)
+    text(S, 'TB-45  COMPETITION', -.0131, .0300, -.080, .0034, 'white_w', -1)
+    text(S, 'TAKE BACK ARMS  .45', .0131, .0300, -.080, .0034, 'white_w', 1)
+    # compact weapon light clamped on the dust-cover rail
+    lt = add(F, front([(-.0120, -.0020), (.0120, -.0020), (.0135, -.0080), (.0135, -.0200), (.0100, -.0255), (-.0100, -.0255), (-.0135, -.0200), (-.0135, -.0080)], -.176, -.072), 'black', mods=[bevel(.0025, 3)])
+    for i in range(7): cut(lt, cube(0, -.0255, -.150 + i * .008, .030, .0030, .0030))                   # cooling fins underneath
+    add(F, rod((0, -.0140, -.176), (0, -.0140, -.184), .0118, .0124, 36), 'black', True)
+    bz = add(F, rod((0, -.0140, -.184), (0, -.0140, -.188), .0128, None, 36), 'park', True); cut(bz, rod((0, -.014, -.186), (0, -.014, -.192), .0100, None, 32))
+    add(F, rod((0, -.0140, -.1855), (0, -.0140, -.1862), .0100, None, 32), 'glass')
+    for s in (-1, 1): add(F, poly([(-.084, -.010), (-.072, -.010), (-.070, -.020), (-.082, -.022)], .0030, s * .0140), 'park', mods=[bevel(.0008)])   # ambi paddles
+    add(F, cube(0, -.0040, -.150, .0250, .0040, .040), 'black', mods=[bevel(.0008)])                     # rail clamp
 def rot(axis, ang): return np.array(Quaternion(V(axis).normalized(), ang).to_matrix())
 class Hand:
     """the left MakeHuman hand, posed by bending each joint about its own hinge"""
