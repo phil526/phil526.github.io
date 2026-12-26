@@ -93,6 +93,7 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 #scroll button::before{content:'';position:absolute;z-index:-1;inset:0 6px;background:#ffffff1c;transform:skewX(var(--lean));transition:background .12s}
 #scroll button:is(:hover,:focus-visible),.gamepad #scroll button:focus,#dev #devGo{color:var(--ink)}
 #scroll button:is(:hover,:focus-visible)::before,.gamepad #scroll button:focus::before,#dev #devGo::before{background:#fff}
+#moving{display:flex;align-items:center;gap:8px;margin:0 0 .6em}#moving span{flex:none;white-space:nowrap}#moving button{flex:1 1 0;min-width:0;padding:0 .4em!important;justify-content:center;opacity:.55}#scroll #moving button[aria-pressed=true]{opacity:1;color:var(--ink)}#scroll #moving button[aria-pressed=true]::before{background:#fff}
 #keys,#plain,#freshKeys,#touchPage,#sameSizes,#devGo,#devCopy,#devPlain{width:100%;margin-top:.7em}
 #back{position:relative;flex:none;width:max(210px,calc(var(--u)*300));height:max(44px,calc(var(--u)*56));margin:calc(var(--u)*12) 0 0 calc(var(--u)*-14);padding:0 calc(var(--u)*40);font:italic 700 max(21px,calc(var(--u)*34))/1 'Barlow Condensed';text-transform:uppercase;color:var(--ink)}
 #back::before{transform:skewX(var(--lean))}#back .k{margin-left:auto;font-size:.55em}
@@ -244,7 +245,12 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 #touch #move::before,#ghosts .move::before{inset:0;transform:none;border-radius:50%;background:#08090b70}
 /* Two cuts through the ring of the stick, along the same slope as everything else */
 #touch #move::after,#ghosts .move::after{content:'';position:absolute;z-index:-1;left:50%;top:-7%;bottom:-7%;width:14%;margin-left:-7%;transform:rotate(28deg);background:linear-gradient(var(--red) 0 13%,#0000 0 87%,var(--red) 0)}
-#touch #move svg,#ghosts .move svg{width:1.9em;height:1.9em;fill:currentColor;stroke:none}
+/* Joystick: a knob under the thumb. Joypad: four arrows, the pressed ones lit. Past the ring it turns red: running. */
+#touch #move i,#ghosts .move i{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23%;border-radius:50%;background:#ffffffd9;box-shadow:0 0 0 3px #08090b80;transform:translate(var(--x,0),var(--y,0))}
+#touch #move.run i{background:var(--red)}#touch #move:active,#touch #move.held{color:#fff}#touch #move:active::before,#touch #move.held::before{background:#08090ba8}
+#touch #move svg,#ghosts .move svg{display:none;width:100%;height:100%;fill:#ffffff38;stroke:#ffffffb8;stroke-width:1}#move svg .a,#ghosts .move svg .a{fill:#fff;stroke:none}
+.dpad #move i,.dpad #ghosts .move i,.dpad #touch #move::after,.dpad #ghosts .move::after{display:none}.dpad #touch #move svg,.dpad #ghosts .move svg{display:block}
+#move[data-way*=u] .u,#move[data-way*=d] .d,#move[data-way*=l] .l,#move[data-way*=r] .r{fill:#ffffffe0}.dpad #move.held .a{fill:#0006}#move.run[data-way*=u] .u,#move.run[data-way*=d] .d,#move.run[data-way*=l] .l,#move.run[data-way*=r] .r{fill:var(--red)}
 #hud.bare #fire svg{display:none}#hud.bare #fire::after{content:'Hit';font:italic 700 22px 'Barlow Condensed';text-transform:uppercase}
 .tile,#mode,#ghosts div:not(.round){gap:.35em;pointer-events:auto;text-shadow:none}
 .tile::before,#ghosts div:not(.round)::before{inset:0 6px;border:0;background-color:#08090bc4}#ghosts div:not(.round)::before{border:1px solid #ffffff59}.tile.on::before{background-color:#fff}
