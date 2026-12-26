@@ -1,3 +1,87 @@
+/* Trocadero Arcade • no page zoom on iPad/iPhone (26 Dec 2026).
+   Safari ignores user-scalable=no, so a pinch (two thumbs on the glass), a double tap or
+   tapping a small text box could enlarge a game and leave it stuck. This stops those zooms
+   without touching the game's own touch controls, and menus still swipe-scroll. */
+(() => {
+  'use strict';
+  if (window.TrocaderoNoZoom || !document.documentElement) return;
+  window.TrocaderoNoZoom = true;
+  const d = document, root = d.documentElement, vv = window.visualViewport;
+  const zoomed = () => !!vv && vv.scale > 1.02;
+  const typing = el => !!(el && el.closest && el.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable]:not([contenteditable="false"])'));
+
+  // 1. Pinch and double-tap zoom, plus the long-press magnifier. The rules have zero
+  //    specificity and go first in <head>, so every game's own touch-action and
+  //    user-select rules still win. pan-x pan-y keeps scrolling but drops zooming.
+  //    While the page is enlarged, pinching is let back in everywhere as the way out.
+  const st = d.createElement('style');
+  st.id = 'trocadero-nozoom';
+  st.textContent = ':where(*){touch-action:pan-x pan-y}' +
+    ':where(html){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+    ':where(input,textarea,select,[contenteditable]:not([contenteditable="false"])){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}' +
+    'html.troc-enlarged,html.troc-enlarged *{touch-action:pan-x pan-y pinch-zoom!important}' +
+    '#troc-enlarged{position:fixed;left:0;top:0;z-index:2147483647;transform-origin:0 0;padding:10px 14px;border-radius:8px;background:rgba(2,5,7,.9);color:#fff;font:600 15px/1.35 system-ui,sans-serif;letter-spacing:0;text-transform:none;border:1px solid rgba(255,255,255,.4);pointer-events:none}';
+  const head = d.head || root;
+  head.insertBefore(st, head.firstChild);
+
+  // 2. Viewport tag: maximum-scale=1 also stops Safari zooming in when a text box gets focus.
+  let fixed = '';
+  const meta = () => {
+    let m = d.querySelector('meta[name="viewport"]');
+    if (!m) { m = d.createElement('meta'); m.name = 'viewport'; (d.head || root).appendChild(m); }
+    return m;
+  };
+  const fixMeta = () => {
+    const m = meta();
+    const kept = (m.content || 'width=device-width').split(',').map(s => s.trim()).filter(s => s && !/scal/i.test(s));
+    if (!kept.some(s => /^width/i.test(s))) kept.unshift('width=device-width');
+    fixed = kept.concat('initial-scale=1', 'minimum-scale=1', 'maximum-scale=1', 'user-scalable=no').join(',');
+    if (m.content !== fixed) m.content = fixed;
+  };
+  fixMeta();
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', fixMeta, { once: true });
+
+  // 3. Any pinch that gets past the style rule. Only blocked at normal size, so an
+  //    enlarged page can always be pinched back out.
+  const firm = { capture: true, passive: false };
+  const stop = e => { if (e.cancelable && !zoomed()) e.preventDefault(); };
+  d.addEventListener('gesturestart', stop, firm);
+  d.addEventListener('gesturechange', stop, firm);
+  d.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) stop(e); }, firm);
+
+  // 4. Enlarged anyway: ask Safari for normal size, and if it won't, let the player
+  //    pinch it back and say so.
+  if (!vv) return;
+  let note = null, timer = 0;
+  const place = () => {
+    if (note) note.style.transform = 'translate(' + (vv.offsetLeft + 12 / vv.scale) + 'px,' + (vv.offsetTop + 12 / vv.scale) + 'px) scale(' + (1 / vv.scale) + ')';
+  };
+  const check = () => {
+    const on = zoomed() && !typing(d.activeElement);
+    if (on && !timer && !note) {
+      const m = meta();
+      m.content = fixed.replace('maximum-scale=1', 'maximum-scale=1.001');
+      requestAnimationFrame(() => { m.content = fixed; });
+      timer = setTimeout(() => {
+        timer = 0;
+        if (!zoomed() || !d.body) return;
+        root.classList.add('troc-enlarged');
+        note = d.createElement('div');
+        note.id = 'troc-enlarged';
+        note.textContent = 'Pinch two fingers together to make the screen normal again';
+        d.body.appendChild(note);
+        place();
+      }, 400);
+    }
+    if (!on && note) { note.remove(); note = null; root.classList.remove('troc-enlarged'); }
+    place();
+  };
+  vv.addEventListener('resize', check);
+  vv.addEventListener('scroll', place);
+  addEventListener('pageshow', check);
+  check();
+})();
+
 /* Trocadero Arcade \u2022 Xbox controls. This file makes no network requests.
    Games call read() explicitly, leaving the browser's Gamepad API untouched.
    Each layout uses the standard A B X Y LB RB LT RT View Menu LS RS \u2191 \u2193 \u2190 \u2192 order. */
