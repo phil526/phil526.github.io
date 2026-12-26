@@ -64,6 +64,14 @@ table.keys th { opacity: .55; font-weight: 600; }
 /* in game */
 #obj { position: absolute; left: 4vw; top: 6vh; font-size: 22px; font-weight: 600; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .6s; max-width: 40ch; }
 #obj.on { opacity: .92; }
+#obj.faded { opacity: .72; }
+#obj em { display: block; font: 13px 'IBM Plex Mono', monospace; letter-spacing: .08em; color: #e8c878; font-style: normal; margin-top: 3px; }
+#wp { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .4s; pointer-events: none; will-change: transform; }
+#wp.on { opacity: .9; }
+#wp i { position: absolute; left: -7px; top: -7px; width: 10px; height: 10px; border: 2px solid #e8c878; transform: rotate(45deg); box-shadow: 0 0 4px #000; }
+#wp[data-k="enemy"] i { border-color: #e07a5a; }
+#wp span { position: absolute; left: -30px; top: 10px; width: 60px; text-align: center; font: 12px 'IBM Plex Mono', monospace; color: #e8c878; text-shadow: 0 1px 2px #000; }
+#wp[data-k="enemy"] span { color: #e07a5a; }
 #obj small { display: block; font: 12px 'IBM Plex Mono', monospace; letter-spacing: .2em; opacity: .7; margin-bottom: 2px; }
 #dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(240,236,226,.75); box-shadow: 0 0 2px #000; }
 #hit { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; opacity: 0; background: linear-gradient(45deg, transparent 45%, #f0ece2 45%, #f0ece2 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #f0ece2 45%, #f0ece2 55%, transparent 55%); -webkit-mask: radial-gradient(circle, transparent 4px, #000 5px); mask: radial-gradient(circle, transparent 4px, #000 5px); }
