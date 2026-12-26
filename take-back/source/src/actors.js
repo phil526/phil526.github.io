@@ -136,7 +136,8 @@ export class Soldier {
     this.flash.visible = this.flashT > 0; this.flashT -= dt
     if (this.dead) { this.updateBones(); return }
     this.flinch = Math.max(0, this.flinch - dt)
-    if (this.team === 'enemy') this.enemyMind(dt, G); else this.allyMind(dt, G)
+    if (this.script) this.script(dt, this)   // a story scene drives this soldier
+    else if (this.team === 'enemy') this.enemyMind(dt, G); else this.allyMind(dt, G)
     this.updateBones()
     if (this.flash.visible) this.flash.position.copy(this.muzzleP)
   }

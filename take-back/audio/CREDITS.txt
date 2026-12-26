@@ -6,3 +6,9 @@ carbine1-3, carbine-room, carbine-street, guard1-3, guard-far, reload, reload-do
 amb-night, amb-day, amb-inside, amb-hospital, pistol, impact1-2, flesh1-2, step-hard, step-dirt,
 hurt1-2, die1-2, shout1-3:
   ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound", 25 Dec 2026.
+
+vo-*.mp3 (Chapter 1 voice lines):
+  ElevenLabs speech (eleven_v4), Philip's account, flow "Take Back Chapter 1 voices" (Xw1uqcjfftGkOZSvzfQe), 25-26 Dec 2026, about 420 credits.
+  Voices: Richards = "Jacob L. - Military & Tactical Commander"; Owens = "Josh - Expressive Character Actor";
+  Matthews = "Connery - Expressive, Tense & Scared"; radio voice = "Mike Mills - Deep, Dramatic & Cinematic" (radio filter added with ffmpeg);
+  medic = "Nads"; doctor = "Shihaoran". Trimmed and loudness-matched with ffmpeg.

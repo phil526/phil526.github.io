@@ -18,12 +18,19 @@
     <div class="bg"></div>
     <div class="brand"><div class="rec"><i></i>REC</div><h1>TAKE BACK</h1><p>Bodycam vertical slices. Four maps, one compound.</p></div>
     <nav class="side">
-      <button data-go="play" class="on">Play</button>
+      <button data-go="chapter" class="on">Chapter 1</button>
+      <button data-go="play">Free play</button>
       <button data-go="settings">Settings</button>
       <button data-go="controls">Controls</button>
       <button data-go="arcade" id="arcade" hidden>Back to arcade</button>
     </nav>
-    <div class="panel" id="p-play">
+    <div class="panel" id="p-chapter">
+      <div class="chap"><small>CHAPTER 1</small><b>Take Back</b><p>A scientist and his intel have been taken. Officer Matthews, Carl Richards and Rick Owens go in: past the checkpoint, across the courtyard and up through the main house to bring him out.</p></div>
+      <div class="row"><label>Time of day</label><div class="seg" data-opt="chTime"><button data-v="night">Night</button><button data-v="day">Day</button></div></div>
+      <div class="row"><label>Difficulty</label><div class="seg" data-opt="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veteran">Veteran</button></div></div>
+      <button class="go" id="chGo">Start chapter</button>
+    </div>
+    <div class="panel" id="p-play" hidden>
       <div class="maps" id="maps"></div>
       <div class="row"><label>Time of day</label><div class="seg" data-opt="time"><button data-v="day">Day</button><button data-v="night">Night</button></div></div>
       <div class="row"><label>Squad</label><div class="seg" data-opt="squad"><button data-v="0">Solo</button><button data-v="1">1</button><button data-v="2">2</button></div></div>
@@ -91,7 +98,11 @@
       <button data-act="next">Next map</button><button data-act="retry">Play again</button><button data-act="quit">Quit to menu</button>
     </div>
   </section>
+  <section id="story" class="screen" hidden><div class="story"><small id="stK"></small><h2 id="stT"></h2><p id="stB"></p><button class="go" id="stGo">Begin</button></div></section>
+  <section id="scene" class="screen" hidden></section>
   <section id="loading" class="screen" hidden><div class="load"><div class="rec"><i></i>REC</div><h2 id="lTitle"></h2><div class="bar"><i></i></div></div></section>
+  <div id="sub"></div>
+  <div id="fade"></div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

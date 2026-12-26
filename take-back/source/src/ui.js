@@ -10,13 +10,14 @@ const goArcade = () => { A.menuGo(); setTimeout(() => location.href = 'https://p
 export class UI {
   constructor(G, act) {
     this.G = G; this.act = act; this.cur = null; this.focus = 0
-    this.opts = { map: 'checkpoint', time: 'night', squad: 2, diff: 'easy' }
+    this.opts = { map: 'checkpoint', time: 'night', squad: 2, diff: 'easy', chTime: 'night' }
     try { Object.assign(this.opts, JSON.parse(localStorage.getItem('tb.opts') || '{}')) } catch (e) { }
-    this.panel = 'play'
+    this.panel = 'chapter'
     if (ARCADE) { $('arcade').hidden = false; document.querySelectorAll('.arc').forEach(b => b.hidden = false) }
     // map cards
     const maps = $('maps')
     for (const [k, m] of Object.entries(MAPS)) {
+      if (m.hidden) continue
       const b = document.createElement('button'); b.className = 'map'; b.dataset.map = k
       b.innerHTML = `<b>${m.title}</b><span>${m.blurb}</span>`
       if (m.thumb) b.style.backgroundImage = `url(${m.thumb})`
@@ -26,6 +27,7 @@ export class UI {
     document.querySelectorAll('[data-opt]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => { const k = s.dataset.opt; this.opts[k] = k === 'squad' ? +b.dataset.v : b.dataset.v; if (k === 'diff') { this.act.diff(b.dataset.v); localStorage.setItem('tb.opts', JSON.stringify(this.opts)) } this.sync(); A.menuTick() }))
     document.querySelectorAll('nav.side button').forEach(b => b.onclick = () => this.side(b.dataset.go))
     $('start').onclick = () => this.start()
+    $('chGo').onclick = () => { localStorage.setItem('tb.opts', JSON.stringify(this.opts)); A.unlock(); A.menuGo(); this.act.chapter(this.opts.diff, this.opts.chTime || 'night') }
     document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => this.doAct(b.dataset.act))
     // settings
     document.querySelectorAll('[data-set]').forEach(el => {
@@ -44,7 +46,7 @@ export class UI {
   side(go) {
     if (go === 'arcade') return goArcade()
     this.panel = go; A.menuTick()
-    for (const p of ['play', 'settings', 'controls']) $('p-' + p).hidden = p !== go
+    for (const p of ['chapter', 'play', 'settings', 'controls']) $('p-' + p).hidden = p !== go
     document.querySelectorAll('nav.side button').forEach(b => b.classList.toggle('on', b.dataset.go === go))
     this.focus = 0; this.paint()
   }
@@ -75,7 +77,7 @@ export class UI {
   show(id) {
     this.cur = id; this.focus = 0
     if (this.padActive) this.navUsed = true
-    for (const s of ['menu', 'hud', 'pause', 'dead', 'done', 'loading']) $(s).hidden = s !== id
+    for (const s of ['menu', 'hud', 'pause', 'dead', 'done', 'loading', 'story', 'scene']) $(s).hidden = s !== id
     if (id === 'pause' || id === 'dead' || id === 'done') $('hud').hidden = false
     document.body.classList.toggle('touch', id === 'hud' && this.G.inputTouch)
     this.paint()
@@ -106,6 +108,7 @@ export class UI {
   items() {
     if (this.cur === 'menu') {
       const side = [...document.querySelectorAll('nav.side button')].filter(b => !b.hidden)
+      if (this.panel === 'chapter') return [...document.querySelectorAll('#p-chapter .seg'), $('chGo'), ...side]
       if (this.panel === 'play') return [...document.querySelectorAll('.map'), ...document.querySelectorAll('#p-play .seg:not(.off)'), $('start'), ...side]
       if (this.panel === 'settings') return [...document.querySelectorAll('#p-settings .seg, #p-settings input'), ...side]
       return side
@@ -121,7 +124,7 @@ export class UI {
   }
   input(I) {
     this.G.inputTouch = I.touch; this.padActive = I.pad
-    if (!['menu', 'pause', 'dead', 'done'].includes(this.cur)) return
+    if (!['menu', 'pause', 'dead', 'done', 'story'].includes(this.cur)) return
     const p = I.pressed; if (!p.size) return
     const it = this.items(); if (!it.length) return
     const nav = ['up', 'down', 'left', 'right', 'accept', 'back'].some(k => p.has(k))
@@ -143,7 +146,7 @@ export class UI {
     }
     if (p.has('back')) {
       if (this.cur === 'pause') this.act.resume()
-      else if (this.cur === 'menu' && this.panel !== 'play') this.side('play')
+      else if (this.cur === 'menu' && this.panel !== 'chapter') this.side('chapter')
     }
     this.paint()
   }
