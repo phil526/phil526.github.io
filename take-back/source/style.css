@@ -102,10 +102,6 @@ body.touch #dot { display: block; }
 .tb-swap { right: calc(6vw + 104px); bottom: calc(16vh + 100px); width: 60px; height: 60px; font-size: 13px; }
 .tb-crouch { right: calc(6vw + 200px); bottom: 7vh; width: 64px; height: 64px; font-size: 12px; }
 .tb-torch { right: calc(6vw + 190px); bottom: calc(10vh + 92px); width: 60px; height: 60px; font-size: 13px; }
-.tb-frag { right: calc(6vw + 128px); bottom: calc(16vh + 172px); width: 56px; height: 56px; font-size: 11px; }
-.tb-flash { right: calc(6vw + 60px); bottom: calc(16vh + 196px); width: 56px; height: 56px; font-size: 11px; }
-.tb-smoke { right: calc(6vw + 270px); bottom: calc(16vh + 210px); width: 56px; height: 56px; font-size: 10px; }
-.tb-nv { right: calc(6vw + 268px); bottom: calc(10vh + 60px); width: 52px; height: 52px; font-size: 12px; }
 #ammo em#kit { margin-top: 4px; letter-spacing: .14em; }
 #ammo em#kit i { opacity: .8; margin-left: 12px; }
 #ammo em#kit i.out { opacity: .3; }
@@ -143,8 +139,14 @@ body.touch #dot { display: block; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 4; }
 
 /* doors, supply, revive */
-.tb-use { right: calc(6vw + 276px); bottom: calc(10vh + 130px); width: 56px; height: 56px; font-size: 11px; }
-.tb-kick { right: calc(6vw + 210px); bottom: calc(16vh + 160px); width: 56px; height: 56px; font-size: 11px; }
+.tb-kick { right: calc(6vw + 40px); bottom: calc(16vh + 204px); width: 58px; height: 58px; font-size: 11px; }
+.tb-throw { right: calc(6vw + 124px); bottom: calc(16vh + 176px); width: 66px; height: 66px; font-size: 12px; }
+.tb { flex-direction: column; }
+.tb small { font-size: 8px; letter-spacing: .06em; opacity: .55; font-weight: 500; margin-top: 2px; }
+.tb.held { background: rgba(214,170,80,.45); color: #000; }
+#p-settings { max-height: 84vh; overflow-y: auto; padding-right: 6px; }
+#p-settings h3.sub { margin: 18px 0 6px; font-size: 12px; letter-spacing: .2em; opacity: .7; font-weight: 600; text-transform: uppercase; }
+#ammo em#kit i.sel { opacity: 1; color: #f0d38a; }
 #prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font: 600 14px/1 ui-monospace, Menlo, monospace; letter-spacing: .12em; color: rgba(233,228,216,.92); text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
 #prompt.on { opacity: 1; }
 #prompt kbd { display: inline-block; min-width: 1.6em; padding: 3px 6px; margin: 0 4px; border: 1px solid rgba(214,178,94,.8); border-radius: 3px; color: #d6b25e; font: inherit; text-align: center; }

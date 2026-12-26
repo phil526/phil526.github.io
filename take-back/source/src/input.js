@@ -9,7 +9,7 @@ export const I = {
 const keys = new Set(), down = new Set()
 let mdx = 0, mdy = 0, mouseL = false, mouseR = false
 const KEYMAP = {
-  KeyR: 'reload', Digit1: 'w1', Digit2: 'w2', KeyQ: 'swap', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'torch', KeyT: 'torch',
+  KeyR: 'reload', Digit1: 'w1', Digit2: 'w2', KeyQ: 'swap', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'torch',
   Escape: 'pause', KeyP: 'pause', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'accept', Space: 'accept', Backspace: 'back', KeyV: 'melee', KeyE: 'use', KeyH: 'hud', KeyG: 'frag', KeyX: 'flash', KeyN: 'nv', Digit4: 'flash', Digit3: 'frag', KeyB: 'smoke', Digit5: 'smoke',
 }
 const EDGE = { GamepadA: 'accept', GamepadB: 'back', GamepadDPadUp: 'up', GamepadDPadDown: 'down', GamepadDPadLeft: 'left', GamepadDPadRight: 'right', GamepadMenu: 'pause', GamepadView: 'pause' }
@@ -46,6 +46,12 @@ export function bindTouch(root) {
     I.touch = true; I.pad = false
     for (const t of e.changedTouches) {
       const b = t.target.closest('[data-b]')
+      if (b && b.dataset.hold) {
+        // two jobs on one button: a quick tap does the first, holding it does the second
+        const id = t.identifier, n = b.dataset.b, h = b.dataset.hold; b.classList.add('on')
+        touch.btn[id] = { n, el: b, fired: false, timer: setTimeout(() => { const s = touch.btn[id]; if (s && !s.fired) { s.fired = true; down.add(h); b.classList.add('held') } }, 380) }
+        continue
+      }
       if (b) { const n = b.dataset.b; touch.btn[t.identifier] = n; down.add(n); I.held.add(n); b.classList.add('on'); continue }
       if (t.clientX < innerWidth * .42 && !touch.move) { touch.move = { id: t.identifier, x: t.clientX, y: t.clientY }; stick.style.left = t.clientX + 'px'; stick.style.top = t.clientY + 'px'; stick.classList.add('on') }
       else if (!touch.look) touch.look = { id: t.identifier, x: t.clientX, y: t.clientY }
@@ -68,7 +74,9 @@ export function bindTouch(root) {
     for (const t of e.changedTouches) {
       if (touch.move && t.identifier === touch.move.id) { touch.move = null; touch.mx = touch.my = 0; knob.style.transform = ''; stick.classList.remove('on') }
       if (touch.look && t.identifier === touch.look.id) touch.look = null
-      const n = touch.btn[t.identifier]; if (n) { I.held.delete(n); delete touch.btn[t.identifier]; root.querySelectorAll(`[data-b="${n}"]`).forEach(b => b.classList.remove('on')) }
+      const s = touch.btn[t.identifier]
+      if (s && typeof s === 'object') { clearTimeout(s.timer); if (!s.fired) down.add(s.n); s.el.classList.remove('on', 'held'); delete touch.btn[t.identifier]; continue }
+      const n = s; if (n) { I.held.delete(n); delete touch.btn[t.identifier]; root.querySelectorAll(`[data-b="${n}"]`).forEach(b => b.classList.remove('on')) }
     }
   }
   area.addEventListener('touchend', end); area.addEventListener('touchcancel', end)
@@ -91,7 +99,9 @@ export function poll(dt) {
   for (const p of pads) {
     if (!p || !p.connected) continue
     const b = i => p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .4)
-    const tap = (i, n) => { const v = b(i); if (v && !padPrev[p.index + ':' + i]) { I.pressed.add(n); I.pad = true; I.touch = false } padPrev[p.index + ':' + i] = v }
+    // one edge per button, which may carry several actions (menu move + game action). Checking the same button
+    // twice in a frame used to swallow the second action: D-pad NV / light / smoke and B crouch never fired.
+    const tap = (i, ...ns) => { const v = b(i); if (v && !padPrev[p.index + ':' + i]) { for (const n of ns) I.pressed.add(n); I.pad = true; I.touch = false } padPrev[p.index + ':' + i] = v }
     const ax = dz(p.axes[0] || 0), ay = dz(p.axes[1] || 0), rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0)
     if (ax || ay || rx || ry) { I.pad = true; I.touch = false }
     mx += ax; my += ay
@@ -101,8 +111,8 @@ export function poll(dt) {
     if (b(7)) fire = true
     if (b(6)) aim = true
     if (b(10)) sprint = true
-    tap(0, 'accept'); tap(1, 'back'); tap(2, 'reload'); tap(3, 'swap'); tap(1, 'crouch'); tap(9, 'pause'); tap(8, 'pause')
-    tap(12, 'up'); tap(13, 'down'); tap(14, 'left'); tap(15, 'right'); tap(12, 'nv'); tap(13, 'torch'); tap(11, 'melee'); tap(5, 'frag'); tap(4, 'flash'); tap(14, 'smoke'); tap(7, 'fireTap')
+    tap(0, 'accept'); tap(1, 'back', 'crouch'); tap(2, 'reload'); tap(3, 'swap'); tap(9, 'pause'); tap(8, 'pause')
+    tap(12, 'up', 'nv'); tap(13, 'down', 'torch'); tap(14, 'left', 'nade'); tap(15, 'right', 'nade'); tap(11, 'melee'); tap(5, 'throw'); tap(4, 'nade'); tap(7, 'fireTap')
     if (b(0) || b(7)) I.pad = true
   }
   const L = Math.hypot(mx, my); if (L > 1) { mx /= L; my /= L }
