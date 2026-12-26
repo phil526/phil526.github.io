@@ -51,11 +51,11 @@ function ringAt(at,color,size,life){const r=rings[n3++%rings.length];r.visible=t
 function shockwave(at,slow=1){centre.copy(at);waveAge=0;hard=slow}
 // A punch bends the air the same way, only harder, and hangs there while time stands still.
 export const ripple=at=>shockwave(at,1.5)
-// k: how big, 1 for a grenade.
-export function blast(at,k=1){
+// k: how big, 1 for a grenade. ringed: whether a ring of light runs out from it.
+export function blast(at,k=1,ringed=true){
  for(let i=0;i<15*k;i++)puff(flames,n1++,at,.8,6.5,1.7,.42,2.6)
  for(let i=0;i<13*k;i++)puff(smoke,n2++,at,1.2,2.6,1.5,2.1,2.3)
- ringAt(at,0xffa04a,7,.42);shockwave(at)
+ if(ringed){ringAt(at,0xffa04a,7,.42);shockwave(at)}
  burst(at,up,58*k,9.5,0xffb648);burst(at,up,24*k,5,0xfff0c8);chip(at,up,20*k)
  flare(tmp.copy(at).setY(at.y+.7).clone(),260,0xffa050,5.5,22);if(at.y<1.2)scorch(new V(at.x,0,at.z),up,3.1)
 }

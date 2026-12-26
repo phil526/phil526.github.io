@@ -19,11 +19,11 @@ export const load=()=>file??=(()=>{const l=new GLTFLoader();l.setMeshoptDecoder(
 // plating, oil that has run down it, bare metal along the wear, and the black of what has been burnt.
 function skin(env){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1,envMap:env,envMapIntensity:1.5})
- m.u={glow:{value:[0,0,.2,.1,0]},burnt:{value:0},struck:{value:0},lids:{value:9},tone:{value:new T.Color(0xff3a20)},angry:{value:0}}
+ m.u={glow:{value:[0,0,.2,.1,0]},burnt:{value:0},struck:{value:0},lids:{value:9},tone:{value:new T.Color(0xff3a20)},angry:{value:0},harm:{value:0},leak:{value:0},t:{value:0}}
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,m.u)
-  s.vertexShader='attribute vec2 uv1;varying vec2 kind,flag;varying vec3 own,flat_;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n kind=uv;flag=uv1;own=position;flat_=normal;')
-  s.fragmentShader=`varying vec2 kind,flag;varying vec3 own,flat_;uniform float glow[5],burnt,struck,lids,angry;uniform vec3 tone;float worn,run_;int group;
+  s.vertexShader='attribute vec2 uv1;varying vec2 kind,flag;varying vec3 own,flat_;varying float seed;uniform float harm;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n kind=uv;flag=uv1;own=position;flat_=normal;seed=0.;\n#ifdef USE_INSTANCING\nseed=float(gl_InstanceID)*7.31;\n#endif\n transformed+=sin(position.yzx*5.3+position.zxy*3.1+seed)*.045*harm*harm;')
+  s.fragmentShader=`varying vec2 kind,flag;varying vec3 own,flat_;varying float seed;uniform float glow[5],burnt,struck,lids,angry,harm,leak,t;uniform vec3 tone;float worn,run_,hole,ember,crack_;int group;
    float h3(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
    float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
    \n`+s.fragmentShader
@@ -40,13 +40,19 @@ function skin(env){
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.32,.31),(1.-kind.y)*smoothstep(.80,.86,worn));
     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*mix(vec3(1.25,.92,.62),vec3(.72,.84,1.35),n3(own*3.1)),kind.y*.55);
    }
+   // What the fight has done to it: soot spreads out of the holes, bare metal curls up round their edges and what is left inside still burns
+   hole=ember=crack_=0.;
+   if(harm+leak>.01){float scar=n3(own*2.1+seed)*.62+n3(own*6.7+seed)*.38,cut=mix(.76,.50,harm),in_=smoothstep(cut-.03,cut+.03,scar),rim=smoothstep(cut-.075,cut-.035,scar)*(1.-in_),far=1.-smoothstep(.05,.16,fwidth(own.x)+fwidth(own.y)+fwidth(own.z)),vein=abs(n3(own*7.9-seed)-.5);
+    hole=in_*plain*smoothstep(0.,.06,harm);float torn=rim*plain*smoothstep(0.,.06,harm)*step(.42,n3(own*23.));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.10+vec3(.006,.005,.005),hole*.95);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.43,.40),torn*.8);
+    diffuseColor.rgb*=1.-.45*plain*harm*smoothstep(cut-.22,cut-.05,scar)*(1.-torn);crack_=(1.-smoothstep(.0,.013+.02*in_*harm,vein))*plain*smoothstep(.50,.66,n3(own*3.3+seed+4.));ember=(crack_+.10*smoothstep(.62,.80,n3(own*13.)))*hole*far;}
    diffuseColor.rgb*=mix(1.,.12,plain*smoothstep(1.-burnt,1.12-burnt,n3(own*2.7)));`)
-  .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(kind.x-.14*(1.-kind.y)+(.5-worn)*.35-run_*.22,.08,.95);')
+  .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(kind.x-.14*(1.-kind.y)+(.5-worn)*.35-run_*.22+hole*.4,.08,.95);')
   .replace('#include <metalnessmap_fragment>','float metalnessFactor=max(kind.y,.42)*plain;')
   .replace('#include <lights_fragment_end>','irradiance*=mix(.25,1.,flag.y);radiance*=mix(.2,1.,flag.y);\n#include <lights_fragment_end>')
-  .replace('#include <emissivemap_fragment>',`{vec3 own_=vColor.rgb*vColor.rgb;if(group==1||group==2)own_=mix(own_,tone*max(own_.r,max(own_.g,own_.b)),angry);
+  .replace('#include <emissivemap_fragment>',`{vec3 own_=vColor.rgb*vColor.rgb;if(group==1){float in_=clamp(dot(normal,normalize(vViewPosition)),0.,1.);own_*=.10+.55*pow(in_,1.6)+2.4*pow(in_,12.);own_+=vec3(.45,.28,.22)*pow(in_,50.);}
+   if(group==1||group==2)own_=mix(own_,tone*max(own_.r,max(own_.g,own_.b)),angry);
    totalEmissiveRadiance+=own_*(1.-plain)*glow[group]*3.*(group==1?step(abs(own.x),lids):1.);}
-   if(group==4)totalEmissiveRadiance+=vec3(1.,.25,.05)*glow[4]*.8*smoothstep(.45,1.1,own.z);totalEmissiveRadiance+=struck*plain*vec3(.35,.14,.08)*flag.y;`)
+   if(group==4)totalEmissiveRadiance+=vec3(1.,.25,.05)*glow[4]*.8*smoothstep(.45,1.1,own.z);totalEmissiveRadiance+=vec3(1.5,.30,.035)*ember*max(0.,harm-.22)*1.9*(1.-.85*burnt)*(.65+.35*sin(t*3.+own.x*4.+own.z*5.+seed))+vec3(5.,1.5,.30)*crack_*leak*leak*.8*(.75+.25*sin(t*47.+own.y*9.));totalEmissiveRadiance+=struck*plain*vec3(.35,.14,.08)*flag.y;`)
  }
  return m
 }
@@ -99,10 +105,10 @@ export function spider(root,renderer){
  const legs=[[1,1],[-1,1],[1,-1],[-1,-1]].map(([sx,sz],i)=>{const hip=new T.Group(),thigh=new T.Group(),shin=new T.Group(),foot=new T.Group();hip.position.set(sx*1.05,-.06,sz);thigh.position.z=.38;shin.position.z=THIGH;hip.add(thigh);thigh.add(shin);body.add(hip);foot.scale.setScalar(SIZE);G.add(foot);return {sx,sz,i,hip,thigh,shin,foot,at:new V(),from:new V(),to:new V(),t:1,lift:.6,knee:new V(),top:new V()}})
  const pulse=new T.Object3D();pulse.position.set(-1.06,.19,1.85);head.add(pulse)
  // The light in its eyes, seen from across the hangar: one soft patch each side of its face
- const eyes=[1,-1].map(s=>{const o=glow(body,s*.36,.12,1.78,1.05,.62,0xff2a14);o.material.opacity=0;return o})
+ const eyes=[1,-1].map(s=>{const o=glow(body,s*.27,.09,1.86,.95,.60,0xff2a14);o.material.opacity=0;return o})
  // Shoulder armour and fangs ride on the hull; the armour can be torn off and thrown.
  const guards=[[1,1],[-1,1],[1,-1],[-1,-1]].map(([sx,sz])=>{const g=new T.Group();g.position.set(sx*1.04,.43,sz);g.rotation.y=sz<0?Math.PI:0;body.add(g);return {g,sx,sz,on:true,p:new V(),v:new V(),r:new T.Euler(),w:new V(),rest:false}})
- const fangs=[1,-1].map(sx=>{const g=new T.Group();g.rotation.order='YXZ';g.position.set(sx*.44,-.17,1.5);g.rotation.set(.15,-sx*.06,0);body.add(g);return {g,sx}})
+ const fangs=[1,-1].map(sx=>{const g=new T.Group();g.rotation.order='YXZ';g.position.set(sx*.25,-.20,1.58);g.rotation.set(.05,sx*.05,0);body.add(g);return {g,sx,on:true,p:new V(),v:new V(),r:new T.Euler(),w:new V(),rest:false}}),loose=[]
  const clamps=[[1,1],[-1,1],[1,-1],[-1,-1]].map(([sx,sz])=>({sx,sz,open:0,want:0})),batch={}
  const it={G,body,head,spin,plate,legs,pulse,mat,glow:mat.u.glow.value,dark,crack,mark,guards,fangs,clamps,eyes,ready:false,gape:0}
  load().then(g=>{
@@ -122,6 +128,7 @@ export function spider(root,renderer){
  it.reach=yaw=>{
   body.updateMatrixWorld(true);const back=m4.clone().copy(body.matrixWorld).invert()
   for(const l of legs){
+   if(l.gone){l.foot.quaternion.copy(l.hip.quaternion).multiply(l.gone.set);root.worldToLocal(l.foot.position.set(0,0,ANKLE).applyMatrix4(l.shin.matrixWorld));continue}
    a.copy(l.at).setY(l.at.y+.24*SIZE);root.localToWorld(a);a.applyMatrix4(back).sub(l.hip.position);const turn=Math.atan2(a.x,a.z),out=Math.max(.3,Math.hypot(a.x,a.z)-.38),drop=a.y
    const d=clamp(Math.hypot(out,drop),ANKLE-THIGH+.05,THIGH+ANKLE-.02),knee=Math.acos(clamp((THIGH*THIGH+d*d-ANKLE*ANKLE)/(2*THIGH*d),-1,1)),rise=Math.atan2(drop,out)+knee,bend=Math.acos(clamp((THIGH*THIGH+ANKLE*ANKLE-d*d)/(2*THIGH*ANKLE),-1,1))
    l.hip.rotation.y=turn;l.thigh.rotation.x=-rise;l.shin.rotation.x=Math.PI-bend;l.hip.updateMatrixWorld(true)
@@ -133,20 +140,37 @@ export function spider(root,renderer){
  // Hands every moving part its place for this frame.
  it.pose=()=>{
   if(!it.ready)return
-  inv.copy(root.matrixWorld).invert();const put=(n,i,o)=>batch[n].setMatrixAt(i,m4.multiplyMatrices(inv,o.matrixWorld))
+  inv.copy(root.matrixWorld).invert();const put=(n,i,o)=>batch[n].setMatrixAt(i,m4.multiplyMatrices(inv,o.matrixWorld)),lying=(n,i,q)=>batch[n].setMatrixAt(i,m4.makeRotationFromEuler(q.r).scale(a.setScalar(SIZE)).setPosition(q.p))
   legs.forEach((l,i)=>{l.foot.updateMatrixWorld(true);put('hip',i,l.hip);put('thigh',i,l.thigh);put('shin',i,l.shin);put('foot',i,l.foot);ram(i*2,l,l.thigh,[0,-.20,.82],l.shin,[0,-.17,.62]);ram(i*2+1,l,l.hip,[0,-.24,.20],l.thigh,[0,-.19,.56])})
-  guards.forEach((q,i)=>{if(q.on)put('guard',i,q.g);else batch.guard.setMatrixAt(i,m4.makeRotationFromEuler(q.r).scale(a.setScalar(SIZE)).setPosition(q.p))})
-  fangs.forEach((q,i)=>{q.g.rotation.x=.15-.75*it.gape;q.g.rotation.y=-q.sx*(.06-.35*it.gape);q.g.updateMatrixWorld(true);put('fang',i,q.g)})
+  guards.forEach((q,i)=>q.on?put('guard',i,q.g):lying('guard',i,q))
+  fangs.forEach((q,i)=>{if(!q.on)return lying('fang',i,q);q.g.rotation.x=.12-.62*it.gape;q.g.rotation.y=q.sx*(.04+.42*it.gape);q.g.updateMatrixWorld(true);put('fang',i,q.g)})
   clamps.forEach((q,i)=>{const k=q.open;batch.clamp.setMatrixAt(i,k>=1?none:m4.makeRotationY(q.sx<0?Math.PI:0).multiply(inv.makeRotationZ(k*.75)).setPosition(q.sx*(1.26+.1*k),12.35+k*1.2,HOME[1]+q.sz*1.05))})
   for(const n in batch)batch[n].instanceMatrix.needsUpdate=true
  }
  it.tick=(dt,floor)=>{
   for(const q of clamps)q.open=Math.min(q.want,q.open+dt*(q.open<.35?3.4:.9))
-  for(const q of guards)if(!q.on&&!q.rest){q.v.y-=17*dt;q.p.addScaledVector(q.v,dt);q.r.x+=q.w.x*dt;q.r.y+=q.w.y*dt;q.r.z+=q.w.z*dt;const y=floor(q.p.x,q.p.z)+.16;if(q.p.y<y){q.p.y=y;const hard=-q.v.y;q.v.y*=-.32;q.v.x*=.6;q.v.z*=.6;q.w.multiplyScalar(.45);q.landed=hard>1.2?hard:0;if(hard<1.2){q.rest=true;q.r.x=Math.round(q.r.x/Math.PI)*Math.PI;q.r.z=Math.round(q.r.z/Math.PI)*Math.PI}}}
+  for(const s of loose)tumble(s,dt,floor)
+  for(const q of [...guards,...fangs])if(!q.on&&!q.rest){q.v.y-=17*dt;q.p.addScaledVector(q.v,dt);q.r.x+=q.w.x*dt;q.r.y+=q.w.y*dt;q.r.z+=q.w.z*dt;const y=floor(q.p.x,q.p.z)+.16;if(q.p.y<y){q.p.y=y;const hard=-q.v.y;q.v.y*=-.32;q.v.x*=.6;q.v.z*=.6;q.w.multiplyScalar(.45);q.landed=hard>1.2?hard:0;if(hard<1.2){q.rest=true;q.r.x=Math.round(q.r.x/Math.PI)*Math.PI;q.r.z=Math.round(q.r.z/Math.PI)*Math.PI}}}
  }
+ // A leg or the turret, blown right off: it turns over in the air, comes down on whichever end is lowest and falls flat.
+ const mid=new V(),low=new V(),turn_=new T.Quaternion()
+ function throw_(o,points,v,w){G.attach(o);const s={o,points,v:v.clone(),w:w.clone(),age:0,still:false,hit:0};loose.push(s);return s}
+ function tumble(s,dt,floor){
+  if(s.still||dt<=0)return
+  s.age+=dt;s.v.y-=16*dt;const o=s.o,place=p=>a.copy(p).multiplyScalar(SIZE).applyQuaternion(o.quaternion).add(o.position),middle=()=>{mid.set(0,0,0);for(const p of s.points)mid.add(place(p));mid.divideScalar(s.points.length)}
+  middle();const spin=s.w.length();if(spin>1e-3){turn_.setFromAxisAngle(b.copy(s.w).divideScalar(spin),spin*dt);o.position.sub(mid).applyQuaternion(turn_).add(mid);o.quaternion.premultiply(turn_)}
+  o.position.addScaledVector(s.v,dt);middle();let deep=0;for(const p of s.points){place(p);const d=floor(a.x,a.z)+.16-a.y;if(d>deep){deep=d;low.copy(a)}}
+  if(deep>0){o.position.y+=deep;if(s.v.y<-2.5)s.hit=-s.v.y;s.v.y=s.v.y<-2.5?-s.v.y*.24:0;s.v.x*=.72;s.v.z*=.72;b.subVectors(mid,low);s.w.multiplyScalar(Math.exp(-dt*7));s.w.x+=b.z*dt*13;s.w.z-=b.x*dt*13;if(s.age>1.5&&s.w.length()<.35&&Math.abs(s.v.y)<.4)s.still=true}
+  if(s.age>7)s.still=true;if(Math.abs(mid.x)>18)s.v.x*=-.4,o.position.x-=Math.sign(mid.x)*.1;if(mid.z<-34||mid.z>-1.5)s.v.z*=-.4,o.position.z+=mid.z<-20?.1:-.1
+ }
+ it.sever=(l,v,w)=>{if(l.gone)return;const top=new V(),knee=new V(0,0,0),end=new V(0,0,ANKLE);l.hip.updateWorldMatrix(true,true);m4.copy(l.hip.matrixWorld).invert();knee.applyMatrix4(l.shin.matrixWorld).applyMatrix4(m4);end.applyMatrix4(l.shin.matrixWorld).applyMatrix4(m4);const foot=l.foot.quaternion.clone();const s=throw_(l.hip,[top,knee,end],v,w);l.gone={s,set:l.hip.quaternion.clone().invert().multiply(foot)};return s}
+ it.behead=(v,w)=>{if(it.headless)return;it.headless=throw_(head,[[1.2,.1,.5],[-1.2,.1,.5],[1,.1,-.7],[-1,.1,-.7],[.4,.65,-.4],[-.4,.65,-.4],[-1.06,.2,1.6]].map(p=>new V(...p)),v,w);return it.headless}
+ it.loose=loose
+ const mend=()=>{loose.length=0;if(it.headless){it.headless=null;body.add(head);head.position.set(0,.46,.1);head.scale.setScalar(1);head.rotation.set(0,0,0,'YXZ')}for(const l of legs)if(l.gone){l.gone=null;body.add(l.hip);l.hip.position.set(l.sx*1.05,-.06,l.sz);l.hip.scale.setScalar(1);l.hip.quaternion.identity();l.foot.quaternion.identity()}}
  // One shoulder's armour goes flying, away from the body.
- it.tear=(i,hard=1)=>{const q=guards[i];if(!q.on)return null;q.on=q.rest=false;q.g.getWorldPosition(q.p);root.worldToLocal(q.p);q.r.setFromRotationMatrix(m4.extractRotation(q.g.matrixWorld));q.v.copy(q.p).sub(body.position).setY(0).normalize().multiplyScalar((3+Math.random()*2.5)*hard).setY(5.5*hard);q.w.set(Math.random()*9-4.5,Math.random()*6-3,Math.random()*9-4.5);return q.p}
- it.whole=()=>{for(const q of guards){q.on=true;q.rest=false}for(const q of clamps)q.open=q.want=0;plate.visible=true;crack.visible=false;it.gape=0;mark.hide()}
+ it.tear=(i,hard=1)=>it.rip(guards[i],hard)
+ it.rip=(q,hard=1)=>{if(!q.on)return null;q.on=q.rest=false;q.g.getWorldPosition(q.p);root.worldToLocal(q.p);q.r.setFromRotationMatrix(m4.extractRotation(q.g.matrixWorld));q.v.copy(q.p).sub(body.position).setY(0).normalize().multiplyScalar((3+Math.random()*2.5)*hard).setY(5.5*hard);q.w.set(Math.random()*9-4.5,Math.random()*6-3,Math.random()*9-4.5);return q.p}
+ it.whole=()=>{mend();for(const q of [...guards,...fangs]){q.on=true;q.rest=false}for(const q of clamps)q.open=q.want=0;plate.visible=true;crack.visible=false;it.gape=0;mark.hide()}
  // A place on the body, in the room
  it.spot=(o,x,y,z,of=body)=>root.worldToLocal(of.localToWorld(o.set(x,y,z)))
  return it
