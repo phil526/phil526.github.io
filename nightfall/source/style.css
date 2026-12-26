@@ -179,17 +179,17 @@ body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:non
 #info:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 34px}
 #panel #info label{margin:.3em 0;min-height:32px;letter-spacing:.03em}
 h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);margin:1.5em 0 .5em}h3:first-child{margin-top:0}
-#prefs label{margin:.95em 0;letter-spacing:.05em}#prefs input[type=range]{margin-left:auto;flex:0 0 34%}#prefs output{flex:0 0 3.4em;text-align:right;color:#a8eeff}
+:is(#prefs,#dev) label{margin:.95em 0;letter-spacing:.05em}:is(#prefs,#dev) input[type=range]{margin-left:auto;flex:0 0 34%}:is(#prefs,#dev) output{flex:0 0 3.4em;text-align:right;color:#a8eeff}
 #prefs #graphicsLine output{flex:0 0 7.2em}#prefs #graphicsLine input{flex:0 0 26%}#prefs #graphicsNote{margin:-.4em 0 1em;font-size:12px;line-height:1.5;opacity:.7;text-transform:none}
-#prefs input[type=checkbox]{appearance:none;width:42px;height:22px;margin:0;border:1px solid #ffffff59;background:linear-gradient(#eeeee7b0,#eeeee7b0) 3px 50%/15px 14px no-repeat,#0007;cursor:pointer;transition:background-position .12s}
-#prefs input[type=checkbox]:checked{border-color:var(--red);background:linear-gradient(#070909,#070909) 22px 50%/15px 14px no-repeat,var(--red)}
+:is(#prefs,#dev) input[type=checkbox]{appearance:none;width:42px;height:22px;margin:0;border:1px solid #ffffff59;background:linear-gradient(#eeeee7b0,#eeeee7b0) 3px 50%/15px 14px no-repeat,#0007;cursor:pointer;transition:background-position .12s}
+:is(#prefs,#dev) input[type=checkbox]:checked{border-color:var(--red);background:linear-gradient(#070909,#070909) 22px 50%/15px 14px no-repeat,var(--red)}
 #keys,#plain,#freshKeys{height:42px;font-size:18px;border:1px solid #ffffff40;justify-content:center}#plain,#freshKeys{margin-top:1.2em}
 #keyNote{text-transform:none;letter-spacing:.01em;color:#a8eeff;font-size:13px;line-height:1.45;position:sticky;top:0;z-index:1;background:#03080b;padding:8px 0;margin-top:-.6em}
 
 .key{width:auto;min-width:92px;height:30px;padding:0 .7em;justify-content:center;font:500 13px 'IBM Plex Mono';letter-spacing:.03em;border:1px solid #ffffff40;background:#ffffff0a;flex:none}
 .key.waiting{background:var(--red);border-color:var(--red);color:#070909;animation:blink 1s infinite}
 .gamepad :is(#keyTools,#keyNote){display:none}
-@media(max-height:620px){#prefs label{margin:.7em 0}#panel #info label{min-height:28px}.key{height:26px;font-size:11px}#panel:has(#info:not([hidden])){width:min(80vw,760px);padding-bottom:0}#panel #back{height:40px;margin-top:12px}#panel #info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+@media(max-height:620px){:is(#prefs,#dev) label{margin:.7em 0}#panel #info label{min-height:28px}.key{height:26px;font-size:11px}#panel:has(#info:not([hidden])){width:min(80vw,760px);padding-bottom:0}#panel #back{height:40px;margin-top:12px}#panel #info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 #info p{grid-column:1/-1;margin:.8em 0 0;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;color:#ddd}
 
 .filming #sync{background:#0205076b!important}
@@ -225,3 +225,14 @@ h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);marg
 @media(max-height:560px){.sizing main{top:2%;left:3%}.sizing #panel{width:min(40vw,340px);padding:6px 14px 8px}.sizing h2{display:none}#sizes label{margin:.1em 0;font-size:12px}#sizeNote{font-size:11px;min-height:1.3em;margin:0;line-height:1.3}
  .sizing #scroll{overflow:visible;padding:0;margin:0;mask-image:none}.sizing #scroll>:last-child{padding:0}#sameSizes,.sizing #panel #back{height:36px;font-size:15px;white-space:nowrap;letter-spacing:.06em;padding:0 .6em;width:calc(50% - 4px)}.sizing #panel #back{position:absolute;right:14px;bottom:8px;width:calc(50% - 18px);margin:0}}
 @media(max-aspect-ratio:1/1){.sizing #panel{width:min(48vw,430px);padding:14px}.sizing h2{font-size:24px}#sizes label{flex-wrap:wrap;gap:4px}#sizes input{order:3;flex:1 0 100%;margin:0}}
+
+/* Developer mode: one long page of switches, and the mark on the screen while it is on */
+#dev p{white-space:pre-line;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;color:#a8eeff;margin:.4em 0 1.2em;-webkit-user-select:text;user-select:text}
+#dev .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;margin-bottom:1em}
+#dev button{height:42px;font-size:17px;letter-spacing:.06em;border:1px solid #ffffff40;justify-content:center;padding:0 .5em;white-space:nowrap}
+#dev #devGo{background:var(--red);color:#070909;border:0;margin-bottom:1em}#dev #devGo:is(:hover,:focus-visible){background:#fff}
+#dev #devCopy{margin:1.4em 0 .6em}#dev .idle{opacity:.55}#dev .mine{color:#ffc873}#dev .mine output{color:#ffc873}
+#devTag{pointer-events:auto;top:calc(10% + 4.6em);left:3.6%;width:auto;min-width:44px;height:auto;padding:.35em .7em;font:500 clamp(10px,.86vw,14px)/1.5 'IBM Plex Mono';letter-spacing:.06em;text-align:left;white-space:pre;color:#ffc873;border:1px solid #ffc87370;background:#120c04b0}
+.clean :is(#hud>*,header){opacity:0!important}
+.clean .over header{opacity:1!important}
+@media(max-height:620px){#dev button{height:38px;font-size:15px}}

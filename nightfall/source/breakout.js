@@ -1,3 +1,4 @@
+import {saves} from './dev'
 import {V} from './city'
 import {capture,clearCaptors,disarm,standing,tickCaptors} from './capture'
 import {release,siren} from './battle'
@@ -18,10 +19,10 @@ export const gear=()=>hands
 export const PLACES={wake:[8,'wake','The tank'],airlock:[8,'airlock','Airlock'],genes:[9,'','Gene lab'],store:[10,'','Evidence store'],source:[11,'','The Source'],hangar:[12,'','Hangar']}
 export const gifted=()=>floor===12
 const KEY='nightfall.lab'
-export const saved=()=>{try{const c=JSON.parse(localStorage.getItem(KEY));if(c?.v===1&&PLACES[c.at])return c}catch{}return null}
-export const forget=()=>{try{localStorage.removeItem(KEY)}catch{}}
+export const saved=()=>{try{const c=JSON.parse(saves.get(KEY));if(c?.v===1&&PLACES[c.at])return c}catch{}return null}
+export const forget=()=>saves.remove(KEY)
 let life=100
-function keep(at){try{localStorage.setItem(KEY,JSON.stringify({v:1,at,life}))}catch{}}
+const keep=at=>saves.set(KEY,JSON.stringify({v:1,at,life}))
 // Called as he arrives. Returns where he stands: x, z and which way he looks.
 export function arrive(l,n,enemies,at){
  level=l;floor=n;did={};t=0;film=null;breathe(false);l.tank?.reset(!at||at==='wake');clearCaptors()

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {V} from './city'
 import {roadX} from './route'
 import {fly} from './tower'
+import {dev} from './dev'
 import {trooper,combatAndroid,animateTroop as animate} from './troops'
 import {recruit,squad,alert,hear,notice,pairUp} from './squad'
 import {resetAndroid,think,turret,resetTurret,watch,trail} from './machines'
@@ -71,8 +72,9 @@ export function noiseAt(at,reach,ctx){
  for(const e of ctx.enemies)if(e.android&&!e.dormant&&e.p.distanceTo(at)<reach)e.memory=Math.max(e.memory,4)
 }
 const turn=x=>Math.atan2(Math.sin(x),Math.cos(x))
-export function battle(dt,p,time,ctx){
+export function battle(world,p,time,ctx){
  const {level,clear,move,enemies,hidden,floorAt}=ctx
+ let dt=world
  arrived=ctx.sheltered?0:arrived+dt
  if((flowIn-=dt)<=0){flowIn=.22;level.flow(p)}
  if(level.alarmed()&&(calmIn-=dt)<=0)level.calm()
@@ -81,6 +83,7 @@ export function battle(dt,p,time,ctx){
  ctx.fodder=enemies.filter(e=>e.android&&e.hp&&!e.dormant)
  for(const e of enemies){
  if(e.boss||e.extra||e.thrown||e.held)continue
+ dt=e.hp?world*dev.foeSpeed:world
  // Whoever is shut away behind a bulkhead waits, unseen and undrawn.
  if(level.split&&!e.dormant&&!(e.drone&&!e.hp)){const cut=level.split(e.p,p);e.g.visible=!cut;if(cut){if(e.drone)ctx.hum(e,dt,false);continue}}
  if(!e.hp){
@@ -92,7 +95,9 @@ export function battle(dt,p,time,ctx){
  }else if(e.settle!==1){e.down=Math.min(1,e.down+dt/1.05);animate(e,dt,0,time);if(e.down>=1&&(e.settle=(e.settle||0)+dt)>.5)e.settle=1}
  continue
  }
- const d=p.distanceTo(e.p);e.settle=0;e.blink=Math.max(0,(e.blink||0)-dt)
+ const d=p.distanceTo(e.p)
+ if(dev.freeze){e.flinch=0;e.alert=false;if(level.sight&&!e.dormant)e.g.visible=d<46;if(e.drone)ctx.hum(e,dt,false);continue}
+ e.settle=0;e.blink=Math.max(0,(e.blink||0)-dt)
  if(e.turret){
  const event=watch(e,p,time,dt,hidden,clear,floorAt,ctx.reach)
  if(event==='lock'){ctx.sound('sentryLock',e.p,1);raiseAlarm(e.p,p,ctx)}

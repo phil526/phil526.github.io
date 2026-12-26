@@ -15,6 +15,8 @@ const OWN=[...weapons],ARMY=[
  {name:'ARMY CARBINE',max:30,load:2.1,cues:[[.19,'magOut'],[.61,'magIn'],[.72,'slap'],[.84,'bolt']],damage:.8,gap:.115,kick:1.15,hot:true},
  {name:'ARMY SIDEARM',max:12,load:1.7,cues:[[.10,'smgOut'],[.55,'smgIn'],[.84,'smgBolt']],damage:1.4,gap:.19,kick:1.3,hot:true,light:true}
 ]
+// Developer mode sets the magazines. Returns whether that changed any of them.
+export const magazines=(...n)=>OWN.filter((w,i)=>w.max!==n[i]&&(w.max=n[i])).length>0
 export function supply(army){weapons.splice(0,weapons.length,...(army?ARMY:OWN))}
 export const POUCH=4 // of each grenade, refilled on every floor
 export const cloak={on:false,mix:0}

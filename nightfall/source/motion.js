@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {SIGHT} from './viewmodel'
 import {track} from './tracks'
+import {dev} from './dev'
 const {damp,clamp,smoothstep}=T.MathUtils
 const {sin,cos}=Math
 // Where the weapon sits: at the hip, and with the eye exactly behind the sight.
@@ -35,7 +36,7 @@ export function operator(rig,cam){
  turn=damp(turn,lagX*Math.min(1,speed/9),7,dt)
  p.y=1.57+drive.feet-.16*drive.land+shake*(bob*(.021+sprint*.014)+breath*.006)
  cam.rotation.set(pitch+shake*(.012*kick+.0035*bob)+impact*.017,yaw,shake*(.013*sway-.034*lean+.019*turn)-(drive.slide>0?.05:0)*burst+impact*.026*sin(t*35),'YXZ')
- cam.rotation.z+=punch.roll*shake;cam.fov=77-27*focus+10*sprint+17*burst-punch.zoom;cam.updateProjectionMatrix()
+ cam.rotation.z+=punch.roll*shake;cam.fov=dev.fov-27*focus+10*sprint+17*burst-punch.zoom;cam.updateProjectionMatrix()
  const wide=Math.tan(cam.fov*Math.PI/360)/Math.tan(HOLD.lens*Math.PI/360);rig.parent.scale.set(wide,wide,1)
  // Everything loose fades out completely as the eye settles behind the sight.
  const free=1-focus,drift=shake*free,h=HOLD.hip[gun],r=HOLD.turn[gun]
