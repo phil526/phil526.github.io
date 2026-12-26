@@ -9,7 +9,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import sleeperURL from './models/sleeper.glb?url'
 import {fittings,scans} from './clinic'
-import {kit,pathing,polish,room,glazing,white,bone,steel,ink,STONE,STEEL,RAW,PAINT,TILE,VINYL,QUILT,HEX} from './kit'
+import {kit,pathing,polish,room,glazing,white,bone,steel,ink,STONE,STEEL,RAW,PAINT,TILE,VINYL,QUILT,HEX,SLAB,PANELS,DECK,CORRUGATED,CRATE,PLATE} from './kit'
 import {tank} from './tank'
 import {HOME} from './spider'
 import {stores} from './props'
@@ -33,14 +33,14 @@ const lit=(rooms,extra='',more='')=>`
  ${extra}
  return e*mix(.55,1.,smoothstep(0.,.9,low+abs(n.y)*2.))*dim+vec3(.75,.035,.02)*alarm*(.3+.3*pow(max(0.,sin(clock*4.6)),3.))*(.1+.35*exp(-abs(low-4.)*.5));
  }`
-function plot(f,rooms,{dim=.46,fog=0x20272a,density=.016,sky=0xeaf6ff,ground=0x5c6466,lights,extra,more}){
+function plot(f,rooms,{dim=.46,fog=0x20272a,density=.016,sky=0xeaf6ff,ground=0x5c6466,lights,extra,more,skins}){
  const world=new T.Scene(),root=new T.Group();world.add(root)
  world.background=new T.Color(fog);world.fog=new T.FogExp2(fog,density);world.add(new T.HemisphereLight(sky,ground,.6))
  // Three lamps light the people. Where there are more places than that they go to the three nearest him.
  const bulbs=lights.slice(0,3).map(l=>{const b=new T.PointLight(l[3],l[4],l[5],1.7);b.position.set(l[0],l[1],l[2]);b.at=l;root.add(b);return b})
  const shine=(dt,p)=>{if(lights.length<4||!p)return;const near=lights.map(l=>[Math.hypot(l[0]-p.x,l[2]-p.z),l]).sort((a,b)=>a[0]-b[0]).slice(0,3).map(q=>q[1])
   for(const b of bulbs){const stay=near.includes(b.at);b.intensity+=((stay?b.at[4]:0)-b.intensity)*(1-Math.exp(-dt*(stay?5:9)));if(!stay&&b.intensity<1.5){const l=near.find(l=>!bulbs.some(o=>o.at===l));if(l){b.at=l;b.position.set(l[0],l[1],l[2]);b.color.setHex(l[3]);b.distance=l[5];b.intensity=0}}}}
- const k=kit(root,{recipe:lit(rooms,extra,more),accent:f.color,dim}),areas=[],doors=[],beacons=[]
+ const k=kit(root,{recipe:lit(rooms,extra,more),accent:f.color,dim,skins}),areas=[],doors=[],beacons=[]
  // Where he may stand: each room, and the gap in the wall at each door.
  const area=(x0,x1,z0,z1)=>areas.push([x0,x1,z1,z0])
  return {world,root,k,areas,area,doors,beacons,shine,things:fittings(root),stock:stores(k,root),glass:glazing(root,k.walls),fog:mist(root)}
@@ -54,7 +54,7 @@ function cell(s,o){
  s.area(cx-S+.2,cx+S-.2,z0,z1)
  const up=z=>climb*(z0-z)/L,tilt=Math.atan2(climb,L),long=Math.hypot(L,climb),slope=climb?{rx:tilt}:{}
  block(cx,climb/2-.1*Math.cos(tilt),m,w,.2,long,c.floor||0x9da4a4,{seam:!o.ground,coat:o.ground??(o.rough?RAW:STONE),...slope})
- block(cx,h+climb/2+.1,m,w+.4,.2,long,c.roof||0x4a5256,{coat:PAINT,...slope})
+ block(cx,h+climb/2+.1,m,w+.4,.2,long,c.roof||0x4a5256,{coat:o.roof??PAINT,...slope})
  for(const x of o.tubes){const n=Math.max(1,Math.round(L/4.2));for(let i=0;i<n;i++){const z=z0-(i+.5)*L/n,y=h+up(z)-.1;block(cx+x,y,z,.5,.14,L/n-.7,steel,slope);lamp(cx+x,y-.08,z,.3,.03,L/n-.9,o.lamp||0xf2fdff,slope)}}
  for(const e of [-1,1]){
  const ry=-e*Math.PI/2,X=cx+e*S,gaps=(o.gaps?.[e]||[]).slice().sort((a,b)=>b[0]-a[0]),runs=[];let from=z0
@@ -62,15 +62,15 @@ function cell(s,o){
  const clear=(z,r)=>gaps.every(g=>Math.abs(z-g[0])>g[1]/2+r)
  for(const [a,b] of runs){const l=a-b,mid=(a+b)/2;if(l<.05)continue
  wall(X,X+e*(climb?.5:.2),0,h+climb+1,b,a)
- block(X+e*.1,(h+climb)/2,mid,.2,h+climb,l,c.wall||0xc4cac9,{seam:!quilt,coat:quilt?QUILT:o.rough?RAW:PAINT})
+ block(X+e*.1,(h+climb)/2,mid,.2,h+climb,l,c.wall||0xc4cac9,{seam:!quilt&&!o.sides,coat:o.sides??(quilt?QUILT:o.rough?RAW:PAINT)})
  if(!climb){
  if(clinic){block(X-e*.02,1.02,mid,.05,2.04,l,c.tile||0xdfe9e6,{coat:TILE});block(X-e*.03,2.07,mid,.07,.06,l,c.band||0x3f7f84,{coat:STEEL});block(X-e*.05,.06,mid,.12,.12,l,0x59646b,{coat:STEEL});block(X-e*.11,1.02,mid,.05,.10,l,0xb9a37c,{coat:RAW});for(let i=0,n=Math.max(1,Math.round(l/2.4));i<n;i++)block(X-e*.07,1.02,a-(i+.5)*l/n,.09,.05,.05,steel);lamp(X-e*.06,.135,mid,.02,.02,l,k.u.accent.value.getHex())}
  else if(quilt){block(X-e*.03,.16,mid,.07,.32,l,0x59646b,{coat:STEEL});lamp(X-e*.07,.34,mid,.02,.03,l,k.u.accent.value.getHex());block(X-e*.03,h*.52,mid,.05,.10,l,0x59646b,{coat:STEEL})}
- else{block(X-e*.03,.55,mid,.06,1.1,l,c.dado||0x59646b,{coat:STEEL});lamp(X-e*.07,1.12,mid,.02,.03,l,k.u.accent.value.getHex());lamp(X-e*.07,.06,mid,.02,.03,l,k.u.accent.value.getHex())}}}
+ else{block(X-e*.03,.55,mid,.06,1.1,l,c.dado||0x59646b,{coat:o.trim??STEEL});lamp(X-e*.07,1.12,mid,.02,.03,l,k.u.accent.value.getHex());lamp(X-e*.07,.06,mid,.02,.03,l,k.u.accent.value.getHex())}}}
  if(!climb)for(let j=0;j<3;j++)block(X-e*(.18+j*.2),h-.45+(j%2)*.1,m,[.16,.1,.07][j],[.16,.1,.07][j],L,[0x7f8b90,0x9a3324,0xc8a03a][j],{coat:STEEL})
  else for(let i=0;i<Math.round(L/2);i++){const z=z0-(i+.5)*2;block(X-e*.04,up(z)+.5,z,.08,1.0,2.02,c.dado||0x59646b,{coat:STEEL,...slope});lamp(X-e*.09,up(z)+1.04,z,.02,.03,1.96,k.u.accent.value.getHex(),slope)}
  const n=Math.max(1,Math.floor(L/4))
- for(let i=0;i<=n;i++){const z=z0-L*i/n;if(i&&i<n&&clear(z,.4))clinic||quilt?block(X-e*.05,h/2+(clinic?1.05:0),z,.14,h-(clinic?2.1:0),.12,c.rib||0x9aa5a9,{coat:STEEL}):block(X-e*.12,up(z)+h/2,z,.26,h,.34,c.rib||0x8b969c,{coat:STEEL})
+ for(let i=0;i<=n;i++){const z=z0-L*i/n;if(i&&i<n&&clear(z,.4))clinic||quilt?block(X-e*.05,h/2+(clinic?1.05:0),z,.14,h-(clinic?2.1:0),.12,c.rib||0x9aa5a9,{coat:STEEL}):block(X-e*.12,up(z)+h/2,z,.26,h,.34,c.rib||0x8b969c,{coat:o.trim??STEEL})
  if(i===n||o.bare?.includes(e))continue
  const q=z-L/n/2,b=up(q),j=(i*3+(e>0?1:0))%6;if(!clear(q,1))continue
  if(clinic){// Above the tiles: a lit panel of frosted glass, a vent, a cupboard, a notice
@@ -464,21 +464,27 @@ export function buildSource(n,f,helpers){
 // ---------------------------------------------------------------- 10: the hangar, and the city he left
 export const NAME='MIKAGE',KANJI='御影'
 export function buildHangar(n,f,helpers){
- const s=plot(f,[{z0:0,z1:-36,w:42,h:13.6,tubes:[-13,0,13],tone:[1,.92,.8],k:.46}],{dim:.46,more:`float wetAt(vec3 p){float w_=smoothstep(.50,.66,texture2D(cloud,p.xz*.031+.3).r);return w_*.7+smoothstep(-26.,-37.,p.z)*.7;}`,lights:[[-10,11,-10,0xffe2b8,60,38],[10,11,-26,0xffe2b8,60,38],[0,8,-44,0x7fb8ff,70,40]],fog:0x1d2126,density:.009,sky:0xffeedd,ground:0x4b4a48});s.sign=helpers.sign
+ const s=plot(f,[{z0:0,z1:-36,w:42,h:13.6,tubes:[-13,0,13],tone:[1,.92,.8],k:.46}],{dim:.46,more:`float wetAt(vec3 p){float w_=smoothstep(.50,.66,texture2D(cloud,p.xz*.031+.3).r);return w_*.7+smoothstep(-26.,-37.,p.z)*.7;}`,lights:[[-10,11,-10,0xffe2b8,60,38],[10,11,-26,0xffe2b8,60,38],[0,8,-44,0x7fb8ff,70,40]],fog:0x1d2126,density:.009,sky:0xffeedd,ground:0x4b4a48,skins:true});s.sign=helpers.sign
  const {k,root}=s,{block,lamp,wall,cover,shade,screen,sticker,grille}=k
- cell(s,{z0:0,z1:-36,w:42,h:13.6,tubes:[-13,0,13],lamp:0xffeccc,rough:true,paint:{wall:0x8f918c,floor:0x777a78,roof:0x2a2d30}})
- block(0,6.8,.1,42.4,13.6,.3,0x8f918c,{seam:true,coat:RAW});wall(-21,21,0,14,0,.4);block(0,2,-.1,6,4,.1,0x6c777d,{coat:STEEL});for(let i=0;i<14;i++)block(0,.2+i*.28,-.16,5.9,.06,.04,0x4c5253,{coat:STEEL});sticker('stripes',0,.6,-.19,5.4,.5,Math.PI)
+ // Walls, floor, roof, containers, crates and door wear the pictures of tools/make_hangar.py
+ const WALL=0xaeb9bd
+ cell(s,{z0:0,z1:-36,w:42,h:13.6,tubes:[-13,0,13],lamp:0xffeccc,rough:true,ground:SLAB,sides:PANELS,roof:DECK,trim:PLATE,paint:{wall:WALL,floor:0xc4c4c2,roof:0xc8c8c8,dado:0x9aa0a4,rib:0xa8aeb2}})
+ block(0,6.8,.1,42.4,13.6,.3,WALL,{coat:PANELS});wall(-21,21,0,14,0,.4);block(0,2,-.1,6,4,.1,0xa8aeb2,{coat:PLATE});for(let i=0;i<14;i++)block(0,.2+i*.28,-.16,5.9,.06,.04,0x4c5253,{coat:STEEL});sticker('stripes',0,.6,-.19,5.4,.5,Math.PI)
  // Cover: containers, crates, trucks, loading frames
- for(const [x,z,w,d,h,c] of [[-13.5,-9,6,2.5,2.6,0x7a3a2a],[13.5,-12,2.5,6,2.6,0x2f4f5a],[-14,-25,2.5,6,2.6,0x4f6656],[13,-27.5,6,2.5,2.6,0xb58a2a]]){cover(x,z,w,d,h,c,{coat:RAW});for(let i=0;i<Math.max(w,d)/.35;i++)for(const e of [-1,1])w>d?block(x-w/2+.2+i*.35,h/2,z+e*(d/2+.02),.1,h-.3,.05,c,{coat:RAW}):block(x+e*(w/2+.02),h/2,z-d/2+.2+i*.35,.05,h-.3,.1,c,{coat:RAW});for(const e of [-1,1])w>d?sticker('code',x+1.6,h*.6,z+e*(d/2+.06),1,.7,e>0?0:Math.PI):sticker('code',x+e*(w/2+.06),h*.6,z+1.6,1,.7,e*Math.PI/2)}
- for(const [x,z] of [[-6,-7],[6,-7],[-5.4,-15],[5.6,-19.5],[-6.4,-28],[5,-30]])crate(k,x,z,2,1.2,1.12,[0x4f6656,0x6b5136,0x59646b][Math.abs(x*2|0)%3])
+ for(const [x,z,w,d,h,c] of [[-13.5,-9,6,2.5,2.6,0xc06048],[13.5,-12,2.5,6,2.6,0x5c93a6],[-14,-25,2.5,6,2.6,0x7f9f82],[13,-27.5,6,2.5,2.6,0xe0b04a]]){
+ cover(x,z,w,d,h,c,{coat:CORRUGATED});const edge={coat:PLATE}
+ for(const a of [-1,1])for(const b of [-1,1])block(x+a*(w/2-.05),h/2,z+b*(d/2-.05),.17,h+.04,.17,c,edge)
+ for(const y of [.08,h-.06])for(const e of [-1,1]){block(x,y,z+e*(d/2),w,.16,.07,c,edge);block(x+e*(w/2),y,z,.07,.16,d,c,edge)}
+ for(const e of [-1,1])w>d?sticker('code',x+1.6,h*.6,z+e*(d/2+.02),1,.7,e>0?0:Math.PI):sticker('code',x+e*(w/2+.02),h*.6,z+1.6,1,.7,e*Math.PI/2)}
+ for(const [x,z] of [[-6,-7],[6,-7],[-5.4,-15],[5.6,-19.5],[-6.4,-28],[5,-30]])cover(x,z,2,1.2,1.12,[0x8fa58c,0xb9b09a,0xa9b4bb][Math.abs(x*2|0)%3],{coat:CRATE})
  for(const a of [['oil_drum',20.3,-1],['oil_drum',19.6,-1.05,0.5],['oil_drum',20.2,-1.75,1.2],['oil_drum',18.9,-0.95,2],['oil_drum',19.95,-1.35,0.9,0.87],['pallet',16.8,-1.2,0.04],['wooden_crate',16.8,-1.2,0.08,0.21],['wooden_crate',15.5,-1.1,-0.05],['storage_rack',-17.4,-0.95,Math.PI],['cardboard_box',-18.15,-0.95,Math.PI,0.05,1],['jerry_can',-17.3,-0.95,Math.PI,0.05,1.2],['jerry_can',-17.05,-0.95,Math.PI,0.05,1.2],['plastic_tote',-16.6,-0.95,Math.PI,0.05,1.1],['plastic_tote',-18.2,-0.95,Math.PI,0.64,1.1],['cable_reel',-17.4,-0.95,Math.PI,0.64,1],['cardboard_box',-16.6,-0.95,Math.PI,0.64,0.95],['cardboard_box',-17.8,-0.95,Math.PI,1.22,0.9],['gas_cylinder',-16.9,-0.95,Math.PI,1.22,1.1],['gas_cylinder',-16.55,-0.95,Math.PI,1.22,1.1],['plastic_tote',-16.8,-0.95,Math.PI,1.77,1.1],['storage_rack',-14.7,-0.95,Math.PI],['cardboard_box',-15.45,-0.95,Math.PI,0.05,0.95],['plastic_tote',-14.5,-0.95,Math.PI,0.05,1],['cardboard_box',-13.95,-0.95,Math.PI,0.64,0.9],['plastic_tote',-15.4,-0.95,Math.PI,0.64,1],['plastic_tote',-14.7,-0.95,Math.PI,1.22,1],['cardboard_box',-15.5,-0.95,Math.PI,1.22,0.8],['cardboard_box',-14.15,-0.95,Math.PI,1.77,0.85],['hand_truck',-12.9,-0.7,Math.PI],['tool_chest',-20.3,-3,Math.PI/2],['fire_extinguisher',-19.6,-5.42,0,1.1],['fire_extinguisher',19.6,-5.42,0,1.1],['tool_chest',-20.3,-11.4,Math.PI/2],['tool_chest',-20.3,-12.5,Math.PI/2],['step_ladder',-19.9,-14.4,Math.PI/2],['cable_reel',-19.8,-9.9,0.7],['jerry_can',-20.4,-15.7,0.2],['jerry_can',-20.4,-16,-0.1],['jerry_can',-20.1,-15.85,0.5],['pallet',-14.6,-11,0.03],['cardboard_box',-14.9,-11,1.52,0.21],['cardboard_box',-14.3,-11.02,1.6,0.21],['cardboard_box',-14.62,-11,0.06,0.72],['pallet',19.7,-21.6,Math.PI/2],['wooden_crate',19.7,-21.6,0.05,0.21],['wooden_crate',19.8,-23,0.02],['wooden_crate',19.85,-24.2,-0.04],['wooden_crate',19.8,-23.6,0.1,1.01],['hand_truck',19.9,-25.3,-Math.PI/2],['oil_drum',-19.9,-33.6],['oil_drum',-19.2,-33.9,0.6],['oil_drum',-19.8,-34.4,1.4],['oil_drum',-18.5,-34.6,2.2],['oil_drum',-20.3,-32.9,0.3],['gas_cylinder',-17.6,-34.9,0.3],['gas_cylinder',-17.2,-34.9,0.25],['wooden_crate',18.6,-34.7,0.04],['wooden_crate',17.4,-34.75,-0.06],['wooden_crate',18,-34.7,0.12,1.01,0.85],['cardboard_box',19.6,-34.8,0.1],['cable_reel',16.2,-34.9,1],['traffic_cone',-9.2,-34.7],['traffic_cone',9.2,-34.7,0.5],['traffic_cone',-11.4,-34.9,0.3],['traffic_cone',11.4,-34.9,0.9],['step_ladder',13.6,-34.6,0.2],['traffic_cone',13.2,-8.4,0.2],['traffic_cone',-12.4,-21.4,0.2]])s.stock.put(...a)
- for(const e of [-1,1])for(const z of [-6,-18,-30]){block(e*19.6,6.8,z,.7,13.6,.9,0x59646b,{coat:STEEL});sticker('stripes',e*19.24,.8,z,.8,.7,-e*Math.PI/2)}
- for(let i=0;i<5;i++)block(0,12.9,-4-i*7,42,.7,.5,0x4a4f52,{coat:STEEL});for(const x of [-7,7])block(x,12.2,-18,.4,.5,35,0xc9a227);for(const z of [HOME[1]-1.05,HOME[1]+1.05])block(0,12.45,z,14.6,.42,.34,0xc9a227,{coat:STEEL});block(0,12.62,HOME[1],3,.5,2.6,0x3b454c,{coat:STEEL});for(const e of [-1,1]){block(e*1.9,12.7,HOME[1],.7,.6,1.2,0x59646b,{coat:STEEL});lamp(e*1.26,12.2,HOME[1],.1,.06,.5,0xffa030)}
+ for(const e of [-1,1])for(const z of [-6,-18,-30]){block(e*19.6,6.8,z,.7,13.6,.9,0xa8aeb2,{coat:PLATE});sticker('stripes',e*19.24,.8,z,.8,.7,-e*Math.PI/2)}
+ for(let i=0;i<5;i++)block(0,12.9,-4-i*7,42,.7,.5,0x8e9498,{coat:PLATE});for(const x of [-7,7])block(x,12.2,-18,.4,.5,35,0xe8be3c,{coat:PLATE});for(const z of [HOME[1]-1.05,HOME[1]+1.05])block(0,12.45,z,14.6,.42,.34,0xe8be3c,{coat:PLATE});block(0,12.62,HOME[1],3,.5,2.6,0x3b454c,{coat:STEEL});for(const e of [-1,1]){block(e*1.9,12.7,HOME[1],.7,.6,1.2,0x59646b,{coat:STEEL});lamp(e*1.26,12.2,HOME[1],.1,.06,.5,0xffa030)}
  for(const e of [-1,1]){block(e*4,.004,-18,.14,.012,34,0xd9a21c,{coat:RAW});for(let i=0;i<4;i++)sticker('arrow',0,.014,-5-i*8,1.2,1.6,0,true,0xc79a30)}
  s.beacons.push([-14,6,-35.6,0,2],[14,6,-35.6,0,2],[-12,6,-.1,Math.PI,2],[12,6,-.1,Math.PI,2])
  // The blast door: 14 m of it, that parts from the middle
- for(const e of [-1,1]){block(e*14.2,6.8,-36,13.6,13.6,.6,0x8f918c,{seam:true,coat:RAW});wall(e*7.4,e*21,0,14,-36.4,-35.6);block(e*7.5,5,-36,.8,10,1.1,0xc9a227);sticker('stripes',e*9.4,1,-35.68,3,.7)}block(0,11.8,-36,14.8,3.6,.6,0x8f918c,{seam:true,coat:RAW});block(0,9.9,-36,15.6,.7,1.1,0xc9a227);s.sign(0,11.6,-35.68,8,1.3,'地上  SURFACE',0xffc870)
- const leaves=[-1,1].map(e=>{const g=new T.Group();g.position.z=-36.25;root.add(g);const q=kit(g,{material:k.material});q.block(e*3.6,4.8,0,7.2,9.6,.4,0x7d878d,{coat:STEEL});for(let i=0;i<5;i++)for(const a of [-1,1])q.block(e*3.6,1+i*1.9,a*.24,7,.4,.12,0x3b454c,{coat:STEEL});for(const a of [-1,1]){q.sticker('stripes',e*3.6,2,a*.22,6.6,.7,a>0?0:Math.PI);q.sticker('badge',e*3.4,5.6,a*.22,2,2,a>0?0:Math.PI)}q.finish();return [g,e]})
+ for(const e of [-1,1]){block(e*14.2,6.8,-36,13.6,13.6,.6,WALL,{coat:PANELS});wall(e*7.4,e*21,0,14,-36.4,-35.6);block(e*7.5,5,-36,.8,10,1.1,0xe8be3c,{coat:PLATE});sticker('stripes',e*9.4,1,-35.68,3,.7)}block(0,11.8,-36,14.8,3.6,.6,WALL,{coat:PANELS});block(0,9.9,-36,15.6,.7,1.1,0xe8be3c,{coat:PLATE});s.sign(0,11.6,-35.68,8,1.3,'地上  SURFACE',0xffc870)
+ const leaves=[-1,1].map(e=>{const g=new T.Group();g.position.z=-36.25;root.add(g);const q=kit(g,{material:k.material});q.block(e*3.6,4.8,0,7.2,9.6,.4,0xb4bcc2,{coat:PLATE});for(let i=0;i<5;i++)for(const a of [-1,1])q.block(e*3.6,1+i*1.9,a*.24,7,.4,.12,0x7c868d,{coat:PLATE});for(const a of [-1,1]){q.sticker('stripes',e*3.6,2,a*.22,6.6,.7,a>0?0:Math.PI);q.sticker('badge',e*3.4,5.6,a*.22,2,2,a>0?0:Math.PI)}q.finish();return [g,e]})
  const box=k.wall(-7.2,7.2,0,10,-36.5,-36),blast={open:0,want:0,reset(){this.open=this.want=0;this.place()},place(){for(const [g,e] of leaves)g.position.x=e*halfOpen(this.open)*7;const o=this.open>.5?-90:0;box.min.y=o;box.max.y=o+10},tick(dt){if(this.open===this.want)return false;const w=this.open;this.open=Math.min(this.want,w+dt/5);this.place();return (w>.5)!==(this.open>.5)}};blast.reset()
  // Lockdown: a net of light across the way out until whatever guards it is dead
  const net=new T.Mesh(new T.PlaneGeometry(14.2,9.6).translate(0,4.8,-35.55),new T.ShaderMaterial({uniforms:{t:{value:0},on:{value:0}},transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -487,7 +493,7 @@ export function buildHangar(n,f,helpers){
  // How much of the light is on: tubes, what they throw on the walls, and the lamps that light people
  const bulbs=root.children.filter(o=>o.isPointLight).map(o=>[o,o.intensity]),sky_=s.world.children.find(o=>o.isHemisphereLight),power=v=>{k.u.dim.value=.46*v;k.lit?.color.setScalar(.03+.97*v);for(const [o,n] of bulbs)o.intensity=n*v;sky_.intensity=.6*(.16+.84*v)}
  // Outside: an apron, a rail, and Neo Tokyo fifty years on
- s.area(-6.9,6.9,-35,-37.4);s.area(-11,11,-37,-48);block(0,-.12,-42.5,24,.24,12,0x5a5e60,{seam:true,coat:RAW});for(const e of [-1,1])wall(e*11,e*12,0,3,-49,-36.4);wall(-12,12,0,1.1,-48.3,-48);block(0,1.05,-48.1,24,.1,.12,0xc9a227);for(let i=0;i<13;i++)block(-12+i*2,.5,-48.1,.08,1,.08,steel);lamp(0,.1,-48,24,.04,.04,0xff5a30)
+ s.area(-6.9,6.9,-35,-37.4);s.area(-11,11,-37,-48);block(0,-.12,-42.5,24,.24,12,0xb0b2b2,{coat:SLAB});for(const e of [-1,1])wall(e*11,e*12,0,3,-49,-36.4);wall(-12,12,0,1.1,-48.3,-48);block(0,1.05,-48.1,24,.1,.12,0xc9a227);for(let i=0;i<13;i++)block(-12+i*2,.5,-48.1,.08,1,.08,steel);lamp(0,.1,-48,24,.04,.04,0xff5a30)
  const sky=city(root);k.updates.push(sky)
  const l=finish(s,f,n,{ceiling:13.6,hall:15,start:{'':[0,-3,0]},leave:-1e3,to:0,shine:[42,36,.55,0,-18],rainTime:helpers.rainTime,extra:{gates:{},blast,power,shut:false}})
  const reset=l.reset;l.reset=function(){reset.call(l);blast.reset();l.shut=false;power(1)}
