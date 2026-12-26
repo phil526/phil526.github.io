@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id)
 export const DEV_DEFAULT = {
   god: false, ammo: false, nades: false, oneshot: false, speed: 1,
-  ai: true, fire: true, acc: 1, dmg: 1, labels: false,
+  ai: true, fire: true, acc: 1, dmg: 1, labels: false, gibs: false,
   time: 1, lens: true, grain: true, bloom: 1, route: false, fps: false,
 }
 export function loadDev() {
@@ -18,6 +18,7 @@ const ROWS = [
   ['ai', 'Enemy AI', ['On', 'Frozen']], ['fire', 'Enemies shoot', 'onoff'],
   ['acc', 'Enemy accuracy', 'range', 0, 2, .1, 'x'], ['dmg', 'Enemy damage', 'range', 0, 3, .1, 'x'],
   ['labels', 'Show what each enemy is doing', 'onoff'],
+  ['gibs', 'Limbs off on every kill', 'onoff'],
   ['World and camera'],
   ['time', 'Game speed', 'range', .25, 2, .05, 'x'],
   ['lens', 'Bodycam lens', 'onoff'], ['grain', 'Film grain', 'onoff'], ['bloom', 'Glow (bloom)', 'range', 0, 2, .1, 'x'],

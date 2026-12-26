@@ -208,19 +208,20 @@ export class Throwables {
     A.play('frag', { pos: p, vol: 2.2, vary: .05 }); A.play('debris', { pos: p, vol: 1.1, delay: .25, vary: .1 })
     G.boom?.(p, 1400, 0xffa850)
     // fireball: a white-hot core, then rolling orange fire that cools to soot
-    this.sprite(this.glowMat, p, 1.4, .2, { grow: 4.5, fade: 1 })
+    // (pulled towards the camera by its own size, so the floor does not cut a straight edge through the flash)
+    { const cam = G.camera, gp = p.clone(); if (cam) { const tc = cam.position.clone().sub(p), dl = tc.length(); gp.addScaledVector(tc.normalize(), Math.min(1.6, dl * .5)) } this.sprite(this.glowMat, gp, 1.2, .12, { grow: 3, fade: 1 }) }
     for (let i = 0; i < 7; i++) this.sprite(this.fireMat, p.clone().add(V(rnd(-.4, .4), rnd(0, .5), rnd(-.4, .4))), .7, rnd(.35, .6), { v: V(rnd(-3, 3), rnd(1, 3.5), rnd(-3, 3)), grow: rnd(2, 3.2), fade: 1, drag: 4, cool: true })
     // a dust ring thrown out along the floor
     const gy = w.ground(p.x, p.z, p.y + .3, .5)
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + Math.random() * .4, s = rnd(5, 8); this.sprite(this.dustMat, V(p.x, gy + .25, p.z), .6, rnd(1.4, 2.2), { v: V(Math.cos(a) * s, rnd(.2, .8), Math.sin(a) * s), grow: rnd(2.2, 3.4), fade: .55, drag: 3.2 }).material.color.set(G.map?.night ? 0x4a463e : 0x8e8574) }
     // a dirty column of smoke that hangs about
-    this.cloud(p, { emit: .6, life: 12, tail: 6, rMax: 2.6, max: 11, color: 0x6a645a, emissive: 0x15130f, o: .85, size: [1.2, 3.4], rise: .22 })
+    this.cloud(p, { emit: .6, life: 12, tail: 6, rMax: 2.6, max: 11, color: G.map?.night ? 0x6a645a : 0x9b9384, emissive: 0x15130f, o: G.map?.night ? .85 : .7, size: [1.2, 3.4], rise: .16 })
     for (let i = 0; i < 26; i++) this.sprite(G.fx.sparkMat, p, .05, .3 + Math.random() * .4, { v: V((Math.random() - .5) * 18, Math.random() * 9, (Math.random() - .5) * 18), g: 12, drag: .8 })
     // chunks of floor, plaster and casing
     const mats = debrisMats()
     for (let i = 0; i < 16; i++) {
       const m = new T.Mesh(bitGeo, mats[i % 3]), s = rnd(.025, .08); m.scale.set(s, s * rnd(.4, 1), s * rnd(.6, 1.3)); m.position.copy(p); m.castShadow = i < 4
-      this.scene.add(m); this.bits.push({ m, t: 0, v: V(rnd(-7, 7), rnd(3, 9), rnd(-7, 7)), spin: V(rnd(-14, 14), rnd(-14, 14), 0), floor: gy + s * .3, rest: false })
+      this.scene.add(m); this.bits.push({ m, t: 0, v: V(rnd(-7, 7), rnd(2, 5.5), rnd(-7, 7)), spin: V(rnd(-14, 14), rnd(-14, 14), 0), floor: gy + s * .3, rest: false })
     }
     while (this.bits.length > 70) this.scene.remove(this.bits.shift().m)
     // scorch and shrapnel marks round the blast
@@ -229,7 +230,7 @@ export class Throwables {
     // checked from a little above the grenade so floor clutter does not soak the blast; chest or pelvis in sight counts
     const o = p.clone(); o.y += .3
     const hurt = (target, r) => w.clear(o, target) ? Math.max(0, 1 - o.distanceTo(target) / r) : 0
-    for (const e of G.enemies) { if (e.dead) continue; const k = Math.max(hurt(e.chestP, 8), hurt(e.pelvisP, 8)); if (k > 0) { e.damage(330 * Math.pow(k, 1.5), false, p); e.suppress = 3 } }
+    for (const e of G.enemies) { if (e.dead) continue; const k = Math.max(hurt(e.chestP, 8), hurt(e.pelvisP, 8)); if (k > 0) { e.damage(330 * Math.pow(k, 1.5), false, p, { frag: true, k, p: p.clone() }); e.suppress = 3 } }
     const kp = hurt(P.eye, 6.5)
     if (kp > 0) G.hurtPlayer(85 * kp * kp, p)
     // you feel it: the shock ring, the jolt, and your ears go
