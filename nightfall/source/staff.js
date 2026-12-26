@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {actor} from './troops'
-import {middle} from './labs'
+import {middle,GROW} from './labs'
 
 // The people who work here. They are at their benches, comparing notes or on their way between the
 // laboratories when the hunter arrives. They are not fighters: once they see him or hear shooting
@@ -13,7 +13,7 @@ const SHIFT={
  3:[[-1,0,'unit'],[-1,0,'pair'],[1,3,'bench'],[-1,4,'round',5],[1,5,'unit']],
  4:[[1,1,'bench'],[-1,2,'round',3],[1,4,'unit'],[1,4,'pair'],[-1,5,'bench']]}
 const turn=x=>Math.atan2(Math.sin(x),Math.cos(x)),eye=new T.Vector3()
-const at=(s,i,what)=>{const z=middle(i);return what==='bench'?{x:s*10.7-.75,z:z+2.62,look:Math.PI}:what==='pair'?{x:s*10.35,z:z-1.1,look:Math.PI}:{x:s*10.35,z:z-2.15,look:-s*Math.PI/2}}
+const at=(s,i,what)=>{const z=middle(i);return what==='bench'?{x:s*15.1-.75,z:z+2.62,look:Math.PI}:what==='pair'?{x:s*16.4,z:z-.9,look:Math.PI}:{x:s*16.4,z:z-1.95,look:-s*Math.PI/2}}
 let crew=[]
 export function shift(level,n){
  for(const w of pool)w.g.visible=false
@@ -32,7 +32,7 @@ const face=(w,a,dt,k=6)=>{w.g.rotation.y+=turn(a-w.g.rotation.y)*(1-Math.exp(-dt
 // Somewhere low and out of the way in their own laboratory, as far from him as it gets.
 function refuge(w,level,p){
  const z=middle(w.bay);let best=null,far=-1
- for(const [x,dz] of [[12.55,-.3],[12.6,3.2],[8,3.1],[12.5,-3.2],[7.6,.2]]){const q={x:w.s*x,z:z+dz};if(!level.free(q)||crew.some(o=>o!==w&&o.hide&&Math.hypot(o.hide.x-q.x,o.hide.z-q.z)<1))continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d>far){far=d;best=q}}
+ for(const [x,dz] of [[12.55,-.3],[12.6,3.2],[8,3.1],[12.5,-3.2],[7.6,.2]]){const q={x:w.s*x*GROW,z:z+dz};if(!level.free(q)||crew.some(o=>o!==w&&o.hide&&Math.hypot(o.hide.x-q.x,o.hide.z-q.z)<1))continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d>far){far=d;best=q}}
  return w.hide=best||w.post
 }
 // ctx: level, player, hidden, clear(a,b), shout(at)

@@ -18,7 +18,7 @@ export const SIRENS=`
  float c=max(0.,dot(d.xz,vec2(sin(a),cos(a)))/(length(d.xz)+.05));
  s+=(pow(c,22.)*1.5+.05+.5*exp(-r*2.2))*(.22+.78*facing)/(1.+r*.035);
  }
- return vec3(1.,.045,.02)*alarm*s*2.9;
+ return vec3(1.,.045,.02)*alarm*s*2.0;
  }`
 export const sirenUniforms=()=>({siren:{value:Array.from({length:NEAR},()=>new T.Vector4(0,-900,0,0))},spin:{value:0}})
 const SPEED=5.4,steel=0x59646b,dark=0x1b2024,pale=0xc3cacd,yellow=0xd9a21c

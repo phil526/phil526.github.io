@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {glow} from './city'
 import {sculpt} from './machines'
-import {buildLabs} from './labs'
+import {buildLabs,GROW} from './labs'
+import {signs} from './signage'
 import {buildSummit} from './summit'
 import {buildFoyer,buildService} from './halls'
 import panorama from '../assets/skyline-DIMqY45I.webp'
@@ -15,7 +16,7 @@ export const floors=[
  guards:[[-3.98,8.6,'talk'],[-3.16,10.2,'talk'],[4.05,2.4,'stand',null,0],[6.32,12,'walk',[[-7.6,13.6],[-7.03,22],[8.1,21.5]]],[-3.57,-3.6,'radio',null,.4],[-14.73,3.2,'walk',[[-14.23,20.5],[-14.83,11]]],[-14.1,-3.6,'rest',null,.2]]},
  {name:'Fabrication',jp:'製造',color:0xff9539,gates:[[1,-1],[3,1]],desks:[1,4,5],
   guards:[[-1.9,19,'talk'],[-.9,18,'talk'],[-9.9,9.8,'walk',[[-10.2,13],[-3.2,11]]],[3.1,-3,'radio',null,.3],[-2.4,-9.25,'walk',[[2.4,-10.25],[2.2,-18]]],[2.2,-22,'rest',null,-.3],[-1.6,-29.75,'stand',null,0],[1.8,-29.5,'stand',null,0]],
-  bots:[[-1.4,23.75],[1.6,-13.75]],turrets:[[1.7,10.5],[-1.7,-16.25]],vaults:[[0,25.75],[-2.9,2.75],[2.6,-14.5],[-2.4,-25.25]],
+  bots:[[-1.4,23.75],[1.6,-13.75]],turrets:[[1.7,10.5],[-1.7,-16.25]],vaults:[[0,25.75],[-3.95,2.75],[2.6,-14.5],[-2.4,-25.25]],
   islands:[[-.2,21.75,2.6,1.1,1.05,'holo'],[-1.2,-13.25,2.3,.9],[1,-19.5,2.6,1.2,1.05,'holo'],[-.4,-27.25,2.5,.9]]},
  {name:'Cryogenics',jp:'冷却',color:0x53eaff,gates:[[2,-1],[4,1]],desks:[1,2,3,5],
   guards:[[2.4,21,'walk',[[-2.4,21.75],[-2.6,13.5]]],[-2.2,11,'talk'],[-1.2,10,'talk'],[-9.6,-.5,'radio',null,.5],[3.2,1.5,'walk',[[3.4,-10.75],[-3.3,-11.75],[-3.3,1.75]]],[-3.2,-12.25,'stand',null,.3],[1.6,-20.25,'rest',null,-.2],[-1.8,-29.5,'stand',null,0],[1.8,-29.75,'radio',null,0]],
@@ -26,7 +27,7 @@ export const floors=[
   bots:[[0,20],[1.6,-23.75]],turrets:[[1.7,21.75],[-1.7,-12],[1.7,-18.75]],vaults:[[1.8,28.5],[-4,22.5],[4,8.75],[2.8,-9.25],[-3.1,2],[-2.5,-20]],
   islands:[[-.4,30,2.3,.9],[-1.8,22.5,2.2,.9],[1.9,7.25,2.2,.9],[1.2,-18.5,2.3,.9],[-.8,-25.5,2.6,1.2,1.05,'holo']]},
  {name:'Neural link',jp:'神経',color:0xc27aff,gates:[[1,1],[2,-1],[4,1]],desks:[1,3,5],
-  guards:[[2.4,22.75,'walk',[[-2.4,23.25],[-2.2,18]]],[1.4,17.75,'stand',null,.1],[-2.6,12,'talk'],[-1.6,11,'talk'],[10.4,9,'radio',null,-.4],[-9.6,-.75,'walk',[[-9.8,-2.5],[-3.4,.75]]],[3.4,.75,'rest',null,.2],[-3.4,-11,'stand',null,.3],[3.2,-12.25,'radio',null,.1],[-1.4,-20.75,'walk',[[2.4,-20.25],[3.1,-26.75]]],[-1.8,-30,'stand',null,0],[1.8,-30,'stand',null,0]],
+  guards:[[2.4,22.75,'walk',[[-2.4,23.25],[-2.2,18]]],[1.4,17.75,'stand',null,.1],[-2.6,12,'talk'],[-1.6,11,'talk'],[10.4,9,'radio',null,-.4],[-9.6,-.15,'walk',[[-9.9,-2.5],[-3.4,.75]]],[3.4,.75,'rest',null,.2],[-3.4,-11,'stand',null,.3],[3.2,-12.25,'radio',null,.1],[-1.4,-20.75,'walk',[[2.4,-20.25],[3.1,-26.75]]],[-1.8,-30,'stand',null,0],[1.8,-30,'stand',null,0]],
   bots:[[-1.5,20],[1.5,-22.5]],turrets:[[-1.7,25],[1.7,9.25],[-1.7,-11.75],[1.7,-25]],vaults:[[-2,27.25],[2.6,8.75],[-2.7,2.9],[3.9,-8.75],[2.7,-23.25],[-2.6,-25.75]],
   islands:[[-1.2,20.5,2.3,.9],[1.2,25,2.6,1.2,1.05,'holo'],[0,10,2.3,.9],[-1.2,-18.5,2.6,1.2,1.05,'holo'],[1.2,-26.25,2.3,.9]]},
  {name:'Summit vault',jp:'金庫',color:0x54ffca,exit:[0,-3.4],guards:[],bots:[]},
@@ -36,6 +37,12 @@ export const floors=[
  {name:'Goods bay',jp:'搬入口',tag:'B1',color:0xffb13c,
  guards:[[-1.2,7.75,'walk',[[1.2,-4.5],[-1.4,-14.5],[.6,4.5]]],[4.4,-8,'talk'],[5.4,-9,'talk'],[-1.6,-17.25,'rest',null,.2]],bots:[[1.4,-7.5]],turrets:[[0,-1.25]],vaults:[]}
 ]
+// Every floor but the last is written on the plan its building is drawn from (see GROW in labs.js):
+// here every place moves out with the walls. Two who talk stay as near each other as they were.
+for(const f of [1,2,3,4,6,7].map(i=>floors[i])){
+ const out=q=>{q[0]*=GROW};f.guards.forEach((g,i)=>{const pair=g[2]==='talk'&&f.guards[i-1]?.[2]==='talk';if(pair&&!f.guards[i-1].led){const lead=f.guards[i-1];g[0]=lead[0]+g[0]-lead[0]/GROW;g.led=true}else out(g);g[3]?.forEach(out)})
+ for(const list of [f.bots,f.turrets,f.vaults,f.islands||[]])list.forEach(out);for(const q of f.islands||[]){q[2]*=1.35;q[3]*=1.15}
+}
 export const skyline=new T.TextureLoader().load(panorama)
 skyline.colorSpace=T.SRGBColorSpace
 const steel=0x242a30
@@ -55,20 +62,9 @@ function skyPane(rainTime){
  }`})
 }
 export function buildFloor(n){
- const rainTime={value:0},signs=[]
- const sign=(x,y,z,w,h,label,color,ry=0)=>{
- const canvas=document.createElement('canvas');canvas.width=896;canvas.height=Math.round(896*h/w)
- const g=canvas.getContext('2d'),H=canvas.height
- g.fillStyle='#071016';g.fillRect(0,0,896,H)
- g.fillStyle=g.strokeStyle='#'+color.toString(16).padStart(6,'0')
- g.lineWidth=9;g.strokeRect(6,6,884,H-12)
- g.font='bold '+Math.round(H*.6)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(label,448,H*.53,830)
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
- panel.position.set(x,y,z);panel.rotation.y=ry;signs.push(panel)
- }
+ const rainTime={value:0},board=new T.Group(),print=signs(board),sign=print.add
  const level=(n===6?buildFoyer:n===7?buildService:n===5?buildSummit:buildLabs)(n,floors[n],{pane:skyPane(rainTime),rainTime,sign})
- level.root.add(...signs)
+ print.finish();level.root.add(board)
  return level
 }
 
