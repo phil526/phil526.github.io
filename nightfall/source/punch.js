@@ -76,6 +76,7 @@ function line(e,ctx){
 }
 function land(ctx){
  const e=fist.target,p=ctx.player;ctx.kick(1.7);fist.flash=1
+ if(e?.hp&&e.guard){ctx.sound('punchHit',1);ctx.hurt(e,5,'punch');return} // the shield goes first
  if(!e||!e.hp){ctx.smash(a.set(p.x,1.3,p.z),dir.set(-Math.sin(ctx.yaw),0,-Math.cos(ctx.yaw)),1.9)&&ctx.kick(1.2);ctx.sound('dash',.6);return}
  const way=line(e,ctx),at=new V(e.p.x,chest(e),e.p.z).addScaledVector(dir.set(p.x-e.p.x,0,p.z-e.p.z).normalize(),flyer(e)?.24:.2)
  ctx.sound('punchHit',1.15);ripple(at);strike(at,way.dir,false);burst(at,way.dir,30,6.5,0x7fe6ff);chip(at,way.dir,9)

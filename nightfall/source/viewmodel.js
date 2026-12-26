@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {track} from './tracks'
 import {energy} from './charge'
+import {carbine,sidearm} from './plain'
 import modelURL from './models/viewmodel.glb?url'
 import smgURL from './models/smg.glb?url'
 import smgBase from './models/smg_base.webp'
@@ -178,16 +179,28 @@ export function hunter(rig,renderer,ready){
  const holo=new T.Mesh(new T.PlaneGeometry(.094,.047),new T.MeshBasicMaterial({map:holoTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
  holo.position.set(-.150,-.005,-.085);holo.rotation.set(-.25,.35,.12);hand.inner.add(holo)
  let gun=0,last=[],lastClock,spin=0,view=1
+ // The army's guns stand in for his own two on the same mounts: everything of his is put out of sight
+ // and theirs drawn there instead, all but the sight glass.
+ let army,issued=false
+ const pclip=pivot(short,[0,-.150,.158])
+ const own=()=>[...long.children,...short.children,...mag.inner.children,...bolt.inner.children].filter(o=>!glass.includes(o)&&![mag,bolt].includes(o)&&!army.includes(o)&&!triggers.includes(o)&&o!==pclip)
+ function issue(on){
+ if(on===issued)return
+ issued=on;army??=[...carbine(long,mag.inner,bolt.inner,env),...sidearm(short,env,pclip.inner)]
+ for(const o of own())o.layers[on?'disableAll':'enable'](0);drum.traverse(o=>o.layers[on?'disableAll':'enable'](0));mag.inner.traverse(o=>{if(!army.includes(o))o.layers[on?'disableAll':'enable'](0)})
+ for(const o of army)o.visible=on
+ }
  const set=(g,k,scale=1)=>{g.position.set(g.home.x+k[0]*scale,g.home.y+k[1]*scale,g.home.z+k[2]*scale);g.rotation.set(k[3],k[4],k[5])}
  return {
  // The laboratories are far brighter than the street, so the metal answers them.
+ issue,
  light(k){for(const m of Object.values(skins))m.envMapIntensity=k},
  copy:()=>long.clone(),
  show(i){gun=i;long.visible=i===0;short.visible=i===1;stub.visible=i===2},
  // s: rounds, loading 0..1 (0 = not reloading), rack 0..1, toss 0..1, kick, slow, t
  update(s){
  const k=s.loading,rifle=gun===0,wasp=gun===2
- const grip=s.toss?track('toss',s.toss):s.rack?track('rack',s.rack):k?track(rifle?'swapMag':wasp?'swapSmg':'feed',k):track(rifle?'hold':wasp?'holdSmg':'away',0)
+ const grip=s.toss?track('toss',s.toss):s.rack?track('rack',s.rack):k?track(rifle?'swapMag':wasp||issued?'swapSmg':'feed',k):track(rifle?'hold':wasp?'holdSmg':'away',0)
  // Its foregrip is nearer to him than the rifle's, so everything the hand does from there starts nearer
  if(wasp&&(s.toss||s.rack))grip[2]+=.062*Math.max(0,1-Math.hypot(grip[0],grip[1],grip[2])/.12)
  if(s.press){
@@ -224,7 +237,8 @@ export function hunter(rig,renderer,ready){
  }else if(wasp){
  hive.forEach((m,i)=>{const wave=Math.max(0,Math.sin(s.t*(5+16*Math.min(1,s.kick*2))-i*.9));m.paint.color.copy(m.tone).lerp(surgeTone,s.surge).multiplyScalar((k?.3:1)*(.95+.9*wave*wave+3.2*Math.min(1,s.kick)*(1-i*.05)+.4*s.surge))})
  set(clip,track('magSmg',k||0));knob.position.z=k?track('boltSmg',k)[0]:s.rack?track('rackBolt',s.rack)[0]*.7:.030*Math.min(1,s.kick*1.6)*(.5+.5*Math.sin(s.t*95))
- }else{
+ }else if(issued)set(pclip,track('magSmg',k||0))
+ else{
  const swing=k?track('drum',k)[0]:0,target=(6-s.rounds)*Math.PI/3
  spin+=(target-spin)*.22
  drum.position.set(DRUM[0]-.066*swing,DRUM[1]-.014*swing,DRUM[2]);drum.rotation.z=spin+swing*2.2+(k>.86?(k-.86)*30*(1-k)*4:0)

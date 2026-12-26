@@ -195,7 +195,7 @@ export function buildConfinement(n,f,helpers){
  front(s,-100,12.2,4.4,{label:'階段  STAIRS ▲',back:'階段  STAIRS'});const out=door(s,0,-100,3.2,3.1)
  steps(k,-100,-114,5,7.5,30);block(0,9.6,-114.6,5.4,5,.3,0xb9c0c0,{seam:true});s.sign(0,10.6,-114.4,3.2,.7,'遺伝子研究  GENE LAB',0x8fe9ff)
  const l=finish(s,f,n,{ceiling:0,hall:9,climb:[-100,-114,7.5],start:{wake:[0,-10.4,0],airlock:[0,-31.5,0]},leave:-113.4,to:9,shine:[22,30,.5,0,-53],rainTime:helpers.rainTime,extra:{gates:{first,ward,out},brace,
- crew:[{x:-1.5,z:-8.6,look:.6,does:'run'},{x:1.5,z:-8.4,look:-.6,does:'run'},{x:.9,z:-10.1,look:-.2,does:'run'},{x:-7.4,z:-74.5,look:-Math.PI/2,does:'bench'},{x:7.4,z:-90,look:Math.PI/2,does:'unit'},{x:-7.4,z:-95.5,look:-Math.PI/2,does:'bench'}],
+ crew:[{x:-.92,z:-8.45,look:.62,does:'lean'},{x:.95,z:-8.5,look:-.6,does:'lean'},{x:.12,z:-9.5,look:-.05,does:'run'},{x:-7.4,z:-74.5,look:-Math.PI/2,does:'bench'},{x:7.4,z:-90,look:Math.PI/2,does:'unit'},{x:-7.4,z:-95.5,look:-Math.PI/2,does:'bench'}],
  refuges:[[3.2,-24.6],[-10.6,-24.6],[10.6,-20],[-10.4,-20],[-10.2,-72],[10.6,-87.6],[-10.5,-98],[10.4,-98],[-9.8,-92.6]]}})
  const reset=l.reset;l.reset=function(){reset.call(l);doorsReset(l);brace.reset()}
  return l
