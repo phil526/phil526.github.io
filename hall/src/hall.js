@@ -104,7 +104,8 @@ function withMacro(mat, amount){
         float sootK = mix(0.32, 1.18, smoothstep(0.28, 0.72, mac.r)) * mix(1.0, 0.55, crown) * mix(1.0, 0.62, smoothstep(0.52, 0.7, streak) * smoothstep(0.6, 2.4, vWPos.y));
         dampK = smoothstep(0.58, 0.72, mac.g) * ${amount.toFixed(2)};
         diffuseColor.rgb *= sootK * mix(1.0, 0.7, dampK);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= mix(1.0, 0.6, dampK); roughnessFactor = max(roughnessFactor, 0.6);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= mix(1.0, 0.6, dampK); roughnessFactor = max(roughnessFactor, 0.6);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.35;'); // old stock brick is matte: full highlights made it look glazed
   };
   return mat;
 }
@@ -118,7 +119,7 @@ const M = {
   wood: new THREE.MeshStandardMaterial({ color: 0x2b1d14, roughness: 0.7, map: TX.woodDark }),
   black: new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.55 }),
   blackGloss: new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 0.55, metalness: 0.0 }),
-  bezel: new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 0.32, metalness: 0.0 }),
+  bezel: new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.15 }), // satin black: at grazing angles a glossier one read as grey plastic
   shroud: new THREE.MeshStandardMaterial({ color: 0x020202, roughness: 0.9, side: THREE.BackSide }),
   none: new THREE.MeshBasicMaterial({ visible: false }),
   blackDS: new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.6, side: THREE.DoubleSide }),
@@ -138,6 +139,7 @@ const M = {
 M.glass.userData.noSpec = true;
 // The screen's own spill light sits in front of the tube; on real CRT glass you see the room, not a hot dot from the
 // tube itself, so glass keeps its environment reflection but drops direct-light highlights.
+M.bezel.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.2;'); };
 M.glass.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0);'); };
 const BTN_COLS = [0xe4262f, 0xf3c623, 0x2a7de1, 0xe4262f, 0xf3c623, 0x2a7de1];
 const btnMats = BTN_COLS.map(c => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.15, emissive: c, emissiveIntensity: 0.08 }));
