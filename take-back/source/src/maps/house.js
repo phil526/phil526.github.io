@@ -242,11 +242,11 @@ export function build(w, opts) {
     ],
     objectives: [
       { text: 'Clear the entrance hall', clear: [1] },
-      { text: 'Go up to the first floor', reach: [-3, -26.5, 3, -24.6] },
+      { text: 'Go up to the first floor', reach: [-3, -26.5, 3, -24.6], y: FLOORS[1] },
       { text: 'Clear the offices', clear: [2] },
-      { text: 'Go up to the second floor', reach: [-3, -51, 3, -49.1] },
+      { text: 'Go up to the second floor', reach: [-3, -51, 3, -49.1], y: FLOORS[2] },
       { text: 'Clear the gallery', clear: [3] },
-      { text: 'Find the hostage on the top floor', reach: [TRAP.x0, -79.5, TRAP.x1, TRAP.z0 - .4], trap: true },
+      { text: 'Find the hostage on the top floor', reach: [TRAP.x0, -79.5, TRAP.x1, TRAP.z0 - .4], y: FLOORS[3], trap: true },
     ],
   }
 }

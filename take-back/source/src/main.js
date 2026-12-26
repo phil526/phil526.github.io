@@ -153,7 +153,7 @@ async function startMap(opts) {
     for (let k = 0; k < 10; k++) G.trail.unshift(a.g.position.clone())
   }
   G.kills = 0; G.shots = 0; G.hits = 0; G.time = 0; G.contact = false
-  G.obj = 0; G.objT = 0
+  G.obj = 0; G.objT = 0; G.actT = 0
   map.inside = !!map.startInside; G.inK = map.inside ? 1 : 0
   A.ambience(map.amb || 'amb-night', .5)
   if (opts.chapter && G.chapter.active) G.chapter.onStart(map, opts)
@@ -269,6 +269,7 @@ function updatePlayer(dt) {
   }
 }
 function shoot() {
+  G.actT = G.time
   const P = G.player, s = W.spec
   G.shots++
   const ads = W.t.ads, spread = (s.spread * (1 - ads) + s.adsSpread * ads) * (P.moving ? 1.6 : 1) * (P.crouched ? .7 : 1)
@@ -356,6 +357,33 @@ function updateObjectives(dt) {
     else finish()
   }
 }
+// where to go next: the reach box of the current objective, or, once a fight has gone quiet with only a few
+// left, the nearest hostile still standing. Also counts the hostiles left on a clear objective.
+const _wp = new T.Vector3()
+function updateMarker() {
+  const ob = G.map.objectives[G.obj], P = G.player
+  if (!ob) return ui.marker(0, 0, '', false)
+  let at = null, kind = 'goal'
+  if (ob.reach) { const r = ob.reach; at = _wp.set((r[0] + r[2]) / 2, (ob.y ?? P.pos.y) + 1.2, (r[1] + r[3]) / 2) }
+  if (ob.clear) {
+    const left = G.enemies.filter(e => !e.dead && (ob.clear === true || ob.clear.includes(e.group)))
+    const el = document.getElementById('objN')
+    if (left.length !== G.objLeft || el !== G.objEl) { G.objLeft = left.length; G.objEl = el; ui.objLeft(left.length) }
+    if (left.length && left.length <= 3 && G.time - (G.actT || 0) > 8) {
+      let best = null, bd = 1e9
+      for (const e of left) { const d = e.g.position.distanceToSquared(P.pos); if (d < bd) { bd = d; best = e } }
+      at = _wp.copy(best.g.position).add(new T.Vector3(0, 2.1, 0)); kind = 'enemy'
+    }
+  }
+  if (!at) return ui.marker(0, 0, '', false)
+  const d = Math.hypot(at.x - P.pos.x, at.z - P.pos.z)
+  const v = at.clone().project(camera), w = innerWidth, h = innerHeight
+  let x = v.x, y = -v.y
+  if (v.z > 1) { x = -x; y = -y }   // behind: flip so it sits on the side you need to turn to
+  const edge = v.z > 1 || Math.abs(x) > .9 || Math.abs(y) > .85
+  if (edge) { const k = Math.max(Math.abs(x) / .9, Math.abs(y) / .85, 1e-3); x /= k; y /= k; if (v.z > 1 && Math.abs(y) < .85 && Math.abs(x) < .89) x = x < 0 ? -.9 : .9 }
+  ui.marker((x * .5 + .5) * w, (y * .5 + .5) * h, kind === 'enemy' ? `${Math.round(d)} m · hostile` : `${Math.round(d)} m`, d > 1.5 || kind === 'enemy', kind)
+}
 function finish() {
   if (G.last?.chapter && G.chapter.active && G.chapter.done(G.last.map)) return
   G.state = 'done'
@@ -409,7 +437,8 @@ function tick(dt, draw = true) {
       const fov = 74 - W.t.ads * (W.cur === 'carbine' ? 16 : 10)
       if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix() }
       updateObjectives(dt)
-    }
+      updateMarker()
+    } else ui.marker(0, 0, '', false)
     for (const e of G.enemies) e.update(dt, G)
     for (const a of G.allies) a.update(dt, G)
     for (const u of G.world.update) u(dt, G)

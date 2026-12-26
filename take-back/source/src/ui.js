@@ -83,7 +83,11 @@ export class UI {
     this.paint()
   }
   loading(on, title) { if (on) { $('lTitle').textContent = title; this.show('loading') } }
-  objective(t) { const o = $('obj'); o.innerHTML = `<small>OBJECTIVE</small>${t}`; o.classList.add('on'); clearTimeout(this.objT); this.objT = setTimeout(() => o.classList.remove('on'), 6500) }
+  // the current objective stays on screen: bright when it is new, then dimmed to the corner
+  objective(t) { const o = $('obj'); o.innerHTML = `<small>OBJECTIVE</small>${t}<em id="objN"></em>`; o.classList.add('on'); o.classList.remove('faded'); clearTimeout(this.objT); this.objT = setTimeout(() => o.classList.add('faded'), 6500) }
+  objLeft(n) { const e = $('objN'); if (e) e.textContent = n > 0 ? `${n} hostile${n > 1 ? 's' : ''} left` : '' }
+  // the waypoint: a small gold diamond with the distance, held at the screen edge when it is off to one side
+  marker(x, y, label, on, kind) { const m = $('wp'); m.classList.toggle('on', on); if (!on) return; m.style.transform = `translate(${x}px,${y}px)`; m.dataset.k = kind; $('wpL').textContent = label }
   hitmark(head) { const h = $('hit'); h.className = head ? 'head' : ''; h.style.transition = 'none'; h.style.opacity = 1; requestAnimationFrame(() => { h.style.transition = 'opacity .25s'; h.style.opacity = 0 }) }
   debrief(d) {
     $('dTitle').textContent = d.title + ': secured'
