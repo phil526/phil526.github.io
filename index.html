@@ -102,13 +102,55 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
 .spot:has(.play:is([href$="/tower-of-the-abyss/"],[href$="/endz-street-clash/"])){min-height:300px}
 .spot:has(.play:is([href$="/tower-of-the-abyss/"],[href$="/endz-street-clash/"])) .info{gap:clamp(5px,1.15vh,12px);padding-block:10px}
 .spot:has(.play:is([href$="/tower-of-the-abyss/"],[href$="/endz-street-clash/"])) h1{text-wrap:balance;font-size:clamp(24px,min(3.25vw,5.7vh),62px)}
+/* ---------- walk-in hall ---------- */
+.hall{position:fixed;inset:0;z-index:60;background:#020304;display:none;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+.hall-on .hall{display:block}
+.hall-on body{overflow:hidden}
+.hall-on body>header,.hall-on body>.moving,.hall-on body>.spot,.hall-on body>main,.hall-on body>footer{visibility:hidden}
+.hall .h-cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.hall .h-boot{position:absolute;inset:0;display:none;place-items:center;color:#d9cfc2;font:500 15px Rubik,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.hall-boot .hall .h-boot{display:grid}
+.hall .h-top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right),var(--safe)) 0 max(16px,env(safe-area-inset-left),var(--safe));pointer-events:none}
+.hall .h-logo{display:flex;align-items:center;gap:8px;font:400 clamp(15px,1.6vw,22px) Bungee,sans-serif;color:#f6f1e7;text-shadow:0 2px 10px #000}
+.hall .h-logo b{font-weight:400;color:#ffc43a}.hall .h-logo svg{width:28px;height:28px}
+.hall .h-btns{display:flex;gap:8px;pointer-events:auto}
+.hall .h-b{white-space:nowrap;font:500 14px Rubik,sans-serif;color:#f3e9d8;background:rgba(20,12,10,.62);border:1px solid rgba(255,180,120,.35);border-radius:8px;padding:8px 12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer}
+.hall .h-b:hover,.hall .h-b:focus-visible{border-color:#ffc43a;color:#fff;outline:none}
+.hall .h-fs{padding:6px 8px;display:grid;place-items:center}.hall .h-fs svg{width:22px;height:22px}
+.hall .h-card{position:absolute;left:max(18px,env(safe-area-inset-left),var(--safe));bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px));width:min(420px,calc(100vw - 36px));padding:16px 18px 18px;border-radius:12px;background:linear-gradient(180deg,rgba(28,14,12,.78),rgba(12,8,8,.86));border:1px solid rgba(255,170,110,.28);box-shadow:0 12px 40px rgba(0,0,0,.55);color:#f6efe4;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.hall .h-card.pop{animation:hpop .28s ease-out}
+@keyframes hpop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hall .h-genre{font:600 12px Rubik,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#ffc43a}
+.hall .h-card h2{margin:4px 0 6px;font:400 clamp(22px,2.4vw,32px)/1.1 Bungee,sans-serif;color:#fff;text-shadow:0 0 18px rgba(255,60,70,.45)}
+.hall .h-card p{margin:0 0 14px;font:400 15px/1.45 Rubik,sans-serif;color:#e4d9ca}
+.hall .h-play{display:inline-flex;align-items:center;gap:10px;font:400 18px Bungee,sans-serif;color:#fff;background:#d11f2c;border:0;border-radius:9px;padding:10px 20px 10px 12px;cursor:pointer;box-shadow:0 0 0 2px rgba(255,255,255,.12) inset,0 6px 22px rgba(209,31,44,.45)}
+.hall .h-play:hover,.hall .h-play:focus-visible{background:#ec2b39;outline:2px solid #ffc43a;outline-offset:2px}
+.hall .h-k{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#1d9d4a;font:700 14px Rubik,sans-serif}
+.hall .h-hint{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;padding:0 16px;font:400 13px Rubik,sans-serif;color:rgba(240,228,210,.78);text-shadow:0 1px 6px #000;pointer-events:none}
+.hall .h-hint b{color:#ffc43a;font-weight:600}
+.hall .h-stick{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,200,150,.35);background:rgba(20,10,8,.25);pointer-events:none}
+.hall .h-stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:rgba(255,196,58,.55);box-shadow:0 0 18px rgba(255,196,58,.4)}
+.hall .h-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;display:grid;place-items:center;color:#f6efe4;font:400 22px Bungee,sans-serif;text-align:center}
+.hall .h-fade.on{opacity:1}.hall .h-fade small{display:block;margin-top:8px;font:400 14px Rubik,sans-serif;color:#cbbfae}
+.hall .h-skip{position:absolute;right:max(18px,var(--safe));bottom:max(60px,calc(env(safe-area-inset-bottom) + 52px));font:400 13px Rubik,sans-serif;color:rgba(240,228,210,.7);opacity:0;transition:opacity .4s;pointer-events:none}
+.hall .h-skip.on{opacity:1}
+.tv .hall .h-hint{font-size:16px}.tv .hall .h-card{width:min(520px,40vw)}
+@media(max-width:600px){.hall .h-card{bottom:max(76px,calc(env(safe-area-inset-bottom) + 64px));padding:12px 14px 14px}.hall .h-card p{display:none}.hall .h-logo{font-size:14px}.hall .h-b{padding:7px 9px;font-size:13px}}
+#walkin{border-color:rgba(255,196,58,.55)}
 @media(max-width:899px){.hud .help{display:none}}
 @media(max-width:520px){.hud .padstat{display:none}}
 @media(prefers-reduced-motion:reduce){.card,.thumb img,.spot .art{transition:none}.star{display:none}.card:hover img,.card.on img{transform:none}}
 </style>
+<script>/* Walk-in hall (hall/hall.js): decided before anything draws, so the list doesn't flash.
+   ?list skips it; "Game list" inside it is remembered for the session; ?walkin brings it back. */
+(()=>{try{const q=location.search,R=document.documentElement;if(/[?&]walkin\b/.test(q))sessionStorage.removeItem('arcade.view');
+const on=!/[?&](list|nohall)\b/.test(q)&&sessionStorage.getItem('arcade.view')!=='list'&&!!window.WebGL2RenderingContext&&!!document.createElement('canvas').getContext('webgl2');
+if(on){R.classList.add('hall-on','hall-boot');setTimeout(()=>{if(R.classList.contains('hall-boot')&&!window.TrocaderoHall){R.classList.remove('hall-on','hall-boot');const h=document.getElementById('hall');if(h)h.remove()}},20000)}}catch(e){}})();
+</script>
 <script src="intro.js"></script>
 </head>
 <body>
+<div class="hall" id="hall"><div class="h-boot">Opening the doors…</div></div>
 <header class="wrap">
  <a class="logo" href="./" aria-label="Trocadero Arcade home">
   <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="40" width="44" height="16" rx="5" fill="#ff3d4a"/><rect x="29" y="16" width="6" height="28" rx="3" fill="#d9d2e3"/><circle cx="32" cy="14" r="10" fill="#ffc43a"/><circle cx="28.5" cy="10.5" r="3" fill="#fff6d6"/></svg>
@@ -116,6 +158,7 @@ footer{padding-block:20px calc(28px + env(safe-area-inset-bottom,0px));color:var
  </a>
  <div class="hud">
   <span class="pill padstat" id="padstat"><span class="pad-dot"></span><span id="padtxt">No controller</span></span>
+  <button class="pill" id="walkin" type="button" title="Walk into the arcade" hidden>Walk in</button>
   <button class="pill btn-ic" id="mute" type="button" aria-pressed="false">Sound on</button>
  </div>
 </header>
@@ -195,6 +238,9 @@ rack.innerHTML=GAMES.map((g,i)=>`<li><a class="card" href="${urlOf(g)}" data-i="
  <span class="t"><span class="g">${esc(g.genre)}</span><h3>${esc(g.title)}</h3><span class="d">${esc(g.blurb)}</span></span></a></li>`).join('');
 const countEl=document.getElementById('count');countEl.textContent=isXbox?'The pointer works now. For the D-pad, hold Menu and choose Use game controls. Hold View for full screen.':`${GAMES.length} games`;
 const cards=[...rack.querySelectorAll('.card')];
+window.TrocaderoGames={list:GAMES,urlOf,isXbox,framed,esc,focus:i=>focusCard(Math.max(0,Math.min(cards.length-1,i)),{sound:false})};
+const hallOn=()=>document.documentElement.classList.contains('hall-on');
+{const w=document.getElementById('walkin');if(window.WebGL2RenderingContext){w.hidden=false;w.addEventListener('click',()=>{if(window.TrocaderoHall)TrocaderoHall.open();else{try{sessionStorage.removeItem('arcade.view')}catch(e){}location.href='./?walkin'}})}}
 
 /* ---------- sound: the PALAX menu tick and three-bell chime ---------- */
 let ac=null,bufs={},muted=store.get('arcade.mute')==='1';
@@ -268,7 +314,7 @@ function move(dir){
 }
 const KEYMAP={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',GamepadDPadLeft:'l',GamepadDPadRight:'r',GamepadDPadUp:'u',GamepadDPadDown:'d',GamepadLeftThumbstickLeft:'l',GamepadLeftThumbstickRight:'r',GamepadLeftThumbstickUp:'u',GamepadLeftThumbstickDown:'d'};
 addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.altKey||e.ctrlKey||e.metaKey||hallOn())return;
  const d=KEYMAP[e.key];
  if(d){e.preventDefault();move(d);return}
  if(e.key==='GamepadA'||((e.key==='Enter'||e.key===' ')&&document.activeElement===document.body)){e.preventDefault();launch(cur<0?0:cur)}
@@ -283,6 +329,7 @@ function padGuide(){
 }
 document.getElementById('xbox-guide').addEventListener('click',padGuide);
 addEventListener('keydown',e=>{
+ if(hallOn())return;
  if((e.key==='F2'||e.key==='GamepadX')&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
   e.preventDefault();padGuide()
  }
@@ -295,7 +342,7 @@ function setPad(on){padStat.classList.toggle('pad-on',on);padTxt.textContent=on?
 addEventListener('gamepadconnected',()=>setPad(true));
 addEventListener('gamepaddisconnected',()=>setPad(padState().length>0));
 function loop(t){
- if(document.hidden||!document.hasFocus()||globalThis.TrocaderoPad?.open||document.documentElement.classList.contains('intro-on')){held={u:1,d:1,l:1,r:1,a:1,x:1};requestAnimationFrame(loop);return} /* the intro has the pad */
+ if(document.hidden||!document.hasFocus()||globalThis.TrocaderoPad?.open||document.documentElement.classList.contains('intro-on')||hallOn()){held={u:1,d:1,l:1,r:1,a:1,x:1};requestAnimationFrame(loop);return} /* the intro has the pad */
  const pads=padState();
  if(pads.length){
   const p=pads.find(g=>g.buttons.some(b=>b.pressed)||g.axes.slice(0,2).some(v=>Math.abs(v)>.5))||pads[0],b=i=>!!(p.buttons[i]&&p.buttons[i].pressed),ax=p.axes[0]||0,ay=p.axes[1]||0;
@@ -336,5 +383,6 @@ focusCard(start,{sound:false,scroll:false});
 }
 </script>
 <script src="/arcade-stats.js" defer></script>
+<script type="module" src="hall/hall.js?v=1"></script>
 </body>
 </html>

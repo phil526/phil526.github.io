@@ -1,7 +1,7 @@
 /* Trocadero Arcade: retro attract-mode intro.
    Plays once per browser session when the arcade opens (not when you come back from a game),
    skips on any press, tap or click, and can be replayed from the footer.
-   ?intro forces it, ?nointro turns it off, ?introcapture exposes a frame-by-frame renderer for the MP4. */
+   ?intro forces it, ?nointro turns it off, the walk-in hall (hall/) replaces it as the opener, ?introcapture exposes a frame-by-frame renderer for the MP4. */
 (() => {
 'use strict';
 const D = document, R = D.documentElement, Q = location.search;
@@ -27,7 +27,7 @@ try {
 } catch (e) {}
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const force = /[?&]intro\b/.test(Q) || CAP;
-const autoPlay = force || (!/[?&]nointro\b/.test(Q) && !(SS && store.get(SS, 'arcade.intro') === '1') && !fromGame && !reduce);
+const autoPlay = force || (!R.classList.contains('hall-on') && !/[?&]nointro\b/.test(Q) && !(SS && store.get(SS, 'arcade.intro') === '1') && !fromGame && !reduce);
 if (autoPlay) R.classList.add('intro-on');
 if (autoPlay && !CAP && SS) store.set(SS, 'arcade.intro', '1');
 
