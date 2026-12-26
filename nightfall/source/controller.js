@@ -16,13 +16,12 @@ function mode(on){
  leaveKeys()
  pad.using=on
  document.documentElement.classList.toggle('gamepad',on)
- document.querySelector('#start small').textContent=on?'A / ×':'ENTER ↵'
  if(!on){listKeys();return}
  $('info').innerHTML=['Move|Left stick','Look|Right stick','Run|Click L3','Overdrive, when charged|Click R3','Punch close by, press on to kick and slash|X / Square','Dash|LB / L1','Jump, boost in the air|A / Cross','Fire|RT / R2','Swap weapon|Y / Triangle','Frag grenade|D-pad ←','Shock grenade|D-pad →','Cloak on / off|D-pad ↓','Aim|LT / L2','Rapid fire / single shots|LT + D-pad ↑','Charged shot, on single|Hold RT','Crouch, slide at a run|B / Circle','Lean|LT + D-pad ← / →','Threat pulse|D-pad ↑','Bullet time|RB / R1','Recharge|X / Square','Use, lift button|A / Cross','Pause|Menu / Options','Developer menu, while it is on|View / Share','Select|A / Cross','Back|B / Circle'].map(s=>'<label>'+s.replace('|','<span>')+'</span></label>').join('')
 }
 for(const type of ['keydown','pointerdown'])window.addEventListener(type,()=>mode(false))
 function items(){
- return [...document.querySelectorAll('main button, main input, footer button')].filter(el=>el.offsetWidth)
+ return [...document.querySelectorAll('main button, main input, #corner button')].filter(el=>el.offsetWidth)
 }
 export function poll(now,active,pause,resume,reload,pulse,slow,punch){
  let pads=[]

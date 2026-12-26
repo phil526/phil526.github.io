@@ -1,6 +1,7 @@
 // Developer mode: switches and sliders that bend the game while it runs, buttons that make something
 // happen now, and a way straight to any place in it. Everything the rest of the game reads is in `dev`;
 // with the mode off each value there is the normal one, so nothing changes for anybody else.
+import {fill} from './hud'
 const KEY='nightfall.dev'
 const $=id=>document.getElementById(id)
 // name in the game, words, normal value, and for a slider: from, to, step, unit. '%' is read as a fraction.
@@ -35,7 +36,7 @@ function settle(save=true){
  for(const r of ROWS)dev[r[0]]=used(r)(dev.on?now(r):r[2])
  document.documentElement.classList.toggle('clean',dev.clean)
  for(const r of ROWS){
- const i=$('dev-'+r[0]),v=now(r);if(typeof r[2]==='boolean')i.checked=v;else{i.value=v;i.nextElementSibling.textContent=v+(r[6]||'')}
+ const i=$('dev-'+r[0]),v=now(r);if(typeof r[2]==='boolean')i.checked=v;else{i.value=v;i.nextElementSibling.textContent=v+(r[6]||'');fill(i)}
  i.parentElement.classList.toggle('mine',v!==r[2])
  }
  $('devOn').checked=dev.on;$('devRows').classList.toggle('idle',!dev.on)

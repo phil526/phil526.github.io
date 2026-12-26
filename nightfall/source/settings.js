@@ -1,5 +1,6 @@
 // The player's own settings, kept on this device apart from the checkpoint: every
 // slider and tick box in the Settings panel, and the keys chosen in Controls.
+import {fill} from './hud'
 const KEY='nightfall.settings'
 const $=id=>document.getElementById(id)
 let kept={}
@@ -9,7 +10,7 @@ export const recall=name=>kept[name]
 export function keep(name,value){kept[name]=value;write()}
 
 const inputs=[...document.querySelectorAll('#sizes input,#prefs input')],tick=i=>i.type==='checkbox'
-const show=i=>{const o=i.parentElement.querySelector('output');if(o)o.textContent=i.dataset.unit==='%'?i.value+'%':Number(i.value).toFixed(i.step.includes('.')?1:0)}
+const show=i=>{if(i.type==='range')fill(i);const o=i.parentElement.querySelector('output');if(o)o.textContent=i.dataset.unit==='%'?i.value+'%':Number(i.value).toFixed(i.step.includes('.')?1:0)}
 const saved=kept.prefs&&typeof kept.prefs==='object'?kept.prefs:{}
 for(const i of inputs){
  const v=saved[i.id]

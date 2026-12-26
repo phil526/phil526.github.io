@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {glow,V} from './city'
 import {tag} from './keybinds'
+import {tile} from './hud'
 import {dev} from './dev'
 
-const control=document.getElementById('slow')
 export const reflex={left:0,cool:0,clock:0,mix:0}
 const bolts=[],axis=new V(0,0,1),ray=new T.Ray(),point=new V()
 export function resetReflex(){
@@ -21,11 +21,7 @@ export function step(dt,controller,pinch=1){
  const slow=Math.min(dt,r.left)
  r.left=Math.max(0,r.left-dt);r.cool=Math.max(0,r.cool-dt)
  r.mix=T.MathUtils.damp(r.mix,r.left?1:0,12,dt)
- const key=controller?'RB / R1':matchMedia('(pointer:coarse)').matches?'':tag('slow')
- const label=(key?key+'  ':'')+(r.left?'SLOW '+r.left.toFixed(1)+'s':'BULLET TIME'+(r.cool?' '+Math.ceil(r.cool)+'s':''))
- if(control.textContent!==label)control.textContent=label
- control.classList.toggle('engaged',!!r.left)
- control.style.setProperty('--meter',100*(r.left?r.left/4:1-r.cool/8)+'%')
+ tile('slow',controller?'RB':matchMedia('(pointer:coarse)').matches?'':tag('slow'),'Slow',{value:r.left?r.left.toFixed(1)+'s':r.cool?Math.ceil(r.cool)+'s':'',meter:r.left?r.left/4:1-r.cool/8,on:!!r.left,off:!r.left&&!!r.cool})
  const delta=Math.min(dt-.75*slow,dt*pinch)
  r.clock+=delta
  return delta

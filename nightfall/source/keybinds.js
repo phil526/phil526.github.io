@@ -38,7 +38,7 @@ const name=code=>WORDS[code]&&!/^(Minus|Equal|Bracket|Semi|Quote|Back|Intl|Comma
 export const tag=a=>name(binds[a]).toUpperCase()
 
 // On a touch screen the list starts with the buttons on the glass
-const TOUCH='<h3>Touch</h3>'+['Move, push all the way to run|Drag ✥','Look around|Swipe','Fire|Hold ◎','Aim down the sight|⌖','Jump, boost in the air|⤒','Dash|»','Crouch, slide at a run|Low','Lean|↶ ↷','Swap weapon|⇄','Recharge|R'].map(l=>l.split('|')).map(([a,b])=>`<label class="glass">${a}<span>${b}</span></label>`).join('')+'<h3>Keyboard</h3>'
+const TOUCH='<h3>Touch</h3>'+['Move, push all the way to run|move','Look around|Swipe','Fire|fire','Aim down the sight|sight','Jump, boost in the air|leap','Dash|burst','Crouch, slide at a run|duck','Lean|leftLean rightLean','Swap weapon|swap','Recharge|reload'].map(l=>l.split('|')).map(([a,b])=>`<label class="glass">${a}<span>${b.replace(/\w+/g,id=>$(id)?.innerHTML||id)}</span></label>`).join('')+'<h3>Keyboard</h3>'
 const note=(text='')=>{$('keyNote').textContent=text||(matchMedia('(pointer:coarse)').matches?'Playing with a keyboard? Press an action to change its key.':'Press an action to change its key.')}
 export function listKeys(){
  const row=([a,title])=>`<label>${title}<button class="key${waiting===a?' waiting':''}" data-act="${a}" aria-label="${title}: ${waiting===a?'press a key':name(binds[a]).replace('"','')}"></button></label>`

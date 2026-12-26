@@ -6,9 +6,9 @@ const $=id=>document.getElementById(id),{min,max,hypot,round}=Math,clamp=(v,a,b)
 export const touch=matchMedia('(pointer:coarse)')
 const LEAST=.6,STEP=.05,GAP=2
 const ROUND={move:30,fire:30,sight:26,swap:24,leap:26,burst:26,reload:18,duck:14,leftLean:21,rightLean:21}
-const NAMES={cloak:'Cloak',shock:'Shock',frag:'Frag',mode:'Rapid',blast:'Blast',surge:'Overdrive',scan:'Pulse',slow:'Bullet time',punch:'Punch'}
+const NAMES={cloak:'Cloak',shock:'Shock',frag:'Frag',mode:'Rapid',blast:'Blast',surge:'Overdrive',scan:'Pulse',slow:'Slow',punch:'Punch'}
 // Widest each word gets, in ems
-const WIDE={cloak:5.5,shock:6.7,frag:6,mode:7.2,blast:9.6}
+const WIDE={cloak:6.6,shock:8.1,frag:7.4,mode:7.6,blast:9.2}
 
 // how: 'column' abilities down the right side, 'row' along the top, 'top' beside the pause button,
 // 'grid' two by two for a phone held upright. j: size of the joystick, u: of the buttons.
@@ -27,19 +27,21 @@ function lay(W,H,j,u,how){
  if(how==='column')['cloak','shock','frag','mode','blast'].forEach((id,i)=>word(id,W*.96,H*.26+i*50*u))
  else{
   if(upright){const y=max(H*.1+52,H*.2);word('shock',word('cloak',W*.96,y),y);word('frag',word('mode',W*.96,y+50*u),y+50*u)}
-  else{const y=how==='top'?H*.1:H*.24;let x=how==='top'?W*.97-54:W*.96;for(const id of ['cloak','shock','frag','mode'])x=word(id,x,y)}
+  else{const [px,py]=corner(W,H),y=how==='top'?py:H*.24;let x=how==='top'?px-8:W*.96;for(const id of ['cloak','shock','frag','mode'])x=word(id,x,y)}
   put('blast',W*.04,lean-tall-8,WIDE.blast*f,tall)
  }
  // The meters in the middle grow half as fast, and edge away from the right thumb
  const c=u<1?max(.8,u):1+(u-1)*.5,small=W<=570,g=(small?10:clamp(W*.01,11,16))*c,mid=W/2-(how==='top'||upright?max(0,u-1)*W*.16:0),h=44*c,row=H*.965-h
- const s=(small?7.2:8.2)*g,b=(small?8.9:9.8)*g,w=(small?11.4:H<=430?13:17.2)*g
+ const s=(small?9.6:10)*g,b=(small?9.2:9.6)*g,w=(small?11.4:H<=430?13:17.2)*g
  put('scan',mid-.0045*W-s,row,s,h);put('slow',mid+.0045*W,row,b,h);put('surge',mid-w/2,row-h-6,w,h)
  const p=clamp(W*.0115,12,19)*u;put('punch',W/2-3.2*p,min(H*.58,row-h-14-56*u,upright?lean-56*u-8:H),6.4*p,56*u)
  return {r,f,g,p,u,j}
 }
 const METERS=['scan','slow','surge']
+// The pause button, as style.css draws it
+const corner=(W,H)=>{const w=max(46,56*clamp(min(W/1600,H/900),.5,1.5));return [W*.97-w,max(12,H*.049),w,max(44,w*.93)]}
 function fits({r},W,H){
- const all=Object.entries({...r,pause:[W*.97-44,H*.1,44,44]})
+ const all=Object.entries({...r,pause:corner(W,H)})
  return all.every(([a,[x,y,w,h]],i)=>x>=4&&y>=4&&x+w<=W-4&&all.slice(i+1).every(([b,[X,Y,w2,h2]])=>{
   if(METERS.includes(a)&&METERS.includes(b))return true
   if(ROUND[a]&&ROUND[b])return hypot(x+w/2-X-w2/2,y+h/2-Y-h2/2)>=(w+w2)/2+GAP
@@ -63,6 +65,7 @@ function arrange(){
  const W=innerWidth,H=innerHeight;now=settle(W,H,...wants())
  for(const [id,[x,y,w,h]] of Object.entries(now.r)){
   const s=$(id).style,word=!ROUND[id];s.top=y+'px';s.bottom='auto';s.height=h+'px'
+  if(WIDE[id]||id==='scan'||id==='slow')s.width=w+'px'
   if(word){s.fontSize=(METERS.includes(id)?now.g:id==='punch'?now.p:now.f)+'px'
    // Words change, so hold the edge or the middle that should stay still
    if(id==='surge'||id==='punch'){s.left=x+w/2+'px';s.minWidth=id==='surge'?w+'px':''}
@@ -77,7 +80,7 @@ function arrange(){
 function ghosts(){
  $('ghosts').replaceChildren(...Object.entries(now.r).filter(([id])=>id!=='punch'&&id!=='blast').map(([id,[x,y,w,h]])=>{
   const e=document.createElement('div'),size=ROUND[id]?ROUND[id]*(id==='move'?now.j:now.u):METERS.includes(id)?now.g:now.f
-  e.className=(ROUND[id]?'round ':'')+id;e.textContent=ROUND[id]?$(id).textContent:NAMES[id];e.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${size}px`;return e
+  e.className=(ROUND[id]?'round ':'')+id;if(ROUND[id])e.innerHTML=$(id).innerHTML;else{const k=$(id).querySelector('.k').cloneNode(true),w=document.createElement('em');w.textContent=NAMES[id];e.append(k,w)};e.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${size}px`;return e
  }))
 }
 export function sizing(on){$('ghosts').hidden=!on;document.body.classList.toggle('sizing',on);$('sizeNote').textContent='';if(on)arrange()}

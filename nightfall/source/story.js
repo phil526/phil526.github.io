@@ -37,16 +37,16 @@ const css=`
 @keyframes storyAlarm{50%{opacity:1}}
 #story .flash{position:absolute;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none}
 #story .sub{position:absolute;left:8vw;right:8vw;bottom:13.5vh;z-index:3;text-align:center;text-shadow:0 2px 8px #000,0 0 2px #000}
-#story .who{font:500 clamp(11px,1vw,15px) 'IBM Plex Mono';color:var(--red);letter-spacing:.2em;min-height:1.3em}
-#story .line{font:600 clamp(19px,2.2vw,36px)/1.25 'Barlow Condensed';letter-spacing:.05em;text-transform:none;color:#f2f2eb;margin-top:.3em;min-height:1.25em}
+#story .who{font:italic 700 clamp(14px,1.35vw,21px)/1.2 'Barlow Condensed';color:var(--soft);letter-spacing:.05em;text-transform:uppercase;min-height:1.3em}
+#story .line{font:600 clamp(19px,2.2vw,36px)/1.25 'Barlow Condensed';letter-spacing:.02em;text-transform:none;color:#fff;margin-top:.15em;min-height:1.25em}
 #story .card{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity 1.2s}
 #story .card.on{opacity:1}
-#story .card b{font:400 clamp(44px,8vw,130px)/1 Anton;letter-spacing:.04em;color:#eeeee7;width:auto;height:auto;background:none;box-shadow:none;transform:none;margin:0}
-#story .card.foe{align-items:flex-start;justify-content:flex-end;padding:0 0 21vh 7vw;transition:opacity .12s}#story .card.foe b{font-family:'Noto Sans JP','Yu Gothic',sans-serif;font-weight:900;font-size:clamp(54px,10vw,170px);color:#ffe9e2;text-shadow:0 0 38px #ff2a18,0 0 4px #ff6a50}#story .card.foe small{color:#ffd9ce;text-shadow:0 0 14px #ff2a18;font-size:clamp(15px,2vw,32px);margin:.5em 0 0 .2em}
-#story .card small{font:500 clamp(12px,1.2vw,18px) 'IBM Plex Mono';color:var(--red);letter-spacing:.25em;margin:1.4em 0 0}
-#story .title{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;text-align:center;font:600 clamp(20px,2.6vw,42px)/1.3 'Barlow Condensed';letter-spacing:.16em;text-transform:uppercase;color:#f4f2ea;text-shadow:0 2px 14px #000,0 0 3px #000;opacity:0;transition:opacity .5s}
+#story .card b{font:italic 700 clamp(48px,9.5vw,160px)/1 'Barlow Condensed';text-transform:uppercase;color:#fff}
+#story .card.foe{align-items:flex-start;justify-content:flex-end;padding:0 0 21vh 7vw;transition:opacity .12s}#story .card.foe b{font-family:Kanji,'Noto Sans JP','Yu Gothic',sans-serif;font-style:normal;font-size:clamp(54px,10vw,170px);color:#ffe9e2;text-shadow:0 0 38px #ff2a18,0 0 4px #ff6a50}#story .card.foe small{color:#ffd9ce;text-shadow:0 0 14px #ff2a18;font-size:clamp(15px,2vw,32px);margin:.5em 0 0 .2em}
+#story .card small{font:italic 500 clamp(15px,1.7vw,28px) 'Barlow Condensed';text-transform:uppercase;color:var(--soft);letter-spacing:.1em;margin:.8em 0 0}
+#story .title{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;text-align:center;font:italic 700 clamp(22px,3vw,50px)/1.2 'Barlow Condensed';letter-spacing:.05em;text-transform:uppercase;color:#f4f2ea;text-shadow:0 2px 14px #000,0 0 3px #000;opacity:0;transition:opacity .5s}
 #story .title.on{opacity:1}
-#story .skip{position:absolute;right:3.6vw;top:3.4vh;z-index:5;padding:10px 0 10px 16px;font:500 11px 'IBM Plex Mono';letter-spacing:.14em;color:#ffffffa0}
+#story .skip{position:absolute;right:3.6vw;top:3.4vh;z-index:5;padding:9px 22px;font:italic 700 clamp(13px,1.05vw,17px) 'Barlow Condensed';letter-spacing:.06em;color:#08090b;background:#ffffffd9;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 `
 
 let root,state=null

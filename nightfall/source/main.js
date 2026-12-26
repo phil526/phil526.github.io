@@ -29,6 +29,7 @@ import {watch as guard,isLost,fell} from './lost'
 import {ready} from './warmup'
 import {foresee,lookOut} from './panorama'
 import {action,held,tag as keyOf,leaveKeys} from './keybinds'
+import {title,pageTitle,label,brief,steps,tile,vitals,rounds,aim,task,tally,forget} from './hud'
 import {dev,onTune,open as tools,running as playing,over as runOver} from './dev'
 import * as T from 'three'
 import {scene,build,V,box,walls,glow,facadeMat,roadTime} from './city'
@@ -130,7 +131,7 @@ function panel(which){
  leaveKeys()
  $('panel').hidden=!which;$('home').hidden=!!which
  $('info').hidden=$('keyNote').hidden=which!=='Controls';$('keyTools').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings';$('sizes').hidden=which!=='Touch controls';$('dev').hidden=which!=='Developer';if(which==='Developer')tools({paused,here:paused?deeds():null,there:places()});sizing(which==='Touch controls');$('scroll').scrollTop=0
- document.querySelector('h2').textContent=which||''
+ pageTitle(which)
 }
 $('controls').onclick=$('keys').onclick=()=>panel('Controls');$('settings').onclick=()=>panel('Settings');$('developer').onclick=()=>panel('Developer');$('devGo').onclick=()=>deploy(pad.using);$('touchPage').onclick=()=>panel('Touch controls');$('back').onclick=()=>panel($('sizes').hidden?undefined:'Settings')
 function init(){
@@ -260,7 +261,6 @@ function init(){
  opening=prologue({scene,walls,renderer,env:neonEnvironment(renderer),rifle:()=>arms.copy(),target:()=>rt,aspect:()=>innerWidth/innerHeight,sfx:S.scene,show,finer,blind:()=>blind,hands:v=>{rig.visible=v},street:(t,dt,eye)=>{outside(t,dt,eye.position,true,dt,eye)}});opening.park()
 
 }
-const homeBrief=$('brief').textContent
 let opening
 // One frame of the opening scene, through the same lens as the game.
 function show(world,eye,{time,black=0,lens=0,rush:streak=0,glitch=0,damage:hurtBy=0,focus=0,blur=0,open=0}){
@@ -423,7 +423,7 @@ function deploy(controller=false,skipIntro=false,from=null){
  story.playLive({...film,tick:(t,d)=>{S.letRain(12);opening.tick(t,d)}},{ready:()=>warmUp().film,done:()=>{warm.off=true;opening?.stop();deploy(controller||pad.using,true)}})
  return
  }
- if(!renderer)try{init()}catch(e){console.error(e);$('city').textContent='WebGL 2 required';return}
+ if(!renderer)try{init()}catch(e){console.error(e);brief('This browser cannot draw Nightfall: it needs WebGL 2.');return}
  if(!paused){
  if(skipIntro&&!warm?.off)coolDown()
  S.restartMusic()
@@ -458,33 +458,34 @@ $('start').onclick=()=>{if(paused)deploy(pad.using);else if(onward)$('lab').clic
 $('again').onclick=()=>{if(fallen&&level.lab)deploy(pad.using,true,escapeFrom('wake'));else if(fallen){checkpoint.clear();deploy(pad.using,true)}else deploy(pad.using,true,checkpoint.load())}
 function offers(){
  const kept=breakout.saved(),lab=fallen&&level?.lab
- $('lab').hidden=paused||fallen;$('lab').lastChild.textContent=kept&&kept.at!=='wake'?'Lab breakout: '+breakout.PLACES[kept.at][2]:'Lab breakout'
+ $('lab').hidden=paused||fallen;label('lab','Lab breakout',kept&&kept.at!=='wake'?breakout.PLACES[kept.at][2]:'')
  if(lab){
-  $('start').querySelector('strong').textContent='Restart at checkpoint';$('again').hidden=false;$('again').lastElementChild.textContent='Start from the tank'
-  $('brief').textContent='They have him again. Your last checkpoint is '+breakout.PLACES[kept?.at||'wake'][2].replace(/^The /,'the ')+'.';return
+  label('start','Restart at checkpoint','','再起');$('again').hidden=false;label('again','Start from the tank','','再開')
+  brief('They have him again. Your last checkpoint is '+breakout.PLACES[kept?.at||'wake'][2].replace(/^The /,'the ')+'.');steps();return
  }
  const c=checkpoint.load(),where=c?(c.floor?tag(c.floor)+'  '+floors[c.floor].name:'The fork in the road'):''
- $('start').querySelector('strong').textContent=paused?'Resume':onward?'Wake up, 2149':fallen&&c?'Restart at checkpoint':fallen?'Start again':'Deploy'
- $('again').hidden=paused||!c;$('again').lastElementChild.textContent=fallen?'Start from the beginning':'Continue: '+where
- if(fallen)$('brief').textContent=c?'Signal lost. Your last checkpoint is '+(c.floor?where:'the fork in the road')+'.':'Signal lost. The street is where it begins.'
+ label('start',...(paused?['Resume','','再開']:onward?['Wake up, 2149','','起動']:fallen&&c?['Restart at checkpoint','','再起']:fallen?['Start again','','再起']:['Deploy','','出撃']))
+ $('again').hidden=paused||!c;label('again',...(fallen?['Start from the beginning','','開始']:['Continue',where,'続行']))
+ if(fallen)brief(c?'Your last checkpoint is '+(c.floor?where:'the fork in the road')+'.':'The street is where it begins.')
+ steps()
 }
 offers()
 // The rest of the page first, then the opening behind it. Not after a crash: then it waits to be asked.
 if(!fell){const go=()=>setTimeout(()=>{if(!active&&!paused&&!story.playing()&&!introSeen)warmUp()},250);document.readyState==='complete'?go():addEventListener('load',go)}
-if(fell){introSeen=true;$('brief').textContent='The graphics card gave up last time, so Nightfall is now running with lighter graphics ('+q().name+'). You can change that in Settings.'}
+if(fell){introSeen=true;brief('The graphics card gave up last time, so Nightfall is now running with lighter graphics ('+q().name+'). You can change that in Settings.')}
 onChange(()=>{sharp=1;climbs=3;resize()})
 // Arcade builds get a way home; the Claude link does not.
-if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
+if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;steps();$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
 if(/[?&]debug\b/.test(location.search))window.__nf={get warm(){return warm},sees:e=>clear(new V(e.p.x,e.drone||e.turret?e.p.y:1.3,e.p.z),cam.position),get way(){return goal(cam.position,0,0)},get level(){return level},finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},get iron(){return iron},listen:()=>listen(performance.now()),challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,blast:armBlast,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:(n,o)=>enter(n,o),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(e,n)=>hurt(e,n),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
  S.quietDrones();S.menuAmbience()
  document.exitPointerLock?.();document.body.className=msg==='You are out'?'over out':'over';$('hud').hidden=$('tank').hidden=true
- $('city').innerHTML='<b></b>'+msg
+ title(msg==='Aborted'?'Nightfall':msg)
  fallen=msg==='Signal lost';if(msg==='Prelude complete')checkpoint.clear()
  onward=msg==='Prelude complete'
- $('brief').textContent=onward?'The chip was bait. Fifty years later, in a military lab, he wakes.':msg==='You are out'?'He is out. Fifty years have gone by, and one name is on every tower in Neo Tokyo.':homeBrief
+ brief(onward?'The chip was bait. Fifty years later, in a military lab, he wakes.':msg==='You are out'?'He is out. Fifty years have gone by, and one name is on every tower in Neo Tokyo.':'')
  if(!paused)runOver()
  $('quit').hidden=!paused;offers()
  if(fallen&&pad.using)$('start').focus()
@@ -913,21 +914,21 @@ function update(dt){
  if(prompt)$('take').textContent=(pad.using?'A / ×  ':matchMedia('(pointer:coarse)').matches?'':'['+keyOf('use')+']  ')+prompt
  if(near&&!trap&&use){beep(340,1060,.65);trap=2.7;fight.start();level.changed();level.vault.take(p);sprung=false;$('take').hidden=true;return}
  take=false
- const [tx,tz,label,far]=goal(p,ex,ez)
+ const [tx,tz,words,far]=goal(p,ex,ez)
  const angle=Math.atan2(tx-p.x,p.z-tz)+yaw
- const arrow=Math.cos(angle)>.88?'↑':Math.sin(angle)>0?'→':'←'
- $('goal').textContent=label+'  '+arrow+'  '+Math.ceil(far??Math.hypot(tx-p.x,tz-p.z))+' m'
- $('hp').textContent='+ '+life;$('shield').style.setProperty('--shield',shield.value+'%');$('shield').classList.toggle('empty',shield.value<=0)
- $('dashes').dataset.n=drive.charges
+ task(words,Math.ceil(far??Math.hypot(tx-p.x,tz-p.z)),angle);vitals(life,shield.value,drive.charges)
+ const finger=matchMedia('(pointer:coarse)').matches,cue=(a,button)=>pad.using?button:finger?'':keyOf(a)
  const cell=$('surge'),full=surge.charge>=1&&!surge.left;cell.style.setProperty('--meter',surge.charge*100+'%');cell.classList.toggle('ready',full);cell.classList.toggle('engaged',surge.left>0)
- const word=(pad.using?'R3  ':matchMedia('(pointer:coarse)').matches?'':keyOf('surge')+'  ')+(surge.left?'OVERDRIVE '+surge.left.toFixed(1)+'s':full?'OVERDRIVE READY':'OVERDRIVE '+Math.floor(surge.charge*100)+'%');if(cell.textContent!==word)cell.textContent=word
+ cell.hidden=!full&&!surge.left;{const key=cue('surge','R3'),word=surge.left?'Overdrive '+surge.left.toFixed(1)+'s':'Overdrive';if(cell.firstElementChild.textContent!==key)cell.firstElementChild.textContent=key;if(cell.lastElementChild.textContent!==word)cell.lastElementChild.textContent=word}
  watched(dt)
  const jab=$('punch');jab.hidden=!(fist.near||fist.act&&fist.target&&!pad.using&&matchMedia('(pointer:coarse)').matches)||lift.busy||!!trap||!!emp||!$('take').hidden;if(!jab.hidden){const key=pad.using?'X':matchMedia('(pointer:coarse)').matches?'':keyOf('punch');if(jab.firstElementChild.textContent!==key)jab.firstElementChild.textContent=key;const word=upcoming();if(jab.lastElementChild.textContent!==word)jab.lastElementChild.textContent=word}
- {const el=$('blast');el.hidden=!fist.got;if(fist.got){const ready=fist.wave>=1,key=pad.using?'LT + X  ':matchMedia('(pointer:coarse)').matches?'':keyOf('blast')+'  ',word=key+(ready?'BLAST':'BLAST '+Math.floor(fist.wave*100)+'%');el.style.setProperty('--meter',fist.wave*100+'%');el.classList.toggle('ready',ready);if(el.textContent!==word)el.textContent=word}}
- $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name;$('mode').hidden=!!gun;$('mode').dataset.single=single;const pick=(pad.using?aiming?'D-PAD ↑  ':'':matchMedia('(pointer:coarse)').matches?'':keyOf('mode')+'  ')+(single?'SINGLE':'RAPID');if($('mode').textContent!==pick)$('mode').textContent=pick
- $('fragN').textContent=pouch[0];$('shockN').textContent=pouch[1];$('hud').classList.toggle('cloaked',cloak.on);$('hud').classList.toggle('bare',bare());$('hud').classList.toggle('arriving',rack>RACK*.25)
- $('hint').textContent=noteLeft>0?note:arrival>0?tag(floor)+'  '+floors[floor].name+(level.lab?'':'  //  ')+(floor===5?'K-09 LOCATED':level.lab?'':'CHECKPOINT'):floor===5?(trap&&sprung?'VAULT SEALED  //  INTRUSION DETECTED':emp?'EMP  //  ALL SYSTEMS LOST':fight.phase==='quiet'?'No guards. No drones. Too quiet.':''):level.lab?'':floor?tally():elapsed<5?'Recover K-09 from the 05F server vault':p.z>25&&p.z<38&&p.x>-7.33?'←  BACK ENTRANCE, blast doors    /    FRONT ENTRANCE, heavy guard  ↑':!charge?'Recharge':''
- $('dot').textContent=hit>0?'✕':'';$('dot').style.opacity=aiming&&!(hit>0)?0:''
+ $('blast').hidden=!fist.got;if(fist.got)tile('blast',cue('blast','LT+X'),'Blast',{value:fist.wave>=1?'':Math.floor(fist.wave*100)+'%',meter:fist.wave,off:fist.wave<1})
+ rounds(charge,weapons[gun].max,!!loading);$('mode').hidden=!!gun;$('mode').dataset.single=single;$('mode').children[1].textContent=single?'単':'連';tile('mode',pad.using&&!aiming?'':cue('mode','D-pad ↑'),single?'Single':'Rapid')
+ tile('cloak',cue('cloak','↓'),'Cloak',{on:cloak.on});tile('frag',cue('frag','←'),'Frag',{value:pouch[0],off:!pouch[0]});tile('shock',cue('shock','→'),'Shock',{value:pouch[1],off:!pouch[1]})
+ tally(floor===5||level.lab||!floor?[]:roll(),floor===5||level.lab||!floor?9:dt)
+ $('hud').classList.toggle('cloaked',cloak.on);$('hud').classList.toggle('bare',bare());$('hud').classList.toggle('arriving',rack>RACK*.25)
+ $('hint').textContent=noteLeft>0?note:arrival>0?tag(floor)+'  '+floors[floor].name+(level.lab?'':'  //  ')+(floor===5?'K-09 LOCATED':level.lab?'':'CHECKPOINT'):floor===5?(trap&&sprung?'VAULT SEALED  //  INTRUSION DETECTED':emp?'EMP  //  ALL SYSTEMS LOST':fight.phase==='quiet'?'No guards. No drones. Too quiet.':''):level.lab||floor?'':elapsed<5?'Recover K-09 from the 05F server vault':p.z>25&&p.z<38&&p.x>-7.33?'←  BACK ENTRANCE, blast doors    /    FRONT ENTRANCE, heavy guard  ↑':!charge?'Recharge':''
+ aim(hit>0);$('dot').style.opacity=aiming&&!(hit>0)?0:''
  quad.uniforms.depthFrame.value=rt.depthTexture;quad.uniforms.rush.value=rush;quad.uniforms.cloak.value=cloak.mix;quad.uniforms.aspect.value=cam.aspect
  quad.uniforms.film.value=0;quad.uniforms.slowMo.value=Math.max(reflex.mix,fist.mix);quad.uniforms.time.value=elapsed;quad.uniforms.damage.value=damage
  quad.uniforms.bokeh.value.y=0;quad.uniforms.lensAmt.value=lensAmt;quad.uniforms.flash.value=flashV;quad.uniforms.emp.value.set(emp?.35+.65*Math.exp(-emp*.8):numb*.7,emp?1.6*Math.exp(-emp*3.2):0);quad.uniforms.focus.value=T.MathUtils.damp(quad.uniforms.focus.value,aiming?1:0,8,dt)
@@ -1064,7 +1065,7 @@ function toward(p,at){
  if((bendIn-=frameTime)<=0||!bend){bendIn=.25;const way=level.route(p,at);bend=way?.find(q=>Math.hypot(q.x-p.x,q.z-p.z)>1.6)||at}
  return [bend.x,bend.z]
 }
-function nameBoss(kanji,name){$('boss').firstElementChild.innerHTML=kanji+' &nbsp; '+name;$('boss').hidden=false}
+function nameBoss(kanji,name){$('boss').firstElementChild.innerHTML='<b lang="ja">'+kanji+'</b><em>'+name+'</em>';$('boss').hidden=false}
 let told=''
 function bossBar(fight){
  const el=$('boss');if(el.hidden)return
@@ -1079,9 +1080,9 @@ function watched(){
  const now=['','unseen','wary','hunted'][top]
  if(now!==watch){watch=now;const el=$('seen');el.className=now;el.textContent={'':'',unseen:'Unseen',wary:'They heard something',hunted:'Spotted'}[now]}
 }
-function tally(){
+const roll=()=>{
  const left=k=>enemies.filter(e=>e.hp&&!e.dormant&&k(e)).length
- return 'Soldiers '+left(e=>!e.drone&&!e.turret&&!e.android)+'   •   Robots '+left(e=>e.android)+'   •   Drones '+left(e=>e.drone)+'   •   Turrets '+left(e=>e.turret)
+ return [[left(e=>!e.drone&&!e.turret&&!e.android),'soldier'],[left(e=>e.android),'robot'],[left(e=>e.drone),'drone'],[left(e=>e.turret),'turret']]
 }
 const listen=now=>{poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow,aimed=>aimed&&anyoneNear(brawl())?armBlast():(fist.near||fist.act)&&punch());if(pad.view&&dev.on)toolbox()}
 let last=performance.now(),frozen=false
@@ -1092,7 +1093,6 @@ function loop(now){
  // No faster than the step allows, so the card gets a rest between frames
  if(q().fps&&now-last<1000/q().fps-3){requestAnimationFrame(loop);return}
  const ms=now-last,dt=Math.max(.0001,Math.min(.08,ms/1000));last=now
- document.querySelector('time').textContent=new Date(active?elapsed*1000:now).toISOString().slice(11,19)
  if(story.playing()){if(!frozen){if(story.rolling())keepPace(dt,ms);story.tick(dt)}inStory=true;S.storyMix(true)}
  else{if(inStory){swallowPad();inStory=false;S.storyMix(false);if(!active)S.menuAmbience()}listen(now)}
  if(active){if(!frozen){keepPace(dt,ms);update(Math.min(.08,dt*dev.time))}}
