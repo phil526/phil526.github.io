@@ -5,6 +5,8 @@ import {V,glow} from './city'
 import {monitor} from './workspace'
 import {glazing} from './glass'
 import {detailMaps,fogMap} from './surfaces'
+import {STICKERS,stickerMap,CELLS} from './signage'
+import {grilles} from './grilles'
 export {detailMaps}
 
 // Building blocks shared by every interior: textured boxes lit by long strip
@@ -61,32 +63,6 @@ function shadowBlob(){
  const g=c.getContext('2d');g.filter='blur(7px)';g.fillStyle='#000';g.fillRect(13,13,38,38)
  return new T.CanvasTexture(c)
 }
-// Stickers and floor paint: sixteen pictures on one sheet, named here in order.
-const STICKERS=['hazard','bolt','arrow','bio','stripes','code','exit','keep','grille','crack','badge','floor1','poster1','poster2','fire','drip']
-let stickerSheet
-function stickerMap(){
- const c=document.createElement('canvas');c.width=c.height=1024
- const g=c.getContext('2d'),S=256
- const cell=(i,draw)=>{g.save();g.translate(i%4*S,Math.floor(i/4)*S);g.beginPath();g.rect(2,2,S-4,S-4);g.clip();draw();g.restore()}
- const text=(s,x,y,size,color,font='bold')=>{g.fillStyle=color;g.font=`${font} ${size}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y,236)}
- const triangle=(mark)=>{g.fillStyle='#e8b020';g.strokeStyle='#14110a';g.lineWidth=12;g.lineJoin='round';g.beginPath();g.moveTo(128,22);g.lineTo(236,206);g.lineTo(20,206);g.closePath();g.fill();g.stroke();text(mark,128,146,104,'#14110a');text('危険  DANGER',128,234,24,'#e8b020')}
- cell(0,()=>triangle('!'));cell(1,()=>triangle('⚡'))
- cell(2,()=>{g.strokeStyle='#e9eeee';g.lineWidth=20;g.lineJoin='miter';for(const y of [60,130,200]){g.beginPath();g.moveTo(52,y+34);g.lineTo(128,y-22);g.lineTo(204,y+34);g.stroke()}})
- cell(3,()=>{g.fillStyle='#e8b020';g.fillRect(14,14,228,228);g.strokeStyle='#14110a';g.lineWidth=17;for(let k=0;k<3;k++){const a=-Math.PI/2+k*2.094;g.beginPath();g.arc(128+46*Math.cos(a),128+46*Math.sin(a),42,a+.7,a+5.6);g.stroke()}g.beginPath();g.arc(128,128,20,0,7);g.stroke()})
- cell(4,()=>{g.fillStyle='#e0a91c';g.fillRect(0,80,256,96);g.fillStyle='#14130f';for(let i=-1;i<6;i++){g.beginPath();g.moveTo(i*56,176);g.lineTo(i*56+28,176);g.lineTo(i*56+76,80);g.lineTo(i*56+48,80);g.fill()}})
- cell(5,()=>{g.fillStyle='#e9ecec';g.fillRect(16,56,224,144);let x=30;for(let i=0;i<42;i++){const w=1+(i*7)%5;g.fillStyle='#15181a';if(x<224)g.fillRect(x,72,w,78);x+=w+2+(i*3)%3}text('SNI-2099-K / 09',128,176,20,'#15181a')})
- cell(6,()=>{g.fillStyle='#0c8a55';g.fillRect(8,66,240,124);text('非常口',88,112,46,'#eafff4');text('EXIT  →',128,164,34,'#eafff4')})
- cell(7,()=>{g.fillStyle='#e9ecec';g.fillRect(10,10,236,236);g.fillStyle='#c2261a';g.fillRect(10,10,236,66);text('立入禁止',128,44,44,'#fff');text('AUTHORISED',128,122,34,'#1a1d20');text('PERSONNEL ONLY',128,160,26,'#1a1d20');text('SANEI SECURITY',128,218,17,'#6a7074')})
- cell(8,()=>{g.fillStyle='#0a0c0ed8';g.fillRect(8,8,240,240);g.fillStyle='#3a4045';for(let i=0;i<9;i++)g.fillRect(14,16+i*26,228,9)})
- cell(9,()=>{g.strokeStyle='#22262866';g.lineWidth=2.4;for(let k=0;k<7;k++){let x=128,y=128,a=k*.9;g.beginPath();g.moveTo(x,y);for(let i=0;i<9;i++){a+=Math.sin(k*7+i*3)*.5;x+=Math.cos(a)*14;y+=Math.sin(a)*14;g.lineTo(x,y)}g.stroke()}})
- cell(10,()=>{g.strokeStyle='#d8dede';g.lineWidth=10;g.beginPath();g.moveTo(128,30);g.lineTo(216,190);g.lineTo(40,190);g.closePath();g.stroke();g.beginPath();g.moveTo(128,92);g.lineTo(166,162);g.lineTo(90,162);g.closePath();g.stroke();text('SANEI',128,226,34,'#d8dede')})
- cell(11,()=>{g.strokeStyle='#dfe4e4';g.lineWidth=8;g.strokeRect(20,20,216,216);text('B-07',128,112,78,'#dfe4e4');text('区画  SECTOR',128,188,26,'#dfe4e4')})
- cell(12,()=>{const b=g.createLinearGradient(0,0,0,256);b.addColorStop(0,'#0e2d3c');b.addColorStop(1,'#07131a');g.fillStyle=b;g.fillRect(20,4,216,248);g.strokeStyle='#5fe6ff';g.lineWidth=4;for(let i=0;i<14;i++){const y=30+i*11,x=Math.sin(i*.6)*36;g.beginPath();g.moveTo(128-x,y);g.lineTo(128+x,y);g.stroke()}text('BEYOND HUMAN',128,204,26,'#e6fbff');text('三栄研究所',128,232,20,'#5fe6ff')})
- cell(13,()=>{g.fillStyle='#d9dcd8';g.fillRect(20,4,216,248);g.fillStyle='#c2261a';g.beginPath();g.arc(128,94,60,0,7);g.fill();text('SAFETY',128,186,38,'#1a1d20');text('BEGINS WITH YOU',128,218,20,'#1a1d20')})
- cell(14,()=>{g.fillStyle='#c2261a';g.fillRect(48,8,160,240);text('消',128,72,84,'#fff');text('火器',128,150,58,'#fff');text('FIRE',128,214,40,'#fff')})
- cell(15,()=>{for(let i=0;i<14;i++){const x=20+i*16,l=60+(i*53)%150,b=g.createLinearGradient(0,0,0,l);b.addColorStop(0,'#1c1a1788');b.addColorStop(1,'#1c1a1700');g.fillStyle=b;g.fillRect(x,0,5+(i%3)*4,l)}})
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
-}
 // What every room's light recipe is written with; needs a global float shine.
 export const LIGHTS=`
  // Light from a long tube running along z at x, y.
@@ -131,8 +107,9 @@ export function surface(u,recipe){
  vec3 rel=texture(relief,vec3(guv*size,float(layer))).rgb;
  vec2 tilt=(rel.rg*2.-1.)*(layer==1?.10:layer==2?.5:layer==3?.75:.55);
  vec3 tx=an.x>.5?vec3(0.,0.,1.):vec3(1.,0.,0.),ty=an.y>.5?vec3(0.,0.,1.):vec3(0.,1.,0.);
- float seen=length(wp+origin-cameraPosition),close_=1.-smoothstep(2.5,8.,seen),clear_=1.-smoothstep(12.,30.,seen),marks=0.;
+ float seen=length(wp+origin-cameraPosition),close_=1.-smoothstep(4.,13.,seen),clear_=1.-smoothstep(16.,42.,seen),marks=0.;
  // Up close every surface has a second, finer grain; paint and steel carry the marks of use.
+ if(seen<3.2){vec3 grit=texture(relief,vec3(guv*size*13.7+.57,float(layer))).rgb;float k_=1.-smoothstep(1.4,3.2,seen);tilt+=(grit.rg*2.-1.)*(layer==1?.03:.22)*k_;rel.b+=(grit.b-.5)*.40*k_;}
  if(close_>0.){vec3 fine_=texture(relief,vec3(guv*size*4.3+.21,float(layer))).rgb;tilt+=(fine_.rg*2.-1.)*(layer==1?.05:.30)*close_;rel.b+=(fine_.b-.5)*.55*close_;}
  if(layer!=1&&lux<.5){vec3 worn=texture(relief,vec3(guv*vec2(.31,.47)+.4,5.)).rgb;marks=smoothstep(.60,.76,worn.b);tilt+=(worn.rg*2.-1.)*.30*clear_;}
  tilted=normalize(flatN+tx*tilt.x+ty*tilt.y);
@@ -167,12 +144,18 @@ export function surface(u,recipe){
  if(an.y<.5&&lux<.5&&sz.y>1.6){vec2 q=(fract(guv/cell+.5)-.5)*cell;float kind=fract(odd*7.31+id.x*.37),dark=0.;vec2 bend=vec2(0.);
  if(kind<.30){vec2 h=cell*.5-vec2(.15);float d=edgeOf(q,h);bend=-step_(q,h,.016);dark=.34*exp(d*26.)*step(d,0.)+.45*(1.-smoothstep(.0,.006,abs(d-.010)));diffuseColor.rgb*=1.-.08*step(d,0.);
  float band=step(abs(q.y+h.y-.07),.018)*step(d,0.)*step(kind,.12);diffuseColor.rgb=mix(diffuseColor.rgb,accent*.4+.05,band*.8);}
- else if(kind<.44){vec2 c=q-vec2(0.,-.14),h=vec2(.62,.21);float d=edgeOf(c,h),in_=step(d,0.),s=fract(c.y*19.);bend=-step_(c,h,.012)+vec2(0.,(s-.35)*1.5)*in_;dark=in_*(.30+.62*smoothstep(.62,.95,s))+.5*(1.-smoothstep(.0,.006,abs(d-.02)));}
+ else if(kind<.44){// louvres with room behind them: the eye meets the top of a slat, its underside, or the dark
+ vec2 c=q-vec2(0.,-.10),h=vec2(.70,.30);float d=edgeOf(c,h),in_=step(d,0.);vec3 vd=normalize(wp+origin-cameraPosition);
+ float dz=max(.12,-dot(vd,flatN)),vy=dot(vd,ty)+dz*.75,f=fract((c.y+h.y)*18.),to=(vy>0.?1.-f:f)/(18.*max(abs(vy),1e-4)),z=to*dz,nose=min(f,1.-f)/18.,px=fwidth(c.y);
+ float lit=z<.05?(vy>0.?.34:.92)*mix(1.,.25,z*20.):.05;lit=mix(lit,f<.5?1.12:.62,1.-smoothstep(.005-px*.5,.005+px*.5,nose));lit=mix(lit,.8,1.-smoothstep(.006,.012,abs(abs(c.x)-.24)));lit=mix(.45,lit,1.-smoothstep(.007,.02,px));
+ bend=-step_(c,h+.018,.014);dark=in_*(1.-lit)+.55*(1.-smoothstep(.0,.006,abs(d-.034)));}
  else if(kind<.56){vec2 c=q-vec2(.42,.02),h=vec2(.36,.42);float d=edgeOf(c,h);bend=step_(c,h,.013);dark=.62*(1.-smoothstep(.003,.009,abs(d)));vec2 l=c-vec2(-.27,0.);dark=max(dark,step(edgeOf(l,vec2(.022,.055)),0.)*.75);
  vec2 tag=c-vec2(.08,.27);float t_=step(edgeOf(tag,vec2(.15,.045)),0.),ink=step(.42,fract(sin(floor(tag.x*95.)*12.9+odd*40.)*437.))*step(abs(tag.y),.026);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.62,.42,.06),vec3(.02),ink),t_*.85);}
  else if(kind<.70){vec2 h=vec2(.80,.50);float in_=step(edgeOf(q,h),0.),s=fract(q.x*8.);bend=vec2((s-.5)*2.*smoothstep(.5,.2,abs(s-.5)),0.)*in_-step_(q,h,.014);dark=in_*.34*smoothstep(.30,.0,min(s,1.-s));}
  else{vec2 tag=q-vec2(-.72,.42);float t_=step(edgeOf(tag,vec2(.13,.035)),0.),ink=step(.5,fract(sin(floor(tag.x*120.)*78.2+odd*90.)*437.))*step(abs(tag.y),.018);dark=.55*t_*ink;float g_=q.y+.18;if(kind>.85){dark=max(dark,.45*(1.-smoothstep(.002,.006,abs(g_))));bend=vec2(0.,(1.-smoothstep(.0,.012,abs(g_)))*sign(g_));}}
  diffuseColor.rgb*=1.-dark*mix(.45,1.,clear_);tilted=normalize(tilted+(tx*bend.x+ty*bend.y)*.62*clear_);}
+ // Painted walls: a hard-wearing darker coat to the height of a trolley, a line in the floor's colour over it.
+ if(layer==0&&an.y<.5&&lux<.5&&sz.y>2.4){float low=1.-smoothstep(1.225,1.232,wp.y),line_=smoothstep(1.245,1.252,wp.y)*(1.-smoothstep(1.293,1.30,wp.y));diffuseColor.rgb*=mix(vec3(1.),vec3(.40,.455,.50),low);diffuseColor.rgb=mix(diffuseColor.rgb,accent*.42*(.5+mott)+.02,line_*(1.-.8*marks));diffuseColor.rgb*=1.-.12*smoothstep(4.,9.,wp.y);}
  // Fixing bolts in the corners of each panel.
  if(an.y<.5){float dot_=length(g-vec2(.09));diffuseColor.rgb*=mix(1.,.45,(1.-smoothstep(.012,.018,dot_)))+.4*(1.-smoothstep(.005,.009,abs(dot_-.021)));}
  }
@@ -229,6 +212,8 @@ export function kit(root,{lux=0,recipe,accent=0xffffff,dim=.36,origin=[0,0,0],ro
  function screen(x,y,z,w,h,ry,kind=0,rx=0){dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,0,'YXZ');dummy.scale.set(w,h,1);dummy.updateMatrix();dummy.rotation.order='XYZ';screens[kind].push(dummy.matrix.clone())}
  // A sticker on a wall (ry) or, with flat, painted on the floor.
  function sticker(name,x,y,z,w,h,ry=0,flat=false,tone=0xffffff){dummy.position.set(x,y,z);dummy.rotation.set(flat?-Math.PI/2:0,flat?0:ry,flat?ry:0);dummy.scale.set(w,h,1);dummy.updateMatrix();stickers.push({m:dummy.matrix.clone(),k:STICKERS.indexOf(name),c:tone})}
+ // Vents, gratings and fans, see grilles.js.
+ const vents=grilles(root,u),grille=vents.add
  function batch(list,geo,mat,colors=true){
  if(!list.length)return null
  const o=new T.InstancedMesh(geo,mat,list.length)
@@ -248,14 +233,24 @@ export function kit(root,{lux=0,recipe,accent=0xffffff,dim=.36,origin=[0,0,0],ro
  batch(screens[k],plane,src)
  }
  if(stickers.length){
- stickerSheet??=stickerMap()
- const geo=plane.clone();geo.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(stickers.map(s=>s.k)),1))
- const sm=new T.MeshBasicMaterial({map:stickerSheet,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,color:new T.Color().setScalar(.62)})
- sm.onBeforeCompile=s=>{s.vertexShader='attribute float cell;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vMapUv=(uv*.984+.008+vec2(mod(cell,4.),3.-floor(cell/4.)))*.25;')}
- batch(stickers,geo,sm)
+  const geo=plane.clone();geo.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(stickers.map(s=>s.k)),1))
+ const sm=new T.MeshBasicMaterial({map:stickerMap(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,color:new T.Color().setScalar(.62)})
+ sm.onBeforeCompile=s=>{s.vertexShader='attribute float cell;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+  vMapUv=(uv*.984+.008+vec2(mod(cell,${CELLS[0]}.),${CELLS[1]-1}.-floor(cell/${CELLS[0]}.)))/vec2(${CELLS[0]}.,${CELLS[1]}.);`)}
+  batch(stickers,geo,sm)
  }
+ vents.finish()
  }
- return {root,u,material:m,block,lamp,wall,walls,cover,shade,screen,sticker,updates,batch,finish,dummy}
+ return {root,u,material:m,grille,block,lamp,wall,walls,cover,shade,screen,sticker,updates,batch,finish,dummy}
+}
+// The same kit for architecture drawn at a smaller scale: everything handed to it is s times as
+// wide and as tall, and sz times as long measured from z0. Turned pieces need sz to match s.
+export function grown(k,s,sz=1,z0=0){
+ const at=z=>z0+(z-z0)*sz,box=f=>(x,y,z,w,h,d,...o)=>f(x*s,y*s,at(z),w*s,h*s,d*sz,...o)
+ return {...k,block:box(k.block),lamp:box(k.lamp),cover:(x,z,w,d,h,...o)=>k.cover(x*s,at(z),w*s,d*sz,h*s,...o),
+ wall:(x0,x1,y0,y1,z0_,z1)=>k.wall(x0*s,x1*s,y0*s,y1*s,at(z0_),at(z1)),shade:(x,z,w,d,y)=>k.shade(x*s,at(z),w*s,d*sz,y),
+ screen:(x,y,z,w,h,...o)=>k.screen(x*s,y*s,at(z),w*s,h*s,...o),sticker:(name,x,y,z,w,h,...o)=>k.sticker(name,x*s,y>.02?y*s:y,at(z),w*s,h*s,...o),
+ grille:(kind,x,y,z,w,h,...o)=>k.grille(kind,x*s,y*s,at(z),w*s,h*s,...o)}
 }
 // Walkable grid, half a metre to a cell. region says where guards may go.
 export function pathing(walls,{x0,x1,z0,z1,region}){

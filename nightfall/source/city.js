@@ -60,11 +60,21 @@ export function tube(g,draw,color,width=7){
  g.restore()
 }
 function sign(x,y,z,w,h,label,color='#ff4433',angle=0){
- const map=texture(768,192,(g,w,h)=>{
- g.fillStyle='#05080b';g.fillRect(0,0,w,h)
- tube(g,g=>g.strokeRect(9,9,w-18,h-18),color,4)
- g.textAlign='center';g.font='bold 104px sans-serif'
- tube(g,g=>g.strokeText(label,w/2,132,w-70),color,5)
+ const map=texture(1536,Math.max(192,Math.min(768,Math.round(1536*h/w))),(g,W,H)=>{
+ // A sheet metal tray: folded edge, seams, rivets and rust, the tubes standing off it on clips
+ const b=g.createLinearGradient(0,0,0,H),u=H/192;b.addColorStop(0,'#0d1418');b.addColorStop(.5,'#070b0e');b.addColorStop(1,'#030506');g.fillStyle=b;g.fillRect(0,0,W,H)
+ let k=label.length*97+31;const r=()=>(k=(k*16807)%2147483647)/2147483647
+ for(let i=1;i<6;i++){g.fillStyle='#000a';g.fillRect(i*W/6,0,3*u,H);g.fillStyle='#ffffff10';g.fillRect(i*W/6+3*u,0,1.5*u,H)}
+ for(let i=0;i<60;i++){const x=r()*W,l=(.1+r()*.6)*H;g.fillStyle=`rgba(${r()>.6?'92,46,22':'0,0,0'},${.08+r()*.22})`;g.fillRect(x,r()*H*.4,(1+r()*7)*u,l)}
+ for(let i=0;i<=24;i++)for(const y of [5*u,H-5*u]){g.fillStyle='#3b464c';g.beginPath();g.arc(i*W/24,y,2.2*u,0,7);g.fill()}
+ // Letters as tall as the tray allows, spaced out along it
+ const type=()=>{g.textAlign='center';g.textBaseline='middle';g.letterSpacing='0px';g.font=`bold ${128*u}px 'Barlow Condensed','Noto Sans CJK JP',sans-serif`;const n=[...label].length;g.letterSpacing=Math.max(0,Math.min(70*u,(W*.80-g.measureText(label).width)/n))+'px'}
+ // Its own colour thrown back by the tray
+ g.save();g.globalAlpha=.30;g.filter=`blur(${22*u}px)`;g.fillStyle=color;type();g.fillText(label,W/2,H*.52,W-110*u);g.restore()
+ tube(g,g=>g.strokeRect(13*u,13*u,W-26*u,H-26*u),color,4*u);g.globalAlpha=.55;tube(g,g=>g.strokeRect(23*u,23*u,W-46*u,H-46*u),color,1.6*u);g.globalAlpha=1
+ for(let i=1;i<12;i++)for(const y of [13*u,H-13*u]){g.fillStyle='#8d979b';g.fillRect(i*W/12-2*u,y-5*u,4*u,10*u)}
+ type()
+ tube(g,g=>g.strokeText(label,W/2,H*.52,W-110*u),color,5*u);g.globalAlpha=.20;g.fillStyle=color;g.fillText(label,W/2,H*.52,W-110*u);g.globalAlpha=1
  })
  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
  m.position.set(x,y,z);m.rotation.y=angle;scene.add(m)

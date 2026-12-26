@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {kit,white,bone,steel,ink,STEEL,PAINT,RAW} from './kit'
+import {kit,grown,white,bone,steel,ink,STEEL,PAINT,RAW} from './kit'
 import {glow} from './city'
-import {edge} from './labs'
+import {edge,GROW} from './labs'
 
 // The power grid of a research floor. The hall is cut by sealed bulkheads, so the way
 // on runs through a laboratory: a relay on its end wall lifts the shutter beside it.
@@ -78,21 +78,23 @@ function powered(secs,move,boxes,{wait=.5}={}){
  return d
 }
 // Roller shutter across the way through a partition.
+// Drawn, like the bulkheads and the big doors, on the plan and put up GROW times as wide and tall.
 function shutter(k,x,z,w,accent){
  const {block,lamp,sticker,wall}=k,h=2.82
  for(const s of [-1,1]){block(x+s*(w/2+.06),h/2,z,.14,h,.34,steel);for(const f of [-1,1]){lamp(x+s*(w/2+.06),1.5,z+f*.175,.03,2.4,.01,accent);sticker('stripes',x+s*(w/2+.02),.34,z+f*.18,.3,.3,f>0?0:Math.PI)}}
  block(x,h+.12,z,w+.3,.34,.46,steel)
- const g=new T.Group();g.position.set(x,h,z);k.root.add(g);const q=kit(g,{material:k.material})
- q.block(0,-h/2,0,w,h,.1,0x68737a,{coat:STEEL});for(let i=0;i<11;i++)for(const f of [-1,1])q.block(0,-.13-i*.256,f*.06,w-.04,.05,.03,0x3c464d,{coat:STEEL})
+ const g=new T.Group();g.position.set(x*GROW,h*GROW,z);g.scale.set(GROW,GROW,1);k.root.add(g);const q=kit(g,{material:k.material})
+ q.block(0,-h/2,0,w,h,.1,0x68737a,{coat:STEEL});for(let i=0;i<22;i++)for(const f of [-1,1])q.block(0,-.065-i*.128,f*.055,w-.04,.022,.03,0x3c464d,{coat:STEEL})
+ for(const f of [-1,1]){q.block(0,-h+.05,f*.07,w,.1,.06,0x2a3036,{coat:STEEL});q.sticker('labels',-w*.32,-1.75,f*.082,.4,.4,f>0?0:Math.PI);q.sticker('drip',w*.2,-.8,f*.081,1,1.2,f>0?0:Math.PI);q.sticker('rust',-w*.1,-2.2,f*.0815,.9,.8,f>0?0:Math.PI)}
  for(const f of [-1,1]){q.sticker('stripes',0,-h+.22,f*.082,w,.32,f>0?0:Math.PI);q.sticker('keep',0,-1.1,f*.082,.7,.7,f>0?0:Math.PI)}
  q.finish()
- const light=[-1,1].map(f=>{const m=new T.Mesh(new T.BoxGeometry(w*.7,.05,.02),lampOf(RED));m.position.set(x,h+.12,z+f*.24);k.root.add(m);return m})
- return powered(1.15,o=>{g.scale.y=Math.max(.04,1-ease(o));light.forEach(m=>m.material.color.setHex(o>0?accent:RED))},[wall(x-w/2,x+w/2,0,h,z-.1,z+.1)])
+ const light=[-1,1].map(f=>{const m=new T.Mesh(new T.BoxGeometry(w*.7*GROW,.06,.02),lampOf(RED));m.position.set(x*GROW,(h+.12)*GROW,z+f*.24);k.root.add(m);return m})
+ return powered(1.15,o=>{g.scale.y=GROW*Math.max(.04,1-ease(o));light.forEach(m=>m.material.color.setHex(o>0?accent:RED))},[wall(x-w/2,x+w/2,0,h,z-.1,z+.1)])
 }
 // The hall is shut from wall to wall by an armoured bulkhead. way: the side of the
 // laboratory that leads round it.
 function bulkhead(k,sign,z,top,hall,way,n,sector,accent){
- const {block,lamp,sticker,wall,shade}=k,w=2*hall,dark=0x3b454c
+ const {block,lamp,sticker,wall,shade,grille}=k,w=2*hall,dark=0x3b454c
  wall(-hall,hall,0,top,z-.3,z+.3)
  block(0,.35,z,w,.7,.62,steel);block(0,5.75,z,w,2.9,.42,white,{seam:1});block(0,4.2,z,w,.26,.66,steel)
  // Two armoured leaves meeting in the middle, ribbed, with a slit of thick glass
@@ -106,9 +108,10 @@ function bulkhead(k,sign,z,top,hall,way,n,sector,accent){
  }}
  for(const f of [-1,1]){
  lamp(0,4.02,z+f*.34,w-.3,.05,.02,RED);lamp(0,.73,z+f*.32,w-.3,.03,.02,accent);block(0,2.4,z+f*.24,.34,3.4,.12,0x59646b,{coat:STEEL});for(let i=0;i<5;i++)block(0,1.0+i*.7,z+f*.31,.22,.22,.06,0x9aa4a9,{coat:STEEL})
- sticker('badge',0,5.6,z+f*.225,1.5,1.5,f>0?0:Math.PI);shade(0,z+f*.5,w,.5)
+ const face=f>0?0:Math.PI;sticker('badge',0,5.6,z+f*.225,1.5,1.5,face);for(const s of [-1,1]){grille('fan',s*4.7,6.45,z+f*.232,2.2,.8,face);grille('louvre',s*5.75,1.35,z+f*.262,1.1,.7,face);sticker('drip',s*3,5.2,z+f*.222,2.4,1.8,face);sticker('rust',s*2.6,3.6,z+f*.212,1.4,1.1,face);sticker('labels',s*1.2,3.35,z+f*.214,.6,.6,face);sticker('plate',s*5.75,2.6,z+f*.262,.5,.5,face);for(let i=0;i<9;i++)for(const y of [.5,4.2])block(s*(.5+i*.72),y,z+f*.335,.09,.09,.03,0x9aa4a9,{coat:STEEL})}
+ shade(0,z+f*.5,w,.5)
  }
- const pane=new T.Mesh(new T.PlaneGeometry(9.8,.5),new T.MeshBasicMaterial({color:0x2a5560,transparent:true,opacity:.42,side:T.DoubleSide,depthWrite:false}));pane.position.set(0,1.87,z);k.root.add(pane)
+ const pane=new T.Mesh(new T.PlaneGeometry(9.8*GROW,.5*GROW),new T.MeshBasicMaterial({color:0x2a5560,transparent:true,opacity:.42,side:T.DoubleSide,depthWrite:false}));pane.position.set(0,1.87*GROW,z);k.root.add(pane)
  sign(-3.6,5.6,z+.225,3.4,.8,'区画 '+sector+'  SEALED',RED);sign(way*(way<0?3.6:1.15),4.85,z+.226,way<0?2.4:2.1,.46,way<0?'◀  LAB ACCESS':'LAB ACCESS  ▶',accent)
  sign(0,4.75,z-.225,4,.5,'0'+n+'F  /  '+(sector+1),accent,Math.PI)
 }
@@ -119,53 +122,54 @@ function vaultDoor(k,sign,x,z,accent,up){
  block(x,3.52,z,8.4,.5,.95,steel);block(x,.03,z,8,.06,.7,0x4a545a,{coat:STEEL});sticker('stripes',x,.014,z+.95,7.4,.6,0,true)
  for(let i=0;i<9;i++)block(x-3.6+i*.9,3.52,z+.49,.12,.36,.04,0x6c777d,{coat:STEEL})
  sign(x,3.52,z+.52,3.8,.42,'昇降機金庫  LIFT ▲ '+up+'F',0xffc870)
- const beacons=[-1,1].map(s=>{const m=new T.Mesh(new T.CylinderGeometry(.09,.11,.2,14),lampOf(RED));m.position.set(x+s*2.4,3.87,z+.2);k.root.add(m);return m})
+ const beacons=[-1,1].map(s=>{const m=new T.Mesh(new T.CylinderGeometry(.09,.11,.2,14),lampOf(RED));m.position.set((x+s*2.4)*GROW,3.87*GROW,z+.2);m.scale.setScalar(GROW);k.root.add(m);return m})
  const leaves=[-1,1].map(s=>{
- const g=new T.Group();g.position.set(x,0,z);k.root.add(g);const q=kit(g,{material:k.material,accent:RED}),c=s*W/2
+ const g=new T.Group();g.position.set(x*GROW,0,z);g.scale.set(GROW,GROW,1);k.root.add(g);const q=kit(g,{material:k.material,accent:RED}),c=s*W/2
  q.block(c,H/2+.04,0,W-.012,H,.42,0x7d878d,{coat:STEEL});q.block(c+s*.1,H/2,.23,W-.5,H-.5,.08,0x59646b,{coat:STEEL});q.block(c+s*.1,H/2,.285,W-.8,H-.9,.05,0x8b969c,{coat:STEEL})
  for(const y of [.28,H-.2])for(let i=0;i<5;i++)q.block(s*(.25+i*.36),y,.25,.1,.1,.06,0xaab4b9,{coat:STEEL,rz:.78})
  for(let i=0;i<3;i++){q.block(c,.85+i*.85,.32,W-.02,.2,.1,0x3a444b,{coat:STEEL});q.lamp(c+s*.35,.85+i*.85,.375,.5,.03,.01)}
  q.sticker('stripes',c,.36,.275,W-.1,.4);q.sticker('hazard',c+s*.45,2.55,.32,.4,.4);q.finish();return g
  })
  // The wheel sits on the seam and goes with neither: it withdraws upward once it has turned.
- const wheel=new T.Group();wheel.position.set(x,1.72,z+.42);k.root.add(wheel)
+ const wheel=new T.Group();wheel.position.set(x*GROW,1.72*GROW,z+.46);k.root.add(wheel)
  const metal=new T.MeshStandardMaterial({color:0x9ea9af,metalness:.75,roughness:.36}),rim=new T.Mesh(new T.TorusGeometry(.62,.07,12,44),metal);wheel.add(rim)
  for(let i=0;i<4;i++){const b=new T.Mesh(new T.CylinderGeometry(.045,.045,1.24,10),metal);b.rotation.z=i*Math.PI/4;wheel.add(b)}
  const hub=new T.Mesh(new T.CylinderGeometry(.2,.24,.16,8).rotateX(Math.PI/2),metal);wheel.add(hub);const core=new T.Mesh(new T.CircleGeometry(.12,24),lampOf(RED));core.position.z=.085;wheel.add(core)
- const halo=glow(k.root,x,1.8,z+.8,5,4,RED);halo.material.opacity=.22
+ const halo=glow(k.root,x*GROW,1.8*GROW,z+.8,7,6,RED);halo.material.opacity=.22
  const v=powered(3.4,o=>{
  const spin=ease(o/.34),part=ease((o-.4)/.6)
- wheel.rotation.z=spin*Math.PI*2.5;wheel.scale.setScalar(Math.max(.001,1-ease((o-.32)/.1)));wheel.visible=o<.42
- leaves.forEach((g,i)=>g.position.x=x+(i?1:-1)*part*1.8)
+ wheel.rotation.z=spin*Math.PI*2.5;wheel.scale.setScalar(GROW*Math.max(.001,1-ease((o-.32)/.1)));wheel.visible=o<.42
+ leaves.forEach((g,i)=>g.position.x=(x+(i?1:-1)*part*1.8)*GROW)
  const c=o>.02?accent:RED;core.material.color.setHex(c);halo.material.color.setHex(c);halo.material.opacity=o>.02?.3*(1-part*.6):.2
  beacons.forEach(m=>m.material.color.setHex(o>0&&o<1?(Math.floor(o*22)%2?0xffa020:0x402008):c))
  },[wall(x-W,x+W,0,3.6,z-.24,z+.3)],{wait:1.1})
- v.x=x;v.z=z;return v
+ v.x=x*GROW;v.z=z;return v
 }
 // The sliding door into the stairwell, in a wall that runs along the hall.
 function sideDoor(k,sign,x,z,w,label,accent){
- const {block,lamp,wall}=k,h=2.6
+ const {block,lamp,wall}=k,h=2.7*GROW
  for(const s of [-1,1]){block(x,h/2,z+s*(w/2+.1),.46,h,.2,steel);lamp(x-.24,h/2,z+s*(w/2+.1),.012,h-.2,.05,accent);lamp(x+.24,h/2,z+s*(w/2+.1),.012,h-.2,.05,accent)}
  block(x,h+.12,z,.46,.24,w+.4,steel);lamp(x-.24,h+.06,z,.012,.05,w,accent)
- const leaves=[-1,1].map(s=>{const g=new T.Group();g.position.set(x,0,z);k.root.add(g);const q=kit(g,{material:k.material,accent:RED});q.block(0,h/2,s*w/4,.12,h,w/2-.01,0xc3cacd,{coat:STEEL});for(const f of [-1,1]){q.block(f*.07,1.62,s*w/4,.02,.9,w/4,0x10181d,{coat:STEEL});q.block(f*.07,.42,s*w/4,.02,.5,w/2-.12,0x59646b,{coat:STEEL});q.lamp(f*.075,1.1,s*w/4,.01,.03,w/2-.1);q.sticker('bolt',f*.082,.78,s*w/4,.22,.22,f*Math.PI/2)}q.finish();return g})
+ const leaves=[-1,1].map(s=>{const g=new T.Group();g.position.set(x,0,z);k.root.add(g);const q=kit(g,{material:k.material,accent:RED});q.block(0,h/2,s*w/4,.12,h,w/2-.01,0xc3cacd,{coat:STEEL});for(const f of [-1,1]){q.block(f*.07,1.75,s*w/4,.02,1.1,w/4,0x10181d,{coat:STEEL});q.block(f*.07,3.2,s*w/4,.02,1,w/2-.2,0x9aa4a9,{coat:STEEL});q.grille('louvre',f*.082,.45,s*w/4,w/2-.16,.5,f*Math.PI/2);q.sticker('keep',f*.083,3.2,s*w/4,.6,.6,f*Math.PI/2);q.lamp(f*.075,1.1,s*w/4,.01,.03,w/2-.1);q.sticker('bolt',f*.082,.78,s*w/4,.22,.22,f*Math.PI/2)}q.finish();return g})
  const lit=new T.Mesh(new T.BoxGeometry(.03,.07,w*.6),lampOf(RED));lit.position.set(x-.25,h+.18,z);k.root.add(lit)
- sign(x-.26,h+.5,z,2.1,.42,label,accent,-Math.PI/2)
+ sign(x-.26,h+.62,z,2.9,.56,label,accent,-Math.PI/2)
  return powered(.9,o=>{leaves.forEach((g,i)=>g.position.z=z+(i?1:-1)*ease(o)*(w/2-.03));lit.material.color.setHex(o>0?0x5dffb0:RED)},[wall(x-.08,x+.08,0,h,z-w/2,z+w/2)],{wait:1.6})
 }
 // gates: [bay, side] of each laboratory that leads round a bulkhead, in walking order.
-export function powerGrid(k,sign,{gates,last,lift,stair,accent,n,hall,top}){
- const total=gates.length+1,relays=[],doors=[],cables=[],{root}=k
+export function powerGrid(k,sign,{gates,last,lift,stair,accent,n}){
+ const total=gates.length+1,relays=[],doors=[],cables=[],{root}=k,big=grown(k,GROW),bigSign=(x,y,z,w,h,...o)=>sign(x*GROW,y*GROW,z,w*GROW,h*GROW,...o)
+ const RX=9.5*GROW,SX=12.45*GROW,FRONT=5.9*GROW
  gates.forEach(([i,s],j)=>{
- const pz=edge(i+1),rx=s*9.5,sx=s*12.45
- bulkhead(k,sign,pz,top,hall,s,n,j+1,accent)
- relays.push(relay(k,sign,rx,pz+.09,j,total,accent));doors.push(shutter(k,sx,pz,2.1,accent))
- cables.push(cable(root,[[rx+s*.4,.02,pz+.32],[rx+s*.4,.02,pz+.62],[sx-s*1.2,.02,pz+.62],[sx-s*1.2,.02,pz+.24],[sx-s*1.2,2.9,pz+.2]],accent))
+ const pz=edge(i+1),rx=s*RX,sx=s*(SX-1.75)
+ bulkhead(big,bigSign,pz,7.2,6.6,s,n,j+1,accent)
+ relays.push(relay(k,sign,rx,pz+.09,j,total,accent));doors.push(shutter(big,s*12.45,pz,2.1,accent))
+ cables.push(cable(root,[[rx+s*.4,.02,pz+.32],[rx+s*.4,.02,pz+.62],[sx,.02,pz+.62],[sx,.02,pz+.24],[sx,4.3,pz+.2]],accent))
  })
- const [i,s]=last,pz=edge(i+1),rx=s*9.5;relays.push(relay(k,sign,rx,pz+.09,total-1,total,accent))
- const vault=vaultDoor(k,sign,lift[0],lift[1]+.62,accent,n+1),stairs=stair&&sideDoor(k,sign,stair.x,stair.z,stair.w,stair.label,accent)
- const zd=edge(i+1)+7.3 // out by the laboratory door, down the hall to the lift
- cables.push(cable(root,[[rx-s*.4,.02,pz+.32],[rx-s*.4,.02,pz+.7],[s*7.3,.02,pz+.7],[s*7.3,.02,zd+1.3],[s*5.9,.02,zd+1.3],[s*5.9,.02,lift[1]+2.4],[lift[0]+s*4,.02,lift[1]+2.4],[lift[0]+s*4,.02,lift[1]+1.1],[lift[0]+s*4,3.3,lift[1]+1.1]],accent))
- if(stair)cables.push(cable(root,[[s*5.9,.02,lift[1]+2.4],[stair.x-.7,.02,lift[1]+2.4],[stair.x-.7,.02,stair.z-stair.w/2-.3],[stair.x-.3,.02,stair.z-stair.w/2-.3],[stair.x-.3,2.6,stair.z-stair.w/2-.3]],accent))
+ const [i,s]=last,pz=edge(i+1),rx=s*RX;relays.push(relay(k,sign,rx,pz+.09,total-1,total,accent))
+ const vault=vaultDoor(big,bigSign,lift[0],lift[1]+.62,accent,n+1),stairs=stair&&sideDoor(k,sign,stair.x,stair.z,stair.w,stair.label,accent)
+ const zd=edge(i+1)+7.3,IN=7.2*GROW // out by the laboratory door, down the hall to the lift
+ cables.push(cable(root,[[rx-s*.4,.02,pz+.32],[rx-s*.4,.02,pz+.7],[s*IN,.02,pz+.7],[s*IN,.02,zd+1.3],[s*FRONT,.02,zd+1.3],[s*FRONT,.02,lift[1]+2.4],[lift[0]+s*6,.02,lift[1]+2.4],[lift[0]+s*6,.02,lift[1]+1.1],[lift[0]+s*6,5,lift[1]+1.1]],accent))
+ if(stair)cables.push(cable(root,[[s*FRONT,.02,lift[1]+2.4],[stair.x-.7,.02,lift[1]+2.4],[stair.x-.7,.02,stair.z-stair.w/2-.3],[stair.x-.3,.02,stair.z-stair.w/2-.3],[stair.x-.3,3.9,stair.z-stair.w/2-.3]],accent))
  doors.push(vault);if(stairs)doors.push(stairs)
  const grid={relays,total,on:0,vault,stairs,pushing:0,
  get next(){return relays[grid.on]},get live(){return grid.on>=total},passed:j=>doors[j].open>0,

@@ -805,7 +805,7 @@ function update(dt){
  if(!floor&&!forked&&p.z<33){forked=true;checkpoint.save({floor:0,z:34,gun,life});say('CHECKPOINT  //  THE FORK')}
  if(life<=0){stop('Signal lost');return}
 
- if(level.stairs&&bodyZ<-45.4){ascend(Math.min(5,floor+2),'STAIRWELL');return}
+ if(level.stairs&&bodyZ<level.stairs.top){ascend(Math.min(5,floor+2),'STAIRWELL');return}
  const final=floor===5,[ex,ez]=final?floors[5].exit:[0,0],near=final&&level.vault.ready&&Math.hypot(bodyX-ex,bodyZ-ez)<2.2
  const prompt=final?near&&!trap?'Take chip':'':lift.prompt
  $('take').hidden=!prompt;$('take').classList.toggle('low',final)
@@ -874,7 +874,7 @@ function goal(p,ex,ez){
  }
  const g=level.grid,e=level.exits[0]
  if(g){
- if(p.x>7.1&&p.z<-25.3||p.z<-35.6&&p.x>5)return [10.2,-46,'Stairs to '+tag(Math.min(5,floor+2))]
+ if(level.stairs?.room(p))return [level.stairs.x,level.stairs.top-.6,'Stairs to '+tag(Math.min(5,floor+2))]
  if(!g.live){const r=g.next;return [...toward(p,r),'Restore power '+(g.on+1)+' / '+g.total,Math.hypot(r.x-p.x,r.z-p.z)]}
  return [...toward(p,{x:e.x,z:e.z+2}),tag(floor)+'  /  Lift to '+tag(e.to)+'   •   Side door: stairs to '+tag(Math.min(5,floor+2)),Math.hypot(e.x-p.x,e.z-p.z)]
  }

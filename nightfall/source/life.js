@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {glow} from './city'
-import {white,bone,steel,ink,STEEL,PAINT,RAW} from './kit'
+import {grown,white,bone,steel,ink,STEEL,PAINT,RAW} from './kit'
 import {arm,cryo,ring} from './exhibits'
-import {HALF,edge} from './labs'
+import {HALF,GROW,edge} from './labs'
 import {sculpt} from './machines'
 import {burst,fork} from './sparks'
 
@@ -28,16 +28,17 @@ const CARGO={
  4:({ball,rod,box})=>{ // a mind in a jar
  rod(dark,.2,.12,0,-.26,0);rod(dark,.2,.14,0,-.92,0);ball(0xd9a6ff,.12,0,-.58,0,1.1,.9,1.2,0);ball(0x7a3cff,.165,0,-.58,0,1,1.25,1);for(let i=0;i<6;i++){const a=i*1.047;rod(grey,.014,.56,Math.sin(a)*.19,-.58,Math.cos(a)*.19)}box(0xc27aff,.16,.025,.02,0,-.92,.2,0,0,true)}
 }
-const LINE=3.35,RAIL=6.52
+const LINE=5.02,RAIL=8.75,LOAD=1.35 // the rail the carriers run on, and how much bigger than a man their load is
 function carriers(k,root,n){
  const {block,lamp}=k,N=11,GAP=6.6
+ for(let i=0;i<24;i++){block(LINE,RAIL+.75,-33+i*2.9,.05,1.3,.05,0x59646b,{coat:STEEL});block(LINE,RAIL+.12,-33+i*2.9,.44,.06,.16,0x59646b,{coat:STEEL})}
  block(LINE,RAIL,0,.16,.14,2*HALF,0x3a4248,{coat:STEEL});block(LINE,RAIL+.1,0,.3,.04,2*HALF,steel);lamp(LINE+.09,RAIL,0,.012,.03,2*HALF,0xffa030)
  const a=many(root,p=>{const {box,rod}=p;box(dark,.34,.18,.46,0,-.06,0);for(const s of [-1,1])rod(grey,.05,.05,s*.12,.03,.14,0,Math.PI/2);rod(grey,.03,.32,0,-.2,0);box(0xffa030,.08,.03,.02,0,-.06,.24,0,0,true);box(0xe0a21c,.36,.05,.3,0,-.13,0)
  CARGO[n]({...p,cap:(c,r,l,x,y,z,...o)=>p.cap(c,r,l,x,y-.06,z,...o)})},N)
  return t=>{for(let i=0;i<N;i++){
  // They move on together, stop, and move on again.
  const beat=t*.42,step=Math.floor(beat)+Math.min(1,(beat%1)*1.7)**2*(3-2*Math.min(1,(beat%1)*1.7)),z=HALF+.8-((i+step*.5)*GAP)%(N*GAP),jerk=Math.sin(beat%1*20)*Math.exp(-(beat%1)*5)
- a.set(i,LINE,RAIL-.1,z,n===3?Math.PI:.35*Math.sin(i*2.1),jerk*.05)}a.done()}
+ a.set(i,LINE,RAIL-.1,z,n===3?Math.PI:.35*Math.sin(i*2.1),jerk*.05,LOAD)}a.done()}
 }
 // Low round machines that keep the stone shining. They wait for anyone in the way.
 function cleaners(root,lanes,fog){
@@ -50,26 +51,28 @@ function cleaners(root,lanes,fog){
  c.x=c.x0+.16*Math.sin(c.z*1.3);a.set(i,c.x,0,c.z,c.yaw)});a.done()}
 }
 // ---------------------------------------------------------------- floor 1: the assembly line
-function assembly(k,{root,updates,color}){
- const {block,lamp,cover,sticker,screen}=k,z0=-1.8,z1=8.3,mid=(z0+z1)/2,long=z1-z0
+// The same drawing, put down x further along.
+const moved=(k,x)=>({...k,block:(a,...o)=>k.block(a+x,...o),lamp:(a,...o)=>k.lamp(a+x,...o),cover:(a,...o)=>k.cover(a+x,...o),sticker:(n,a,...o)=>k.sticker(n,a+x,...o),screen:(a,...o)=>k.screen(a+x,...o)})
+function assembly(k,{root,updates,color,x0=0}){
+ const {block,lamp,cover,sticker,screen}=moved(k,x0),z0=-1.8,z1=8.3,mid=(z0+z1)/2,long=z1-z0
  cover(0,mid,1.5,long,.86,0x4b555b,{coat:STEEL});block(0,.88,mid,1.24,.05,long-.1,0x15181b,{coat:RAW});for(const s of [-1,1]){block(s*.7,.93,mid,.12,.12,long+.1,0xc3cacd,{coat:STEEL});lamp(s*.765,.93,mid,.012,.04,long-.2,color);for(let i=0;i<7;i++)block(s*.76,.4,z0+.6+i*1.2,.06,.7,.12,0x2c343a,{coat:STEEL});sticker('stripes',s*.765,.24,z0+1,1.6,.24,s*Math.PI/2);sticker('stripes',s*.765,.24,z1-1,1.6,.24,s*Math.PI/2)}
  // Gate the parts pass through to be scanned
- for(const s of [-1,1]){block(s*1.02,1.45,mid,.3,2.9,.6,white);k.wall(s*.87,s*1.17,0,2.9,mid-.3,mid+.3);lamp(s*.86,1.7,mid,.02,1.3,.08,color)}block(0,2.86,mid,2.34,.3,.66,white);lamp(0,2.7,mid,1.7,.02,.1,color);screen(0,3.2,mid+.35,1.7,.55,0,1);screen(0,3.2,mid-.35,1.7,.55,Math.PI,0)
- const sheet=new T.Mesh(new T.PlaneGeometry(1.7,1.7),new T.MeshBasicMaterial({color,transparent:true,opacity:.16,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));sheet.position.set(0,1.8,mid);root.add(sheet)
- const arms=[[-1.75,6.6],[1.75,5.6],[-1.75,.4],[1.75,-.6]]
- for(const [x,z] of arms){cover(x,z,.9,.9,.5,0x59646b,{coat:STEEL});lamp(x,.3,z,.92,.03,.92,color);arm(root,x,.5,z,0xff8022,updates)}
+ for(const s of [-1,1]){block(s*1.02,1.45,mid,.3,2.9,.6,white);k.wall(x0+s*.87,x0+s*1.17,0,2.9,mid-.3,mid+.3);lamp(s*.86,1.7,mid,.02,1.3,.08,color)}block(0,2.86,mid,2.34,.3,.66,white);lamp(0,2.7,mid,1.7,.02,.1,color);screen(0,3.2,mid+.35,1.7,.55,0,1);screen(0,3.2,mid-.35,1.7,.55,Math.PI,0)
+ const sheet=new T.Mesh(new T.PlaneGeometry(1.7,1.7),new T.MeshBasicMaterial({color,transparent:true,opacity:.16,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));sheet.position.set(x0,1.8,mid);root.add(sheet)
+ const arms=[[-1.75,6.6],[1.75,5.6],[-1.75,.4],[1.75,-.6]].filter(q=>q[0]*x0>0)
+ for(const [x,z] of arms){cover(x,z,.9,.9,.5,0x59646b,{coat:STEEL});lamp(x,.3,z,.92,.03,.92,color);arm(root,x0+x,.5,z,0xff8022,updates)}
  const N=6,a=many(root,({cap,ball,box,rod})=>{ // an android on its back
  cap(pale,.16,.3,0,.16,0,1.2,.8,Math.PI/2);ball(pale,.1,0,.16,.46,.95,1,1.15);box(0xff3a1c,.11,.02,.02,0,.25,.5,0,0,true);box(dark,.3,.14,.18,0,.14,-.34);for(const s of [-1,1]){ball(grey,.08,s*.24,.17,.18);cap(pale,.045,.26,s*.27,.12,-.02,1,1,Math.PI/2);cap(dark,.036,.24,s*.27,.1,-.34,1,1,Math.PI/2);cap(pale,.066,.32,s*.1,.12,-.62,1,1,Math.PI/2);cap(dark,.05,.32,s*.1,.11,-1.02,1,1,Math.PI/2)}box(0x3a4248,.6,.04,1.9,0,-.02,-.22)},N)
  let spit=0
  return (t,dt,p)=>{
  sheet.material.opacity=.1+.09*Math.abs(Math.sin(t*3))
- for(let i=0;i<N;i++){const u=((i/N+t*.021)%1),z=z1-.9-u*(long-1.8),s=Math.min(1,u*16,(1-u)*16);a.set(i,0,.94,z,0,0,Math.max(.01,s))}a.done()
+ for(let i=0;i<N;i++){const u=((i/N+t*.021)%1),z=z1-.9-u*(long-1.8),s=Math.min(1,u*16,(1-u)*16);a.set(i,x0,.94,z,0,0,Math.max(.01,s))}a.done()
  // The arms weld as the bodies go by.
- if((spit-=dt)<0){spit=.05+Math.random()*(Math.random()<.2?1.6:.12);const w=arms[Math.floor(t*.9)%4];if(p&&Math.abs(p.z-w[1])<20)burst(spot.set(w[0]*.22,1.24,w[1]),up,3+Math.random()*4,2.2,0xffd089)}
+ if((spit-=dt)<0){spit=.05+Math.random()*(Math.random()<.2?1.6:.12);const w=arms[Math.floor(t*.9)%2];if(p&&Math.abs(p.z-w[1])<20)burst(spot.set(x0+w[0]*.22,1.24,w[1]),up,3+Math.random()*4,2.2,0xffd089)}
  }
 }
 // ---------------------------------------------------------------- floor 2: the great tank
-function reservoir(k,{root,updates,color,fog}){
+function reservoir(k,{root,updates,color,fog,world}){
  const {block,lamp,cover,sticker,screen,wall}=k,z=-5
  wall(-1.5,1.5,0,7,z-1.9,z+1.9);wall(-1.9,1.9,0,7,z-1.5,z+1.5);cryo(root,0,z,3.7,3.7,6.7,color,updates)
  for(let i=0;i<8;i++){const a=i*Math.PI/4;block(Math.sin(a)*1.98,.2,z+Math.cos(a)*1.98,1.66,.4,.3,0x59646b,{ry:a,coat:STEEL});lamp(Math.sin(a)*2.14,.2,z+Math.cos(a)*2.14,1.5,.04,.012,color,{ry:a});if(i%2)for(const y of [1.2,5.2])block(Math.sin(a)*1.86,y,z+Math.cos(a)*1.86,.16,.9,.16,0x8b969c,{ry:a,coat:STEEL})}
@@ -83,11 +86,11 @@ function reservoir(k,{root,updates,color,fog}){
  return (t,dt)=>{
  body.rotation.y=t*.16;body.position.y=3.3+.12*Math.sin(t*.5)
  for(let i=0;i<26;i++){const u=(t*(.10+.05*((i*.37)%1))+i*.618)%1,a=i*2.4+t*.3;bub.set(i,Math.sin(a)*(.5+.9*((i*.29)%1)),.7+u*5.3,z+Math.cos(a)*(.5+.9*((i*.29)%1)),0,0,.4+1.1*((i*.53)%1))}bub.done()
- if((next-=dt)<0){next=.12;const a=Math.random()*6.3;fog.puff(Math.sin(a)*2.2,.12,z+Math.cos(a)*2.2,{vx:Math.sin(a)*.5,vz:Math.cos(a)*.5,vy:.02,life:3.4,size:1.8,color:0x86b4c4})}
+ if((next-=dt)<0){next=.12;const a=Math.random()*6.3;const q=world(spot.set(Math.sin(a)*2.2,.1,z+Math.cos(a)*2.2));fog.puff(q.x,q.y,q.z,{vx:Math.sin(a)*.7,vz:Math.cos(a)*.7,vy:.02,life:3.4,size:2.5,color:0x86b4c4})}
  }
 }
 // ---------------------------------------------------------------- floor 3: the walker
-function hangar(k,{root,updates,color}){
+function walker(k,{root,color,world}){
  const {block,lamp,cover,sticker,screen,wall}=k,z=14.5
  const m=new T.Group();m.position.set(0,0,z);root.add(m)
  sculpt(m,({cap,ball,box,rod})=>{
@@ -108,18 +111,23 @@ function hangar(k,{root,updates,color}){
  for(const s of [-1,1]){for(const f of [-1.6,1.5]){block(s*2.5,2.9,z+f,.22,5.8,.22,0xc9a227,{coat:PAINT});wall(s*2.39,s*2.61,0,5.8,z+f-.11,z+f+.11);sticker('stripes',s*2.5,.4,z+f+.115,.22,.5)}block(s*2.5,5.7,z,.26,.26,3.4,0xc9a227);block(s*2.5,2.7,z,.9,.08,3.3,0x4a545a,{coat:STEEL});lamp(s*2.06,2.7,z,.012,.05,3.2,color);block(s*2.92,3.6,z,.04,.05,3.3,0xc9a227);block(s*2.92,3.2,z,.03,.03,3.3,0xc9a227);for(const f of [-1.5,0,1.5])block(s*2.92,3.15,z+f,.04,.9,.04,0xc9a227);cover(s*2.75,z,.7,1.3,.95,0x59646b,{coat:STEEL});block(s*2.75,1.12,z,.4,.3,.5,0x9a3324)}
  for(const f of [-1.6,1.5])block(0,5.7,z+f,5.2,.24,.24,0xc9a227);for(const s of [-1,1]){block(s*.9,5.15,z-.2,.05,1.1,.05,0x15181b,{coat:STEEL})}
  for(const f of [-1,1]){sticker('stripes',0,.014,z+f*2.4,5.6,.4,0,true)}screen(-2.5,1.9,z+1.68,1.2,.8,0,0)
- // What drives it: a cell on the test bench, held in a cage of magnets, that will not sit still.
- const c=-5,core=new T.Group();core.position.set(0,1.95,c);root.add(core);const hot=new T.MeshBasicMaterial({color:0xffd9c8}),ball=new T.Mesh(new T.IcosahedronGeometry(.3,3),hot);core.add(ball)
+ let next=1
+ return (t,dt,p)=>{
+ m.position.y=.015*Math.sin(t*1.3);m.rotation.y=.012*Math.sin(t*.4)
+ if((next-=dt)<0){next=Math.random()<.3?1.5+Math.random()*2:.07;if(p&&Math.abs(p.z-z)<18){const s=Math.floor(t*.25)%2?1:-1;burst(world(spot.set(s*1.5,3.35,z+.5)),down,5,2,0xffd089)}}
+ }
+}
+// What drives it: a cell on the test bench, held in a cage of magnets, that will not sit still.
+function core(k,{root,color,world}){
+ const {block,lamp,sticker,screen,wall}=k,c=-5,core=new T.Group();core.position.set(0,1.95,c);root.add(core);const hot=new T.MeshBasicMaterial({color:0xffd9c8}),ball=new T.Mesh(new T.IcosahedronGeometry(.3,3),hot);core.add(ball)
  block(0,.34,c,2.3,.68,2.3,0x424b51,{coat:STEEL});wall(-1.15,1.15,0,1.3,c-1.15,c+1.15);k.shade(0,c,2.9,2.9);block(0,.7,c,2.4,.06,2.4,0xb4babb,{coat:STEEL});lamp(0,.42,c,2.32,.04,2.32,color)
  for(const s of [-1,1])for(const f of [-1,1]){block(s*.98,1.95,c+f*.98,.2,2.5,.2,0x59646b,{coat:STEEL});wall(s*.86,s*1.1,0,3.2,c+f*.98-.12,c+f*.98+.12);block(s*.72,1.95,c+f*.72,.4,.3,.4,dark,{coat:STEEL,ry:Math.PI/4});lamp(s*.52,1.95,c+f*.52,.05,.16,.05,color)}
  for(const y of [3.2,.95])block(0,y,c,2.2,.14,2.2,dark,{coat:STEEL});for(const s of [-1,1]){screen(s*1.17,1.04,c,.9,.42,s*Math.PI/2,1);sticker('stripes',0,.014,c+s*1.7,2.6,.34,0,true)}
  const hoops=[ring(core,0,0,0,.62,.028,color),ring(core,0,0,0,.52,.018,0xffa070),ring(core,0,0,0,.74,.014,0xffe0d0)],blaze=glow(core,0,0,0,2.6,2.6,color)
- let next=1,arc=0
+ let arc=0
  return (t,dt,p)=>{
  const beat=1+.10*Math.sin(t*9)+.07*Math.sin(t*23.7);ball.scale.setScalar(beat);blaze.material.opacity=.5*beat;hoops[0].rotation.set(t*1.3,t*.7,0);hoops[1].rotation.set(.6,t*-1.9,t);hoops[2].rotation.set(Math.PI/2+.2*Math.sin(t*.9),0,t*.4)
- if((arc-=dt)<0){arc=.1+Math.random()*.9;if(p&&Math.abs(p.z-c)<16){const s=Math.random()<.5?-1:1,f=Math.random()<.5?-1:1;fork(spot.set(s*.5,1.95,c+f*.5),.7,0xff9a70)}}
- m.position.y=.015*Math.sin(t*1.3);m.rotation.y=.012*Math.sin(t*.4)
- if((next-=dt)<0){next=Math.random()<.3?1.5+Math.random()*2:.07;if(p&&Math.abs(p.z-z)<18){const s=Math.floor(t*.25)%2?1:-1;burst(spot.set(s*1.5,3.35,z+.5),down,5,2,0xffd089)}}
+ if((arc-=dt)<0){arc=.1+Math.random()*.9;if(p&&Math.abs(p.z-c)<16){const s=Math.random()<.5?-1:1,f=Math.random()<.5?-1:1;fork(world(spot.set(s*.5,1.95,c+f*.5)),1,0xff9a70)}}
  }
 }
 // ---------------------------------------------------------------- floor 4: the mind
@@ -146,23 +154,26 @@ function mind(k,{root,color}){
  hoops.forEach((h,i)=>h.rotation.set(Math.PI/2+.5*Math.sin(t*.3+i),t*(.3+.13*i)*(i%2?1:-1),0))
  }
 }
-const SHOW={1:assembly,2:reservoir,3:hangar,4:mind}
 // Returns {tick(t, dt, alarmed), here(p)}: here() tells the scenery where he is.
 export function life(k,{n,f,root,fog,gates,updates,rand}){
  let at=null
  const {block,sticker}=k,cuts=[HALF-1,...gates.map(g=>edge(g[0]+1)),2.6-HALF],lanes=[]
- for(let i=0;i+1<cuts.length;i++){const a=cuts[i],b=cuts[i+1];if(a-b>7)lanes.push([-3.35,b+1.4,a-1.4]);if(a-b>13)lanes.push([3.25,b+1.4,a-1.4])}
+ for(let i=0;i+1<cuts.length;i++){const a=cuts[i],b=cuts[i+1];if(a-b>7)lanes.push([-5.3,b+1.4,a-1.4]);if(a-b>13)lanes.push([5.4,b+1.4,a-1.4])}
  const jobs=[carriers(k,root,n),cleaners(root,lanes,fog)]
  // The carriers pass through ports in the bulkheads.
- for(const [i] of gates){const z=edge(i+1);for(const s of [-1,1]){block(LINE,5.75,z+s*.22,1.25,2.2,.02,black);for(const a of [-1,1]){block(LINE+a*.68,5.75,z+s*.25,.12,2.3,.1,0x59646b,{coat:STEEL})}block(LINE,4.56,z+s*.25,1.5,.12,.1,0x59646b,{coat:STEEL});sticker('stripes',LINE,4.72,z+s*.245,1.2,.16,s>0?0:Math.PI)}}
- if(SHOW[n])jobs.push(SHOW[n](k,{root,updates,color:f.color,fog}))
+ for(const [i] of gates){const z=edge(i+1);for(const s of [-1,1]){block(LINE,7.7,z+s*.24,1.7,2.9,.03,black);for(const a of [-1,1])block(LINE+a*.92,7.7,z+s*.28,.16,3.1,.12,0x59646b,{coat:STEEL});for(const y of [6.2,9.22])block(LINE,y,z+s*.28,2,.16,.12,0x59646b,{coat:STEEL});sticker('stripes',LINE,6.42,z+s*.275,1.7,.5,s>0?0:Math.PI)}}
+ // The centrepieces of floors 2 to 4 have grown with the hall, each about its own middle; the
+ // assembly line on floor 1 is built round people and has been given a second one beside it.
+ const show=(z,draw)=>{const own=new T.Group();own.scale.setScalar(GROW);own.position.z=z*(1-GROW);root.add(own);return draw(grown(k,GROW,GROW,z),{root:own,updates,color:f.color,fog,world:q=>q.set(q.x*GROW,q.y*GROW,z+(q.z-z)*GROW)})}
+ if(n===1)for(const x of [-2.75,2.75])jobs.push(assembly(k,{root,updates,color:f.color,x0:x}))
+ if(n===2)jobs.push(show(-5,reservoir));if(n===3)jobs.push(show(14.5,walker),show(-5,core));if(n===4)jobs.push(show(-5,mind))
  // Pipes that leak
- const leaks=[];for(let i=0;i<7;i++)leaks.push({x:(i%2?1:-1)*5.5,z:22-i*7.4+2*rand(i),y:3.0,next:rand(i*3)*4,on:0})
+ const leaks=[];for(let i=0;i<7;i++)leaks.push({x:(i%2?1:-1)*8.3,z:22-i*7.4+2*rand(i),y:4.5,next:rand(i*3)*4,on:0})
  return {here(p){at=p},near:(z,far)=>!!at&&Math.abs(at.z-z)<far,tick(t,dt,alarmed){
  for(const j of jobs)j(t,dt,at,alarmed)
  for(const q of leaks){
  if(at&&Math.abs(at.z-q.z)>24)continue
  if((q.next-=dt)<0){q.next=2.5+Math.random()*6;q.on=.5+Math.random()*1.1}
- if(q.on>0){q.on-=dt;if(Math.random()<dt*22)fog.puff(q.x,q.y,q.z,{vx:-Math.sign(q.x)*1.3,vy:-.75,life:1.5,size:.85,color:0xa9b6bc,wide:.06})}
+ if(q.on>0){q.on-=dt;if(Math.random()<dt*22)fog.puff(q.x,q.y,q.z,{vx:-Math.sign(q.x)*1.3,vy:-1.0,life:1.9,size:1.2,color:0xa9b6bc,wide:.06})}
  }}}
 }
