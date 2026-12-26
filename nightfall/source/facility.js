@@ -11,6 +11,7 @@ import sleeperURL from './models/sleeper.glb?url'
 import {fittings,scans} from './clinic'
 import {kit,pathing,polish,room,glazing,white,bone,steel,ink,STONE,STEEL,RAW,PAINT,TILE,VINYL,QUILT,HEX} from './kit'
 import {tank} from './tank'
+import {HOME} from './spider'
 
 // Fifty years on: the military laboratory he breaks out of, ten rooms in a line from the tank he
 // wakes in to the street. It is put up as five levels cut where the stairs and ramps already part
@@ -464,18 +465,24 @@ export function buildHangar(n,f,helpers){
  for(const [x,z,w,d,h,c] of [[-13.5,-9,6,2.5,2.6,0x7a3a2a],[13.5,-12,2.5,6,2.6,0x2f4f5a],[-14,-25,2.5,6,2.6,0x4f6656],[13,-27.5,6,2.5,2.6,0xb58a2a]]){cover(x,z,w,d,h,c,{coat:RAW});for(let i=0;i<Math.max(w,d)/.35;i++)for(const e of [-1,1])w>d?block(x-w/2+.2+i*.35,h/2,z+e*(d/2+.02),.1,h-.3,.05,c,{coat:RAW}):block(x+e*(w/2+.02),h/2,z-d/2+.2+i*.35,.05,h-.3,.1,c,{coat:RAW});for(const e of [-1,1])w>d?sticker('code',x+1.6,h*.6,z+e*(d/2+.06),1,.7,e>0?0:Math.PI):sticker('code',x+e*(w/2+.06),h*.6,z+1.6,1,.7,e*Math.PI/2)}
  for(const [x,z] of [[-6,-7],[6,-7],[-5.4,-15],[5.6,-19.5],[-6.4,-28],[5,-30]])crate(k,x,z,2,1.2,1.12,[0x4f6656,0x6b5136,0x59646b][Math.abs(x*2|0)%3])
  for(const e of [-1,1])for(const z of [-6,-18,-30]){block(e*19.6,6.8,z,.7,13.6,.9,0x59646b,{coat:STEEL});sticker('stripes',e*19.24,.8,z,.8,.7,-e*Math.PI/2)}
- for(let i=0;i<5;i++)block(0,12.9,-4-i*7,42,.7,.5,0x4a4f52,{coat:STEEL});for(const x of [-7,7])block(x,12.2,-18,.4,.5,35,0xc9a227)
+ for(let i=0;i<5;i++)block(0,12.9,-4-i*7,42,.7,.5,0x4a4f52,{coat:STEEL});for(const x of [-7,7])block(x,12.2,-18,.4,.5,35,0xc9a227);for(const z of [HOME[1]-1.05,HOME[1]+1.05])block(0,12.45,z,14.6,.42,.34,0xc9a227,{coat:STEEL});block(0,12.62,HOME[1],3,.5,2.6,0x3b454c,{coat:STEEL});for(const e of [-1,1]){block(e*1.9,12.7,HOME[1],.7,.6,1.2,0x59646b,{coat:STEEL});lamp(e*1.26,12.2,HOME[1],.1,.06,.5,0xffa030)}
  for(const e of [-1,1]){block(e*4,.004,-18,.14,.012,34,0xd9a21c,{coat:RAW});for(let i=0;i<4;i++)sticker('arrow',0,.014,-5-i*8,1.2,1.6,0,true,0xc79a30)}
  s.beacons.push([-14,6,-35.6,0,2],[14,6,-35.6,0,2],[-12,6,-.1,Math.PI,2],[12,6,-.1,Math.PI,2])
  // The blast door: 14 m of it, that parts from the middle
  for(const e of [-1,1]){block(e*14.2,6.8,-36,13.6,13.6,.6,0x8f918c,{seam:true,coat:RAW});wall(e*7.4,e*21,0,14,-36.4,-35.6);block(e*7.5,5,-36,.8,10,1.1,0xc9a227);sticker('stripes',e*9.4,1,-35.68,3,.7)}block(0,11.8,-36,14.8,3.6,.6,0x8f918c,{seam:true,coat:RAW});block(0,9.9,-36,15.6,.7,1.1,0xc9a227);s.sign(0,11.6,-35.68,8,1.3,'地上  SURFACE',0xffc870)
  const leaves=[-1,1].map(e=>{const g=new T.Group();g.position.z=-36.25;root.add(g);const q=kit(g,{material:k.material});q.block(e*3.6,4.8,0,7.2,9.6,.4,0x7d878d,{coat:STEEL});for(let i=0;i<5;i++)for(const a of [-1,1])q.block(e*3.6,1+i*1.9,a*.24,7,.4,.12,0x3b454c,{coat:STEEL});for(const a of [-1,1]){q.sticker('stripes',e*3.6,2,a*.22,6.6,.7,a>0?0:Math.PI);q.sticker('badge',e*3.4,5.6,a*.22,2,2,a>0?0:Math.PI)}q.finish();return [g,e]})
  const box=k.wall(-7.2,7.2,0,10,-36.5,-36),blast={open:0,want:0,reset(){this.open=this.want=0;this.place()},place(){for(const [g,e] of leaves)g.position.x=e*halfOpen(this.open)*7;const o=this.open>.5?-90:0;box.min.y=o;box.max.y=o+10},tick(dt){if(this.open===this.want)return false;const w=this.open;this.open=Math.min(this.want,w+dt/5);this.place();return (w>.5)!==(this.open>.5)}};blast.reset()
+ // Lockdown: a net of light across the way out until whatever guards it is dead
+ const net=new T.Mesh(new T.PlaneGeometry(14.2,9.6).translate(0,4.8,-35.55),new T.ShaderMaterial({uniforms:{t:{value:0},on:{value:0}},transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 q;uniform float t,on;void main(){vec2 d=vec2(q.x+q.y,q.x-q.y)*.72,g=abs(fract(d)-.5);float l=.5-max(g.x,g.y),w=fwidth(d.x)+.012,a=(1.-smoothstep(w*.5,w*1.4,l))+.22*exp(-l*14.),s=.55+.45*pow(.5+.5*sin(q.y*1.3-t*5.),4.),b=1.-smoothstep(on*10.4-.5,on*10.4,q.y);gl_FragColor=vec4(vec3(1.,.09,.05)*a*s*b*1.5,1.);}'}));net.visible=false;net.frustumCulled=false;root.add(net)
+ k.updates.push(t=>{const u=net.material.uniforms;u.t.value=t;u.on.value+=((l.shut?1:0)-u.on.value)*.06;net.visible=u.on.value>.02})
+ // How much of the light is on: tubes, what they throw on the walls, and the lamps that light people
+ const bulbs=root.children.filter(o=>o.isPointLight).map(o=>[o,o.intensity]),sky_=s.world.children.find(o=>o.isHemisphereLight),power=v=>{k.u.dim.value=.46*v;k.lit?.color.setScalar(.03+.97*v);for(const [o,n] of bulbs)o.intensity=n*v;sky_.intensity=.6*(.16+.84*v)}
  // Outside: an apron, a rail, and Neo Tokyo fifty years on
  s.area(-6.9,6.9,-35,-37.4);s.area(-11,11,-37,-48);block(0,-.12,-42.5,24,.24,12,0x5a5e60,{seam:true,coat:RAW});for(const e of [-1,1])wall(e*11,e*12,0,3,-49,-36.4);wall(-12,12,0,1.1,-48.3,-48);block(0,1.05,-48.1,24,.1,.12,0xc9a227);for(let i=0;i<13;i++)block(-12+i*2,.5,-48.1,.08,1,.08,steel);lamp(0,.1,-48,24,.04,.04,0xff5a30)
  const sky=city(root);k.updates.push(sky)
- const l=finish(s,f,n,{ceiling:13.6,hall:15,start:{'':[0,-3,0]},leave:-1e3,to:0,shine:[42,36,.55,0,-18],rainTime:helpers.rainTime,extra:{gates:{},blast}})
- const reset=l.reset;l.reset=function(){reset.call(l);blast.reset()}
+ const l=finish(s,f,n,{ceiling:13.6,hall:15,start:{'':[0,-3,0]},leave:-1e3,to:0,shine:[42,36,.55,0,-18],rainTime:helpers.rainTime,extra:{gates:{},blast,power,shut:false}})
+ const reset=l.reset;l.reset=function(){reset.call(l);blast.reset();l.shut=false;power(1)}
  return l
 }
 // Towers with one man's name on every one of them.

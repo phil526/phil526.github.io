@@ -42,6 +42,7 @@ const css=`
 #story .card{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity 1.2s}
 #story .card.on{opacity:1}
 #story .card b{font:400 clamp(44px,8vw,130px)/1 Anton;letter-spacing:.04em;color:#eeeee7;width:auto;height:auto;background:none;box-shadow:none;transform:none;margin:0}
+#story .card.foe{align-items:flex-start;justify-content:flex-end;padding:0 0 21vh 7vw;transition:opacity .12s}#story .card.foe b{font-family:'Noto Sans JP','Yu Gothic',sans-serif;font-weight:900;font-size:clamp(54px,10vw,170px);color:#ffe9e2;text-shadow:0 0 38px #ff2a18,0 0 4px #ff6a50}#story .card.foe small{color:#ffd9ce;text-shadow:0 0 14px #ff2a18;font-size:clamp(15px,2vw,32px);margin:.5em 0 0 .2em}
 #story .card small{font:500 clamp(12px,1.2vw,18px) 'IBM Plex Mono';color:var(--red);letter-spacing:.25em;margin:1.4em 0 0}
 #story .title{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;text-align:center;font:600 clamp(20px,2.6vw,42px)/1.3 'Barlow Condensed';letter-spacing:.16em;text-transform:uppercase;color:#f4f2ea;text-shadow:0 2px 14px #000,0 0 3px #000;opacity:0;transition:opacity .5s}
 #story .title.on{opacity:1}
@@ -100,13 +101,15 @@ export function playLive(scene,hooks){
  root.imgs.forEach(i=>i.classList.remove('on'));root.veil.style.opacity=0;root.lead.classList.remove('on')
  root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  /  B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'ENTER  /  ESC  SKIP'
  // Whatever the menu had on (the dark of a paused game too) goes with it
- document.body.className='titles'
+ document.body.className=scene.titles?'titles':'filming'
  const mine=state;mine.wait=0
  // Let the menu start to fade before any heavy work.
  setTimeout(()=>{if(state!==mine)return;Promise.resolve().then(()=>hooks.ready(()=>state===mine)).then(()=>{mine.ready=true}).catch(e=>{console.error(e);if(state===mine)finish()})},60)
 }
 // A scene that is put together behind the black says what it holds once it is ready.
 export const subtitles=(subs,length)=>{if(state?.film)Object.assign(state.film,{subs,length})}
+// A name across the picture while a film runs: the machine or the man, and how it is said.
+export function card(title,sub){if(!root)return;root.card.classList.toggle('foe',!!title);root.card.classList.toggle('on',!!title);if(title){root.cardTitle.textContent=title;root.cardSub.textContent=sub}}
 export const veil=k=>{if(root)root.veil.style.opacity=Math.max(0,Math.min(1,k))}
 // One title after another for as long as it takes; the film cuts in between two of them.
 const HOLD=2.3
@@ -166,7 +169,8 @@ function finish(){
  const done=state.hooks.done
  if(state.film){
   // The last picture stays until the game takes over; without one the menu comes back
-  if(!state.go)document.body.className='';veil(0);root.lead.classList.remove('on')
+  if(!state.film.titles)document.body.className='play';else if(!state.go)document.body.className=''
+  veil(0);root.lead.classList.remove('on')
   root.classList.add('leaving');setTimeout(()=>{if(!state)root.hidden=true},460)
  }else root.hidden=true
  state=null;root.alarm.classList.remove('on')

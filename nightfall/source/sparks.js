@@ -4,7 +4,7 @@ import {V} from './city'
 // Hot metal: streaks that stretch along their flight, bounce and cool, short
 // forks of electricity, a small gold flash where a round lands, and smoke from
 // machines that are failing.
-const N=460,sparks=[],stars=[],smoke=[],failing=[]
+const N=680,sparks=[],stars=[],smoke=[],failing=[]
 const tint=new T.Color(),tmp=new V(),side=new V()
 let mesh,pos,tail,ink,cursor=0,starTurn=0,smokeTurn=0,parent
 const up=new V(0,1,0)

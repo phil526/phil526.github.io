@@ -45,3 +45,4 @@ flow "Nightfall sound", then trimmed and levelled.
 
 The tank (26 Dec 2026): lab-okoro7-8 and lab-ishii9-10 (eleven_v4 voices), tank-breath, tank-hit and tank-flood
 (eleven_text_to_sound_v3): generated in Philip's ElevenLabs account, flow "Nightfall sound", then trimmed and levelled.
+walker-beep, walker-slam, walker-groan, walker-clamp, walker-sweep, walker-arc (26 Dec 2026): made from code with plinkfx 0.3.0 (MIT); recipes in tools/sounds.

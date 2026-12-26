@@ -159,6 +159,10 @@ body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:non
 #boss span{position:absolute;top:15px;left:0;font:500 clamp(10px,.95vw,15px) 'IBM Plex Mono';letter-spacing:.2em;color:#ffb8ae;white-space:nowrap}
 #boss i{position:absolute;top:15px;right:0;width:20px;height:4px;background:#ff3a30}#boss i:nth-of-type(2){right:26px}#boss i:nth-of-type(3){right:52px}
 #boss[data-stage="1"] i:nth-of-type(3),#boss[data-stage="2"] i:nth-of-type(n+2),#boss.beaten i{background:#4a1a18}
+/* What is coming: the attack, what to do about it, and a strip that fills until it lands. */
+#boss #tell{position:absolute;top:44px;left:50%;transform:translateX(-50%);width:max-content;min-width:min(74%,330px);padding:7px 14px 11px;text-align:center;background:linear-gradient(90deg,#0000,#070304d9 18%,#070304d9 82%,#0000);color:var(--tone,#ff2a18)}
+#tell[hidden]{display:none!important}#tell b{all:unset;display:block;font:400 clamp(20px,2.3vw,36px)/1.05 Anton;letter-spacing:.09em;color:var(--tone);text-shadow:0 0 16px var(--tone);animation:tell .22s steps(2) infinite}#tell em{display:block;font:500 clamp(10px,.95vw,15px) 'IBM Plex Mono';letter-spacing:.14em;color:#ffece4;margin-top:3px;text-transform:uppercase}
+#tell s{position:absolute;left:0;right:0;bottom:3px;height:4px;background:var(--tone);transform-origin:50% 50%;box-shadow:0 0 12px var(--tone)}@keyframes tell{50%{opacity:.62}}
 /* The EMP takes his display down with everything else. */
 #hud.burnt>*{animation:burnt .9s steps(5) forwards}@keyframes burnt{0%{opacity:1}20%{opacity:.1}38%{opacity:.8;transform:translateX(9px)}55%{opacity:.05}72%{opacity:.5;transform:translateX(-14px)}100%{opacity:0}}
 @media(max-width:570px),(max-height:480px){#boss{height:7px;width:40vw}#boss span{letter-spacing:.08em}}
