@@ -33,10 +33,12 @@ if (!T || !R.classList.contains('hall-on')) {
 } else {
   // signs and marquees are drawn with the site's fonts, so give them a moment to arrive
   const fontsIn = document.fonts ? Promise.all(['700 100px Rubik', '500 100px Rubik', '100px Bungee', '40px "Press Start 2P"'].map(f => document.fonts.load(f).catch(() => 0))) : Promise.resolve();
-  Promise.race([fontsIn, new Promise(r => setTimeout(r, 2500))]).then(() => { try { start(); } catch (e) { giveUp(e); } });
+  Promise.race([fontsIn, new Promise(r => setTimeout(r, 1200))]).then(() => { try { start(); } catch (e) { giveUp(e); } });
 }
 
+const HT = (window.__hallT = { load: performance.now() }); // start-up timings, read by tests
 function start(){
+HT.start = performance.now();
 const GAMES = T.list;
 const N = GAMES.length;
 const isXbox = T.isXbox;
@@ -72,11 +74,15 @@ const camera = new THREE.PerspectiveCamera(62, 16/9, 0.05, 60);
 camera.rotation.order = 'YXZ';
 
 const pmrem = new THREE.PMREMGenerator(renderer);
-const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+// Every environment map in the hall is made at one size, so materials compile once instead of once per map size.
+const ENV_SIZE = LO ? 64 : 128;
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04, 0.1, 100, { size: ENV_SIZE }).texture;
 scene.environment = envTex;
 scene.environmentIntensity = 0.22;
 
 const TX = buildTextures(THREE, renderer);
+HT.textures = performance.now(); HT.pTex = renderer.info.programs.length;
+const texReady = TX.ready().then(() => { HT.tex = performance.now(); });
 
 /* ---------------- layout ---------------- */
 const WALL_X = 2.5;
@@ -159,11 +165,11 @@ if (!LO) {
 }
 const reflTM = reflector ? reflector.material.uniforms.textureMatrix : null;
 const floorMat = new THREE.MeshStandardMaterial({ map: TX.paverC, normalMap: TX.paverN, normalScale: new THREE.Vector2(1, 1), roughness: 1, metalness: 0, envMapIntensity: LO ? 1.0 : 0.3 });
+if (reflector) floorMat.defines = Object.assign(floorMat.defines || {}, { HAS_REFL: '' });
 floorMat.onBeforeCompile = sh => {
   sh.uniforms.tData = { value: TX.paverD };
   sh.uniforms.tMacro = { value: TX.macro };
   if (reflector) { sh.uniforms.tRefl = { value: reflector.getRenderTarget().texture }; sh.uniforms.textureMatrix = reflTM; }
-  sh.defines = sh.defines || {}; if (reflector) sh.defines.HAS_REFL = '';
   // Lights in this scene stand in for screens, neon and bulbs; on wet floor their real reflections come from the mirror
   // pass, so point-light highlights (hot dots in mid-air positions) are dropped wherever the mirror exists.
   if (reflector) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0);');
@@ -630,11 +636,13 @@ const bulbU = { uBulbP: { value: BULB_POS }, uBulbC: { value: new THREE.Color(1.
 function bulbify(mat){
   if (!mat || mat.userData.bulbs || !(mat.isMeshStandardMaterial)) return;
   mat.userData.bulbs = true;
+  // defines go on the material itself: set inside onBeforeCompile they'd change the shader's cache key after its
+  // first compile, and every material would get built twice
+  mat.defines = Object.assign(mat.defines || {}, { NB: BULB_POS.length }); if (!LO && !mat.userData.noSpec) mat.defines.BULB_SPEC = '';
   const prev = mat.onBeforeCompile, key = prev.toString();
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
     Object.assign(sh.uniforms, bulbU);
-    sh.defines = sh.defines || {}; sh.defines.NB = BULB_POS.length; if (!LO && !mat.userData.noSpec) sh.defines.BULB_SPEC = '';
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvBW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBW; uniform vec3 uBulbP[NB]; uniform vec3 uBulbC;')
@@ -660,21 +668,18 @@ scene.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o
 
 /* ---------------- reflections: a probe of the real room ---------------- */
 // Glossy things (glass, joystick balls, buttons, metal, wet brick) reflect the arcade itself, not a studio.
-const envRT = new THREE.WebGLCubeRenderTarget(LO ? 64 : 128, { type: THREE.HalfFloatType });
-const cubeCam = new THREE.CubeCamera(0.05, 40, envRT);
-cubeCam.position.set(0, 1.45, (rowZ(0) + LAST_Z)/2);
+const probePos = new THREE.Vector3(0, 1.45, (rowZ(0) + LAST_Z)/2);
 let envPm = null;
 function bakeEnv(){
+  // keep the current environment while baking (a dark room bounce), so no extra shader variants get compiled
   const prevEnv = scene.environment, prevFog = scene.fog.density;
-  scene.environment = null; scene.fog.density *= 0.5;
-  cubeCam.update(renderer, scene);
+  scene.fog.density *= 0.5;
+  const next = pmrem.fromScene(scene, 0, 0.05, 40, { size: ENV_SIZE, position: probePos });
   scene.fog.density = prevFog;
-  const next = pmrem.fromCubemap(envRT.texture);
   scene.environment = next.texture; scene.environmentIntensity = 0.5; // the room's own bounce only: pools of light come from the bulbs
   if (envPm) envPm.dispose(); else if (prevEnv && prevEnv !== next.texture) prevEnv.dispose?.();
   envPm = next;
 }
-bakeEnv();
 // NVIDIA SimReady props (CC BY 4.0), slimmed in Blender: a wet floor sign by a puddle, a mop bucket left by the wall
 const propsReady = new Promise(res => {
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('hall/props/hallprops.glb', gl => {
@@ -686,15 +691,24 @@ const propsReady = new Promise(res => {
       cs.position.set((bb.min.x + bb.max.x)/2, 0.004, (bb.min.z + bb.max.z)/2); cs.renderOrder = 1; scene.add(cs); };
     place('wetsign', 0.9, rowZ(3) + 0.3, 0.5);
     place('mopbucket', -1.62, (rowZ(4) + rowZ(5))/2 - 0.05, 2.4);
-    res();
+    warmUp.then(() => { if (!renderer.compileAsync) return; renderer.setRenderTarget(rt); const j = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); return j; }).catch(() => {}).then(res); // the props' shaders, off the main thread too
   }, undefined, e => { console.warn('[hall] props', e); res(); });
 });
-Promise.all([...cabinets.map(c => c.artReady), propsReady]).then(() => setTimeout(bakeEnv, 50));
+Promise.all([...cabinets.map(c => c.artReady), propsReady, texReady]).then(() => { HT.art = performance.now(); setTimeout(bakeEnv, 50); });
 
 /* ---------------- post-processing ---------------- */
 const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: HI ? 4 : 0 });
 const composer = new EffectComposer(renderer, rt);
 composer.addPass(new RenderPass(scene, camera));
+// Compile every shader up front, in parallel where the browser allows (KHR_parallel_shader_compile), while the
+// boot card is up; drawing only starts once they're ready, so the first frames don't stall on compiles.
+let warmed = false;
+// Compile for the HDR target the composer draws into (linear, no tone mapping), the same variant every frame uses.
+renderer.setRenderTarget(rt);
+const warmJob = renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve();
+renderer.setRenderTarget(null);
+HT.pCompile = renderer.info.programs.length;
+const warmUp = warmJob.catch(() => {}).then(() => { HT.pWarm = renderer.info.programs.length; bakeEnv(); HT.pBake = renderer.info.programs.length; warmed = true; HT.warm = performance.now(); });
 // ground-truth ambient occlusion on PC: contact darkening where cabinets meet the floor and the walls meet the vault
 let gtao = null;
 if (HI) {
@@ -805,7 +819,7 @@ function toHall(){
   sstore.set('arcade.view', 'hall');
   R.classList.add('hall-on'); host.hidden = false; running = true; launching = false;
   fadeEl.classList.remove('on'); grade.uniforms.fade.value = 0;
-  audio.start(); last = performance.now(); requestAnimationFrame(frame);
+  HT.release = performance.now(); audio.start(); last = performance.now(); requestAnimationFrame(frame);
 }
 $('h-list').addEventListener('click', toList);
 window.TrocaderoHall = { open: toHall, close: toList };
@@ -858,8 +872,13 @@ if (fromGame && lastIdx >= 0) {
 sstore.set('arcade.hall.seen', '1');
 // hold the doors (boot card up, intro clock stopped) until the art and props are in, then fade up
 let held = true;
-Promise.race([Promise.all([...cabinets.map(c => c.artReady), propsReady]), new Promise(r => setTimeout(r, 4500))]).then(() => {
-  held = false; grade.uniforms.fade.value = 1; R.classList.remove('hall-boot');
+// reveal once the first few rows (what you see from the door) have their art; the rest fill in under the fog
+Promise.race([Promise.all([...cabinets.slice(0, 10).map(c => c.artReady), propsReady, warmUp, texReady]), new Promise(r => setTimeout(r, R.classList.contains('hall-poster') ? 3500 : 2500))]).then(() => {
+  held = false; HT.reveal = performance.now(); TX.openArtGate();
+  // with the still of this view on top, draw a frame underneath first and then let the still fade away;
+  // without it, fade up from black as before
+  if (R.classList.contains('hall-poster')) { grade.uniforms.fade.value = 0; requestAnimationFrame(() => requestAnimationFrame(() => R.classList.remove('hall-boot'))); }
+  else { grade.uniforms.fade.value = 1; R.classList.remove('hall-boot'); }
 });
 
 /* ---------------- input ---------------- */
@@ -1064,6 +1083,7 @@ let manual = false;
 function frame(now){
   if (!running) return;
   requestAnimationFrame(frame);
+  if (!warmed) { last = now; return; }
   const dt = Math.max(0, Math.min(0.05, (now - last)/1000)); last = now; // rAF time can be earlier than the setup's clock
   if (!manual) tick(dt);
 }
@@ -1145,9 +1165,12 @@ function tick(dt, draw = true){
   grade.uniforms.fade.value = THREE.MathUtils.damp(grade.uniforms.fade.value, launching && !glide ? 1 : 0, 8, dt);
   audio.update(pos, yaw, cabinets, focus, dt);
 
-  if (draw) composer.render(dt);
-  if (firstFrame) { firstFrame = false; }
+  // behind the loading card only one frame is drawn (it builds the post passes and uploads textures); after that
+  // the GPU stays free for decoding and uploading art until the reveal
+  if (draw && (!held || firstFrame)) composer.render(dt);
+  if (firstFrame) { firstFrame = false; HT.firstFrame = performance.now(); HT.pFirst = renderer.info.programs.length; }
 }
+HT.scene = performance.now(); HT.pScene = renderer.info.programs.length;
 audio.start();
 requestAnimationFrame(frame);
 
@@ -1155,9 +1178,13 @@ requestAnimationFrame(frame);
 window.__hall = {
   tier, cabinets: N,
   goTo: i => goToCab(i, false),
+  intro: () => { glide = null; lockFocus = -1; introT = 0; }, // the first frame of the walk-in, for the boot posters
   pose: (x, z, y, p) => { glide = null; lockFocus = -1; introT = -1; pos.set(x, 1.62, z); yaw = y; pitch = p ?? -0.03; },
   state: () => ({ x: pos.x, z: pos.z, yaw, pitch, focus, launching, intro: introT }),
-  ready: () => Promise.all([...cabinets.map(c => c.artReady), propsReady]),
+  ready: () => Promise.all([...cabinets.map(c => c.artReady), propsReady, warmUp, texReady]),
+  progs: () => renderer.info.programs.map(p => p.name + ' | ' + p.cacheKey.length + ' | ' + p.cacheKey.slice(0, 60)),
+  unbulbed: () => { const s = {}; scene.traverse(o => { if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.isMeshStandardMaterial && !m.userData.bulbs) { const k = (o.name || o.parent?.name || '?') + ':' + (m.map ? 'map' : '') + (m.transparent ? 'T' : ''); s[k] = (s[k] || 0) + 1; } }); }); return s; },
+  info: () => ({ programs: renderer.info.programs.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, textures: renderer.info.memory.textures, t: window.__hallT }),
   pick: (x, y) => pick(x, y),
   noLaunch: () => { T.urlOf = () => 'about:blank#launched'; },
   manual: on => { manual = on; },                       // stop the clock; advance() renders exact frames

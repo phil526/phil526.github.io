@@ -11,4 +11,12 @@ URL switches: `?list` (old game grid), `?walkin` (force the hall), `?q=low|mid|h
 
 Props: NVIDIA SimReady Assets (huggingface.co/datasets/nvidia/simready-assets), CC BY 4.0. Simplified and re-textured for Trocadero Arcade. The wet floor sign (`cleaning_wetFloorSign_folding_a01`) and mop bucket (`bucket_mop_yellow_b01`) are in `props/hallprops.glb` (Blender decimate, one baked atlas, gltfpack meshopt).
 
-Capture hooks for screenshots: open with `?hallcapture`, then `__hall.ready()`, `__hall.manual(true)`, `__hall.pose(x, z, yaw, pitch)`, `__hall.advance(dt, n)`.
+Capture hooks for screenshots: open with `?hallcapture`, then `__hall.ready()`, `__hall.manual(true)`, `__hall.pose(x, z, yaw, pitch)`, `__hall.intro()` (first frame of the walk-in), `__hall.advance(dt, n)`.
+
+## Fast start (aim: a picture in under a second, live soon after)
+
+- `poster/`: stills of the exact first view (door = first visit, in = already seen; landscape and portrait). The page shows one the moment it opens and fades it away once the live hall has drawn its first frame. Re-render them with `tools/poster.cjs` after any visible change to the hall, or the switch will show a jump.
+- `tex/`: the brick and paver maps, pre-baked (drawing them pixel by pixel took over a second on an iPad). Re-make them with `tools/bake.cjs` (opens `?hallbake`) after changing `src/surfaces.js`. If a file is missing they are drawn in the browser as before.
+- `thumbs/`: 768 px copies of the game thumbnails for the cabinet screens and side art. A new game works without one (it falls back to `/thumbs/<repo>.webp`), but add a copy: resize `/thumbs/<repo>.webp` to 768x432, WebP quality 80.
+- The hall code and these maps are preloaded from the page head. Shaders are compiled before the first frame (`compileAsync`), nothing is drawn behind the loading still, and cabinets past the first ten draw their art after the doors open.
+- `window.__hallT` holds start-up timings in ms (textures, scene, warm, firstFrame, tex, reveal, art).
