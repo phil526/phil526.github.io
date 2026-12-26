@@ -6,6 +6,7 @@ import {energy} from './charge'
 import {edge,leg,slashing} from './melee'
 import {carbine,sidearm} from './plain'
 import {bareHands} from './bare'
+import {glove,gloves,maps} from './hands'
 import {breather} from './mask'
 import modelURL from './models/viewmodel.glb?url'
 import smgURL from './models/smg.glb?url'
@@ -188,23 +189,21 @@ export function hunter(rig,renderer,ready){
  })
  const holo=new T.Mesh(new T.PlaneGeometry(.094,.047),new T.MeshBasicMaterial({map:holoTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
  holo.position.set(-.150,-.005,-.085);holo.rotation.set(-.25,.35,.12);hand.inner.add(holo)
- // ---- both hands bare. The other hand is the left one's mirror image, made the first time he needs it.
- const bare=bareHands(),other=new T.Group();other.scale.x=-1;rig.parent.add(other);let far,farMorph,farPower,mask,wasBare=false
- function second(){
- far=pivot(other,HAND);farPower=energy(far.inner)
- for(const o of hand.inner.children){
- if(o.material!==skins.arms&&o.material!==mats.cyan&&o.material!==mats.red||o.parent!==hand.inner||!o.userData.arm)continue
- const c=o.clone();far.inner.add(c);if(c.morphTargetInfluences?.length&&!farMorph&&c.material===skins.arms)farMorph=c;if(c.material===skins.arms)farPower.cover(c)
+ // ---- both hands bare (hands.js). The right one is the left one's mirror image. They load on the way into the laboratory.
+ const bare=bareHands(),other=new T.Group(),far=pivot(other,HAND),farPower=energy(far.inner);other.scale.x=-1;other.visible=false;rig.parent.add(other)
+ let near,away,asked=false,mask,wasBare=false
+ function fetchHands(){
+ if(asked)return
+ asked=true;skins.hands=surface(...maps);skins.hands.envMapIntensity=skins.arms.envMapIntensity
+ gloves(skins.hands,mats.cyan,scene=>{near=glove(scene,hand.inner,power);away=glove(scene,far.inner,farPower);near.holder.visible=wasBare;mask=breather(rig.parent,env)})
  }
- mask=breather(rig.parent,env)
- }
+ const armed=on=>{for(const o of hand.inner.children)if(o.userData.arm)o.visible=on;if(near)near.holder.visible=!on}
  function unarmed(s){
  if(!s.bare&&!wasBare)return
- const on=!!s.bare;if(on!==wasBare){wasBare=on;other.visible=on;right.visible=!on;if(on)bare.reset();else{long.visible=gun===0;short.visible=gun===1;stub.visible=gun===2;mask?.tick(0,0,null)}}
+ const on=!!s.bare;if(on!==wasBare){wasBare=on;other.visible=on;right.visible=!on;armed(!on);if(on){fetchHands();bare.reset()}else{long.visible=gun===0;short.visible=gun===1;stub.visible=gun===2;mask?.tick(0,0,null)}}
  if(!on)return
- if(!far&&morph)second()
- long.visible=short.visible=stub.visible=false;bare.tick(s.dt,s.t,s.bare)
- if(far){far.position.copy(bare.r.p);far.quaternion.copy(bare.r.q);if(farMorph)farMorph.morphTargetInfluences[0]=bare.r.open;const film=s.bare.film;farPower.tick(s.t,film?{glow:film.glow,fill:1,flash:film.flash}:{glow:0,fill:1,flash:0},0);mask.tick(s.dt,s.t,film)}
+ long.visible=short.visible=stub.visible=false;bare.tick(s.dt,s.t,s.bare);far.position.copy(bare.r.p);far.quaternion.copy(bare.r.q)
+ if(near){const film=s.bare.film;near.set(bare.l.fingers,bare.l.wrist);away.set(bare.r.fingers,bare.r.wrist);farPower.tick(s.t,film?{glow:film.glow,fill:1,flash:film.flash}:{glow:0,fill:1,flash:0},0);mask.tick(s.dt,s.t,film)}
  // The left one goes through the space of the gun he is not holding, so the blows can take it from there.
  rig.updateMatrix();hand.position.copy(bare.l.p).applyMatrix4(back.copy(rig.matrix).invert());hand.quaternion.copy(rig.quaternion).invert().multiply(bare.l.q)
  }
@@ -224,7 +223,7 @@ export function hunter(rig,renderer,ready){
  return {
  // The laboratories are far brighter than the street, so the metal answers them.
  issue,
- light(k,lab=false){metal.value=lab?1:0;for(const m of Object.values(skins))m.envMapIntensity=k;limb.skin.envMapIntensity=k*1.7},
+ light(k,lab=false){if(lab)fetchHands();metal.value=lab?1:0;for(const m of Object.values(skins))m.envMapIntensity=k;limb.skin.envMapIntensity=k*1.7},
  copy:()=>long.clone(),
  show(i){gun=i;if(wasBare)return;long.visible=i===0;short.visible=i===1;stub.visible=i===2},
  // s: rounds, loading 0..1 (0 = not reloading), rack 0..1, toss 0..1, kick, slow, t
@@ -237,7 +236,7 @@ export function hunter(rig,renderer,ready){
  // Reach out and push a button, then back to wherever the hand was.
  const u=s.press,b=track('press',u),w=Math.min(1,u*5,(1-u)*5);for(let i=0;i<7;i++)grip[i]+=(b[i]-grip[i])*w
  }
- set(hand,grip);unarmed(s);if(s.bare)grip[6]=bare.l.open
+ set(hand,grip);unarmed(s)
  if(s.punch.u){
  // The blow is aimed from the eye, so take it back into the space of the gun he is holding aside.
  const m=s.punch,u=m.u,w=smooth(Math.min(1,u*8,(1-u)*4));let open

@@ -28,7 +28,7 @@ function at(rows,u,out){
 const row=[],blade=new T.Matrix4(),own=new T.Matrix4(),f=new V(),n=new V(),s=new V(),knee=new V(),hip=new V(),ankle=new V(),pole=new V(),side=new V(),d=new V(),z=new V(),y=new V()
 const basis=(m,f,n)=>{f.normalize();n.addScaledVector(f,-n.dot(f)).normalize();s.crossVectors(f,n);return m.makeBasis(f,n,s)}
 // How the arm lies in its own model: along to the knuckles, and the way its back faces.
-const ALONG=new V().subVectors(FIST,ELBOW).normalize(),UP=new V(-.35,.85,.35),HAND=new V(0,-.049,-.2195)
+export const ALONG=new V().subVectors(FIST,ELBOW).normalize(),UP=new V(-.35,.85,.35),HAND=new V(0,-.049,-.2195)
 basis(own,ALONG,UP).invert()
 const REACH=.62,ROOT=new V().copy(FIST).addScaledVector(ALONG,-.115).addScaledVector(UP,.048).sub(HAND),TIP=new V().copy(ROOT).addScaledVector(ALONG,REACH+.03)
 const lead=new T.Quaternion(),reach=new V().copy(TIP).sub(ROOT)
