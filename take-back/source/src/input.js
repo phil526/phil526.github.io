@@ -10,7 +10,7 @@ const keys = new Set(), down = new Set()
 let mdx = 0, mdy = 0, mouseL = false, mouseR = false
 const KEYMAP = {
   KeyR: 'reload', Digit1: 'w1', Digit2: 'w2', KeyQ: 'swap', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'torch',
-  Escape: 'pause', KeyP: 'pause', Backquote: 'dev', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'accept', Space: 'accept', Backspace: 'back', KeyV: 'melee', KeyE: 'use', KeyH: 'hud', KeyG: 'frag', KeyX: 'flash', KeyN: 'nv', Digit4: 'flash', Digit3: 'frag', KeyB: 'smoke', Digit5: 'smoke',
+  Escape: 'pause', KeyP: 'pause', Backquote: 'dev', KeyI: 'inv', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'accept', Space: 'accept', Backspace: 'back', KeyV: 'melee', KeyE: 'use', KeyH: 'hud', KeyG: 'frag', KeyX: 'flash', KeyN: 'nv', Digit4: 'flash', Digit3: 'frag', KeyB: 'smoke', Digit5: 'smoke',
 }
 const EDGE = { GamepadA: 'accept', GamepadB: 'back', GamepadDPadUp: 'up', GamepadDPadDown: 'down', GamepadDPadLeft: 'left', GamepadDPadRight: 'right', GamepadMenu: 'pause', GamepadView: 'pause' }
 addEventListener('keydown', e => {
@@ -52,6 +52,8 @@ export function bindTouch(root) {
         touch.btn[id] = { n, el: b, fired: false, timer: setTimeout(() => { const s = touch.btn[id]; if (s && !s.fired) { s.fired = true; down.add(h); b.classList.add('held') } }, 380) }
         continue
       }
+      // AIM is a toggle on touch: one tap raises the sights, the next lowers them
+      if (b && b.dataset.b === 'aimHold') { I.aimLatch = !I.aimLatch; b.classList.toggle('on', I.aimLatch); continue }
       if (b) { const n = b.dataset.b; touch.btn[t.identifier] = n; down.add(n); I.held.add(n); b.classList.add('on'); continue }
       if (t.clientX < innerWidth * .42 && !touch.move) { touch.move = { id: t.identifier, x: t.clientX, y: t.clientY }; stick.style.left = t.clientX + 'px'; stick.style.top = t.clientY + 'px'; stick.classList.add('on') }
       else if (!touch.look) touch.look = { id: t.identifier, x: t.clientX, y: t.clientY }
@@ -83,6 +85,8 @@ export function bindTouch(root) {
 }
 
 // ------------------------------------------------------------------------------------------- per frame
+// drop a touch aim toggle (new map, death, back to the menu)
+export function clearAim() { I.aimLatch = false; document.querySelectorAll('[data-b="aimHold"]').forEach(b => b.classList.remove('on')) }
 const padPrev = {}
 const dz = v => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86
 export function poll(dt) {
@@ -94,7 +98,7 @@ export function poll(dt) {
   let fire = mouseL, aim = mouseR, sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
   if (touch.mx || touch.my) { mx += touch.mx; my += touch.my; if (Math.hypot(touch.mx, touch.my) > .96) sprint = true }
   if (I.held.has('fire')) fire = true
-  if (I.held.has('aimHold')) aim = true
+  if (I.held.has('aimHold') || I.aimLatch) aim = true
   const pads = navigator.getGamepads ? navigator.getGamepads() : []
   for (const p of pads) {
     if (!p || !p.connected) continue

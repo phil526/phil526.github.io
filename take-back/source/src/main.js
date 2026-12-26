@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { makePipeline, faceRects } from './post.js'
-import { I, poll, bindTouch, isXbox } from './input.js'
+import { I, poll, bindTouch, isXbox, clearAim } from './input.js'
 import * as A from './audio.js'
 import { Weapons, SPECS } from './weapons.js'
 import { Soldier, ready as soldiersReady, staffReady } from './actors.js'
@@ -17,6 +17,7 @@ import { buildCover } from './cover.js'
 import { Nav } from './nav.js'
 import { ROUTES } from './routes.js'
 import { loadDev } from './dev.js'
+import { openLoadout, applyLoadout, buildInventory, loadLoadout, setSpecs } from './loadout.js'
 import { Throwables } from './throwables.js'
 import { Breach } from './breach.js'
 
@@ -82,7 +83,7 @@ const G = {
   dev: loadDev(), diff: null, settings: { hud: true, dot: true, stamp: false, sens: 1, padSens: 1, vol: .9, invert: false },
   player: { pos: V(), vel: V(), yaw: 0, pitch: 0, eye: V(), fwd: V(), hp: 100, dead: false, crouched: false, moving: false, torch: false, hurt: 0, regen: 0, deadT: 0, bob: 0, land: 0, stepT: 0 },
 }
-window.__tb = G; G.I = I; G.pipe = pipe; G.pause = () => pause()
+window.__tb = G; G.I = I; G.pipe = pipe; if (DEBUG) G.T = T; G.pause = () => pause()
 const DIFF = {
   easy: { react: .9, pause: 1.1, acc: .28, dmg: 9, ally: .45, flank: 1, label: 'Easy' },
   normal: { react: .65, pause: .9, acc: .36, dmg: 12, ally: .38, flank: 1, label: 'Normal' },
@@ -92,7 +93,8 @@ const DIFF = {
 const W = new Weapons(vmScene, renderer)
 vmRoot.add(W.rig)
 G.weapons = W
-const ui = new UI(G, { start: startMap, resume, quit: toMenu, retry: () => startMap(G.last), next: nextMap, diff: k => { G.diff = DIFF[k] || DIFF.easy; if (G.last) G.last.diff = k }, chapter: (d, t, n) => G.chapter.begin(d, t, n) })
+setSpecs(loadLoadout())
+const ui = new UI(G, { start: startMap, resume, quit: toMenu, inv: openInv, retry: () => startMap(G.last), next: nextMap, diff: k => { G.diff = DIFF[k] || DIFF.easy; if (G.last) G.last.diff = k }, chapter: (d, t, n) => G.chapter.begin(d, t, n) })
 G.chapter = new Chapter(G, { startMap, toMenu, ui, camera, pipe, W })
 
 try { Object.assign(G.settings, JSON.parse(localStorage.getItem('tb.settings') || '{}')) } catch (e) { }
@@ -118,7 +120,7 @@ function clearMap() {
 }
 async function startMap(opts) {
   G.last = opts
-  A.unlock()
+  A.unlock(); clearAim()
   ui.loading(true, opts.loadTitle ?? MAPS[opts.map].title)
   G.scn = null; W.rig.visible = true
   if (!opts.keepFade) G.chapter.fade(0)
@@ -175,6 +177,15 @@ async function startMap(opts) {
   G.kills = 0; G.shots = 0; G.hits = 0; G.time = 0; G.contact = false
   G.obj = 0; G.objT = 0; G.actT = 0
   map.inside = !!map.startInside; G.inK = map.inside ? 1 : 0
+  G.items = new Set()
+  // the loadout screen: pick the guns' build, armour and grenade mix for this part (cut-scene maps skip it)
+  if (!opts.scene && !(DEBUG && params.has('nolo'))) {   // ?debug&nolo skips it for the test scripts
+    ui.loading(false); showCrumbs(false)
+    const L = await openLoadout(G, ui, map, opts)
+    if (G.map !== map) return            // another map was started meanwhile
+    if (!L) { toMenu(); return }
+    applyLoadout(G, W, map, L)
+  } else { G.armour = null; G.armourName = ''; if (!opts.scene) applyLoadout(G, W, map, { rifle: 'std', side: 'std', armour: 'std', nades: 'issued' }) }
   A.ambience(map.amb || 'amb-night', .5)
   if (opts.chapter && G.chapter.active) G.chapter.onStart(map, opts)
   ui.loading(false); ui.show('hud'); ui.objective(map.objectives[0].text)
@@ -182,9 +193,10 @@ async function startMap(opts) {
   if (!I.touch && !isXbox && canvas.requestPointerLock) try { canvas.requestPointerLock() } catch (e) { }
   resize()
 }
+function openInv() { if (G.state !== 'pause' && G.state !== 'play') return; if (G.state === 'play') pause(); buildInventory(G, W, ui); ui.show('inv') }
 function nextMap() { const keys = Object.keys(MAPS).filter(k => !MAPS[k].hidden), i = keys.indexOf(G.last.map); startMap({ ...G.last, map: keys[(i + 1) % keys.length] }) }
 function resume() { G.state = 'play'; ui.show('hud'); if (!I.touch && !isXbox) try { canvas.requestPointerLock() } catch (e) { } }
-function toMenu() { G.chapter.quit(); G.state = 'menu'; clearMap(); A.stopAmbience(); A.body(0, 0); A.daze(0); ui.show('menu'); if (document.pointerLockElement) document.exitPointerLock() }
+function toMenu() { clearAim(); G.chapter.quit(); G.state = 'menu'; clearMap(); A.stopAmbience(); A.body(0, 0); A.daze(0); ui.show('menu'); if (document.pointerLockElement) document.exitPointerLock() }
 function pause() { if (G.state !== 'play') return; G.state = 'pause'; A.body(0, 0); ui.show('pause'); if (document.pointerLockElement) document.exitPointerLock() }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !I.touch && !I.pad && !isXbox) pause() })
 canvas.addEventListener('click', () => { if (G.state === 'play' && !document.pointerLockElement && !I.touch) try { canvas.requestPointerLock() } catch (e) { } })
@@ -197,13 +209,13 @@ G.onKill = (s, head) => {
 G.alertNear = (p, r, who) => { if (!G.contact) setTimeout(() => G.comms('any', 'contact'), 500); G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
 G.hurtPlayer = (n, from) => {
   const P = G.player; if (P.dead || DEBUG && params.has('god') || G.dev.god) return
-  n *= G.dev.dmg
+  n *= G.dev.dmg * (G.armour?.dmg ?? 1)
   if (P.down) { P.downT -= n / 5; P.hurt = Math.min(1, P.hurt + .3); return }
   P.hp -= n; P.hurt = Math.min(1, P.hurt + .45 + n / 30); P.regen = 4.5
   P.jolt = (P.jolt || 0) + .5
   if (Math.random() < .5) A.voice('hurt')
   A.play('hit-me', { vol: .7, vary: .12 })
-  if (P.hp <= 0) { P.hp = 0; if (!goDown()) { P.dead = true; P.deadT = 0; A.voice('die') } }
+  if (P.hp <= 0) { P.hp = 0; if (!goDown()) { P.dead = true; P.deadT = 0; clearAim(); A.voice('die') } }
 }
 // going down: if a team mate is alive and this is not a story scene, you drop to the floor and they come for you.
 // You can bleed out (30 s, less if you are hit again), and each time you go down you have a little less time.
@@ -296,7 +308,7 @@ function updatePlayer(dt) {
     P.downA = Math.min(1, (P.downA || 0) + dt / .8); const e = 1 - Math.pow(1 - P.downA, 3)
     P.downT -= dt
     if (!G.reviver || G.reviver.dead) { G.reviver = pickReviver(); if (G.reviver) G.reviver.rpath = null }
-    if (P.downT <= 0 || !G.reviver) { P.down = false; P.dead = true; P.deadT = 1.1; ui.down(false); A.voice('die'); return }
+    if (P.downT <= 0 || !G.reviver) { P.down = false; P.dead = true; P.deadT = 1.1; clearAim(); ui.down(false); A.voice('die'); return }
     ui.down(true, P.downT, P.reviveK > 0 ? null : (G.reviver.slot ? 'OWENS' : 'RICHARDS'))
     if (P.reviveK > 0) $('downT').textContent = `Being patched up · ${Math.round(P.reviveK * 100)}%`
     P.yaw -= I.look.x * .5; P.pitch = Math.max(-.7, Math.min(.6, P.pitch - I.look.y * .5))
@@ -321,7 +333,7 @@ function updatePlayer(dt) {
   if (I.pressed.has('crouch')) P.crouched = !P.crouched
   const sprint = I.sprint && I.move.y < -.3 && !I.aim
   if (sprint) P.crouched = false
-  const speed = (P.crouched ? 1.7 : sprint ? 5.6 : I.aim ? 2.2 : 3.4) * (G.dev.speed || 1)
+  const speed = (P.crouched ? 1.7 : sprint ? 5.6 : I.aim ? 2.2 : 3.4) * (G.dev.speed || 1) * (G.armour?.speed ?? 1)
   const f = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), r = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw))
   const want = f.multiplyScalar(-I.move.y).add(r.multiplyScalar(I.move.x)).multiplyScalar(speed)
   P.vel.lerp(want, Math.min(1, dt * (want.lengthSq() > .01 ? 9 : 12)))
@@ -690,6 +702,8 @@ function tick(dt, draw = true) {
   else if (I.pressed.has('pause') && G.state === 'pause') resume()
   else if (I.pressed.has('dev') && G.state === 'play') { pause(); ui.show('devS') }
   else if (I.pressed.has('dev') && G.state === 'pause') resume()
+  else if (I.pressed.has('inv') && G.state === 'play') openInv()
+  else if (I.pressed.has('inv') && G.state === 'pause') resume()
   ui.input(I)
   if (G.state === 'play' || G.state === 'dead' || G.state === 'scene') {
     const P = G.player, scn = G.state === 'scene' && G.scn
