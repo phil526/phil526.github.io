@@ -109,3 +109,18 @@ body.touch #dot { display: block; }
   .row { font-size: 15px; } .seg button { min-width: 58px; padding: 6px 8px; font-size: 15px; } .go { padding: 9px; font-size: 20px; }
   nav.side { bottom: 5vh; } nav.side button { font-size: 22px; }
 }
+
+/* Chapter 1: menu card, story cards, subtitles and the fade to black */
+.chap { padding: 18px 20px; margin-bottom: 10px; background: rgba(8,8,8,.6); border-left: 2px solid #c0392b; max-width: 640px; }
+.chap small, .story small { display: block; font: 12px 'IBM Plex Mono', monospace; letter-spacing: .25em; opacity: .7; }
+.chap b { display: block; font-size: 38px; font-weight: 700; margin: 4px 0 8px; }
+.chap p { font-size: 18px; line-height: 1.4; opacity: .85; }
+#story { background: #050505; display: flex; align-items: center; justify-content: center; }
+.story { max-width: 640px; padding: 0 6vw; display: flex; flex-direction: column; gap: 10px; }
+.story h2 { font-size: 54px; font-weight: 700; }
+.story p { font-size: 20px; line-height: 1.5; opacity: .88; }
+.story p small { display: inline; font: inherit; letter-spacing: 0; opacity: .65; }
+.story .go { align-self: flex-start; min-width: 220px; margin-top: 14px; }
+#sub { position: fixed; left: 50%; bottom: 11vh; transform: translateX(-50%); max-width: 70ch; text-align: center; font-size: 22px; font-weight: 600; text-shadow: 0 1px 4px #000, 0 0 12px #000; opacity: 0; transition: opacity .35s; pointer-events: none; z-index: 5; }
+#sub.on { opacity: 1; }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 4; }

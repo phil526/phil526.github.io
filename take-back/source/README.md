@@ -12,6 +12,9 @@ Play: https://phil526.github.io/take-back/ (also on trocaderoarcade.com).
   tunnel down to the bunker hall and the vault (`fade: true` dims the daylight underground).
 - wards.js: The Wards, day. Green and cream corridor, teal stairwell, first floor with the fallen roof, the day room.
 - hospital.js: The Hospital, night. Porch, chequered hall, moonlit ward, hole in the wall, red EXIT corridor, ambulance bay.
+- house.js: The Main House (Chapter 1 only, hidden from Free play), night or day. Entrance hall, offices, gallery,
+  then the top floor and the trap room: chair with cut ropes, food tray, camera on a tripod, a work light aimed at the
+  chair, four breakable window panes (`map.panes`). FLOORS / ROOMS / TRAP export the layout.
 - common.js: looks (fog, light, exposure per map), sky, slabs, stairs, rails, window backdrops, materials.
 
 ## Code (src)
@@ -25,6 +28,10 @@ Play: https://phil526.github.io/take-back/ (also on trocaderoarcade.com).
 - actors.js: soldiers (Nightfall's rifleman rig and mocap clips, recoloured tan or black), enemy and squad AI.
 - weapons.js: loads models/viewmodel.glb (carbine, pistol, gloved arms) and animates bolt, slide, magazine and hands;
   the old box-built guns stay as a fallback until it loads.
+- chapter.js: Chapter 1 (Philip's story). Briefing card, the checkpoint opening (searchlight or day contact, siren),
+  the house, the trap scene (our own gunship, makeHeli), the hospital trolley scene and the end card. Squad: Officer
+  Matthews (player), Carl Richards, Rick Owens. Voice lines via `A.say('vo-...')` with subtitles (`line()`).
+  Hooks from main.js: onStart, objective, done, trap. Actors take a `script(dt, s)` that replaces their AI in scenes.
 - fx.js, audio.js, input.js (keyboard/mouse, Xbox pad in Edge, touch), ui.js.
 
 ## Build and publish
@@ -45,6 +52,7 @@ armL_hand (has the 'open' shape key), armR, parmL, parmR.
 ## Tests (need the dev server on 3100)
     node tools/shot.mjs "map=wards&god" out.jpg 20 "__tb.player.pos.set(0,0,-10)"
     node tools/play.mjs hospital /tmp/out     # fake Xbox pad: shoots an enemy, walks every objective
+    node tools/chapter.mjs night              # plays Chapter 1 from the menu to the end card, screenshots to /tmp/ch2
 
 ## Art and sound
 Textures: CC0 Poly Haven finishes (via npm fitout-assets). Grime detail: three Nano Banana images made in

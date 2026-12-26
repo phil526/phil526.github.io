@@ -65,7 +65,7 @@ export class World {
     seg(cur, b, y, y + h)
   }
   ramp(x0, z0, x1, z1, y0, y1, axis) { this.ramps.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, y1, axis, fx: x1 < x0, fz: z1 < z0 }) }
-  lamp(p, color, power, dist, o = {}) { const l = { p: p.clone(), color: new T.Color(color), power, dist, flicker: o.flicker || 0, spot: o.spot, shadow: o.shadow, phase: Math.random() * 99, on: 1 }; this.lamps.push(l); return l }
+  lamp(p, color, power, dist, o = {}) { const l = { p: p.clone(), color: new T.Color(color), power, dist, flicker: o.flicker || 0, spot: o.spot, shadow: o.shadow, target: o.target, phase: Math.random() * 99, on: 1 }; this.lamps.push(l); return l }
   finish() {
     for (const [mat, list] of this.batches) {
       const g = mergeGeometries(list.map(x => x.index ? x.toNonIndexed() : x), false)

@@ -1,9 +1,11 @@
 // Sound: recorded gunshots with a room or street tail, distance and direction for everything in the world,
 // an ambience bed per map, and small synthesised sounds (steps, impacts, casings) so nothing is ever silent.
 const base = (import.meta.env.BASE_URL || './') + 'audio/'
-let ctx, master, sfx, amb, buffers = {}, ambNode = null, unlocked = false
+let ctx, master, sfx, amb, vo, buffers = {}, ambNode = null, unlocked = false
 const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-street', 'guard1', 'guard2', 'guard3', 'guard-far', 'reload', 'reload-done', 'dry', 'cock', 'glass',
-  'amb-night', 'amb-day', 'amb-inside', 'amb-hospital', 'pistol', 'shout1', 'shout2', 'shout3', 'hurt1', 'hurt2', 'die1', 'die2', 'impact1', 'impact2', 'flesh1', 'flesh2', 'step-dirt', 'step-hard']
+  'amb-night', 'amb-day', 'amb-inside', 'amb-hospital', 'pistol', 'shout1', 'shout2', 'shout3', 'hurt1', 'hurt2', 'die1', 'die2', 'impact1', 'impact2', 'flesh1', 'flesh2', 'step-dirt', 'step-hard',
+  // Chapter 1 voice lines (ElevenLabs speech)
+  'vo-spotted', 'vo-spotted-day', 'vo-push', 'vo-inside', 'vo-offices', 'vo-topfloor', 'vo-empty', 'vo-signs', 'vo-staged', 'vo-heli', 'vo-radio', 'vo-sold', 'vo-medic', 'vo-doctor1', 'vo-doctor2']
 export const S = { vol: .9, ready: false }
 
 export function unlock() {
@@ -12,13 +14,15 @@ export function unlock() {
     master = ctx.createGain(); master.gain.value = S.vol; master.connect(ctx.destination)
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master)
     sfx = ctx.createGain(); sfx.connect(comp); amb = ctx.createGain(); amb.gain.value = .55; amb.connect(master)
+    // voice lines skip the compressor and the wounded muffle, so they stay clear over gunfire
+    vo = ctx.createGain(); vo.gain.value = S.vol; vo.connect(ctx.destination)
     for (const n of NAMES) fetch(base + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(a => a && ctx.decodeAudioData(a)).then(b => { if (b) buffers[n] = b }).catch(() => { })
     S.ready = true
   }
   if (ctx.state !== 'running') ctx.resume()
   unlocked = true
 }
-export const setVolume = v => { S.vol = v; if (master) master.gain.value = v }
+export const setVolume = v => { S.vol = v; if (master) master.gain.value = v; if (vo) vo.gain.value = v }
 export const has = n => !!buffers[n]
 
 let listener = { x: 0, z: 0, yaw: 0 }
@@ -115,3 +119,55 @@ export function voice(kind, pos) {
 }
 export function menuTick() { tone(1320, .05, { vol: .05, type: 'square' }) }
 export function menuGo() { tone(660, .09, { vol: .06, type: 'square' }); setTimeout(() => tone(990, .12, { vol: .05, type: 'square' }), 70) }
+
+// ------------------------------------------------------------------------------------ story sounds (synthesised)
+// A two-tone wail rising and falling, like a camp alarm. Returns a stop function.
+export function siren(len = 14, vol = .05) {
+  if (!ctx) return () => { }
+  const os = ctx.createOscillator(); os.type = 'sawtooth'
+  const lfo = ctx.createOscillator(); lfo.frequency.value = .28; const depth = ctx.createGain(); depth.gain.value = 260
+  lfo.connect(depth); depth.connect(os.frequency); os.frequency.value = 640
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500
+  const g = ctx.createGain(), t = ctx.currentTime
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 1.2); g.gain.setValueAtTime(vol, t + len - 2); g.gain.linearRampToValueAtTime(0, t + len)
+  os.connect(f); f.connect(g); g.connect(sfx); os.start(); lfo.start(); os.stop(t + len); lfo.stop(t + len)
+  return () => { try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .2); os.stop(ctx.currentTime + 1); lfo.stop(ctx.currentTime + 1) } catch (e) { } }
+}
+// Helicopter: low noise chopped by the blade rate, plus a turbine whine. set(level 0..1) moves it in and out.
+export function rotor() {
+  if (!ctx) return { set() { }, stop() { } }
+  const len = 2, b = ctx.createBuffer(1, ctx.sampleRate * len, ctx.sampleRate), d = b.getChannelData(0)
+  let v = 0; for (let i = 0; i < d.length; i++) { v = v * .97 + (Math.random() * 2 - 1) * .1; d[i] = v * 3 }
+  const src = ctx.createBufferSource(); src.buffer = b; src.loop = true
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420
+  const chop = ctx.createGain(); chop.gain.value = .5
+  const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 17; const lg = ctx.createGain(); lg.gain.value = .5
+  lfo.connect(lg); lg.connect(chop.gain)
+  const whine = ctx.createOscillator(); whine.type = 'triangle'; whine.frequency.value = 2300; const wg = ctx.createGain(); wg.gain.value = .012
+  const g = ctx.createGain(); g.gain.value = 0
+  src.connect(lp); lp.connect(chop); chop.connect(g); whine.connect(wg); wg.connect(g); g.connect(sfx)
+  src.start(); lfo.start(); whine.start()
+  return {
+    set(k) { g.gain.setTargetAtTime(k * .9, ctx.currentTime, .4) },
+    stop() { g.gain.setTargetAtTime(0, ctx.currentTime, .5); setTimeout(() => { try { src.stop(); lfo.stop(); whine.stop() } catch (e) { } }, 2500) },
+  }
+}
+// A heavy machine gun burst from far off (the recorded guard shot, pitched down).
+export function heavyGun(pos) { play('guard' + (1 + (Math.random() * 3 | 0)), { pos, vol: 2.4, rate: .72, vary: .08 }); noise({ len: .12, freq: 160, q: .5, vol: .5, pos }) }
+// Muffled: everything heard as if half conscious.
+export function muffle(on) { if (!master) return; master.gain.setTargetAtTime(on ? S.vol * .45 : S.vol, ctx.currentTime, .6) }
+
+// A spoken line. o.low muffles it (heard through a haze), o.vol scales it. Returns the source or null if not loaded.
+let lastLine = null
+export function say(name, o = {}) {
+  if (!ctx || !buffers[name]) return null
+  try { lastLine?.stop() } catch (e) { }
+  const src = ctx.createBufferSource(); src.buffer = buffers[name]
+  const g = ctx.createGain(); g.gain.value = o.vol ?? 1
+  let node = src
+  if (o.low) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.low; node.connect(f); node = f }
+  node.connect(g); g.connect(vo); src.start(ctx.currentTime + (o.delay || 0))
+  lastLine = src
+  return src
+}
+export function hush() { try { lastLine?.stop() } catch (e) { } lastLine = null }

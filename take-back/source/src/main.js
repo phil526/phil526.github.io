@@ -11,6 +11,7 @@ import { World } from './kit.js'
 import { matTime, matWet } from './mats.js'
 import { MAPS } from './maps/index.js'
 import { UI } from './ui.js'
+import { Chapter } from './chapter.js'
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const $ = id => document.getElementById(id)
@@ -81,7 +82,8 @@ const DIFF = {
 const W = new Weapons(vmScene, renderer)
 vmRoot.add(W.rig)
 G.weapons = W
-const ui = new UI(G, { start: startMap, resume, quit: toMenu, retry: () => startMap(G.last), next: nextMap, diff: k => { G.diff = DIFF[k] || DIFF.easy; if (G.last) G.last.diff = k } })
+const ui = new UI(G, { start: startMap, resume, quit: toMenu, retry: () => startMap(G.last), next: nextMap, diff: k => { G.diff = DIFF[k] || DIFF.easy; if (G.last) G.last.diff = k }, chapter: (d, t) => G.chapter.begin(d, t) })
+G.chapter = new Chapter(G, { startMap, toMenu, ui, camera, pipe, W })
 
 try { Object.assign(G.settings, JSON.parse(localStorage.getItem('tb.settings') || '{}')) } catch (e) { }
 G.saveSettings = () => { localStorage.setItem('tb.settings', JSON.stringify(G.settings)); applySettings() }
@@ -107,7 +109,9 @@ function clearMap() {
 async function startMap(opts) {
   G.last = opts
   A.unlock()
-  ui.loading(true, MAPS[opts.map].title)
+  ui.loading(true, opts.loadTitle ?? MAPS[opts.map].title)
+  G.scn = null; W.rig.visible = true
+  if (!opts.keepFade) G.chapter.fade(0)
   await soldiersReady
   await new Promise(r => setTimeout(r, 30))
   clearMap()
@@ -134,9 +138,9 @@ async function startMap(opts) {
   W.state.carbine.ammo = 30; W.state.carbine.reserve = SPECS.carbine.reserve; W.state.pistol.ammo = 15; W.state.pistol.reserve = SPECS.pistol.reserve
   W.cur = 'carbine'; W.c.g.visible = true; W.p.g.visible = false; W.next = null; W.t.reload = 0
   G.trail = [P.pos.clone()]
-  for (const s of map.enemies) G.enemies.push(new Soldier(G, { ...s, team: 'enemy' }))
+  if (!opts.scene) for (const s of map.enemies) G.enemies.push(new Soldier(G, { ...s, team: 'enemy' }))
   const fwd = V(Math.sin(P.yaw), 0, Math.cos(P.yaw))  // behind the player
-  for (let i = 0; i < (opts.squad ?? 2); i++) {
+  for (let i = 0; i < (opts.scene ? 0 : opts.squad ?? 2); i++) {
     const a = new Soldier(G, { p: P.pos.clone().addScaledVector(fwd, 2 + i * 1.6).add(V((i ? 1 : -1) * .8, 0, 0)), yaw: P.yaw + Math.PI, team: 'ally', look: i % 2 ? 'scout' : 'rifleman' })
     a.slot = i; G.allies.push(a)
     for (let k = 0; k < 10; k++) G.trail.unshift(a.g.position.clone())
@@ -145,6 +149,7 @@ async function startMap(opts) {
   G.obj = 0; G.objT = 0
   map.inside = !!map.startInside; G.inK = map.inside ? 1 : 0
   A.ambience(map.amb || 'amb-night', .5)
+  if (opts.chapter && G.chapter.active) G.chapter.onStart(map, opts)
   ui.loading(false); ui.show('hud'); ui.objective(map.objectives[0].text)
   G.state = 'play'
   if (!I.touch && !isXbox && canvas.requestPointerLock) try { canvas.requestPointerLock() } catch (e) { }
@@ -152,7 +157,7 @@ async function startMap(opts) {
 }
 function nextMap() { const keys = Object.keys(MAPS), i = keys.indexOf(G.last.map); startMap({ ...G.last, map: keys[(i + 1) % keys.length] }) }
 function resume() { G.state = 'play'; ui.show('hud'); if (!I.touch && !isXbox) try { canvas.requestPointerLock() } catch (e) { } }
-function toMenu() { G.state = 'menu'; clearMap(); A.stopAmbience(); ui.show('menu'); if (document.pointerLockElement) document.exitPointerLock() }
+function toMenu() { G.chapter.quit(); G.state = 'menu'; clearMap(); A.stopAmbience(); ui.show('menu'); if (document.pointerLockElement) document.exitPointerLock() }
 function pause() { if (G.state !== 'play') return; G.state = 'pause'; ui.show('pause'); if (document.pointerLockElement) document.exitPointerLock() }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !I.touch && !I.pad && !isXbox) pause() })
 canvas.addEventListener('click', () => { if (G.state === 'play' && !document.pointerLockElement && !I.touch) try { canvas.requestPointerLock() } catch (e) { } })
@@ -302,9 +307,10 @@ function updateObjectives(dt) {
   let done = false
   if (ob.clear) done = G.enemies.filter(e => ob.clear === true || ob.clear.includes(e.group)).every(e => e.dead)
   if (ob.reach) { const p = G.player.pos, b = ob.reach; done = p.x > b[0] && p.x < b[2] && p.z > b[1] && p.z < b[3] && (!ob.after || G.enemies.filter(e => ob.after.includes(e.group)).every(e => e.dead)) }
-  if (ob.wake) for (const e of G.enemies) if (ob.wake.includes(e.group)) { }
+  if (done && ob.trap && G.last?.chapter && G.chapter.active) { G.obj++; G.chapter.trap(); return }
   if (done) {
     if (ob.onDone) ob.onDone(G)
+    if (G.last?.chapter && G.chapter.active) G.chapter.objective(G.last.map, G.obj)
     G.obj++
     const nx = m.objectives[G.obj]
     if (nx) { ui.objective(nx.text); A.menuTick() }
@@ -312,6 +318,7 @@ function updateObjectives(dt) {
   }
 }
 function finish() {
+  if (G.last?.chapter && G.chapter.active && G.chapter.done(G.last.map)) return
   G.state = 'done'
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0
   ui.debrief({ title: G.map.title, time: G.time, kills: G.kills, total: G.enemies.length, acc, hp: Math.round(G.player.hp) })
@@ -332,12 +339,13 @@ function tick(dt, draw = true) {
   if (I.pressed.has('pause') && G.state === 'play') pause()
   else if (I.pressed.has('pause') && G.state === 'pause') resume()
   ui.input(I)
-  if (G.state === 'play' || G.state === 'dead') {
-    const P = G.player
+  if (G.state === 'play' || G.state === 'dead' || G.state === 'scene') {
+    const P = G.player, scn = G.state === 'scene' && G.scn
     G.time += G.state === 'play' ? dt : 0
     matTime.value += dt
-    updatePlayer(dt)
-    if (!P.dead) {
+    if (scn) { scn.update(dt); camera.updateMatrixWorld(); P.eye.copy(camera.position); camera.getWorldDirection(P.fwd); P.hurt = Math.max(0, P.hurt - dt * .3); P.jolt = Math.max(0, (P.jolt || 0) - dt * 2) }
+    else updatePlayer(dt)
+    if (!P.dead && !scn) {
       if (I.pressed.has('torch')) { P.torch = !P.torch; W.torchOn = P.torch; A.tone(1800, .03, { vol: .05, type: 'square' }) }
       if (I.pressed.has('reload') && W.startReload()) A.play('reload', { vol: .7 })
       if (I.pressed.has('swap')) W.switchTo(W.cur === 'carbine' ? 'pistol' : 'carbine') && A.play('cock', { vol: .25, rate: 1.6 })
@@ -364,7 +372,8 @@ function tick(dt, draw = true) {
     G.ex = (G.ex ?? ex) + (ex - (G.ex ?? ex)) * Math.min(1, dt * 1.2)
     const u = pipe.u
     u.exposure.value = G.ex; u.hurt.value = P.hurt; u.dead.value = P.dead ? Math.min(1, P.deadT) : 0; u.low.value = P.hp < 35 ? 1 - P.hp / 35 : 0
-    u.time.value += dt; u.flash.value *= Math.exp(-dt * 30); u.sat.value = G.map.env.sat ?? .82
+    u.time.value += dt; u.flash.value *= Math.exp(-dt * 30); u.sat.value = (G.map.env.sat ?? .82) * (scn ? scn.sat : 1)
+    if (scn) u.dead.value = scn.dark
     // faces are blurred, bodycam style
     const heads = []
     for (const e of [...G.enemies, ...G.allies]) { if (e.headP.distanceTo(camera.position) < 30 && G.world.clear(camera.position, e.headP)) heads.push({ p: e.headP, r: .17 }) }
@@ -372,7 +381,7 @@ function tick(dt, draw = true) {
     ui.hud(P, W, G)
     vmRoot.position.copy(camera.position); vmRoot.quaternion.copy(camera.quaternion); vmRoot.updateMatrixWorld(true)
     if (draw) {
-      W.renderScope(renderer, scene, camera, G.map.night ? 1 : 0)
+      if (W.rig.visible) W.renderScope(renderer, scene, camera, G.map.night ? 1 : 0)
       pipe.render()
     }
   } else if (draw) {
