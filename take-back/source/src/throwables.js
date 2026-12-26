@@ -96,7 +96,7 @@ export class Throwables {
     const near = Math.max(0, 1 - p.distanceTo(P.eye) / 16)
     P.jolt = (P.jolt || 0) + near * 3; P.hurt = Math.min(1, P.hurt + near * .4)
     if (near > .45) { A.muffle(true); setTimeout(() => A.muffle(false), 2200) }
-    for (const g of w.windows) if (g.visible && g.position.distanceTo(p) < 5) { g.visible = false; A.play('glass', { pos: g.position, vol: .8 }) }
+    G.breach.blast(p, 5.5)
     G.alertNear(p, 30)
   }
   flash(p) {

@@ -87,6 +87,9 @@ export class UI {
   objective(t) { const o = $('obj'); o.innerHTML = `<small>OBJECTIVE</small>${t}<em id="objN"></em>`; o.classList.add('on'); o.classList.remove('faded'); clearTimeout(this.objT); this.objT = setTimeout(() => o.classList.add('faded'), 6500) }
   objLeft(n) { const e = $('objN'); if (e) e.textContent = n > 0 ? `${n} hostile${n > 1 ? 's' : ''} left` : '' }
   // the waypoint: a small gold diamond with the distance, held at the screen edge when it is off to one side
+  toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.toastT); this.toastT = setTimeout(() => e.classList.remove('on'), 2400) }
+  prompt(t) { const e = $('prompt'); if (this.promptS === t) return; this.promptS = t; e.innerHTML = t || ''; e.classList.toggle('on', !!t) }
+  down(on, t, who) { const e = $('down'); e.classList.toggle('on', on); if (on) $('downT').textContent = who ? `${who} is coming to you · ${Math.ceil(t)}` : `Bleeding out · ${Math.ceil(t)}` }
   marker(x, y, label, on, kind) { const m = $('wp'); m.classList.toggle('on', on); if (!on) return; m.style.transform = `translate(${x}px,${y}px)`; m.dataset.k = kind; $('wpL').textContent = label }
   hitmark(head) { const h = $('hit'); h.className = head ? 'head' : ''; h.style.transition = 'none'; h.style.opacity = 1; requestAnimationFrame(() => { h.style.transition = 'opacity .25s'; h.style.opacity = 0 }) }
   debrief(d) {

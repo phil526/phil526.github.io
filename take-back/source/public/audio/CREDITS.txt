@@ -19,3 +19,12 @@ frag, flashbang, ring, pin, bounce, nvon (round 2 kit):
 cm-*.mp3 (squad comms, round 2):
   ElevenLabs speech (eleven_v4), same flow and voices as the Chapter 1 lines (r = Richards, o = Owens, m = Matthews), 26 Dec 2026.
   Radio band filter and compression added with ffmpeg.
+
+kick, door-burst, door-open, casing, whiz, hit-me, hmg, butt, ammo, medic, glass2, torch, nvoff, ui-tick, ui-go, siren, heli (round 3):
+  ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound" (N1ZXtaH0rHWtDrbAY1QD), 26 Dec 2026.
+  They replace every sound the game used to make in code (casings, bullet whiz, siren, helicopter rotor, menu bleeps, torch click).
+  Trimmed, faded and peak-normalised with ffmpeg.
+
+cm-r-mandown, cm-r-revive, cm-o-mandown, cm-o-revive, cm-r-ammo (revive and ammo calls, round 3):
+  ElevenLabs speech (eleven_v4), flow Xw1uqcjfftGkOZSvzfQe, same voices as Richards and Owens, 26 Dec 2026, about 160 credits.
+  Band filter and compression added with ffmpeg.

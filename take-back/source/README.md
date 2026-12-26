@@ -42,7 +42,19 @@ Play: https://phil526.github.io/take-back/ (also on trocaderoarcade.com).
   the house, the trap scene (our own gunship, makeHeli), the hospital trolley scene and the end card. Squad: Officer
   Matthews (player), Carl Richards, Rick Owens. Voice lines via `A.say('vo-...')` with subtitles (`line()`).
   Hooks from main.js: onStart, objective, done, trap. Actors take a `script(dt, s)` that replaces their AI in scenes.
-- fx.js, audio.js, input.js (keyboard/mouse, Xbox pad in Edge, touch), ui.js.
+- breach.js: doors, glass and supply. kit.autoDoors() hangs a door (one leaf up to 1.5 m, a pair up to 3.4 m) in
+  every floor-level hole World.wall cut (`w.doorways`; a hole with `open: true` is left empty). Shut doors are thin
+  solid boxes flagged `door` (nav ignores them via `w.noDoors`; soldiers push them open within ~1 m). E / pad X /
+  USE opens or closes; V / right stick / KICK kicks (metal 2 kicks, timber 1; the last one slams it open and stuns
+  anyone close behind). Every window is glazed (`glass: 'none'` for an empty frame); shootGlass() breaks every pane
+  along a round's path (player and enemy rounds), blast() for grenades; fx.shatter() drops shards that lie on the
+  floor. Ammo crates: placed near the spawn, each objective and each enemy group, refill reserves and grenades.
+- Revive: at 0 health with a team mate alive (not in a scene) you go down (main.js goDown) instead of dying; the
+  nearest team mate paths over (actors.js reviveMind), kneels for 4 s and you get up with 45 health. 30 s to bleed
+  out, 8 s less each time; hits while down shorten it.
+- Melee (V / right stick): kicks the door in front, else a rifle-butt strike within 2 m (160 damage), else breaks glass.
+- kit.dressFacades(): plinth, gutter, downpipe, air conditioners, meter boxes, vents and cables on outside walls.
+- fx.js, audio.js (every sound is a recording, see public/audio/CREDITS.txt), input.js (keyboard/mouse, Xbox pad in Edge, touch), ui.js.
 
 ## Build and publish
     npm install

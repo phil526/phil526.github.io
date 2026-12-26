@@ -140,3 +140,16 @@ body.touch #dot { display: block; }
 #sub { position: fixed; left: 50%; bottom: 11vh; transform: translateX(-50%); max-width: 70ch; text-align: center; font-size: 22px; font-weight: 600; text-shadow: 0 1px 4px #000, 0 0 12px #000; opacity: 0; transition: opacity .35s; pointer-events: none; z-index: 5; }
 #sub.on { opacity: 1; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 4; }
+
+/* doors, supply, revive */
+.tb-use { right: calc(6vw + 276px); bottom: calc(10vh + 130px); width: 56px; height: 56px; font-size: 11px; }
+.tb-kick { right: calc(6vw + 210px); bottom: calc(16vh + 160px); width: 56px; height: 56px; font-size: 11px; }
+#prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font: 600 14px/1 ui-monospace, Menlo, monospace; letter-spacing: .12em; color: rgba(233,228,216,.92); text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+#prompt.on { opacity: 1; }
+#prompt kbd { display: inline-block; min-width: 1.6em; padding: 3px 6px; margin: 0 4px; border: 1px solid rgba(214,178,94,.8); border-radius: 3px; color: #d6b25e; font: inherit; text-align: center; }
+#toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font: 600 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .1em; color: #d6b25e; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .3s; pointer-events: none; }
+#toast.on { opacity: 1; }
+#down { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#down.on { opacity: 1; }
+#down b { display: block; font-size: 30px; letter-spacing: .3em; color: #e07a5a; text-shadow: 0 2px 8px #000; }
+#down span { display: block; margin-top: 8px; font: 600 15px/1 ui-monospace, Menlo, monospace; letter-spacing: .12em; color: rgba(233,228,216,.9); text-shadow: 0 1px 3px #000; }

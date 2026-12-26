@@ -7,7 +7,7 @@ import * as A from './audio.js'
 import { Weapons, SPECS } from './weapons.js'
 import { Soldier, ready as soldiersReady } from './actors.js'
 import { FX } from './fx.js'
-import { World } from './kit.js'
+import { World, autoDoors, dressFacades } from './kit.js'
 import { matTime, matWet } from './mats.js'
 import { MAPS } from './maps/index.js'
 import { UI } from './ui.js'
@@ -15,6 +15,7 @@ import { Chapter } from './chapter.js'
 import { buildCover } from './cover.js'
 import { Nav } from './nav.js'
 import { Throwables } from './throwables.js'
+import { Breach } from './breach.js'
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const $ = id => document.getElementById(id)
@@ -123,8 +124,10 @@ async function startMap(opts) {
   clearMap()
   const world = new World(scene); G.world = world
   const map = MAPS[opts.map].build(world, opts); G.map = map
+  if (!opts.scene) { autoDoors(world); G.facades = dressFacades(world) }
   world.finish()
   G.cover = buildCover(world); G.nav = new Nav(world); G.flankers = {}; G.nades.reset()
+  G.breach.setup(world, map)
   G.diff = DIFF[opts.diff] || DIFF.easy
   // environment
   const e = map.env
@@ -140,7 +143,8 @@ async function startMap(opts) {
   if (map.sky) scene.add(map.sky)
   // player
   const P = G.player
-  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night; P.blind = 0; P.nv = false; P.kit = { frag: 3, flash: 3 }; P.throwT = 0
+  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night; P.blind = 0; P.nv = false; P.kit = { frag: 3, flash: 3 }; P.throwT = 0; P.down = false; P.downs = 0; P.reviveK = 0; P.meleeT = 0; G.reviver = null; G.crateCall = false
+  ui.down(false); ui.prompt('')
   W.torchOn = P.torch
   W.state.carbine.ammo = SPECS.carbine.mag; W.state.carbine.reserve = SPECS.carbine.reserve; W.state.pistol.ammo = SPECS.pistol.mag; W.state.pistol.reserve = SPECS.pistol.reserve
   W.cur = 'carbine'; W.c.g.visible = true; W.p.g.visible = false; W.next = null; W.t.reload = 0
@@ -176,18 +180,43 @@ G.onKill = (s, head) => {
 G.alertNear = (p, r, who) => { if (!G.contact) setTimeout(() => G.comms('any', 'contact'), 500); G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
 G.hurtPlayer = (n, from) => {
   const P = G.player; if (P.dead || DEBUG && params.has('god')) return
+  if (P.down) { P.downT -= n / 5; P.hurt = Math.min(1, P.hurt + .3); return }
   P.hp -= n; P.hurt = Math.min(1, P.hurt + .45 + n / 30); P.regen = 4.5
   P.jolt = (P.jolt || 0) + .5
   if (Math.random() < .5) A.voice('hurt')
-  A.noise({ len: .1, freq: 220, q: .6, vol: .35 })
-  if (P.hp <= 0) { P.hp = 0; P.dead = true; P.deadT = 0; A.voice('die') }
+  A.play('hit-me', { vol: .7, vary: .12 })
+  if (P.hp <= 0) { P.hp = 0; if (!goDown()) { P.dead = true; P.deadT = 0; A.voice('die') } }
+}
+// going down: if a team mate is alive and this is not a story scene, you drop to the floor and they come for you.
+// You can bleed out (30 s, less if you are hit again), and each time you go down you have a little less time.
+function goDown() {
+  const P = G.player
+  if (G.state !== 'play' || G.scn || G.chapter.noRevive) return false
+  const r = pickReviver(); if (!r) return false
+  P.down = true; P.downT = Math.max(12, 30 - P.downs * 8); P.downs++; P.downA = 0; P.reviveK = 0; P.crouched = false
+  G.reviver = r; r.rpath = null; r.medic = false
+  W.rig.visible = false; A.voice('hurt')
+  setTimeout(() => { if (P.down) G.comms(r.slot ? 'o' : 'r', 'mandown', true) }, 600)
+  return true
+}
+function pickReviver() {
+  const P = G.player; let best = null, bd = 1e9
+  for (const a of G.allies) if (!a.dead && !a.script) { const d = a.g.position.distanceTo(P.pos); if (d < bd) { bd = d; best = a } }
+  return best
+}
+G.getUp = a => {
+  const P = G.player
+  P.down = false; P.hp = 45; P.regen = 2.5; P.hurt = .4; P.reviveK = 0; G.reviver = null
+  W.rig.visible = true; W.t.swap = .6
+  G.comms(a.slot ? 'o' : 'r', 'revive', true)
 }
 G.boom = (p, power, color) => { boomLight.position.copy(p); boomLight.intensity = power / 30; boomLight.color.set(color) }
 G.nades = new Throwables(G, scene)
+G.breach = new Breach(G)
 // squad comms: a short call over the radio from a team mate (or you), with a subtitle; never two at once
 const COMMS = {
-  r: { name: 'RICHARDS', contact: ['cm-r-contact', 'Contact front!'], flankL: ['cm-r-flankL', 'Flanker, left side!'], flankR: ['cm-r-flankR', 'Flanker, right side!'], clear: ['cm-r-clear', 'Room clear. Moving up.'], down: ['cm-r-down', 'Tango down.'] },
-  o: { name: 'OWENS', contact: ['cm-o-contact', 'Contact! Contact!'], flankL: ['cm-o-flankL', 'Flanker on the left!'], flankR: ['cm-o-flankR', 'Flanker on the right!'], reload: ['cm-o-reload', 'Reloading! Cover me!'], clear: ['cm-o-clear', "Clear! We're clear."], down: ['cm-o-down', 'Got him.'] },
+  r: { name: 'RICHARDS', contact: ['cm-r-contact', 'Contact front!'], flankL: ['cm-r-flankL', 'Flanker, left side!'], flankR: ['cm-r-flankR', 'Flanker, right side!'], clear: ['cm-r-clear', 'Room clear. Moving up.'], down: ['cm-r-down', 'Tango down.'], mandown: ['cm-r-mandown', "Man down! Hang on, Matthews, I'm coming to you!"], revive: ['cm-r-revive', "Got you. You're good. On your feet, soldier."], ammo: ['cm-r-ammo', 'Ammo crate here. Top up.'] },
+  o: { name: 'OWENS', contact: ['cm-o-contact', 'Contact! Contact!'], flankL: ['cm-o-flankL', 'Flanker on the left!'], flankR: ['cm-o-flankR', 'Flanker on the right!'], reload: ['cm-o-reload', 'Reloading! Cover me!'], clear: ['cm-o-clear', "Clear! We're clear."], down: ['cm-o-down', 'Got him.'], mandown: ['cm-o-mandown', "Matthews is down! I'm on him, cover me!"], revive: ['cm-o-revive', "Stay with me... there. You're patched up. Get up, get up!"] },
   m: { name: 'MATTHEWS', frag: ['cm-m-frag', 'Frag out!'], flash: ['cm-m-flash', 'Flashbang!'] },
 }
 G.commsT = 0
@@ -215,6 +244,22 @@ G.trailPoint = dist => {
 const tmpV = V(), tmpQ = new T.Quaternion()
 function updatePlayer(dt) {
   const P = G.player, w = G.world
+  if (P.down) {
+    // on the floor: you can look about a little while your team mate gets to you
+    P.downA = Math.min(1, (P.downA || 0) + dt / .8); const e = 1 - Math.pow(1 - P.downA, 3)
+    P.downT -= dt
+    if (!G.reviver || G.reviver.dead) { G.reviver = pickReviver(); if (G.reviver) G.reviver.rpath = null }
+    if (P.downT <= 0 || !G.reviver) { P.down = false; P.dead = true; P.deadT = 1.1; ui.down(false); A.voice('die'); return }
+    ui.down(true, P.downT, P.reviveK > 0 ? null : (G.reviver.slot ? 'OWENS' : 'RICHARDS'))
+    if (P.reviveK > 0) $('downT').textContent = `Being patched up · ${Math.round(P.reviveK * 100)}%`
+    P.yaw -= I.look.x * .5; P.pitch = Math.max(-.7, Math.min(.6, P.pitch - I.look.y * .5))
+    camera.position.set(P.pos.x, P.pos.y + 1.42 - e * 1.1 + Math.sin(G.time * 1.3) * .01, P.pos.z)
+    camera.rotation.set(P.pitch * e + .1 * e, P.yaw, e * .42 + Math.sin(G.time * .9) * .02, 'YXZ')
+    camera.updateMatrixWorld(); P.eye.copy(camera.position); camera.getWorldDirection(P.fwd)
+    P.hurt = Math.max(.12, P.hurt - dt * .9)
+    return
+  }
+  ui.down(false)
   if (P.dead) {
     // the camera slumps to the ground and tips over
     P.deadT += dt
@@ -268,6 +313,31 @@ function updatePlayer(dt) {
     hemi.intensity = e.hemi[2] * (1 - .8 * k); sun.intensity = e.sun[1] * (1 - .9 * k); scene.environmentIntensity = (e.env ?? .25) * (1 - .7 * k)
   }
 }
+// melee: kick the door in front of you, or drive the rifle butt into whoever is within arm's reach, or smash the glass
+function melee() {
+  const P = G.player
+  P.meleeT = .62; G.actT = G.time
+  if (G.breach.kick(P)) { W.melee('kick'); P.jolt = (P.jolt || 0) + .6; return }
+  W.melee('butt')
+  let best = null, bd = 2
+  for (const e of G.enemies) {
+    if (e.dead || Math.abs(e.g.position.y - P.pos.y) > 1) continue
+    const to = V(e.g.position.x - P.pos.x, 0, e.g.position.z - P.pos.z), d = to.length(); if (d > bd) continue
+    const f = V(P.fwd.x, 0, P.fwd.z).normalize(); if (to.normalize().dot(f) < .55) continue
+    if (!G.world.clear(P.eye, e.chestP)) continue
+    bd = d; best = e
+  }
+  if (best) {
+    setTimeout(() => {
+      if (best.dead || G.state !== 'play') return
+      best.damage(160, false, P.pos); best.flinch = .6; G.hits++; ui.hitmark(false)
+      A.play('butt', { pos: best.chestP, vol: 1.3, vary: .08 }); P.jolt = (P.jolt || 0) + .5
+      G.fx.blood(best.chestP.clone(), P.fwd.clone(), G.world)
+    }, 120)
+    return
+  }
+  setTimeout(() => { if (G.breach.shootGlass(camera.position.clone(), P.fwd.clone(), 1.6)) P.jolt = (P.jolt || 0) + .3 }, 120)
+}
 function shoot() {
   G.actT = G.time
   const P = G.player, s = W.spec
@@ -292,9 +362,9 @@ function shoot() {
     G.fx.blood(end, d, G.world)
   } else if (wh) {
     G.fx.impact(end, wh.n)
-    // glass
-    for (const g of G.world.windows) if (g.visible && g.position.distanceTo(end) < .7) { g.visible = false; A.play('glass', { pos: end, vol: .8 }) }
   }
+  // every pane the round passes through on the way breaks
+  G.breach.shootGlass(o, d, best)
   A.gunshot(s.sound, G.map.inside)
   A.casing()
   muzzleLight.position.copy(mz); muzzleLight.intensity = 25
@@ -412,11 +482,22 @@ function tick(dt, draw = true) {
     matTime.value += dt
     if (scn) { scn.update(dt); camera.updateMatrixWorld(); P.eye.copy(camera.position); camera.getWorldDirection(P.fwd); P.hurt = Math.max(0, P.hurt - dt * .3); P.jolt = Math.max(0, (P.jolt || 0) - dt * 2) }
     else updatePlayer(dt)
-    if (!P.dead && !scn) {
-      if (I.pressed.has('torch')) { P.torch = !P.torch; W.torchOn = P.torch; A.tone(1800, .03, { vol: .05, type: 'square' }) }
+    if (!P.dead && !scn && P.down) { updateObjectives(dt); ui.marker(0, 0, '', false); ui.prompt('') }
+    if (!P.dead && !scn && !P.down) {
+      // doors: E (X on the pad, USE on touch) opens or closes the door in front of you; V / right stick kicks it in
+      const door = G.breach.near(P)
+      if (I.pressed.has('use') || (I.pressed.has('reload') && I.pad && door)) { if (G.breach.use(P)) I.pressed.delete('reload') }
+      P.meleeT -= dt
+      if (I.pressed.has('melee') && P.meleeT <= 0 && W.t.reload <= 0 && W.t.swap <= 0) melee()
+      const k = I.pad ? ['X', 'R3'] : I.touch ? ['USE', 'KICK'] : ['E', 'V']
+      ui.prompt(door ? (door.open ? `<kbd>${k[0]}</kbd> close door` : `<kbd>${k[0]}</kbd> open &nbsp; <kbd>${k[1]}</kbd> kick in`) : '')
+      // ammo crates
+      if (!G.crateCall && G.breach.crates.some(c => c.p.distanceTo(P.pos) < 7 && G.world.clear(P.eye, c.p.clone().setY(c.p.y + .5)))) { G.crateCall = G.comms('r', 'ammo', true) }
+      G.breach.resupply(P, W, ui)
+      if (I.pressed.has('torch')) { P.torch = !P.torch; W.torchOn = P.torch; A.play('torch', { vol: .6, vary: .05 }) }
       if (I.pressed.has('reload') && W.startReload()) A.play('reload', { vol: .7 })
       // night vision goggles flip down and up
-      if (I.pressed.has('nv')) { P.nv = !P.nv; if (P.nv) A.play('nvon', { vol: .5, vary: 0 }); else A.tone(900, .05, { vol: .04, type: 'sine' }) }
+      if (I.pressed.has('nv')) { P.nv = !P.nv; if (P.nv) A.play('nvon', { vol: .5, vary: 0 }); else A.play('nvoff', { vol: .6, vary: .05 }) }
       // grenades: pin out, the gun dips, the throw leaves the hand a moment later
       P.throwT -= dt
       for (const kind of ['frag', 'flash']) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0) {
@@ -441,6 +522,7 @@ function tick(dt, draw = true) {
     } else ui.marker(0, 0, '', false)
     for (const e of G.enemies) e.update(dt, G)
     for (const a of G.allies) a.update(dt, G)
+    G.breach.update(dt)
     for (const u of G.world.update) u(dt, G)
     G.nades.update(dt)
     G.commsT -= dt
@@ -451,7 +533,7 @@ function tick(dt, draw = true) {
     const ex = G.map.inside ? G.map.env.exIn ?? G.map.env.ex : G.map.env.ex
     G.ex = (G.ex ?? ex) + (ex - (G.ex ?? ex)) * Math.min(1, dt * 1.2)
     const u = pipe.u
-    u.exposure.value = G.ex; u.hurt.value = P.hurt; u.dead.value = P.dead ? Math.min(1, P.deadT) : 0; u.low.value = P.hp < 35 ? 1 - P.hp / 35 : 0
+    u.exposure.value = G.ex; u.hurt.value = P.hurt; u.dead.value = P.dead ? Math.min(1, P.deadT) : P.down ? .35 : 0; u.low.value = P.down ? .3 : P.hp < 35 ? 1 - P.hp / 35 : 0
     u.time.value += dt; u.flash.value *= Math.exp(-dt * 30); u.sat.value = (G.map.env.sat ?? .82) * (scn ? scn.sat : 1)
     if (scn) u.dead.value = scn.dark
     P.blind = Math.max(0, (P.blind || 0) - dt * .55)

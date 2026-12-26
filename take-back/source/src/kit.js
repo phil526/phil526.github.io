@@ -19,6 +19,8 @@ export class World {
     this.glows = []
     this.cones = []
     this.windows = []    // glass that can be shot out
+    this.doorList = []   // door leaves, made usable by breach.js once the map is built
+    this.doorways = []   // floor-level holes in walls (autoDoors hangs doors in them)
     this.update = []     // per-frame callbacks
     this.surfaces = {}
   }
@@ -56,6 +58,7 @@ export class World {
     }
     let cur = a
     for (const hl of holes) {
+      if ((hl.y0 ?? 0) < .05) this.doorways.push({ dir, at: hl.at, c, y, w: hl.w, ht: hl.y1 ?? 2.1, t, open: hl.open })
       const s = hl.at - hl.w / 2, e = hl.at + hl.w / 2
       seg(cur, s, y, y + h)
       seg(s, e, y, y + (hl.y0 ?? 0))
@@ -95,6 +98,7 @@ export class World {
   // Push a circle (radius r) at feet y, height h out of the solid boxes.
   collide(p, r, h, step = .5) {
     for (let it = 0; it < 2; it++) for (const b of this.boxes) {
+      if (b.door && this.noDoors) continue
       if (b.max.y <= p.y + step || b.min.y >= p.y + h) continue
       const cx = Math.max(b.min.x, Math.min(p.x, b.max.x)), cz = Math.max(b.min.z, Math.min(p.z, b.max.z))
       const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz
@@ -110,6 +114,7 @@ export class World {
   ray(o, d, max = 200) {
     let best = max, hit = null
     for (const b of this.boxes) {
+      if (b.door && this.noDoors) continue
       let t0 = 0, t1 = best, nAx = -1, nS = 0
       for (let a = 0; a < 3; a++) {
         const k = a === 0 ? 'x' : a === 1 ? 'y' : 'z', inv = 1 / (d[k] || 1e-9)
@@ -338,7 +343,8 @@ export function window_(w, m, dir, at, c, y0, wd, ht, o = {}) {
   const put = (a, yy, ww, hh, dd) => dir === 'x' ? w.box(fr, at + a, yy, c, ww, hh, dd, { collide: false }) : w.box(fr, c, yy, at + a, dd, hh, ww, { collide: false })
   put(0, y0 - .06, wd + .12, .06, t + .08); put(0, y0 + ht, wd + .12, .06, t)
   put(-wd / 2, y0, .06, ht, t); put(wd / 2, y0, .06, ht, t); put(0, y0, .05, ht, t * .6); put(0, y0 + ht * .62, wd, .04, t * .6)
-  if (o.glass) {
+  // every window is glazed and every pane can be broken (o.glass === 'none' leaves an empty frame)
+  if (o.glass !== 'none') {
     const g = new T.Mesh(new T.PlaneGeometry(wd / 2 - .06, ht - .06), m.glass)
     for (const side of [-1, 1]) {
       const gg = g.clone(); if (dir === 'x') gg.position.set(at + side * wd / 4, y0 + ht / 2, c); else { gg.position.set(c, y0 + ht / 2, at + side * wd / 4); gg.rotation.y = Math.PI / 2 }
@@ -357,13 +363,64 @@ export function window_(w, m, dir, at, c, y0, wd, ht, o = {}) {
 export function door(w, m, dir, at, c, y0, open = 1.2, o = {}) {
   const wd = o.w || .9, ht = o.h || 2.05
   const put = (a, yy, ww, hh, dd) => dir === 'x' ? w.box(m.darkwood, at + a, yy, c, ww, hh, dd, { collide: false }) : w.box(m.darkwood, c, yy, at + a, dd, hh, ww, { collide: false })
-  put(-wd / 2 - .04, y0, .08, ht, .16); put(wd / 2 + .04, y0, .08, ht, .16); put(0, y0 + ht, wd + .16, .08, .16)
+  if (o.frame !== false) { put(-wd / 2 - .04, y0, .08, ht, .16); put(wd / 2 + .04, y0, .08, ht, .16); put(0, y0 + ht, wd + .16, .08, .16) }
+  const fl = o.flip ? 1 : 0, hinge = at + (fl ? wd / 2 : -wd / 2)
   if (o.leaf !== false) {
     const g = new T.BoxGeometry(wd - .02, ht - .02, .045); g.translate(wd / 2, ht / 2, 0)
-    const ms = new T.Mesh(g, o.mat || m.white); ms.castShadow = ms.receiveShadow = true
-    if (dir === 'x') { ms.position.set(at - wd / 2, y0, c); ms.rotation.y = -open } else { ms.position.set(c, y0, at - wd / 2); ms.rotation.y = -open - Math.PI / 2 }
+    const edge = o.mat || m.white, kind = edge === m.paintMetal || edge === m.rust ? 'metal' : edge === m.darkwood || edge === m.wood || edge === m.plank ? 'wood' : 'painted'
+    const face = doorFace(kind, edge === m.rust)
+    const ms = new T.Mesh(g, [edge, edge, edge, edge, face, face]); ms.castShadow = ms.receiveShadow = true
+    const base = (dir === 'x' ? 0 : -Math.PI / 2) + fl * Math.PI, sg = fl ? -1 : 1
+    if (dir === 'x') ms.position.set(hinge, y0, c); else ms.position.set(c, y0, hinge)
+    ms.rotation.y = base - open * sg
     w.add(ms)
+    // handle and kick plate, so it reads as a door you can use
+    const hw = new T.Mesh(new T.BoxGeometry(.12, .025, .03), m.metal); hw.position.set(wd - .1, 1.02, .035); ms.add(hw)
+    const hw2 = hw.clone(); hw2.position.z = -.035; ms.add(hw2)
+    const kp = new T.Mesh(new T.BoxGeometry(wd - .1, .22, .052), m.metal); kp.position.set(wd / 2, .14, 0); ms.add(kp)
+    const strong = o.mat && (o.mat === m.paintMetal || o.mat === m.rust)
+    w.doorList.push({ mesh: ms, dir, at, c, y0, wd, ht, open, weak: o.weak ?? !strong, base, sg, pair: o.pair })
   }
+}
+// door faces drawn once per kind: timber four-panel, painted panel door, or a steel fire door with a wired vision
+// panel and push plate; shading is painted in so the panels read even in flat light
+const doorFaces = {}
+function doorFace(kind, rusty) {
+  const key = kind + (rusty ? 'r' : '')
+  if (doorFaces[key]) return doorFaces[key]
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d')
+  const base = kind === 'metal' ? (rusty ? '#5a4232' : '#4e5c55') : kind === 'wood' ? '#4a3524' : '#a8a396'
+  x.fillStyle = base; x.fillRect(0, 0, 256, 512)
+  const R = Math.random
+  if (kind === 'wood') for (let i = 0; i < 260; i++) { x.strokeStyle = `rgba(${R() < .5 ? '20,12,6' : '120,90,60'},${.05 + R() * .1})`; x.lineWidth = 1 + R() * 2; const xx = R() * 256; x.beginPath(); x.moveTo(xx, 0); x.bezierCurveTo(xx + R() * 8 - 4, 170, xx + R() * 8 - 4, 340, xx + R() * 6 - 3, 512); x.stroke() }
+  for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},${R() * .05})`; x.fillRect(R() * 256, R() * 512, 1 + R() * 3, 1 + R() * 3) }
+  const bevel = (px, py, w, h, d = 6) => {
+    x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(px, py, w, d); x.fillRect(px, py, d, h)
+    x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(px, py + h - d, w, d); x.fillRect(px + w - d, py, d, h)
+    x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; x.strokeRect(px + d, py + d, w - 2 * d, h - 2 * d)
+  }
+  if (kind === 'metal') {
+    // vision panel with wired glass, push plate, kick plate, rivets, scuffs
+    x.fillStyle = '#1b2226'; x.fillRect(150, 90, 70, 150); x.strokeStyle = 'rgba(160,170,170,.35)'; x.lineWidth = 1
+    for (let i = 0; i < 12; i++) { x.beginPath(); x.moveTo(150, 90 + i * 13); x.lineTo(220, 90 + i * 13); x.stroke(); x.beginPath(); x.moveTo(150 + i * 6, 90); x.lineTo(150 + i * 6, 240); x.stroke() }
+    x.fillStyle = 'rgba(200,220,220,.12)'; x.beginPath(); x.moveTo(150, 90); x.lineTo(185, 90); x.lineTo(150, 160); x.fill()
+    bevel(144, 84, 82, 162, 6)
+    x.fillStyle = '#8a8c86'; x.fillRect(196, 262, 34, 70); x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(196, 328, 34, 4)
+    x.fillStyle = '#6d6f6a'; x.fillRect(8, 440, 240, 64); x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(8, 440, 240, 3)
+    for (const [px, py] of [[16, 448], [240, 448], [16, 496], [240, 496], [128, 448], [128, 496]]) { x.fillStyle = '#9a9c96'; x.beginPath(); x.arc(px, py, 3, 0, 7); x.fill() }
+    for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(${R() < .5 ? '190,190,180' : '30,25,20'},${.1 + R() * .2})`; x.lineWidth = 1; const sx = R() * 256, sy = 300 + R() * 200; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + R() * 30 - 15, sy + R() * 6 - 3); x.stroke() }
+    if (rusty) for (let i = 0; i < 30; i++) { const gr = x.createRadialGradient(0, 0, 0, 0, 0, 30); gr.addColorStop(0, 'rgba(110,50,20,.35)'); gr.addColorStop(1, 'rgba(110,50,20,0)'); x.save(); x.translate(R() * 256, R() * 512); x.fillStyle = gr; x.fillRect(-30, -30, 60, 60); x.restore() }
+    x.fillStyle = 'rgba(230,220,190,.75)'; x.font = 'bold 15px monospace'; x.fillText('FIRE DOOR', 40, 290); x.font = 'bold 11px monospace'; x.fillText('KEEP SHUT', 52, 306)
+  } else {
+    // four panels, the top pair taller
+    bevel(28, 34, 88, 200); bevel(140, 34, 88, 200); bevel(28, 268, 88, 200); bevel(140, 268, 88, 200)
+    x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 500, 256, 12)
+    if (kind === 'painted') for (let i = 0; i < 18; i++) { x.fillStyle = `rgba(120,110,90,${.15 + R() * .2})`; x.beginPath(); x.ellipse(R() * 256, R() * 512, 4 + R() * 14, 2 + R() * 8, R() * 3, 0, 7); x.fill() }
+    // grime round the handle and the bottom
+    const gr = x.createRadialGradient(232, 260, 0, 232, 260, 60); gr.addColorStop(0, 'rgba(30,22,14,.35)'); gr.addColorStop(1, 'rgba(30,22,14,0)'); x.fillStyle = gr; x.fillRect(170, 200, 86, 120)
+  }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8
+  return (doorFaces[key] = new T.MeshStandardMaterial({ map: t, roughness: kind === 'metal' ? .55 : .7, metalness: kind === 'metal' ? .35 : 0 }))
 }
 // Bare birch / poplar trees: trunk and limbs in geometry, the fine twigs on cards.
 export function treeGeo(seed, h = 9, kind = 'birch') {
@@ -504,16 +561,91 @@ export function flood(w, m, x, z, target, color = 0xf2f6ff, power = 80, o = {}) 
 }
 // An old army lorry: cab, bonnet, bed, wheels.
 export function truck(w, m, x, z, rot = 0) {
-  const body = prop(0x4f5a44, { base: 'wall.concrete', rough: .7, metal: .4, stain: 1 })
+  // a burnt-out military lorry: cab with grille, lamps, mirrors and glass; flatbed with a torn canvas tilt on its
+  // hoops; six wheels with rims, hubs and tread; fuel tank, steps, spare wheel, jerrycans, exhaust stack, plates
+  const tm = truckMats(m)
   const parts = []
-  const b = (mat, px, py, pz, sx, sy, sz) => { const g = new T.BoxGeometry(sx, sy, sz); g.translate(px, py + sy / 2, pz); parts.push([mat, g]) }
-  b(body, 0, .9, 2.1, 2.2, 1.4, 1.6); b(body, 0, .9, 3.3, 1.9, .9, 1.0); b(m.black, 0, 1.75, 2.92, 1.9, .5, .02)
-  b(body, 0, .95, -1.2, 2.3, .15, 4.4); b(body, -1.12, 1.1, -1.2, .06, .7, 4.4); b(body, 1.12, 1.1, -1.2, .06, .7, 4.4); b(body, 0, 1.1, -3.38, 2.3, .7, .06)
-  b(m.black, 0, .5, 0, .9, .45, 7)
-  for (const [px, pz] of [[-.95, 2.6], [.95, 2.6], [-.95, -.4], [.95, -.4], [-.95, -1.9], [.95, -1.9]]) { const g = new T.CylinderGeometry(.5, .5, .32, 18); g.rotateZ(Math.PI / 2); g.translate(px, .5, pz); parts.push([m.rubber, g]) }
+  const b = (mat, px, py, pz, sx, sy, sz, ry = 0, rx = 0) => { const g = new T.BoxGeometry(sx, sy, sz); g.translate(0, sy / 2, 0); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(px, py, pz); parts.push([mat, g]) }
+  const cyl = (mat, px, py, pz, r, len, axis = 'x', seg = 16) => { const g = new T.CylinderGeometry(r, r, len, seg); if (axis === 'x') g.rotateZ(Math.PI / 2); else if (axis === 'z') g.rotateX(Math.PI / 2); g.translate(px, py, pz); parts.push([mat, g]) }
+  const B = tm.body
+  // chassis rails and cross members
+  b(m.black, -.45, .55, -.2, .14, .26, 7.2); b(m.black, .45, .55, -.2, .14, .26, 7.2)
+  for (const zz of [-3.2, -1.6, 0, 1.6, 3.2]) b(m.black, 0, .58, zz, .9, .16, .12)
+  // cab: lower body, bonnet sloping to the grille, roof, windscreen, side glass, doors
+  b(B, 0, .8, 2.35, 2.24, 1.0, 1.7); b(B, 0, 1.8, 2.25, 2.2, .72, 1.5); b(B, 0, 2.5, 2.25, 2.26, .08, 1.62)
+  b(B, 0, .78, 3.55, 1.86, .82, .9); b(B, 0, 1.6, 3.42, 1.86, .12, 1.0, 0, -.12)
+  b(tm.glass, 0, 1.86, 3.0, 1.96, .58, .04, 0, .18); b(B, 0, 1.82, 3.0, .08, .66, .06, 0, .18)
+  for (const sd of [-1, 1]) { b(tm.glass, sd * 1.115, 1.9, 2.15, .02, .48, .8); b(m.black, sd * 1.125, .95, 2.65, .01, 1.45, .02); b(m.black, sd * 1.125, .95, 1.55, .01, 1.45, .02); b(m.metal, sd * 1.14, 1.55, 2.4, .03, .04, .16) }
+  // grille, lamps, bumper, plate, tow hooks
+  b(tm.grille, 0, .9, 4.005, 1.2, .58, .02)
+  for (let k = 0; k < 7; k++) b(m.black, -.54 + k * .18, .9, 4.02, .035, .58, .03)
+  for (const sd of [-1, 1]) { cyl(m.metal, sd * .78, 1.22, 4.03, .13, .1, 'z'); cyl(tm.lamp, sd * .78, 1.22, 4.085, .1, .02, 'z'); cyl(tm.amber, sd * .78, .9, 4.02, .05, .05, 'z', 10) }
+  b(m.black, 0, .55, 4.08, 2.3, .22, .18); b(tm.plate, 0, .58, 4.175, .52, .14, .01)
+  for (const sd of [-1, 1]) cyl(tm.red, sd * .7, .6, 4.18, .045, .06, 'z', 8)
+  // mudguards over the front wheels, steps, mirrors on arms, aerial
+  for (const sd of [-1, 1]) {
+    b(B, sd * 1.05, 1.08, 2.9, .3, .06, 1.25); b(B, sd * 1.05, .78, 3.5, .3, .32, .06)
+    b(m.metal, sd * 1.16, .55, 1.95, .26, .04, .32); b(m.metal, sd * 1.16, .25, 1.95, .26, .04, .32)
+    b(m.metal, sd * 1.25, 1.95, 2.95, .32, .03, .03); b(m.black, sd * 1.42, 1.72, 2.95, .05, .38, .2)
+  }
+  cyl(m.metal, -.9, 3.1, 1.75, .012, 1.2, 'y', 4)
+  // exhaust stack behind the cab
+  cyl(m.rust, 1.0, 1.9, 1.45, .06, 1.6, 'y', 10); cyl(m.black, 1.0, 2.72, 1.45, .075, .08, 'y', 10)
+  // flatbed: floor, drop sides with planks and stakes, tailgate, lamps
+  b(tm.bed, 0, .95, -1.25, 2.34, .12, 4.5)
+  for (const sd of [-1, 1]) {
+    b(tm.bed, sd * 1.14, 1.07, -1.25, .05, .62, 4.5)
+    for (let k = 0; k < 5; k++) b(B, sd * 1.17, 1.05, -3.3 + k * 1.02, .05, .66, .07)
+  }
+  b(tm.bed, 0, 1.07, -3.48, 2.34, .62, .05); b(B, 0, 1.07, .98, 2.34, .62, .05)
+  for (const sd of [-1, 1]) { b(tm.red, sd * .95, .82, -3.52, .18, .09, .03); b(tm.amber, sd * .72, .82, -3.52, .1, .09, .03) }
+  b(tm.plate, 0, .78, -3.52, .5, .14, .01)
+  // canvas tilt: five hoops, the sheet over the front half, torn and sagging at the back
+  for (let k = 0; k < 5; k++) {
+    const zz = .8 - k * 1.05, g = new T.TorusGeometry(1.12, .025, 5, 14, Math.PI); g.translate(0, 1.6, zz); parts.push([m.metal, g])
+  }
+  { const g = new T.CylinderGeometry(1.16, 1.16, 2.7, 14, 1, true, Math.PI / 2, Math.PI); g.rotateX(Math.PI / 2); g.translate(0, 1.6, -.5); parts.push([tm.canvas, g]) }
+  { const g = new T.PlaneGeometry(2.0, 1.2, 6, 3); const pa = g.attributes.position; for (let k = 0; k < pa.count; k++) pa.setZ(k, Math.sin(pa.getX(k) * 3) * .08 - (pa.getY(k) + .6) * .3); g.computeVertexNormals(); g.rotateX(-.9); g.translate(0, 2.35, -2.25); parts.push([tm.canvas, g]) }
+  b(tm.canvas, -1.15, 1.6, -.5, .02, .5, 2.7); b(tm.canvas, 1.15, 1.6, -.5, .02, .5, 2.7)
+  // fuel tank, battery box, spare wheel behind the cab, jerrycans in a rack
+  cyl(tm.tank, -1.0, .72, .3, .26, 1.1, 'z', 14); b(m.black, -1.02, .5, -.6, .4, .4, .5)
+  cyl(m.rubber, 0, 1.6, 1.25, .5, .3, 'z', 18); cyl(tm.rim, 0, 1.6, 1.25, .3, .32, 'z', 12)
+  for (let k = 0; k < 3; k++) b(tm.jerry, 1.0, .55, -.25 - k * .3, .17, .46, .26)
+  // wheels: tyre, rim, hub, a few tread lugs
+  for (const [px, pz] of [[-.98, 2.8], [.98, 2.8], [-.98, -.55], [.98, -.55], [-.98, -1.85], [.98, -1.85]]) {
+    cyl(m.rubber, px, .52, pz, .52, .34, 'x', 22); cyl(tm.rim, px + Math.sign(px) * .02, .52, pz, .32, .34, 'x', 14)
+    cyl(m.metal, px + Math.sign(px) * .18, .52, pz, .12, .04, 'x', 10)
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; b(m.black, px, .52 + Math.sin(a) * .5 - .03, pz + Math.cos(a) * .5, .34, .06, .1, 0, a) }
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; cyl(m.metal, px + Math.sign(px) * .19, .52 + Math.sin(a) * .2, pz + Math.cos(a) * .2, .022, .03, 'x', 6) }
+  }
+  // rear mudflaps
+  for (const sd of [-1, 1]) b(m.rubber, sd * .98, .2, -2.5, .36, .5, .02)
   for (const [mat, g] of parts) { g.rotateY(rot); g.translate(x, 0, z); w.batch(mat, g) }
   const c = Math.abs(Math.cos(rot)) > .5
   w.solid(x - (c ? 1.2 : 3.9), 0, z - (c ? 3.9 : 1.2), x + (c ? 1.2 : 3.9), 2.3, z + (c ? 3.9 : 1.2))
+}
+let _truckMats = null
+function truckMats(m) {
+  if (_truckMats) return _truckMats
+  const plateTex = canvasTex(256, 64, (g, W, H) => { g.fillStyle = '#d8d2b8'; g.fillRect(0, 0, W, H); g.strokeStyle = '#222'; g.lineWidth = 4; g.strokeRect(3, 3, W - 6, H - 6); g.fillStyle = '#1a1a1a'; g.font = 'bold 40px monospace'; g.textAlign = 'center'; g.fillText('47 KB 19', W / 2, 47) })
+  const canvasT = canvasTex(256, 256, (g, W, H) => { g.fillStyle = '#4f4a36'; g.fillRect(0, 0, W, H); for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '140,130,100'},${Math.random() * .12})`; g.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 10, 1) } for (let i = 0; i < 6; i++) { g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(Math.random() * W, 0); g.lineTo(Math.random() * W, H); g.stroke() } })
+  canvasT.wrapS = canvasT.wrapT = T.RepeatWrapping; canvasT.repeat.set(2, 2)
+  const grilleT = canvasTex(128, 64, (g, W, H) => { g.fillStyle = '#0c0c0c'; g.fillRect(0, 0, W, H); g.strokeStyle = '#2b2b28'; g.lineWidth = 2; for (let y = 4; y < H; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke() } })
+  _truckMats = {
+    body: prop(0x56614a, { base: 'wall.concrete', rough: .7, metal: .4, stain: 1 }),
+    bed: prop(0x3c4232, { base: 'timber.grey-oak', rough: .85, scale: .8, stain: 1 }),
+    tank: prop(0x3a3f33, { base: 'wall.concrete', rough: .6, metal: .5, stain: 1 }),
+    jerry: prop(0x3b4a2c, { base: 'wall.concrete', rough: .6, metal: .3, stain: .8 }),
+    rim: prop(0x34392c, { base: 'wall.concrete', rough: .55, metal: .6, stain: 1 }),
+    canvas: new T.MeshStandardMaterial({ map: canvasT, roughness: 1, side: T.DoubleSide }),
+    grille: new T.MeshStandardMaterial({ map: grilleT, roughness: .7, metalness: .5 }),
+    glass: new T.MeshStandardMaterial({ color: 0x1a2224, roughness: .1, metalness: .6 }),
+    lamp: new T.MeshStandardMaterial({ color: 0xcfd3cc, roughness: .05, metalness: .4, emissive: 0x111111 }),
+    amber: new T.MeshStandardMaterial({ color: 0xa8641a, roughness: .2 }),
+    red: new T.MeshStandardMaterial({ color: 0x7a1410, roughness: .25 }),
+    plate: new T.MeshStandardMaterial({ map: plateTex, roughness: .6 }),
+  }
+  return _truckMats
 }
 // Hand-lettered sign on a board.
 export function sign(w, text, x, y, z, rot, o = {}) {
@@ -539,3 +671,87 @@ export function extinguisher(w, x, y, z) {
   const g = new T.CapsuleGeometry(.085, .4, 4, 12); const ms = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xaa1a12, roughness: .35, metalness: .3 })); ms.position.set(x, y + .3, z); ms.castShadow = true; w.add(ms)
 }
 export { V, NOISE }
+
+// Every doorway gets a door. Doorways are the floor-level holes the maps cut in their walls (World.wall records
+// them). Up to 1.5 m wide: one leaf; up to 3.4 m: a pair; wider openings (garages, gates) stay open. About two in
+// three are hung shut; painted metal doors take two kicks, timber ones one.
+export function autoDoors(w) {
+  const m = kitMats(); let n = 0
+  for (const d of w.doorways) {
+    if (d.w > 3.4 || d.w < .7 || d.open) continue
+    if (w.doorList.some(e => e.dir === d.dir && Math.abs(e.c - d.c) < .5 && Math.abs(e.at - d.at) < d.w / 2 + .3 && Math.abs(e.y0 - d.y) < 1)) continue
+    const r = Math.abs(Math.sin(d.at * 12.9898 + d.c * 78.233 + d.y * 3.7) * 43758.5453) % 1
+    const metal = r < .3 || d.w > 1.5 && r < .5, shut = r < .66
+    const mat = metal ? m.paintMetal : r < .5 ? m.darkwood : m.white
+    const ht = Math.min(d.ht, 2.4) - .02, dep = d.t + .05, Y = d.y
+    // frame: two posts and a head
+    const put = (a, yy, ww, hh, dd) => d.dir === 'x' ? w.box(m.darkwood, d.at + a, yy, d.c, ww, hh, dd, { collide: false }) : w.box(m.darkwood, d.c, yy, d.at + a, dd, hh, ww, { collide: false })
+    put(-d.w / 2 + .04, Y, .08, ht, dep); put(d.w / 2 - .04, Y, .08, ht, dep); put(0, Y + ht - .02, d.w, .08, dep)
+    const iw = d.w - .16, open = shut ? 0 : 1.35 * (r < .83 ? 1 : -1)
+    if (d.w <= 1.5) door(w, m, d.dir, d.at, d.c, Y, open, { w: iw, h: ht - .06, mat, frame: false })
+    else {
+      const pair = ++n
+      door(w, m, d.dir, d.at - iw / 4, d.c, Y, open, { w: iw / 2, h: ht - .06, mat, frame: false, pair })
+      door(w, m, d.dir, d.at + iw / 4, d.c, Y, open, { w: iw / 2, h: ht - .06, mat, frame: false, pair, flip: true })
+    }
+    n++
+  }
+  return n
+}
+
+// Outside walls get the clutter real buildings have: a plinth, a gutter and downpipe, and every few metres an air
+// conditioner, a meter box with its conduit, a vent or a cable run. A wall counts as outside when the ground a
+// metre and a half out is open sky (no ceiling above it).
+export function dressFacades(w) {
+  const m = kitMats(), fm = facadeMats(), out = []
+  const R = (a, b) => { const v = Math.abs(Math.sin(a * 91.17 + b * 47.3) * 9871.31) % 1; return v }
+  const roofed = (x, z, y) => w.boxes.some(b => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.min.y > y + 2 && b.min.y < y + 12)
+  for (const b of w.boxes) {
+    const sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, h = b.max.y - b.min.y
+    if (h < 2.6 || b.min.y > .3 || b.thin || b.door) continue
+    const faces = []
+    if (sx >= 3) { faces.push({ ax: 'x', n: 1, c: b.max.z, lo: b.min.x, hi: b.max.x }); faces.push({ ax: 'x', n: -1, c: b.min.z, lo: b.min.x, hi: b.max.x }) }
+    if (sz >= 3) { faces.push({ ax: 'z', n: 1, c: b.max.x, lo: b.min.z, hi: b.max.z }); faces.push({ ax: 'z', n: -1, c: b.min.x, lo: b.min.z, hi: b.max.z }) }
+    for (const f of faces) {
+      const mid = (f.lo + f.hi) / 2, px = f.ax === 'x' ? mid : f.c + f.n * 1.5, pz = f.ax === 'x' ? f.c + f.n * 1.5 : mid
+      if (Math.abs(w.ground(px, pz, .5, .6)) > .2 || roofed(px, pz, 0)) continue
+      // something solid right against this face (another wall, a building) means it is not a facade
+      const qx = f.ax === 'x' ? mid : f.c + f.n * .3, qz = f.ax === 'x' ? f.c + f.n * .3 : mid
+      if (w.boxes.some(o => o !== b && qx > o.min.x && qx < o.max.x && qz > o.min.z && qz < o.max.z && o.max.y > 1.5 && o.min.y < 1)) continue
+      out.push({ ...f, top: b.max.y, L: f.hi - f.lo })
+    }
+  }
+  const put = (f, mat, a, y, d, sa, sy, sd) => { // a along the wall, d out from it
+    const x = f.ax === 'x' ? a : f.c + f.n * d, z = f.ax === 'x' ? f.c + f.n * d : a
+    if (f.ax === 'x') w.box(mat, x, y, z, sa, sy, sd, { collide: false }); else w.box(mat, x, y, z, sd, sy, sa, { collide: false })
+  }
+  const pipe = (f, mat, a, y0, y1, d, r) => { const g = new T.CylinderGeometry(r, r, y1 - y0, 8); g.translate(f.ax === 'x' ? a : f.c + f.n * d, (y0 + y1) / 2, f.ax === 'x' ? f.c + f.n * d : a); w.batch(mat, g) }
+  for (const f of out.slice(0, 60)) {
+    put(f, fm.plinth, (f.lo + f.hi) / 2, 0, .03, f.L, .32, .06)
+    if (f.top < 9) { put(f, fm.gutter, (f.lo + f.hi) / 2, f.top - .12, .08, f.L + .1, .1, .14); const a = R(f.lo, f.c) < .5 ? f.lo + .25 : f.hi - .25; pipe(f, fm.gutter, a, .1, f.top - .1, .1, .045); for (let y = .8; y < f.top - .5; y += 1.4) put(f, m.metal, a, y, .05, .14, .04, .1) }
+    for (let a = f.lo + 1.6; a < f.hi - 1.4; a += 2.8) {
+      const r = R(a, f.c + f.n)
+      if (r < .16 && f.top > 3) { // air conditioner on a bracket, condensate pipe below
+        put(f, fm.ac, a, 2.3, .25, .8, .55, .4); put(f, m.metal, a - .3, 2.2, .2, .04, .1, .4); put(f, m.metal, a + .3, 2.2, .2, .04, .1, .4); pipe(f, fm.gutter, a + .35, .3, 2.3, .06, .015)
+      } else if (r < .3) { // meter box with conduit up to the eaves
+        put(f, fm.box, a, 1.25, .07, .34, .45, .12); pipe(f, m.metal, a + .1, 1.7, Math.min(f.top - .2, 3.4), .04, .018)
+      } else if (r < .4) put(f, fm.vent, a, f.top > 4 ? 2.6 : 1.9, .02, .45, .3, .04)
+      else if (r < .5 && f.top > 3.2) put(f, m.black, a, 2.75, .05, 2.8, .025, .025)
+    }
+  }
+  return out.length
+}
+let _fm = null
+function facadeMats() {
+  if (_fm) return _fm
+  const grille = canvasTex(128, 64, (g, W, H) => { g.fillStyle = '#9a9a92'; g.fillRect(0, 0, W, H); g.fillStyle = '#4a4a46'; for (let x = 6; x < W - 40; x += 6) g.fillRect(x, 6, 3, H - 12); g.beginPath(); g.fillStyle = '#3a3a36'; g.arc(W - 22, H / 2, 18, 0, 7); g.fill(); g.strokeStyle = '#777'; g.lineWidth = 2; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(W - 22, H / 2); g.lineTo(W - 22 + Math.cos(k) * 18, H / 2 + Math.sin(k) * 18); g.stroke() } g.fillStyle = 'rgba(90,50,20,.3)'; g.fillRect(0, H - 10, W, 10) })
+  const vent = canvasTex(64, 64, (g, W, H) => { g.fillStyle = '#6f6e66'; g.fillRect(0, 0, W, H); for (let y = 6; y < H - 4; y += 6) { g.fillStyle = '#232320'; g.fillRect(4, y, W - 8, 3) } g.fillStyle = 'rgba(70,40,20,.4)'; g.fillRect(0, H - 8, W, 8) })
+  _fm = {
+    plinth: prop(0x5a5750, { base: 'wall.concrete', rough: .95, scale: .8, stain: 1 }),
+    gutter: prop(0x3e4140, { base: 'wall.concrete', rough: .5, metal: .6, stain: 1 }),
+    ac: new T.MeshStandardMaterial({ map: grille, roughness: .6, metalness: .3 }),
+    box: prop(0x8d8f86, { base: 'wall.concrete', rough: .6, metal: .3, stain: .8 }),
+    vent: new T.MeshStandardMaterial({ map: vent, roughness: .7, metalness: .4 }),
+  }
+  return _fm
+}
