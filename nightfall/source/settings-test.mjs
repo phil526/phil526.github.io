@@ -54,5 +54,12 @@ try{
  const point=()=>p.evaluate(()=>localStorage.getItem('nightfall.checkpoint'));a=await point()
  await p.evaluate(()=>document.querySelector('body>canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());await p.waitForSelector('#lost');assert.match(await p.innerText('#lostWhy'),/shaders/)
  await Promise.all([p.waitForNavigation(),p.click('#reconnect')]);await p.waitForSelector('#start');await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('nightfall.settings')).ceiling),0);assert.match(await p.innerText('#brief'),/lighter/i);assert.equal(await point(),a);assert.equal(await key('dash'),'3')
+ // A finger on the glass: the menus scroll wherever the swipe starts, and the two sizes hold, stop where nothing overlaps and last.
+ {const c=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true}),t=await c.newPage();await t.goto('http://127.0.0.1:3000/?debug&quality=0');await t.waitForSelector('#start');const s=await c.newCDPSession(t)
+ const swipe=async(x,y,to)=>{const send=(type,y)=>s.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});await send('touchStart',y);for(let i=1;i<=10;i++)await send('touchMove',y+(to-y)*i/10);await send('touchEnd');await t.waitForTimeout(300)}
+ for(const page of ['controls','settings']){await t.tap('#'+page);const r=await t.evaluate(()=>{const r=document.querySelector('#scroll').getBoundingClientRect();return {x:r.left+40,y:r.bottom-30,to:r.top+20}});await swipe(r.x,r.y,r.to);assert(await t.evaluate(()=>document.querySelector('#scroll').scrollTop)>60,page+' scrolls');if(page==='controls')await t.tap('#back')}
+ await t.evaluate(()=>document.querySelector('#touchPage').click());assert(await t.isVisible('#ghosts'))
+ const size=(id,v)=>t.evaluate(([id,v])=>{const i=document.getElementById(id);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));return +i.value},[id,v]);assert.equal(await size('stickSize',150),150);const big=await size('buttonSize',200);assert(big>110&&big<200)
+ await t.reload();await t.waitForSelector('#start');assert.deepEqual(await t.evaluate(()=>[+stickSize.value,+buttonSize.value,Math.round(parseFloat(move.style.width))]),[150,big,99]);await c.close()}
  assert.deepEqual(errors,[]);console.log('Settings checks passed')
 }finally{await browser.close()}

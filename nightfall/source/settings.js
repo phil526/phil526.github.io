@@ -8,7 +8,7 @@ const write=()=>{try{localStorage.setItem(KEY,JSON.stringify({...kept,v:1}))}cat
 export const recall=name=>kept[name]
 export function keep(name,value){kept[name]=value;write()}
 
-const inputs=[...document.querySelectorAll('#prefs input')],tick=i=>i.type==='checkbox'
+const inputs=[...document.querySelectorAll('#sizes input,#prefs input')],tick=i=>i.type==='checkbox'
 const show=i=>{const o=i.parentElement.querySelector('output');if(o)o.textContent=i.dataset.unit==='%'?i.value+'%':Number(i.value).toFixed(i.step.includes('.')?1:0)}
 const saved=kept.prefs&&typeof kept.prefs==='object'?kept.prefs:{}
 for(const i of inputs){
@@ -19,8 +19,8 @@ for(const i of inputs){
  i.addEventListener('input',()=>{show(i);keep('prefs',Object.fromEntries(inputs.map(i=>[i.id,tick(i)?i.checked:Number(i.value)])))})
 }
 // On a touch screen the same slider sets how far a swipe turns the view.
-if(matchMedia('(pointer:coarse)').matches)$('speed').parentElement.firstChild.data=matchMedia('(any-pointer:fine)').matches?'Mouse and swipe sensitivity':'Swipe sensitivity'
-$('plain').onclick=()=>{for(const i of inputs){if(tick(i))i.checked=i.defaultChecked;else i.value=i.defaultValue;i.dispatchEvent(new Event('input'))}}
+if(matchMedia('(pointer:coarse)').matches)$('touchPage').hidden=false,$('prefs').querySelector('h3').textContent='Looking around',$('speed').parentElement.firstChild.data=matchMedia('(any-pointer:fine)').matches?'Mouse and swipe sensitivity':'Swipe sensitivity'
+$('plain').onclick=()=>{for(const i of inputs){if(tick(i))i.checked=i.defaultChecked;else i.value=i.defaultValue;i.dispatchEvent(new Event('input',{bubbles:true}))}}
 
 // How far the view turns for one count of the mouse, before invert.
 export const turn=aiming=>.00043*$('speed').value*(aiming?$('aimSpeed').value/100:1)
