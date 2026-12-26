@@ -1,5 +1,4 @@
-import {keep,recall} from './settings'
-// Lighter graphics can be picked in Settings and are switched on by a loss.
+import {lower,q,running,vanished} from './quality'
 
 // If the browser takes the picture away (the graphics card stalled, ran out of memory or its
 // driver restarted) the page would stay white. Say so, keep the checkpoint, and come back with
@@ -9,8 +8,9 @@ const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch{ret
 const before=read()
 // True on the page load straight after a loss.
 export const back=!!before.back
+// ... or after the page went altogether in the middle of play.
+export const fell=back||vanished
 if(back)try{sessionStorage.setItem(KEY,JSON.stringify({...before,back:false}))}catch{}
-export const light=()=>$('light').checked
 let gone=false
 export const isLost=()=>gone
 export function watch(renderer,{where,hush}){
@@ -18,9 +18,9 @@ export function watch(renderer,{where,hush}){
  const card=String(gl.getParameter(name?name.UNMASKED_RENDERER_WEBGL:gl.RENDERER)).replace(/^ANGLE \(|\)$/g,'').replace(/\(0x[^)]*\)|vs_\S+|ps_\S+/g,'').replace(/\s+/g,' ')
  renderer.domElement.addEventListener('webglcontextlost',e=>{
  e.preventDefault();if(gone)return;gone=true
- const info=renderer.info,times=(before.times||0)+1,line=[card,where(),info.programs?.length+' shaders',info.memory.textures+' pictures',innerWidth+' × '+innerHeight,light()?'lighter':'full'].join('  /  ')
+ const info=renderer.info,times=(before.times||0)+1,line=[card,where(),info.programs?.length+' shaders',info.memory.textures+' pictures',innerWidth+' × '+innerHeight,q().name].join('  /  ')
  hush()
- keep('prefs',{...recall('prefs'),light:true})
+ running(false);lower()
  try{sessionStorage.setItem(KEY,JSON.stringify({times,back:true,line}))}catch{}
  $('lost').hidden=false;$('lostWhy').textContent=line
  const again=()=>location.reload()

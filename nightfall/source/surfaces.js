@@ -1,9 +1,10 @@
 import * as T from 'three'
+import {plain} from './quality'
 import surfaceURL from './textures/surface-detail.webp'
 
 // The surfaces everything in the game is made of, see tools/make_surfaces.py, and the weather that
 // has got at whatever stands outside.
-const LAYER=1024,LAYERS=6
+const LAYER=plain?512:1024,LAYERS=6
 let surfaces
 // Six tiling materials in one texture array: red and green tilt the surface, blue is its tone.
 export function detailMaps(){
@@ -15,7 +16,7 @@ export function detailMaps(){
  const img=new Image()
  img.onload=()=>{
  const c=document.createElement('canvas');c.width=LAYER;c.height=LAYER*LAYERS
- const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0)
+ const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(img,0,0,LAYER,LAYER*LAYERS)
  data.set(g.getImageData(0,0,LAYER,LAYER*LAYERS).data);surfaces.needsUpdate=true
  }
  img.src=surfaceURL

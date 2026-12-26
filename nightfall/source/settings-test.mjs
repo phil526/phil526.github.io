@@ -53,6 +53,6 @@ try{
  await p.click('#back');await p.click('#start',{noWaitAfter:true});await p.waitForTimeout(1500);await p.keyboard.press('Escape');await p.waitForSelector('#hud',{timeout:90000})
  const point=()=>p.evaluate(()=>localStorage.getItem('nightfall.checkpoint'));a=await point()
  await p.evaluate(()=>document.querySelector('body>canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());await p.waitForSelector('#lost');assert.match(await p.innerText('#lostWhy'),/shaders/)
- await Promise.all([p.waitForNavigation(),p.click('#reconnect')]);await p.waitForSelector('#start');await p.waitForTimeout(300);assert(await p.isChecked('#light'));assert.match(await p.innerText('#brief'),/lighter/i);assert.equal(await point(),a);assert.equal(await key('dash'),'3')
+ await Promise.all([p.waitForNavigation(),p.click('#reconnect')]);await p.waitForSelector('#start');await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('nightfall.settings')).ceiling),0);assert.match(await p.innerText('#brief'),/lighter/i);assert.equal(await point(),a);assert.equal(await key('dash'),'3')
  assert.deepEqual(errors,[]);console.log('Settings checks passed')
 }finally{await browser.close()}

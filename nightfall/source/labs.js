@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {V,glow} from './city'
+import {plain} from './quality'
 import {kit,grown,pathing,polish,room,glazing,white,bone,steel,ink,duct,STONE,STEEL,RAW,PAINT} from './kit'
 import {parts} from './detail'
 import {arm,cryo,strand,ring} from './exhibits'
@@ -272,7 +273,7 @@ export function buildLabs(n,f,helpers){
  k_.finish({n,color:c})
  k_.batch(uppers,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:office}))
  for(const child of chairModel())k_.batch(chairs.map(([x,z,a])=>{dummy.position.set(x,0,z);dummy.rotation.set(0,a,0);dummy.scale.setScalar(1);dummy.updateMatrix();return dummy.matrix.clone()}),child.geometry,child.material,false)
- polish(root,2*SIDE,2*HALF,.72);const sill=polish(root,2*STAIR.half,1.4,.4,STAIR.x,end-.5)
+ polish(root,2*SIDE,2*HALF,.72);const sill=plain?{}:polish(root,2*STAIR.half,1.4,.4,STAIR.x,end-.5)
  glass.finish()
  const inside=(x,z)=>(Math.abs(x)<SIDE-.2&&Math.abs(z)<HALF-.35)||(Math.abs(x-STAIR.x)<STAIR.half-.15&&z<0&&z>-HALF-12.6*GROW)
  const nav=pathing(walls,{x0:-SIDE-.5,x1:SIDE+.5,z0:-HALF-.5,z1:HALF+.5,region:(x,z)=>Math.abs(x)<SIDE-.5&&Math.abs(z)<HALF-.5&&!(z<1.4-HALF&&Math.abs(x)<4.2)})

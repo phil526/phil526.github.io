@@ -151,6 +151,7 @@ body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:non
 #panel #info label{margin:.3em 0;min-height:32px;letter-spacing:.03em}
 h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);margin:1.5em 0 .5em}h3:first-child{margin-top:0}
 #prefs label{margin:.95em 0;letter-spacing:.05em}#prefs input[type=range]{margin-left:auto;flex:0 0 34%}#prefs output{flex:0 0 3.4em;text-align:right;color:#a8eeff}
+#prefs #graphicsLine output{flex:0 0 7.2em}#prefs #graphicsLine input{flex:0 0 26%}#prefs #graphicsNote{margin:-.4em 0 1em;font-size:12px;line-height:1.5;opacity:.7;text-transform:none}
 #prefs input[type=checkbox]{appearance:none;width:42px;height:22px;margin:0;border:1px solid #ffffff59;background:linear-gradient(#eeeee7b0,#eeeee7b0) 3px 50%/15px 14px no-repeat,#0007;cursor:pointer;transition:background-position .12s}
 #prefs input[type=checkbox]:checked{border-color:var(--red);background:linear-gradient(#070909,#070909) 22px 50%/15px 14px no-repeat,var(--red)}
 #keys,#plain,#freshKeys{height:42px;font-size:18px;border:1px solid #ffffff40;justify-content:center}#plain,#freshKeys{margin-top:1.2em}

@@ -83,6 +83,8 @@ export function play(name,hooks){
  shot(0)
 }
 export const playing=()=>!!state
+// A live scene that has finished loading
+export const rolling=()=>!!state?.go
 
 // Plays a live scene over the game's own picture. scene: {length, subs, tick(t,dt)};
 // subtitles are [from, to, speaker, text] in seconds. hooks.ready() sets it all
@@ -98,7 +100,7 @@ export function playLive(scene,hooks){
  root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  /  B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'ENTER  /  ESC  SKIP'
  document.body.classList.add('filming')
  // Let the black reach the screen before the heavy work starts.
- const mine=state,begin=()=>setTimeout(()=>{if(state!==mine)return;try{hooks.ready();state.go=true}catch(e){console.error(e);finish()}},60)
+ const mine=state,begin=()=>setTimeout(()=>{if(state!==mine)return;Promise.resolve().then(()=>hooks.ready(()=>state===mine)).then(()=>{mine.go=true}).catch(e=>{console.error(e);if(state===mine)finish()})},60)
  if(hooks.wait)Promise.race([hooks.wait,new Promise(r=>setTimeout(r,20000))]).then(begin);else begin()
 }
 // A scene that is put together behind the black says what it holds once it is ready.
