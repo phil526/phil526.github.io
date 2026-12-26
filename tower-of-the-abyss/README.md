@@ -67,7 +67,19 @@ Bosses award 3, 5 and 7 crystals. Use the **Crystal shrine** for permanent healt
 
 Progress saves locally in each browser. The game resumes after the last completed action. Run gold, trinkets, provisions, temporary levels and ordinary passives expire after the climb. The inn keeps its own purse for trading outside a run. Weapons, treasure, permanent training, crystals and recruits survive defeat. Each site and browser profile has its own three slots. Clearing site data deletes them.
 
+## Battle camera (HD-2D)
+
+Battles use an HD-2D camera modelled on a Square Enix battle clip Philip picked. While you choose a command, the camera holds a still wide shot. The far wall and near floor are softly out of focus, and the band where the fighters stand stays sharp.
+
+- **Skills and big enemy spells**: the camera pushes in on the caster for about 0.3 s with a radial zoom blur. It swings round to the target while the painted set moves less than the fighters, which gives the scene depth. When the blow lands, a short warm flash plays and the camera shakes for about 0.3 s, then cuts straight back to the wide shot.
+- **Basic attacks and ordinary enemy blows**: a shorter push and a light shake.
+- **Heals, guards and items**: a gentle push in and out with no shake.
+
+The scene takes on the spell's colour while a move plays, and spells get a soft bloom. Hit sparks are small gold stars, with no white bursts or white speed lines. The menus and health bars never move. On portrait screens the camera moves less, and with the system's reduced motion setting it stays still.
+
 ## Where to make changes
+
+- `camera.js` holds the shot timings, shake strength and which moves get the big camera. `hd2d.js` and `hd2d.css` draw the depth of field, zoom blur, bloom, spell light and flash.
 
 - `model.js` holds classes, rooms, combat rules, progression, gear and loot. Initiative IDs 0–3 identify heroes in party order. IDs 4–6 identify enemies.
 - `relics.js` draws the reward card illustrations for class passives and treasure relics.
