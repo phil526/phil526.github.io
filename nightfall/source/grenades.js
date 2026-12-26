@@ -51,12 +51,18 @@ function ringAt(at,color,size,life){const r=rings[n3++%rings.length];r.visible=t
 function shockwave(at,slow=1){centre.copy(at);waveAge=0;hard=slow}
 // A punch bends the air the same way, only harder, and hangs there while time stands still.
 export const ripple=at=>shockwave(at,1.5)
-export function blast(at){
- for(let i=0;i<15;i++)puff(flames,n1++,at,.8,6.5,1.7,.42,2.6)
- for(let i=0;i<13;i++)puff(smoke,n2++,at,1.2,2.6,1.5,2.1,2.3)
+// k: how big, 1 for a grenade.
+export function blast(at,k=1){
+ for(let i=0;i<15*k;i++)puff(flames,n1++,at,.8,6.5,1.7,.42,2.6)
+ for(let i=0;i<13*k;i++)puff(smoke,n2++,at,1.2,2.6,1.5,2.1,2.3)
  ringAt(at,0xffa04a,7,.42);shockwave(at)
- burst(at,up,58,9.5,0xffb648);burst(at,up,24,5,0xfff0c8);chip(at,up,20)
+ burst(at,up,58*k,9.5,0xffb648);burst(at,up,24*k,5,0xfff0c8);chip(at,up,20*k)
  flare(tmp.copy(at).setY(at.y+.7).clone(),260,0xffa050,5.5,22);if(at.y<1.2)scorch(new V(at.x,0,at.z),up,3.1)
+}
+// What the Source left in his arm, let go: a violet ring that runs out along the floor.
+export function shed(at){
+ ringAt(at,0xb06aff,10,.62);ringAt(at,0xe6ccff,7,.42);ringAt(at,0x7a5cff,4.6,.3);shockwave(at,1.8)
+ burst(at,up,60,9,0xc79aff);flare(tmp.copy(at).setY(at.y+.9).clone(),190,0xa45cff,4,20);storms.push({at:at.clone().setY(.4),left:.5,next:0,targets:[]})
 }
 export function shock(at,targets){
  ringAt(at,0x59e2ff,8,.5);ringAt(at,0xcffaff,5,.34);shockwave(at)

@@ -1,18 +1,19 @@
 import {V} from './city'
 import {capture,clearCaptors,disarm,standing,tickCaptors} from './capture'
 import {release,siren} from './battle'
-import {burst} from './sparks'
+import {burst,fork} from './sparks'
 
 // The way out of the laboratory, room by room: who comes when, what opens which door, where to go next
 // and what the screen says. The rooms are in facility.js, who is in them in tower.js, and how the
 // soldiers with the stun prods fight in capture.js.
 export const FIRST=8,LAST=12
 const near=(p,x,z,r)=>Math.hypot(p.x-x,p.z-z)<r
-let level,floor=0,did={},t=0,foes=[],hands='own',film=null,left=0
+let level,floor=0,boss=null,did={},t=0,foes=[],hands='own',film=null,left=0
 // What he has on him: 'none', 'army' (what he took from the soldiers) or 'own'.
 export const gear=()=>hands
 // Every place he can carry on from: which floor, and which start on it.
 export const PLACES={wake:[8,'wake','The tank'],airlock:[8,'airlock','Airlock'],genes:[9,'','Gene lab'],store:[10,'','Evidence store'],source:[11,'','The Source'],hangar:[12,'','Hangar']}
+export const gifted=()=>floor===12
 const KEY='nightfall.lab'
 export const saved=()=>{try{const c=JSON.parse(localStorage.getItem(KEY));if(c?.v===1&&PLACES[c.at])return c}catch{}return null}
 export const forget=()=>{try{localStorage.removeItem(KEY)}catch{}}
@@ -60,7 +61,7 @@ const names={8:p=>film?film.act==='under'&&film.t>DRAIN[1]?['Break the glass',0,
  9:p=>p.z>-42?['Evidence store',0,-45]:['Evidence store',0,-58],
  10:p=>!did.gear?['Get your own gear back',0,-7]:p.z>-12.5?['Hall of tanks',0,-15]:['The Source',0,-68.6],
  11:p=>{if(!level.gates.out.locked)return ['Freight ramp',0,p.z>-40?-43:-85];const r=level.grid.next;return r?['Cut the power '+(level.grid.on+1)+' / '+level.grid.total,r.x,r.z]:['Hold them off  //  '+left+' left',0,-43]},
- 12:p=>!level.blast.want?['Bring them down',0,-26]:p.z>-32?['Blast door',0,-35]:['The city',0,-46]}
+ 12:p=>!level.blast.want?(boss?.awake?[boss.phase==='fight'||boss.phase==='roar'?boss.name:'Hangar',boss.e.p.x,boss.e.p.z]:['Blast door',0,-35]):p.z>-32?['Blast door',0,-35]:['The city',0,-46]}
 export const goal=p=>{const [label,x,z]=names[floor](p);return [x,z,label]}
 // What the use key would do from here: the words on the button and what follows.
 function offer(p){
@@ -71,6 +72,11 @@ function offer(p){
  if(floor===11&&level.gates.out.locked&&level.grid.near(p))return ['Pull the lever','lever']
  if(floor===12&&did.outside&&t>4)return ['Finish','end']
  return null
+}
+// The last of its power goes somewhere: into him.
+function taken(p,ctx){
+ did.gift=t;ctx.gift();ctx.kick(1.6);ctx.sound('shock',p,1.2);const at=new V()
+ for(let i=0;i<12;i++)fork(at.set(p.x+(Math.random()-.5)*1.4,.4+Math.random()*1.3,p.z-.5-Math.random()),1+Math.random(),0xb77aff);ctx.say('THE SOURCE  //  Its power is in your arm',3)
 }
 // Brings one of the held soldiers in with his rifle up.
 function send(e,x,z,p){e.held=false;e.g.visible=true;e.p.set(x,0,z);e.memory=9;e.heat=1;e.lastSeen.copy(p);e.react=.3}
@@ -88,7 +94,7 @@ export function tick(dt,p,ctx){
  else if(now&&ctx.use){
  if(deed==='arms'){hands='army';ctx.arm('army');ctx.sound('reloadDone',p,.9);ctx.say('RIFLE AND PISTOL',2.6);gates.ward.locked=false}
  if(deed==='gear'){did.gear=true;hands='own';ctx.arm('own');ctx.sound('cloak',p,.8);ctx.say('YOUR GUN, YOUR GRENADES, YOUR CLOAK',3.2);gates.store.locked=false}
- if(deed==='lever'){const r=level.grid.near(p);level.grid.throw(r);ctx.sound('liftButton',new V(r.x,1.4,r.z),1);ctx.kick(.8);level.source.power=1-level.grid.on/level.grid.total;ctx.say('POWER CUT '+level.grid.on+' / '+level.grid.total,3)}
+ if(deed==='lever'){const r=level.grid.near(p);level.grid.throw(r);ctx.sound('liftButton',new V(r.x,1.4,r.z),1);ctx.kick(.8);level.source.power=1-level.grid.on/level.grid.total;if(level.grid.on===level.grid.total)taken(p,ctx);else ctx.say('POWER CUT '+level.grid.on+' / '+level.grid.total,3)}
  if(deed==='end'){ctx.end();return ''}
  }
  if(level.to&&p.z<level.leave){ctx.leave(level.to);return ''}
@@ -118,7 +124,8 @@ const rooms={
  const robots=ctx.enemies.filter(e=>e.android),call=i=>robots[i]&&release(robots[i],{player:p})
  if(!did.one&&p.z<-5){did.one=true;ctx.say('RADIO  //  Seal it. Nobody leaves this room.',3.4);side(0,0);side(1,2);siren(level,20)}
  if(grid.on===1&&!did.two){did.two=true;side(2,1);side(3,3);call(0);call(1)}
- if(grid.on===2&&!did.three){did.three=true;did.since=t;side(4,1);call(2);call(3)}
+ if(did.gift&&!did.taught&&t>did.gift+3.1){did.taught=true;ctx.teach()}
+ if(grid.on===2&&!did.three&&t>did.gift+2.5){did.three=true;did.since=t;side(4,1);call(2);call(3)}
  if(did.shut&&t>did.shut){did.shut=0;for(const d of level.alcoves)d.force=false}
  if(did.three&&gates.out.locked&&t>did.since+3&&(!left||t>did.since+70)){gates.out.locked=false;ctx.say('SOURCE SHUT DOWN  //  RAMP OPEN',3.5)}
  // Each shutter starts to fall as he comes up to it, and stops low enough to need a slide or a crouch
@@ -126,7 +133,10 @@ const rooms={
  if(did['s'+i])q.set(Math.min(1,q.down+dt/1.3),ctx.low||Math.abs(p.z-q.z)<.7)})
  },
  12(dt,p,ctx){
- if(!level.blast.want&&p.z<-10&&!left){level.blast.want=1;ctx.sound('blastDoor',new V(0,3,-36),1);ctx.say('BLAST DOOR OPENING',3)}
+ boss=ctx.walker
+ if(!did.woke&&p.z<-6.5){did.woke=true;boss.wake();siren(level,40)}
+ if(boss.down&&!did.down){did.down=true;t=0}
+ if(did.down&&!level.blast.want&&(t+=dt)>1.2){level.blast.want=1;ctx.sound('blastDoor',new V(0,3,-36),1);ctx.say('BLAST DOOR OPENING',3)}
  if(level.blast.tick(dt))level.changed()
  if(did.outside)t+=dt
  if(!did.outside&&p.z<-42){did.outside=true;t=0;ctx.say('NEO TOKYO  //  2149',5)}

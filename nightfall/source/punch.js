@@ -2,7 +2,7 @@ import * as T from 'three'
 import {V} from './city'
 import {burst,fork,puff,strike} from './sparks'
 import {chip,flare,strikeAt} from './shots'
-import {ripple,stunned} from './grenades'
+import {ripple,shed,stunned} from './grenades'
 
 // The charged punch. His cybernetic arm stores a blow and shows it: light runs from the elbow to
 // the knuckles as it fills. With somebody in reach he winds back, steps in and lets go. Time all
@@ -11,7 +11,10 @@ export const REACH=3.3,REFILL=4.2
 const WIND=.23,JAB=.085,HOLD=.98,BACK=.40,SPEED=14.5
 // act: '' ready or filling, 'wind', 'jab', 'hold' (time stands still), 'back'. u: how far the arm is
 // through its track. slow: how fast the world runs. mix: the look of slowed time, 0 to 1.
-export const fist={act:'',t:0,u:0,charge:1,slow:1,mix:0,glow:0,near:null,target:null,zoom:0,roll:0,flash:0,fill:1}
+// The blast is what the Source leaves in the arm: the same blow let go in every direction at once.
+// got: whether he has it. wave: how full it is. wide: this blow is a blast and not a punch.
+export const BLAST=8.5,FLING=5.6,REST=14
+export const fist={got:false,wave:0,wide:false,act:'',t:0,u:0,charge:1,slow:1,mix:0,glow:0,near:null,target:null,zoom:0,roll:0,flash:0,fill:1}
 const flying=[],cracks=[],CRACKS=6
 const a=new V(),b=new V(),dir=new V(),up=new V(0,1,0),axis=new V(0,0,1),lateral=new V(),turnBy=new T.Quaternion()
 const {damp,clamp,smoothstep}=T.MathUtils
@@ -43,18 +46,20 @@ export function setupPunch(){
 export function resetPunch(r){
  root=r;for(const m of cracks){m.visible=false;root.add(m)}
  for(const f of flying)f.e.thrown=null
- flying.length=0;Object.assign(fist,{act:'',t:0,u:0,charge:1,slow:1,mix:0,glow:.4,near:null,target:null,zoom:0,roll:0,flash:0})
+ flying.length=0;Object.assign(fist,{got:false,wave:0,wide:false,act:'',t:0,u:0,charge:1,slow:1,mix:0,glow:.4,near:null,target:null,zoom:0,roll:0,flash:0})
 }
 const flyer=e=>e.drone&&!e.turret
 const chest=e=>flyer(e)?e.p.y:1.22-(e.duck||0)*.8
+// Where on him the fist lands: the walker is hit on the nearest leg.
+export const spot=(e,p)=>e.limb?e.limb(p):e.p
 // Whoever is nearest the middle of his view and close enough to hit.
 export function inReach(ctx){
  const p=ctx.player,hx=-Math.sin(ctx.yaw),hz=-Math.cos(ctx.yaw);let best=null,score=9
  for(const e of ctx.enemies){
  if(!e.hp||!e.g.visible||e.dormant||e.turret||e.thrown||e.boss&&!e.shove||e.boss&&!e.open())continue
- const dx=e.p.x-p.x,dz=e.p.z-p.z,d=Math.hypot(dx,dz);if(d>REACH+(e.boss?.5:0)||flyer(e)&&e.p.y>3)continue
+ const at=spot(e,p),dx=at.x-p.x,dz=at.z-p.z,d=Math.hypot(dx,dz);if(d>REACH+(e.boss?.5:0)||flyer(e)&&e.p.y>3)continue
  const facing=(dx*hx+dz*hz)/Math.max(.01,d);if(facing<.72&&!(d<1&&facing>.2))continue
- const s=d+4*(1-facing);if(s<score&&ctx.clear(a.copy(p),b.set(e.p.x,chest(e),e.p.z))){score=s;best=e}
+ const s=d+4*(1-facing);if(s<score&&ctx.clear(a.copy(p),b.set(at.x,chest(e),at.z))){score=s;best=e}
  }
  return best
 }
@@ -62,6 +67,28 @@ export function inReach(ctx){
 export function swing(ctx){
  if(fist.act||fist.charge<1)return false
  fist.target=inReach(ctx);fist.act='wind';fist.t=0;fist.charge=0;ctx.sound('punchCharge',.8);return true
+}
+export function gift(){fist.got=true;fist.wave=1}
+export function blow(ctx){
+ if(fist.act||!fist.got||fist.wave<1)return false
+ fist.target=null;fist.wide=true;fist.act='wind';fist.t=0;fist.wave=0;ctx.sound('punchCharge',1.1);return true
+}
+// Is there anybody a blast would reach? Worth lighting the button for.
+export const anyoneNear=ctx=>fist.got&&fist.wave>=1&&!fist.act&&ctx.enemies.some(e=>e.hp&&e.g.visible&&!e.dormant&&!e.thrown&&Math.hypot(e.p.x-ctx.player.x,e.p.z-ctx.player.z)<BLAST)
+// Everybody near goes flying the way they stand from him; those further off are knocked silly.
+function letLoose(ctx){
+ const p=ctx.player;let got=0;ctx.kick(2);fist.flash=1;ctx.sound('punchHit',1.2);ctx.at('frag',p,.8);ctx.at('shock',p,1.1);shed(a.set(p.x,.4,p.z))
+ for(let i=0;i<8;i++){const h=i*.785+Math.random()*.5;ctx.smash(a.set(p.x,1.3,p.z),dir.set(Math.sin(h),0,Math.cos(h)),4.5)}
+ for(const e of ctx.enemies){
+ const d=Math.hypot(e.p.x-p.x,e.p.z-p.z);if(!e.hp||!e.g.visible||e.dormant||e.thrown||d>BLAST||!ctx.clear(a.copy(p),b.set(e.p.x,flyer(e)?e.p.y:1.3,e.p.z)))continue
+ got++;stunned(e)
+ if(e.boss){if(e.open())e.shove(new V(e.p.x-p.x,0,e.p.z-p.z).normalize(),'blast');continue}
+ if(e.turret){ctx.hurt(e,4,'blast');e.stun=4;continue}
+ if(e.guard)ctx.hurt(e,99,'punch') // the shield goes, the man goes after it
+ if(d>FLING){e.stun=Math.max(e.stun||0,2.4);ctx.hurt(e,1.5,'blast');continue}
+ fling(e,line(e,ctx))
+ }
+ return got
 }
 // The way they go: roughly where he is looking, bent towards a wall that is near enough to matter.
 function line(e,ctx){
@@ -78,10 +105,13 @@ function land(ctx){
  const e=fist.target,p=ctx.player;ctx.kick(1.7);fist.flash=1
  if(e?.hp&&e.guard){ctx.sound('punchHit',1);ctx.hurt(e,5,'punch');return} // the shield goes first
  if(!e||!e.hp){ctx.smash(a.set(p.x,1.3,p.z),dir.set(-Math.sin(ctx.yaw),0,-Math.cos(ctx.yaw)),1.9)&&ctx.kick(1.2);ctx.sound('dash',.6);return}
- const way=line(e,ctx),at=new V(e.p.x,chest(e),e.p.z).addScaledVector(dir.set(p.x-e.p.x,0,p.z-e.p.z).normalize(),flyer(e)?.24:.2)
+ const way=line(e,ctx),hit=spot(e,p),at=new V(hit.x,chest(e),hit.z).addScaledVector(dir.set(p.x-hit.x,0,p.z-hit.z).normalize(),flyer(e)?.24:.2)
  ctx.sound('punchHit',1.15);ripple(at);strike(at,way.dir,false);burst(at,way.dir,30,6.5,0x7fe6ff);chip(at,way.dir,9)
  for(let i=0;i<4;i++)fork(at,.4+Math.random()*.4,0x6fd8ff);flare(at.clone().addScaledVector(dir,.8).setY(at.y+.55),9,0x62dcff,3.6,8);stunned(e)
  if(e.boss){e.shove(way.dir);return}
+ fling(e,way)
+}
+function fling(e,way){
  e.thrown={dir:way.dir,normal:way.normal};e.strike=e.flinch=0;e.alert=false
  if(e.pulse)e.pulse.visible=false
  flying.push({e,dir:way.dir,normal:way.normal,room:way.normal&&way.far<9.5?Math.max(.12,way.far-.30):7.5,wall:!!way.normal&&way.far<9.5,went:0,t:0,from:e.p.y,act:'fly',spin:Math.random()<.5?-1:1,pose:0,passed:new Set([e])})
@@ -160,18 +190,19 @@ export function tickFist(dt,ctx){
  if(f.t>=WIND){f.act='jab';f.t=0}
  }else if(f.act==='jab'){
  const k=Math.min(1,f.t/JAB);f.u=.32+.12*k*k;slow=.28;look=.8
- if(f.t>=JAB){const got=f.target?.hp;land(ctx);f.act=got?'hold':'back';f.t=0}
+ if(f.t>=JAB){const got=f.wide?letLoose(ctx):f.target?.hp;f.wide||land(ctx);f.act=got?'hold':'back';f.t=0}
  }else if(f.act==='hold'){
- const k=f.t/HOLD;f.u=.44+.14*smoothstep(k,0,1);look=1-smoothstep(k,.72,1)
+ const k=f.t/(f.wide?.6:HOLD);f.u=.44+.14*smoothstep(k,0,1);look=1-smoothstep(k,.72,1)
  // A dead stop, a long breath, and then all of it at once.
  slow=f.t<.075?.004:.06+.07*smoothstep(k,.05,.5)+.9*smoothstep(k,.74,1)**2
  if(k>=1){f.act='back';f.t=0}
  }else if(f.act==='back'){
- const from=f.target?.58:.44,k=Math.min(1,f.t/BACK);f.u=from+(1-from)*k;if(k>=1){f.act='';f.u=0;f.target=null}
+ const from=f.target||f.wide?.58:.44,k=Math.min(1,f.t/BACK);f.u=from+(1-from)*k;if(k>=1){f.act='';f.u=0;f.target=null;f.wide=false}
  }
  if(!f.act){
  const before=f.charge;f.charge=Math.min(1,f.charge+dt*(1+ctx.surge)/REFILL);if(before<1&&f.charge>=1)ctx.full()
  }
+ if(f.got&&!f.wide&&f.wave<1){f.wave=Math.min(1,f.wave+dt*(1+ctx.surge)/REST);if(f.wave>=1)ctx.full()}
  f.near=f.act||f.charge<1?null:inReach(ctx)
  f.slow=slow;f.mix=damp(f.mix,look,look>f.mix?22:9,dt)
  f.zoom=damp(f.zoom,f.act==='wind'?-3:f.act==='jab'?4:f.act==='hold'?13*(1-smoothstep(f.t/HOLD,.6,1)):0,f.act==='hold'?5:14,dt)

@@ -16,7 +16,7 @@ export const SCENES={
    ['','MILITARY RESEARCH FACILITY  //  2149'],
    ['System','Subject K. Gene fusion with alien tissue: 61 percent. Vital signs rising.'],
    ['Lab technician','He is waking up. That is not possible.']]},
-  {card:'NIGHTFALL',sub:'Prelude complete  //  To be continued',lines:[['','']],hold:5}
+  {card:'NIGHTFALL',sub:'Prelude complete',lines:[['','']],hold:5}
  ]
 }
 

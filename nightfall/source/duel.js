@@ -11,7 +11,7 @@ import {shock,stunned} from './grenades'
 // for to find out how good the hunter is, and tries everything he has in turn: the blade, which
 // has to be dodged; a cloak and a shield, which take a charged shot or a shock grenade; then
 // overdrive. Just as he is beaten the soldiers storm the room and burn the hunter out with an EMP.
-export const NAME='KUROGANE',HP=200
+export const NAME='KUROGANE',KANJI='黒鋼',HP=200
 const STAGES=[
  {name:'BLADE',pace:1,rest:1.0,menu:['lunge','cut','lunge','shoot','cut','slam']},
  {name:'GHOST',pace:1.08,rest:.9,menu:['vanish','shoot','lunge','cut','vanish','slam']},
@@ -30,7 +30,7 @@ function ribbon(root){
   geo.attributes.position.needsUpdate=geo.attributes.heat.needsUpdate=true}}
 }
 // Lines and rings on the floor that say where a blow is about to land.
-function marks(root){
+export function marks(root){
  const mat=()=>new T.MeshBasicMaterial({color:0xff2a22,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})
  const line=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5),mat()),ring=new T.Mesh(new T.RingGeometry(.93,1,64).rotateX(-Math.PI/2),mat()),wave=new T.Mesh(new T.CylinderGeometry(1,1,.5,64,1,true).translate(0,.25,0),mat())
  for(const m of [line,ring,wave]){m.position.y=.03;m.visible=false;m.frustumCulled=false;root.add(m)}
