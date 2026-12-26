@@ -5,7 +5,11 @@ import {floorVault} from './vaults'
 import {mist} from './mist'
 import {sculpt} from './machines'
 import {relay} from './grid'
-import {kit,pathing,polish,room,glazing,white,bone,steel,ink,STONE,STEEL,RAW,PAINT} from './kit'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import sleeperURL from './models/sleeper.glb?url'
+import {fittings,scans} from './clinic'
+import {kit,pathing,polish,room,glazing,white,bone,steel,ink,STONE,STEEL,RAW,PAINT,TILE,VINYL,QUILT,HEX} from './kit'
 
 // Fifty years on: the military laboratory he breaks out of, ten rooms in a line from the tank he
 // wakes in to the street. It is put up as five levels cut where the stairs and ramps already part
@@ -14,63 +18,94 @@ import {kit,pathing,polish,room,glazing,white,bone,steel,ink,STONE,STEEL,RAW,PAI
 const g2=v=>v.toFixed(2)
 // Every room has tubes of its own, so the light changes as he goes through a door.
 // tubes: x of each row; tone and k: their colour and strength; climb: a floor that rises.
-const lit=(rooms,extra='')=>`
+// x: the middle of a room that is not on the line of the others.
+const lit=(rooms,extra='',more='')=>`
+ ${more}
  vec3 roomLight(vec3 p,vec3 n,vec3 r,out float gloss){
- vec3 e=vec3(.10);gloss=0.;float low=1.;
- ${rooms.map((o,i)=>{const [cz,cr]=o.climb||[0,0],y=o.h-.12,c=`vec3(${o.tone.map(g2)})`,k=g2((o.k||.55)*(o.h+.8))
- return `${i?'else ':''}if(p.z>${g2(o.z1)}){vec3 q=p;${cr?`q.y-=clamp((${g2(o.z0)}-p.z)/${g2(o.z0-o.z1)},0.,1.)*${g2(cr)};`:''}low=q.y;
+ vec3 e=vec3(.10),a=p+n*.25;gloss=0.;float low=1.;
+ ${rooms.map((o,i)=>{const [cz,cr]=o.climb||[0,0],y=o.h-.12,c=`vec3(${o.tone.map(g2)})`,k=g2((o.k||.55)*(o.h+.8)),x=o.x||0,last=i===rooms.length-1
+ return `${i?'else ':''}${last?'':`if(a.z>${g2(o.z1)}&&a.z<${g2(o.z0+.2)}&&abs(a.x-(${g2(x)}))<${g2(o.w/2+.2)})`}{vec3 q=p;q.x-=${g2(x)};${cr?`q.y-=clamp((${g2(o.z0)}-p.z)/${g2(o.z0-o.z1)},0.,1.)*${g2(cr)};`:''}low=q.y;
  float s=q.x<0.?-1.:1.;e=vec3(${g2(o.fill||.05)})+${c}*(${o.tubes.map(x=>`strip(q,n,${g2(x)},${g2(y)},${k})`).join('+')})+accent*strip(q,n,s*${g2(o.w/2)},.2,.12);
  gloss=(${o.tubes.map(x=>`sheen(q,r,${g2(x)},${g2(y)},.2)`).join('+')})*dim*1.8;}`}).join('\n ')}
  ${extra}
  return e*mix(.55,1.,smoothstep(0.,.9,low+abs(n.y)*2.))*dim+vec3(.75,.035,.02)*alarm*(.3+.3*pow(max(0.,sin(clock*4.6)),3.))*(.1+.35*exp(-abs(low-4.)*.5));
  }`
-function plot(f,rooms,{dim=.46,fog=0x20272a,density=.016,sky=0xeaf6ff,ground=0x5c6466,lights,extra}){
+function plot(f,rooms,{dim=.46,fog=0x20272a,density=.016,sky=0xeaf6ff,ground=0x5c6466,lights,extra,more}){
  const world=new T.Scene(),root=new T.Group();world.add(root)
  world.background=new T.Color(fog);world.fog=new T.FogExp2(fog,density);world.add(new T.HemisphereLight(sky,ground,.6))
- for(const [x,y,z,c,i,d] of lights){const l=new T.PointLight(c,i,d,1.7);l.position.set(x,y,z);root.add(l)}
- const k=kit(root,{recipe:lit(rooms,extra),accent:f.color,dim}),areas=[],doors=[],beacons=[]
+ // Three lamps light the people. Where there are more places than that they go to the three nearest him.
+ const bulbs=lights.slice(0,3).map(l=>{const b=new T.PointLight(l[3],l[4],l[5],1.7);b.position.set(l[0],l[1],l[2]);b.at=l;root.add(b);return b})
+ const shine=(dt,p)=>{if(lights.length<4||!p)return;const near=lights.map(l=>[Math.hypot(l[0]-p.x,l[2]-p.z),l]).sort((a,b)=>a[0]-b[0]).slice(0,3).map(q=>q[1])
+  for(const b of bulbs){const stay=near.includes(b.at);b.intensity+=((stay?b.at[4]:0)-b.intensity)*(1-Math.exp(-dt*(stay?5:9)));if(!stay&&b.intensity<1.5){const l=near.find(l=>!bulbs.some(o=>o.at===l));if(l){b.at=l;b.position.set(l[0],l[1],l[2]);b.color.setHex(l[3]);b.distance=l[5];b.intensity=0}}}}
+ const k=kit(root,{recipe:lit(rooms,extra,more),accent:f.color,dim}),areas=[],doors=[],beacons=[]
  // Where he may stand: each room, and the gap in the wall at each door.
  const area=(x0,x1,z0,z1)=>areas.push([x0,x1,z1,z0])
- return {world,root,k,areas,area,doors,beacons,glass:glazing(root,k.walls),fog:mist(root)}
+ return {world,root,k,areas,area,doors,beacons,shine,things:fittings(root),glass:glazing(root,k.walls),fog:mist(root)}
 }
 const halfOpen=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 // One room's floor, roof and side walls, with the panels, ribs, pipes and vents that run along them.
+// x: its middle. gaps: openings in the side walls, {[-1 or 1]:[[z, width, height]]}. clinic: tiled to
+// shoulder height with a rail, sheet floor and lit panels; quilt: padded steel from floor to roof.
 function cell(s,o){
- const {k,beacons}=s,{block,lamp,wall,sticker,grille,shade}=k,{z0,z1,w,h}=o,L=z0-z1,m=(z0+z1)/2,S=w/2,c=o.paint||{},climb=o.climb?.[1]||0
- s.area(-S+.2,S-.2,z0,z1)
+ const {k,beacons}=s,{block,lamp,wall,sticker,grille,shade}=k,{z0,z1,w,h,x:cx=0,clinic,quilt}=o,L=z0-z1,m=(z0+z1)/2,S=w/2,c=o.paint||{},climb=o.climb?.[1]||0
+ s.area(cx-S+.2,cx+S-.2,z0,z1)
  const up=z=>climb*(z0-z)/L,tilt=Math.atan2(climb,L),long=Math.hypot(L,climb),slope=climb?{rx:tilt}:{}
- block(0,climb/2-.1*Math.cos(tilt),m,w,.2,long,c.floor||0x9da4a4,{seam:true,coat:o.rough?RAW:STONE,...slope})
- block(0,h+climb/2+.1,m,w+.4,.2,long,c.roof||0x4a5256,{coat:PAINT,...slope})
- for(const x of o.tubes){const n=Math.max(1,Math.round(L/4.2));for(let i=0;i<n;i++){const z=z0-(i+.5)*L/n,y=h+up(z)-.1;block(x,y,z,.5,.14,L/n-.7,steel,slope);lamp(x,y-.08,z,.3,.03,L/n-.9,o.lamp||0xf2fdff,slope)}}
+ block(cx,climb/2-.1*Math.cos(tilt),m,w,.2,long,c.floor||0x9da4a4,{seam:!o.ground,coat:o.ground??(o.rough?RAW:STONE),...slope})
+ block(cx,h+climb/2+.1,m,w+.4,.2,long,c.roof||0x4a5256,{coat:PAINT,...slope})
+ for(const x of o.tubes){const n=Math.max(1,Math.round(L/4.2));for(let i=0;i<n;i++){const z=z0-(i+.5)*L/n,y=h+up(z)-.1;block(cx+x,y,z,.5,.14,L/n-.7,steel,slope);lamp(cx+x,y-.08,z,.3,.03,L/n-.9,o.lamp||0xf2fdff,slope)}}
  for(const e of [-1,1]){
- const ry=-e*Math.PI/2,X=e*S
- wall(X,e*(S+.5),0,h+climb+1,z1,z0)
- block(e*(S+.1),(h+climb)/2,m,.2,h+climb,L,c.wall||0xc4cac9,{seam:true,coat:o.rough?RAW:PAINT})
+ const ry=-e*Math.PI/2,X=cx+e*S,gaps=(o.gaps?.[e]||[]).slice().sort((a,b)=>b[0]-a[0]),runs=[];let from=z0
+ for(const [z,gw,gh] of gaps){runs.push([from,z+gw/2]);from=z-gw/2;block(X+e*.1,(h+gh)/2,z,.2,h-gh,gw,c.wall||0xc4cac9,{coat:PAINT});wall(X,X+e*.2,gh,h+1,z-gw/2,z+gw/2)}runs.push([from,z1])
+ const clear=(z,r)=>gaps.every(g=>Math.abs(z-g[0])>g[1]/2+r)
+ for(const [a,b] of runs){const l=a-b,mid=(a+b)/2;if(l<.05)continue
+ wall(X,X+e*(climb?.5:.2),0,h+climb+1,b,a)
+ block(X+e*.1,(h+climb)/2,mid,.2,h+climb,l,c.wall||0xc4cac9,{seam:!quilt,coat:quilt?QUILT:o.rough?RAW:PAINT})
  if(!climb){
- block(e*(S-.03),.55,m,.06,1.1,L,c.dado||0x59646b,{coat:STEEL});lamp(e*(S-.07),1.12,m,.02,.03,L,k.u.accent.value.getHex());lamp(e*(S-.07),.06,m,.02,.03,L,k.u.accent.value.getHex())
- for(let j=0;j<3;j++)block(e*(S-.18-j*.2),h-.45+(j%2)*.1,m,[.16,.1,.07][j],[.16,.1,.07][j],L,[0x7f8b90,0x9a3324,0xc8a03a][j],{coat:STEEL})
- }else for(let i=0;i<Math.round(L/2);i++){const z=z0-(i+.5)*2;block(e*(S-.04),up(z)+.5,z,.08,1.0,2.02,c.dado||0x59646b,{coat:STEEL,...slope});lamp(e*(S-.09),up(z)+1.04,z,.02,.03,1.96,k.u.accent.value.getHex(),slope)}
+ if(clinic){block(X-e*.02,1.02,mid,.05,2.04,l,c.tile||0xdfe9e6,{coat:TILE});block(X-e*.03,2.07,mid,.07,.06,l,c.band||0x3f7f84,{coat:STEEL});block(X-e*.05,.06,mid,.12,.12,l,0x59646b,{coat:STEEL});block(X-e*.11,1.02,mid,.05,.10,l,0xb9a37c,{coat:RAW});for(let i=0,n=Math.max(1,Math.round(l/2.4));i<n;i++)block(X-e*.07,1.02,a-(i+.5)*l/n,.09,.05,.05,steel);lamp(X-e*.06,.135,mid,.02,.02,l,k.u.accent.value.getHex())}
+ else if(quilt){block(X-e*.03,.16,mid,.07,.32,l,0x59646b,{coat:STEEL});lamp(X-e*.07,.34,mid,.02,.03,l,k.u.accent.value.getHex());block(X-e*.03,h*.52,mid,.05,.10,l,0x59646b,{coat:STEEL})}
+ else{block(X-e*.03,.55,mid,.06,1.1,l,c.dado||0x59646b,{coat:STEEL});lamp(X-e*.07,1.12,mid,.02,.03,l,k.u.accent.value.getHex());lamp(X-e*.07,.06,mid,.02,.03,l,k.u.accent.value.getHex())}}}
+ if(!climb)for(let j=0;j<3;j++)block(X-e*(.18+j*.2),h-.45+(j%2)*.1,m,[.16,.1,.07][j],[.16,.1,.07][j],L,[0x7f8b90,0x9a3324,0xc8a03a][j],{coat:STEEL})
+ else for(let i=0;i<Math.round(L/2);i++){const z=z0-(i+.5)*2;block(X-e*.04,up(z)+.5,z,.08,1.0,2.02,c.dado||0x59646b,{coat:STEEL,...slope});lamp(X-e*.09,up(z)+1.04,z,.02,.03,1.96,k.u.accent.value.getHex(),slope)}
  const n=Math.max(1,Math.floor(L/4))
- for(let i=0;i<=n;i++){const z=z0-L*i/n;if(i&&i<n)block(e*(S-.12),up(z)+h/2,z,.26,h,.34,c.rib||0x8b969c,{coat:STEEL})
+ for(let i=0;i<=n;i++){const z=z0-L*i/n;if(i&&i<n&&clear(z,.4))clinic||quilt?block(X-e*.05,h/2+(clinic?1.05:0),z,.14,h-(clinic?2.1:0),.12,c.rib||0x9aa5a9,{coat:STEEL}):block(X-e*.12,up(z)+h/2,z,.26,h,.34,c.rib||0x8b969c,{coat:STEEL})
  if(i===n||o.bare?.includes(e))continue
- const q=z-L/n/2,b=up(q),j=(i*3+(e>0?1:0))%6
- if(j===0)grille('louvre',e*(S-.012),b+h-1.1,q,1.6,.6,ry);else if(j===1){grille('fan',e*(S-.012),b+h-1.2,q,1.5,.9,ry);sticker('drip',e*(S-.01),b+h-2.2,q,1.6,1.4,ry)}
- else if(j===2)sticker(['notice','laser','bio','notes'][i%4],e*(S-.01),b+1.75,q,.8,.8,ry);else if(j===3){block(e*(S-.12),b+1.55,q,.24,1.1,.8,0x59646b,{coat:STEEL});sticker('breakers',e*(S-.245),b+1.55,q,.6,.8,ry)}
- else if(j===4){grille('slot',e*(S-.012),b+.55,q,1.4,.4,ry);sticker('labels',e*(S-.01),b+1.8,q,.6,.6,ry)}else{sticker('rust',e*(S-.01),b+2.0,q,1.5,1.7,ry);sticker('keep',e*(S-.01),b+1.8,q-.9,.6,.6,ry)}
+ const q=z-L/n/2,b=up(q),j=(i*3+(e>0?1:0))%6;if(!clear(q,1))continue
+ if(clinic){// Above the tiles: a lit panel of frosted glass, a vent, a cupboard, a notice
+ if(j%3===0){block(X-e*.04,2.95,q,.08,1.1,2.2,steel,{coat:STEEL});for(const a of [-.52,.52])lamp(X-e*.085,2.95,q+a,.01,.92,.96,0x9fbcbc)}
+ else if(j===1){block(X-e*.17,2.62,q,.34,.86,2.0,0xdfe5e4,{coat:PAINT});for(const a of [-.5,.5]){block(X-e*.35,2.62,q+a,.02,.78,.94,0xc6d0d0,{coat:STEEL});block(X-e*.37,2.34,q+a*.2,.02,.16,.03,steel)}lamp(X-e*.18,2.17,q,.22,.02,1.8,0xeafcff);sticker('labels',X-e*.365,2.7,q+.5,.4,.4,ry)}
+ else if(j===4){grille('fan',X-e*.012,h-1,q,1.3,.8,ry);sticker('bio',X-e*.052,1.55,q,.5,.5,ry)}else if(j===2)sticker(['notice','laser','bio','notes'][i%4],X-e*.052,1.58,q,.7,.7,ry)
+ else{grille('louvre',X-e*.012,h-.95,q,1.5,.5,ry);sticker('goggles',X-e*.052,1.55,q,.5,.5,ry)}continue}
+ if(quilt){if(j%2)grille('slot',X-e*.012,h-1,q,1.5,.4,ry);else{sticker('frost',X-e*.01,1.4,q,1.6,1.8,ry)}continue}
+ if(j===0)grille('louvre',X-e*.012,b+h-1.1,q,1.6,.6,ry);else if(j===1){grille('fan',X-e*.012,b+h-1.2,q,1.5,.9,ry);sticker('drip',X-e*.01,b+h-2.2,q,1.6,1.4,ry)}
+ else if(j===2)sticker(['notice','laser','bio','notes'][i%4],X-e*.01,b+1.75,q,.8,.8,ry);else if(j===3){block(X-e*.12,b+1.55,q,.24,1.1,.8,0x59646b,{coat:STEEL});sticker('breakers',X-e*.245,b+1.55,q,.6,.8,ry)}
+ else if(j===4){grille('slot',X-e*.012,b+.55,q,1.4,.4,ry);sticker('labels',X-e*.01,b+1.8,q,.6,.6,ry)}else{sticker('rust',X-e*.01,b+2.0,q,1.5,1.7,ry);sticker('keep',X-e*.01,b+1.8,q-.9,.6,.6,ry)}
  }
  }
- for(let i=1;i<Math.floor(L/4);i++){const z=z0-i*L/Math.floor(L/4);block(0,h+up(z)-.16,z,w,.3,.3,c.rib||0x6c777d,{coat:STEEL})}
+ for(let i=1;i<Math.floor(L/4);i++){const z=z0-i*L/Math.floor(L/4);block(cx,h+up(z)-.16,z,w,.3,clinic||quilt?.16:.3,c.rib||0x6c777d,{coat:STEEL})}
+}
+// The frame round a doorway: jambs, lintel, lamps, stripes on the floor and the names over it. side: it is in
+// a wall that runs along the route. from: which side he comes to it from, 1 or -1.
+function portal(s,{x,z,w=3.2,h=3.1,y=0,side=false,from=1,label,back,tone,H=9,wide=4}){
+ const {k}=s,{block,lamp,sticker}=k,hue=tone||k.u.accent.value.getHex()
+ const B=(u,yy,n,a,b,c,color,o)=>side?block(x+n,yy,z+u,c,b,a,color,o):block(x+u,yy,z+n,a,b,c,color,o),L=(u,yy,n,a,b,c,color)=>side?lamp(x+n,yy,z+u,c,b,a,color):lamp(x+u,yy,z+n,a,b,c,color)
+ const face=f=>side?f*Math.PI/2:f>0?0:Math.PI,St=(name,u,yy,f,a,b)=>side?sticker(name,x+f*.21,yy,z+u,a,b,face(f)):sticker(name,x+u,yy,z+f*.21,a,b,face(f))
+ for(const e of [-1,1]){B(e*(w/2+.12),y+h/2,0,.24,h+.1,.62,steel);for(const f of [-1,1]){L(e*(w/2+.12),y+h/2,f*.32,.04,h-.3,.02);if(wide>w/2+1.4)St('stripes',e*(w/2+.8),y+.6,f,1,.4)}}
+ B(0,y+h+.12,0,w+.5,.26,.62,steel);if(side)for(const f of [-1,1])sticker('stripes',x+f*.8,y+.012,z,w,.4,Math.PI/2,!y);else sticker('stripes',x,y+.012,z+.8,w,.4,0,!y)
+ const sign=(f,text,size)=>side?s.sign(x+f*.23,y+Math.min(h+.75,H-.4),z,Math.min(5,w+1.4),size,text,hue,face(f)):s.sign(x,y+Math.min(h+.75,H-.4),z+f*.23,Math.min(5,w+1.4),size,text,hue,face(f))
+ if(label)sign(from,label,.6);if(back)sign(-from,back,.5)
+ side?s.area(x-.7,x+.7,z+w/2-.1,z-w/2+.1):s.area(x-w/2+.1,x+w/2-.1,z+.7,z-.7)
+}
+// A wall across, from x a to x b, with doorways in it: [{x, w, h, label, back, tone}].
+function across(s,z,a,b,H,holes=[],{color=0xb9c0c0,rough,coat,clinic,tile=0xdfe9e6}={}){
+ const {k}=s,{block,wall}=k,o={seam:!coat,coat:coat??(rough?RAW:PAINT)};let from=a
+ const run=(p,q)=>{if(q-p<.05)return;const m=(p+q)/2;block(m,H/2,z,q-p,H,.4,color,o);wall(p,q,0,H+1,z-.2,z+.2);if(clinic)for(const f of [-1,1]){block(m,1.02,z+f*.215,q-p,2.04,.05,tile,{coat:TILE});block(m,2.07,z+f*.225,q-p,.06,.07,0x3f7f84,{coat:STEEL});block(m,.06,z+f*.235,q-p,.12,.10,0x59646b,{coat:STEEL})}}
+ for(const g of holes.slice().sort((p,q)=>p.x-q.x)){const {x,w=3.2,h=3.1}=g;run(from,x-w/2);from=x+w/2;block(x,(h+H)/2,z,w,H-h,.4,color,o);wall(x-w/2,x+w/2,h,H+1,z-.2,z+.2);if(!g.bare)portal(s,{...g,z,H,wide:Math.min(x-a,b-x)})}
+ run(from,b)
 }
 // The wall between two rooms, as wide and tall as the larger, with a framed opening for a door.
-function front(s,z,W,H,{x=0,w=3.2,h=3.1,y=0,color=0xb9c0c0,label,tone,back,rough}={}){
- const {k}=s,{block,wall,lamp,sticker,grille}=k,o={seam:true,coat:rough?RAW:PAINT}
- for(const e of [-1,1]){const a=x+e*w/2,b=e*W;block((a+b)/2,y+H/2,z,Math.abs(b-a),H,.4,color,o);wall(a,b,0,y+H+1,z-.2,z+.2)
- block(x+e*(w/2+.12),y+h/2,z,.24,h+.1,.62,steel);for(const f of [-1,1]){lamp(x+e*(w/2+.12),y+h/2,z+f*.32,.04,h-.3,.02);sticker('stripes',x+e*(w/2+.8),y+.6,z+f*.21,1,.4,f>0?0:Math.PI)
- if(W>w){grille(W>6?'fan':'louvre',e*W*.68,y+H*.72,z+f*.212,Math.min(2.2,W*.3),.8,f>0?0:Math.PI);sticker(e>0?'exit':'evac',e*Math.min(W*.5,w/2+2.6),y+1.9,z+f*.21,.8,.8,f>0?0:Math.PI)}}}
- block(x,y+(h+H)/2,z,w,H-h,.4,color,o);wall(x-w/2,x+w/2,y+h,y+H+1,z-.2,z+.2)
- block(x,y+h+.12,z,w+.5,.26,.62,steel);sticker('stripes',x,y+.012,z+.8,w,.4,0,!y)
- if(label)s.sign(x,y+Math.min(h+.75,H-.4),z+.21,Math.min(5,w+1.4),.6,label,tone||k.u.accent.value.getHex());if(back)s.sign(x,y+h+.7,z-.21,3.4,.5,back,tone||k.u.accent.value.getHex(),Math.PI)
- s.area(x-w/2+.1,x+w/2-.1,z+.7,z-.7)
+function front(s,z,W,H,{x=0,w=3.2,h=3.1,color=0xb9c0c0,label,tone,back,rough}={}){
+ const {sticker,grille}=s.k;across(s,z,-W,W,H,[{x,w,h,label,back,tone}],{color,rough})
+ if(W>w)for(const e of [-1,1])for(const f of [-1,1]){grille(W>6?'fan':'louvre',e*W*.68,H*.72,z+f*.212,Math.min(2.2,W*.3),.8,f>0?0:Math.PI);if(Math.abs(e*Math.min(W*.5,w/2+2.6)-x)>w/2+.8)sticker(e>0?'exit':'evac',e*Math.min(W*.5,w/2+2.6),1.9,z+f*.21,.8,.8,f>0?0:Math.PI)}
 }
 const RED=0xff3418,GREEN=0x5dffb0
 // Two steel leaves that slide into the walls. side: the door is in a wall along the route.
@@ -91,14 +126,11 @@ export function door(s,x,z,w,h,{y=0,side=false,auto=true,locked=false,color=0x8d
  d.reset();s.doors.push(d);return d
 }
 // ---------------------------------------------------------------- things that stand about
-const bodyMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:0})
-function figure(){
- const g=new T.Group();sculpt(g,({cap,ball,hose})=>{const c=0x9c8672,d=0x7f6a5a
- cap(c,.145,.30,0,.18,0,1.15,.78);cap(c,.125,.16,0,-.12,0,1.18,.85);ball(c,.105,0,.62,.03,.88,1.15,1,.35);ball(0x2b2420,.108,0,.65,-.005,.9,1.02,1);cap(d,.05,.06,0,.46,0)
- for(const s of [-1,1]){ball(c,.07,s*.2,.36,0);cap(c,.046,.24,s*.27,.20,.03,1,1,-.2,s*.28);cap(d,.038,.24,s*.30,-.08,.13,1,1,-.75,-s*.12);cap(c,.074,.34,s*.09,-.42,.05,1,1,-.28,s*.04);cap(d,.052,.36,s*.10,-.80,.02,1,1,.35)}
- hose(0x15181b,.02,[[0,.58,.12],[.05,.55,.4],[.02,1.1,.45],[0,1.7,.2]])})
- return g.children.map(m=>m.geometry)
-}
+const bodyMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:0}),hoseMat=new T.MeshStandardMaterial({color:0x15181b,roughness:.4})
+// A copy of him, breathing through a mask (tools/make_sleeper.py). Loaded once, when the first tank is built.
+let sleeper=null
+const figure=()=>sleeper??=(()=>{const l=new GLTFLoader();l.setMeshoptDecoder(MeshoptDecoder);return l.loadAsync(sleeperURL).then(g=>{let geo;g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isMesh)geo=o.geometry.clone().applyMatrix4(o.matrixWorld)})
+ const hose=new T.TubeGeometry(new T.CatmullRomCurve3([[0,.29,.21],[.03,.24,.36],[.07,.50,.44],[.03,1.1,.34],[0,1.7,.2]].map(p=>new T.Vector3(...p))),18,.017,6);return [geo,hose]}).catch(e=>{console.warn('sleeper',e);return []})})()
 const liquid=(color,deep)=>new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{t:{value:0},c:{value:new T.Color(color)},deep:{value:deep}},
  vertexShader:'attribute float seed;varying vec3 w,n;varying vec2 v;varying float s;void main(){v=uv;s=seed;vec4 q=modelMatrix*instanceMatrix*vec4(position,1.);w=q.xyz;n=normalize(mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*q;}',
  fragmentShader:`uniform float t,deep;uniform vec3 c;varying vec3 w,n;varying vec2 v;varying float s;
@@ -112,7 +144,7 @@ const tube=new T.CylinderGeometry(1,1,1,28,1,true)
 function tanks(s,at,{r=.82,h=3,color=0x59ffb0,deep=.40}={}){
  const {k}=s,{block,lamp,wall,shade}=k,mat=liquid(color,deep),o=new T.Object3D(),n=at.length
  const glass=new T.InstancedMesh(tube.clone(),mat,n);glass.geometry.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(at.map((a,i)=>(i*.618)%1)),1));glass.frustumCulled=false;glass.renderOrder=2
- const who=at.map((a,i)=>[a,i]).filter(([a])=>!a[3]),people=figure().slice(0,1).map(geo=>{const m=new T.InstancedMesh(geo,bodyMat,who.length);m.frustumCulled=false;k.root.add(m);return m})
+ const who=at.map((a,i)=>[a,i]).filter(([a])=>!a[3]),people=[];figure().then(geos=>geos.forEach((geo,i)=>{const m=new T.InstancedMesh(geo,i?hoseMat:bodyMat,who.length);m.frustumCulled=false;k.root.add(m);people.push(m)}))
  at.forEach(([x,z,ry=0],i)=>{
  o.position.set(x,.55+h/2,z);o.rotation.set(0,0,0);o.scale.set(r,h,r);o.updateMatrix();glass.setMatrixAt(i,o.matrix)
  const side=2*(r+.12)*Math.tan(Math.PI/8);for(let j=0;j<4;j++){const a=j*Math.PI/4;block(x,.28,z,side,.56,2*(r+.12),0x4a555b,{ry:a,coat:STEEL});block(x,h+.75,z,side,.42,2*(r+.10),0x8b969c,{ry:a,coat:STEEL});lamp(x,.575,z,side*.9,.03,2*(r+.02),color,{ry:a});lamp(x,h+.53,z,side*.8,.02,2*(r-.05),0xdffff0,{ry:a})}
@@ -124,10 +156,25 @@ function tanks(s,at,{r=.82,h=3,color=0x59ffb0,deep=.40}={}){
  return {glass,mat}
 }
 function bed(k,x,z,ry=0,made=true){
- const {block,lamp,cover,screen,sticker}=k
- cover(x,z,1.05,2.2,.62,0x6c777d,{coat:STEEL});block(x,.70,z,.98,.16,2.1,made?0xdfe6e6:0x9fb4b0,{coat:PAINT});block(x,.80,z+(ry?-.8:.8),.7,.12,.42,0xf0f4f4,{coat:PAINT});block(x,.79,z-(ry?-.25:.25),1.0,.05,1.3,made?0x4f7f86:0xb9c8c6,{coat:RAW})
- for(const s of [-1,1]){block(x+s*.54,.86,z,.04,.05,1.5,0xc3cacd,{coat:STEEL});for(const a of [-.7,0,.7])block(x+s*.54,.76,z+a,.03,.2,.03,0xc3cacd,{coat:STEEL})}
- lamp(x,.1,z,1.0,.02,2.1);block(x+.8,1.0,z+(ry?-.9:.9),.05,2,.05,0xc3cacd,{coat:STEEL});block(x+.8,2.0,z+(ry?-.9:.9),.4,.04,.04,0xc3cacd,{coat:STEEL});lamp(x+.95,1.8,z+(ry?-.9:.9),.12,.22,.05,0x8fffd0);sticker('code',x,.36,z+(ry?1.11:-1.11),.4,.3,ry?0:Math.PI)
+ const {block,lamp,wall,sticker,shade}=k,f=ry?1:-1,rail=0xc3cacd
+ wall(x-.52,x+.52,0,.95,z-1.1,z+1.1);shade(x,z,1.3,2.5)
+ // A frame on castors with a motor box under it, the mattress, a sheet turned down, and the boards at each end
+ block(x,.46,z,.92,.07,2.06,0x8b969c,{coat:STEEL});block(x,.30,z-f*.1,.5,.24,.9,0x59646b,{coat:STEEL});lamp(x,.41,z,.7,.015,1.7)
+ for(const a of [-1,1])for(const b of [-1,1]){block(x+a*.40,.27,z+b*.86,.05,.36,.05,rail,{coat:STEEL});block(x+a*.40,.06,z+b*.86,.05,.12,.12,0x15181b,{coat:RAW})}
+ block(x,.59,z,.92,.18,2.0,0xa9bab8,{coat:RAW});block(x,.705,z-f*.72,.64,.12,.36,0xe9eeee,{coat:RAW})
+ if(made){block(x,.70,z+f*.28,.98,.05,1.42,0x4f7f86,{coat:RAW});block(x,.715,z-f*.40,.98,.06,.20,0xe3e9e9,{coat:RAW});for(const a of [-1,1])block(x+a*.485,.60,z+f*.28,.03,.24,1.40,0x44727a,{coat:RAW})}
+ else{block(x-.05,.70,z+f*.5,.9,.06,.8,0xc9d3d2,{coat:RAW,ry:.12});block(x+.42,.52,z+f*.6,.12,.34,.6,0xbcc8c7,{coat:RAW,rz:.18})}
+ for(const e of [-1,1])block(x,.80,z+e*1.05,.9,.46,.05,0xd5dcdb,{coat:PAINT});for(const a of [-1,1]){block(x+a*.5,.98,z-f*.2,.03,.035,.95,rail,{coat:STEEL});block(x+a*.5,.80,z-f*.2,.02,.02,.95,rail,{coat:STEEL});for(const q of [-.45,.0,.45])block(x+a*.5,.80,z-f*.2+q,.02,.36,.02,rail,{coat:STEEL})}
+ sticker('code',x,.82,z+f*1.085,.34,.24,ry?0:Math.PI)
+}
+// A cupboard with a glass front, and what is on its shelves.
+function cupboard(k,x,z,w,ry,tone=0x1f3f47,h=2.25){
+ const {block,lamp,wall}=k,c=Math.cos(ry),n=Math.sin(ry),B=(u,y,o,a,b,d,color,opt)=>block(x+u*c+o*n,y,z-u*n+o*c,a,b,d,color,{ry,...opt}),L=(u,y,o,a,b,d,color)=>lamp(x+u*c+o*n,y,z-u*n+o*c,a,b,d,color,{ry})
+ const X=Math.abs(c)*w/2+Math.abs(n)*.3,Z=Math.abs(n)*w/2+Math.abs(c)*.3;wall(x-X,x+X,0,h,z-Z,z+Z)
+ B(0,h/2,-.24,w,h,.06,0xdfe5e4,{coat:PAINT});for(const e of [-1,1])B(e*(w/2-.03),h/2,0,.06,h,.54,0xdfe5e4,{coat:PAINT});B(0,h-.04,0,w,.08,.54,0xdfe5e4,{coat:PAINT});B(0,.38,0,w,.76,.54,0xdfe5e4,{coat:PAINT});for(const e of [-1,1]){B(e*w/4,.38,.28,w/2-.05,.68,.02,0xc6d0d0,{coat:STEEL});B(e*.10,.38,.30,.02,.2,.02,steel)}
+ L(0,h/2+.36,-.20,w-.12,h-.90,.01,tone);L(0,h-.10,.05,w-.2,.02,.2,0xeafcff);B(0,h/2+.38,.26,.05,h-.8,.03,0xc3cacd,{coat:STEEL})
+ const colors=[0xe3e9e9,0x2f6f78,0xc79a30,0x8fb7bd,0x9a3324,0xd9dfe0,0x3f5f8a]
+ for(let j=0;j<3;j++){const y=.80+j*(h-.95)/3;B(0,y,0,w-.12,.025,.46,0xaebabd,{coat:STEEL});for(let i=0,m=Math.round(w*3.4);i<m;i++){const r=Math.sin(i*12.9+j*78.2+x*3.1+z)*43758.5,q=r-Math.floor(r);if(q<.16)continue;const t=.10+.17*q;B(-w/2+.2+i*(w-.4)/(m-1),y+t/2+.012,.02+.1*(q-.5),.09+.08*((q*7)%1),t,.12,colors[Math.floor(q*70)%7],{coat:PAINT})}}
 }
 function bench(k,x,z,w,d,ry=0){
  const {block,lamp,cover,screen}=k;cover(x,z,w,d,.96,0xb9c0c0);block(x,.98,z,w+.06,.05,d+.06,0x2b3338,{coat:STEEL});lamp(x,.1,z,w+.02,.03,d+.02)
@@ -135,78 +182,134 @@ function bench(k,x,z,w,d,ry=0){
 }
 function crate(k,x,z,w,d,h,c=0x4f6656){const {block,cover,sticker}=k;cover(x,z,w,d,h,c,{coat:RAW});for(const a of [-1,1]){block(x+a*(w/2-.06),h/2,z,.1,h+.02,d+.03,ink,{coat:STEEL});block(x,h/2+a*(h/2-.06),z,w+.03,.1,d+.03,ink,{coat:STEEL})}for(const f of [-1,1]){sticker('code',x-.1,h*.6,z+f*(d/2+.02),.5,.34,f>0?0:Math.PI);sticker('hazard',x+w*.28,h*.4,z+f*(d/2+.02),.3,.3,f>0?0:Math.PI)}}
 // Stairs drawn over a floor that rises evenly.
-function steps(k,z0,z1,w,rise,n){for(let i=0;i<n;i++){const z=z0-(i+.5)*(z0-z1)/n,y=rise*(i+1)/n;k.block(0,y-.16,z,w,.30,(z0-z1)/n+.05,0x7d878b,{coat:STEEL});k.block(0,y+.004,z+(z0-z1)/n/2-.03,w,.02,.07,0xd9a21c);if(i%2)k.lamp(0,y-.06,z+(z0-z1)/n/2+.03,w-.4,.02,.02)}}
+function steps(k,z0,z1,w,rise,n,x=0){for(let i=0;i<n;i++){const z=z0-(i+.5)*(z0-z1)/n,y=rise*(i+1)/n;k.block(x,y-.16,z,w,.30,(z0-z1)/n+.05,0x7d878b,{coat:STEEL});k.block(x,y+.004,z+(z0-z1)/n/2-.03,w,.02,.07,0xd9a21c);if(i%2)k.lamp(x,y-.06,z+(z0-z1)/n/2+.03,w-.4,.02,.02)}}
 const within=(areas,x,z,pad=0)=>areas.some(a=>x>a[0]+pad&&x<a[1]-pad&&z>a[2]-(pad?.0:0)&&z<a[3])
 // Ties the rooms up for the game. climb: [z0, z1, rise, half width] of the way up at the end.
 function finish(s,f,n,{ceiling,hall,climb,fight,start,leave,to,shine,rainTime,sight=60,extra={}}){
  const {world,root,k,glass,areas,doors,fog,beacons}=s
- k.finish({n:3,color:f.color});glass.finish();if(shine)polish(root,...shine)
- const [z0,z1,rise]=climb||[0,0,0],far=Math.min(...areas.map(a=>a[2])),wide=Math.max(...areas.map(a=>a[1]))
+ s.things.finish();if(s.films)scans(root,k.updates,s.films);k.finish({n:3,color:f.color});glass.finish();if(shine)polish(root,...shine)
+ const [z0,z1,rise]=climb||[0,0,0],far=Math.min(...areas.map(a=>a[2])),wide=Math.max(...areas.map(a=>a[1])),left=Math.min(...areas.map(a=>a[0]))
  const flat=(x,z)=>within(areas,x,z,.25)&&!(climb&&z<z0+.4)
- const nav=pathing(k.walls,{x0:-wide-1,x1:wide+1,z0:far-1,z1:1,region:flat})
+ const nav=pathing(k.walls,{x0:left-1,x1:wide+1,z0:far-1,z1:1,region:flat})
  return room({world,root,k,glass,nav,cabinets:extra.cabinets||[],beacons,fog,ceiling,hall,half:0,sight,start,leave,to,doors,lab:true,sealed:()=>true,
  inside:(x,z)=>within(areas,x,z),
  heightAt:(x,z)=>climb?Math.min(1,Math.max(0,(z0-z)/(z0-z1)))*rise:0,
- update(t,dt,at){if(rainTime)rainTime.value=t;fog.time.value=t;this.tick(t,dt,at)},...extra})
+ update(t,dt,at){if(rainTime)rainTime.value=t;fog.time.value=t;s.shine(dt,at);this.tick(t,dt,at)},...extra})
 }
-// ---------------------------------------------------------------- 1 to 4: the tank, the airlock, the ward, the glass corridor
+// A partition of glass over a low sill, that somebody without time to go round it can go through.
+function glazed(s,z,x0,x1,top=3){
+ const {block,lamp,wall,sticker}=s.k,n=Math.max(1,Math.round((x1-x0)/3.6)),w=(x1-x0)/n
+ for(let i=0;i<=n;i++)block(x0+i*w,top/2,z,.14,top,.2,steel);block((x0+x1)/2,top,z,x1-x0+.14,.14,.24,0x59646b,{coat:STEEL});block((x0+x1)/2,.35,z,x1-x0,.7,.16,0x8b969c,{coat:STEEL});wall(x0,x1,0,.7,z-.08,z+.08);for(const e of [-1,1])lamp((x0+x1)/2,.73,z+e*.1,x1-x0-.1,.03,.02)
+ for(let i=0;i<n;i++){s.glass.pane(x0+(i+.5)*w,.72+(top-.8)/2,z,w-.16,top-.8,false);for(const e of [-1,1])sticker(['laser','bio','notice','goggles'][(i+(e>0))%4],x0+(i+.5)*w+w*.36,.4,z+e*.09,.4,.4,e>0?0:Math.PI)}
+}
+// Cabinets of machines with their lights blinking, from z0 to z1.
+function racks(s,x,z0,z1,h=2.5){
+ const {block,lamp,wall,shade}=s.k,n=Math.round((z0-z1)/.8),d=(z0-z1)/n;wall(x-.5,x+.5,0,h,z1,z0);shade(x,(z0+z1)/2,1.3,z0-z1+.3);block(x,.06,(z0+z1)/2,.94,.12,z0-z1,ink,{coat:STEEL})
+ for(let i=0;i<n;i++){const z=z0-(i+.5)*d;block(x,h/2+.06,z,1,h-.12,d-.05,0x2b3338,{coat:STEEL})
+ for(const e of [-1,1]){block(x+e*.505,h/2+.06,z,.02,h-.34,d-.16,0x11171b,{coat:RAW});for(let j=0;j<7;j++){const q=Math.abs(Math.sin(i*7.1+j*3.7+x+e)*917.3)%1,y=.34+j*(h-.5)/7;block(x+e*.52,y,z,.02,.20,d-.2,j%3===(i%3)?0x3b454c:0x232a30,{coat:STEEL});lamp(x+e*.535,y+.03,z-.2+.24*q,.01,.03,.05+.16*q,[0x59ffb0,0x7fefff,0x59ffb0,0xffb85a,0x7fefff,0xff5a3a][Math.floor(q*60)%6])}}}
+}
+// ---------------------------------------------------------------- 1 to 4: the tank, the airlock, the theatre, the ward, the glass corridor
+// He goes right through the airlock, on into the operating theatre, left through the ward, on, right along
+// the corridor between the glass laboratories, and only then up.
+const caustics=(tanks,color,k)=>`{float w_=0.;${tanks.map(([x,z])=>`w_+=1./(1.+.5*dot(p.xz-vec2(${g2(x)},${g2(z)}),p.xz-vec2(${g2(x)},${g2(z)})));`).join('')}
+ if(w_>.04){vec2 q=p.xz*.22+p.y*vec2(.13,.17);float a_=texture2D(cloud,q+clock*vec2(.013,.009)).r,b_=texture2D(cloud,q*1.13+.4-clock*vec2(.011,-.012)).r;e+=${color}*min(w_,1.2)*(.14+1.5*pow(1.-smoothstep(0.,.11,abs(a_-b_)),2.))*${g2(k)};}}`
 export function buildConfinement(n,f,helpers){
- const pale=[.86,1,.94],cold=[.92,.98,1]
- const s=plot(f,[{z0:0,z1:-26,w:24,h:6.4,tubes:[-6.5,6.5],tone:pale,k:.42},{z0:-26,z1:-38,w:8,h:4,tubes:[0],tone:[1,.82,.62],k:.7},{z0:-38,z1:-68,w:22,h:5,tubes:[-5.2,5.2],tone:cold,k:.5},{z0:-68,z1:-100,w:24,h:4.4,tubes:[-8.5,0,8.5],tone:cold,k:.42},{z0:-100,z1:-114,w:5,h:4.4,tubes:[0],tone:[1,.86,.66],k:.7,climb:[1,7.5]}],
- {lights:[[0,5,-10,0x9fffd4,34,26],[0,4,-52,0xe6f6ff,34,30],[0,3.6,-84,0xe6f6ff,30,30]],fog:0x1a2422,density:.014})
- s.sign=helpers.sign;const {k,root}=s,{block,lamp,wall,cover,shade,screen,sticker,grille}=k
- cell(s,{z0:0,z1:-26,w:24,h:6.4,tubes:[-6.5,6.5],lamp:0xdffff0});cell(s,{z0:-26,z1:-38,w:8,h:4,tubes:[0],lamp:0xffdca8,paint:{wall:0x9aa3a5,floor:0x7d8587}});cell(s,{z0:-38,z1:-68,w:22,h:5,tubes:[-5.2,5.2]});cell(s,{z0:-68,z1:-100,w:24,h:4.4,tubes:[-8.5,0,8.5]});cell(s,{z0:-100,z1:-114,w:5,h:4.4,tubes:[0],climb:[1,7.5],lamp:0xffdca8})
+ const pale=[.86,1,.94],cold=[.92,.98,1],warm=[1,.84,.62],TANKS=[[-10,-4.5],[-10,-9],[-10,-13.5],[10,-4.5],[10,-9],[10,-13.5]]
+ const A={z0:0,z1:-26,w:24,h:6.4,tubes:[-6.5,6.5],tone:pale,k:.42},W={z0:-26.2,z1:-31.4,w:14,h:3.9,tubes:[-3.5,3.5],tone:[.55,.80,1],k:.34},B={x:18.4,z0:-16.6,z1:-25,w:12,h:4,tubes:[-3.4,3.4],tone:warm,k:.62},C={x:21.2,z0:-25,z1:-43,w:17.6,h:5.6,tubes:[-6.2,6.2],tone:[.84,.96,1],k:.34},D={x:-2,z0:-32,z1:-48,w:28,h:5,tubes:[-9,0,9],tone:cold,k:.40},E={x:-2,z0:-48,z1:-63,w:28,h:4.4,tubes:[-9.4,-3.1,3.1,9.4],tone:cold,k:.36},F={x:7.5,z0:-63,z1:-67,w:6,h:4.4,tubes:[0],tone:warm,k:.7},G={x:7.5,z0:-67,z1:-81,w:5,h:4.4,tubes:[0],tone:warm,k:.7,climb:[1,7.5]}
+ const s=plot(f,[A,W,B,C,D,E,F,G],{lights:[[0,5,-9,0x9fffd4,34,24],[0,3.4,-29,0x7fc4ff,14,14],[18.4,3.5,-21,0xffd9a0,20,16],[21.2,4.4,-34,0xf4fbff,44,22],[6,4,-40,0xe6f6ff,30,24],[-9,4,-41,0xe6f6ff,30,24],[-9,3.6,-55,0xe6f6ff,26,22],[6,3.6,-56,0xe6f6ff,26,22]],fog:0x1a2422,density:.013,
+ more:`float wetAt(vec3 p){return 1.1*(1.-smoothstep(1.6,4.6,length((p.xz-vec2(0.,-9.2))*vec2(.8,1.))))+.85*step(12.4,p.x)*step(-25.,p.z);}`,
+ // The lamp over the table, and light through the liquid on the walls beside the tanks
+ extra:`${caustics(TANKS,'vec3(.20,1.,.60)',.75)}
+ if(p.x>12.4&&p.z<-25.&&p.z>-43.){vec3 d=vec3(21.2,3.7,-34.)-p;float r=length(d);d/=r;e+=vec3(1.,.98,.92)*(max(0.,dot(n,d))+.05)*smoothstep(.62,.93,d.y)*24./(r*r+3.);}`})
+ s.sign=helpers.sign;const {k,root,things}=s,{block,lamp,wall,cover,shade,screen,sticker,grille}=k,put=things.put
+ cell(s,{...A,lamp:0xdffff0,gaps:{1:[[-20.8,3.2,3.1]]}})
+ cell(s,{...W,lamp:0xbfe4ff,bare:[-1,1],paint:{wall:0x6d7c86,floor:0x4c565c},ground:VINYL});s.areas.pop()
+ cell(s,{...B,lamp:0xffdca8,bare:[-1,1],quilt:true,paint:{wall:0xaab2b4,floor:0x8d9594},gaps:{[-1]:[[-20.8,3.2,3.1]]}})
+ cell(s,{...C,clinic:true,ground:HEX,paint:{floor:0xa9b8b6,wall:0xc9d3d2,tile:0xcfe4df},gaps:{[-1]:[[-38,3.2,3.1]]}})
+ cell(s,{...D,clinic:true,ground:VINYL,paint:{floor:0x9fb0ae,wall:0xd0d7d5},gaps:{1:[[-38,3.2,3.1]]}})
+ cell(s,{...E,ground:VINYL,paint:{floor:0x93a1a3},bare:[-1,1]});cell(s,{...F,lamp:0xffdca8,paint:{wall:0x9aa3a5}});cell(s,{...G,lamp:0xffdca8})
+ s.films=[]
  // ---- the waking room. His own tank leans back on a cradle in the middle, open towards the way out.
- block(0,3.2,.1,24.4,6.4,.3,0xc4cac9,{seam:true});wall(-12,12,0,7,0,.4);s.sign(0,4.7,-.08,7,1.1,'被験体 K  //  SUBJECT K',0x8fffd0,Math.PI);screen(-4.6,2.5,-.1,3.4,2,Math.PI,1);screen(4.6,2.5,-.1,3.4,2,Math.PI,0);grille('fan',-9,4.9,-.06,2,1.1,Math.PI);grille('fan',9,4.9,-.06,2,1.1,Math.PI)
+ block(0,3.2,.1,24.4,6.4,.3,0xc4cac9,{seam:true});wall(-12,12,0,7,0,.4);s.sign(0,4.7,-.08,7,1.1,'被験体 K  //  SUBJECT K',0x8fffd0,Math.PI);s.films.push(['chest',-5.8,2.5,-.1,2,2,Math.PI],['arm',-3.5,2.5,-.1,2,2,Math.PI],['spine',3.5,2.5,-.1,2,2,Math.PI],['head',5.8,2.5,-.1,2,2,Math.PI]);grille('fan',-9,4.9,-.06,2,1.1,Math.PI);grille('fan',9,4.9,-.06,2,1.1,Math.PI)
  const T0=-7
  for(const a of [0,1,2,3])block(0,.16,T0,1.9,.32,4.4,0x4a555b,{ry:a*Math.PI/4,coat:STEEL});lamp(0,.335,T0,3.2,.02,3.2,0x59ffb0);shade(0,T0,5,5)
  block(0,.62,T0+.75,1.7,.9,2.2,0x59646b,{coat:STEEL,rx:-.35});block(0,1.0,T0+1.0,1.5,.34,2.4,0xb9c0c0,{coat:STEEL,rx:-.55});for(const e of [-1,1]){block(e*.82,1.15,T0+.55,.12,.42,2.7,0x8b969c,{coat:STEEL,rx:-.55});lamp(e*.89,1.25,T0+.55,.02,.05,2.5,0x59ffb0,{rx:-.55});block(e*1.25,1.9,T0+1.7,.3,3.8,.34,0x8b969c,{coat:STEEL});for(let i=0;i<4;i++)block(e*(1.0-.12*i),3.1+.2*i,T0+1.35,.07,3.4,.07,[0x15181b,0x9a3324,0xc8a03a,0x15181b][i],{coat:RAW,rz:e*.12})}
  block(0,3.9,T0+1.7,3,.4,.6,0x8b969c,{coat:STEEL});lamp(0,3.68,T0+1.7,2.2,.03,.3,0xdffff0);wall(-1,1,0,2.4,T0+.2,T0+2.2);wall(-1.5,-1,0,4,T0+1.4,T0+2);wall(1,1.5,0,4,T0+1.4,T0+2)
- grille('grate',0,.012,T0-2.6,3.2,1.2,0,1);sticker('stripes',0,.013,T0-3.6,3.6,.4,0,true)
- for(const e of [-1,1]){bench(k,e*4.2,T0+.6,.9,2.6,-e*Math.PI/2);bench(k,e*4.4,-14.2,2.6,.9,0);bed(k,e*8.6,-17.5,1,false);cover(e*8.4,-22.6,2.4,.7,1.9,0xb9c0c0);for(let i=0;i<4;i++)lamp(e*8.4-.8+i*.5,1.4,-22.22,.3,.5,.01,[0x59ffb0,0xffc060,0x59ffb0,0x7fefff][i]);sticker('labels',e*8.4,.7,-22.23,.7,.5)}
- tanks(s,[[-10,-4.5,Math.PI/2],[-10,-9,Math.PI/2],[-10,-13.5,Math.PI/2,1],[10,-4.5,-Math.PI/2],[10,-9,-Math.PI/2,1],[10,-13.5,-Math.PI/2]])
- // The alarm he cannot stop them reaching
- block(3.4,1.45,-25.72,.5,.7,.16,0xd9a21c,{coat:STEEL});lamp(3.4,1.5,-25.62,.22,.22,.05,0xff3418);sticker('fire',3.4,2.15,-25.79,.5,.5);s.beacons.push([-8,4.6,-25.75,0,1.4],[8,4.6,-25.75,0,1.4],[0,3.3,-37.75,0,1.1],[-7,3.9,-67.75,0,1.4],[7,3.9,-67.75,0,1.4],[0,3.7,-99.75,0,1.1])
- front(s,-26,12.2,6.4,{label:'気密室  AIRLOCK'});const first=door(s,0,-26,3.2,3.1)
- // ---- the airlock
- for(const e of [-1,1]){for(let i=0;i<3;i++){block(e*3.7,1.4,-28.5-i*3.2,.5,2.8,1.1,0x59646b,{coat:STEEL});for(let j=0;j<6;j++)lamp(e*3.44,.5+j*.4,-28.5-i*3.2,.01,.06,.8,j%3?0xffb04a:0xfff0d8)}wall(e*3.45,e*4,0,2.8,-35.6,-27.8)}
- for(const z of [-29.5,-34.5])sticker('stripes',0,.013,z,6.4,.5,0,true);sticker('arrow',0,.014,-32,.9,1.2,0,true,0xc79a30)
- front(s,-38,11.2,5,{h:3,label:'施錠  LOCKED',tone:0xff6a4a,back:'気密室  AIRLOCK'})
+ grille('grate',0,.012,T0-2.9,3.2,1.2,0,1);sticker('stripes',0,.013,T0-4,3.6,.4,0,true)
+ for(const e of [-1,1]){bench(k,e*4.2,T0+.6,.9,2.6,-e*Math.PI/2);bench(k,e*4.8,-13.6,2.6,.9,0);put('monitor',e*2.7,-8.7,e*-.7);put('drip',e*2.35,-6.4);put('microscope',e*4.2,-7.4,-e*1.4,1);put('tubes',e*4.2,-5.7,Math.PI/2,1);put('stool',e*3.3,-14.6)}
+ put('trolley',1.95,-10.4,.5);put('trolley',-6.6,-10.2,1.2);put('gas',-3.4,-10.2,2.3);wall(-3.75,-3.05,0,1.7,-10.5,-9.9);bed(k,-8.6,-18.5,1,false);cupboard(k,-9.8,-25.5,2.6,0,0x1d4f40);put('bottles',-6.6,-25.2);put('chair',6.2,-17.2,2.2)
+ put('dewar',7.6,-15.4);put('dewar',8.4,-16.1,1)
+ tanks(s,TANKS.map(([x,z],i)=>[x,z,x<0?Math.PI/2:-Math.PI/2,i===2||i===4]))
+ // The way out is on his right. Lines on the floor lead to it.
+ for(let i=0;i<4;i++)sticker('arrow',3.4+i*2.3,.014,-20.8,1.1,1.1,-Math.PI/2,true,0xc79a30);portal(s,{x:12.2,z:-20.8,side:true,from:-1,H:6.4,label:'気密室  AIRLOCK ▶',back:'覚醒室'});const first=door(s,12.2,-20.8,3.2,3.1,{side:true})
+ // ---- the watch room: people behind glass who have been looking at him all along
+ across(s,-26,-12.2,12.2,6.4,[{x:0,w:11,h:3.3,bare:true}],{color:0xc4cac9});s.sign(0,4.1,-25.77,5,.6,'監視室  OBSERVERS',0x9fd4ff)
+ block(0,.5,-26,11,1,.4,0x8b969c,{coat:STEEL});wall(-5.5,5.5,0,1,-26.2,-25.8);wall(-5.5,5.5,0,3.3,-26.35,-26.2);lamp(0,1.02,-25.82,11,.03,.03,0x7fc4ff);for(let i=0;i<4;i++)s.glass.pane(-4.125+i*2.75,2.15,-26,2.65,2.3,false);for(let i=0;i<5;i++)block(-5.5+i*2.75,2.15,-26,.1,2.3,.2,steel)
+ across(s,-31.6,-7.2,7.2,3.9);cover(0,-27.6,9.4,.8,.92,0x59646b,{coat:STEEL});for(let i=0;i<5;i++){screen(-3.8+i*1.9,1.2,-27.5,1.5,.5,Math.PI,i%2,-.5);screen(-3.8+i*1.9,1.2,-27.72,1.5,.5,0,i%2,-.5);lamp(-3.8+i*1.9,.95,-27.24,1.3,.02,.05,i%2?0xffb85a:0x7fefff)}s.films.push(['gene',-4.6,2.3,-31.34,2.1,2.1],['skull',-2.2,2.3,-31.34,2.1,2.1],['cells',2.2,2.3,-31.34,2.1,2.1],['gel',4.6,2.3,-31.34,2.1,2.1])
+ s.beacons.push([-8,4.6,-25.75,0,1.4],[8,4.6,-25.75,0,1.4],[21.6,3.4,-24.75,0,1.0],[28,4.4,-42.75,0,1.0],[-7,4.1,-47.75,0,1.0],[2,3.7,-62.75,0,1.0])
+ // ---- the airlock: he is washed, and stopped
+ for(const z of [-16.6]){across(s,z,12.2,24.6,4,[],{coat:QUILT,color:0xaab2b4})}
+ for(const e of [0,1,2]){const x=14.2+e*2.6;block(x,2.0,-17.1,1.2,3.8,.5,0x59646b,{coat:STEEL});for(let j=0;j<7;j++)lamp(x,.5+j*.45,-16.84,.9,.06,.01,j%3?0xb48aff:0xf0e4ff)}wall(13.6,20,0,3.8,-17.4,-16.8)
+ for(const x of [13.8,17.2,20.8]){block(x,3.72,-20.8,.16,.16,8,0x8b969c,{coat:STEEL});for(let i=0;i<5;i++)block(x,3.55,-17.8-i*1.5,.10,.2,.10,0xc79a30,{coat:STEEL})}
+ grille('grate',16.2,.012,-20.8,1.4,3,0,1);grille('grate',19.6,.012,-20.8,1.4,3,0,1);put('bottles',23.5,-18.4,-Math.PI/2);put('bottles',23.5,-20.2,-Math.PI/2);wall(23,24.4,0,1.6,-21,-17.6);sticker('stripes',18.5,.013,-23.2,3,.4,0,true);sticker('arrow',18.5,.014,-22,1.0,1.2,0,true,0xc79a30)
  // The slab he takes off its rails
+ across(s,-25,12.2,30.2,5.6,[{x:18.5,w:3.2,h:3,label:'施錠  LOCKED',tone:0xff6a4a}],{clinic:true})
  const slab=new T.Group();root.add(slab);{const q=kit(slab,{material:k.material,accent:0xff3418});q.block(0,1.5,0,3.18,3,.24,0x7d878d,{coat:STEEL});for(const y of [.5,1.5,2.5])for(const f of [-1,1])q.block(0,y,f*.15,3,.22,.08,0x3b454c,{coat:STEEL});for(const f of [-1,1]){for(const e of [-1,1]){q.block(e*1.1,1.5,f*.15,.26,2.9,.09,0x59646b,{coat:STEEL});q.sticker('hazard',e*.55,2.0,f*.13,.5,.5,f>0?0:Math.PI)}q.sticker('stripes',0,1.0,f*.13,2,.4,f>0?0:Math.PI);q.lamp(0,2.86,f*.17,2.2,.05,.02)}q.finish()}
- const slabBox=k.wall(-1.6,1.6,0,3,-38.16,-37.84),fly={t:-1}
- const brace={x:0,z:-38,alive:true,glow:glow(root,0,1.6,-37.5,3,3,0xff4a28),
- reset(){this.alive=true;fly.t=-1;slab.position.set(0,0,-38);slab.rotation.set(0,0,0);slabBox.min.y=0;slabBox.max.y=3;this.glow.visible=true},
- ready:(p,yaw)=>brace.alive&&Math.abs(p.x)<2&&p.z<-34.6&&p.z>-38&&Math.cos(yaw)>.6,
- hit(p){if(!brace.alive||Math.abs(p.x)>2||p.z>-34.2||p.z<-38)return false;brace.alive=false;brace.glow.visible=false;fly.t=0;slabBox.min.y=-90;slabBox.max.y=-87;return true},
- tick(dt){if(fly.t<0||fly.t>1.3)return;fly.t+=dt;const u=fly.t;slab.position.set(.5*u,Math.max(.14,1.4*u-2.6*u*u),-38-Math.min(5.4,9*u-3.2*u*u));slab.rotation.set(-Math.min(Math.PI/2,u*3.4),u*.5,0);if(u>1.3)slab.position.y=.14}};brace.reset()
- // ---- the recovery ward: beds down both sides, a nurse's desk, glass screens
- for(const e of [-1,1])for(let i=0;i<4;i++){const z=-43-i*6;bed(k,e*7.6,z,0,(i+(e>0))%3!==0);block(e*10.7,1.5,z+.6,.5,1.6,.9,0xb9c0c0,{coat:STEEL});screen(e*10.42,1.7,z+.6,.7,.5,-e*Math.PI/2,i%2);if(i<3){s.glass.pane(e*8.3,1.35,z-3,3.6,2.1,false);block(e*8.3,.2,z-3,3.7,.12,.12,steel);block(e*8.3,2.44,z-3,3.7,.08,.1,steel)}}
- bench(k,0,-52.5,3.4,1,0);cover(-2.9,-59.5,1.3,1.3,1.05,0xb9c0c0);lamp(-2.9,1.07,-59.5,1,.02,1);cover(3.1,-46.4,1.2,.8,.95,0x8b969c,{coat:STEEL});cover(2.7,-61.8,1.5,.9,1.05,0x59646b,{coat:STEEL})
- for(const z of [-41,-65])sticker('floor1',0,.013,z,1.5,1.5,0,true,0x7a8488)
- front(s,-68,12.2,5,{label:'観察廊下  OBSERVATION',back:'回復室  RECOVERY'});const ward=door(s,0,-68,3.2,3.1,{locked:true})
- // ---- the corridor, laboratories behind glass on either side
- for(const e of [-1,1]){
- for(let i=0;i<8;i++){const z=-70-i*4;if(i===3){block(e*5,3.6,z,.14,1.6,4,0xb9c0c0,{seam:true});wall(e*4.93,e*5.07,2.9,5,z-2,z+2);continue}s.glass.pane(e*5,1.95,z,3.8,2.3,true);block(e*5,.4,z,.16,.8,4,0x8b969c,{coat:STEEL});wall(e*4.92,e*5.08,0,.8,z-2,z+2);block(e*5,3.75,z,.16,1.3,4,0xb9c0c0,{seam:true});lamp(e*4.9,.84,z,.02,.03,3.8);block(e*5,1.95,z-2,.16,2.4,.14,steel)}
- for(const z of [-74.5,-90,-95.5])bench(k,e*8.4,z,1.1,3,-e*Math.PI/2);cover(e*11.2,-81,1,3,2,0xb9c0c0);for(let i=0;i<5;i++)lamp(e*10.68,1.5,-79.9-i*.5,.01,.8,.3,i%2?0x7fefff:0xffc060);block(e*8.5,2.2,-86,6.6,4.4,.2,0xb9c0c0,{seam:true});wall(e*5.1,e*12,0,4.4,-86.1,-85.9)
- }
- for(const [x,z] of [[-3,-77],[2.9,-84],[-2.7,-91.5]])crate(k,x,z,1.5,1,1.08,0x59646b)
- block(1.7,4.0,-88,.5,.8,.5,steel)
- front(s,-100,12.2,4.4,{label:'階段  STAIRS ▲',back:'階段  STAIRS'});const out=door(s,0,-100,3.2,3.1)
- steps(k,-100,-114,5,7.5,30);block(0,9.6,-114.6,5.4,5,.3,0xb9c0c0,{seam:true});s.sign(0,10.6,-114.4,3.2,.7,'遺伝子研究  GENE LAB',0x8fe9ff)
- const l=finish(s,f,n,{ceiling:0,hall:9,climb:[-100,-114,7.5],start:{wake:[0,-10.4,0],airlock:[0,-31.5,0]},leave:-113.4,to:9,shine:[22,30,.5,0,-53],rainTime:helpers.rainTime,extra:{gates:{first,ward,out},brace,
- crew:[{x:-.92,z:-8.45,look:.62,does:'lean'},{x:.95,z:-8.5,look:-.6,does:'lean'},{x:.12,z:-9.5,look:-.05,does:'run'},{x:-7.4,z:-74.5,look:-Math.PI/2,does:'bench'},{x:7.4,z:-90,look:Math.PI/2,does:'unit'},{x:-7.4,z:-95.5,look:-Math.PI/2,does:'bench'}],
- refuges:[[3.2,-24.6],[-10.6,-24.6],[10.6,-20],[-10.4,-20],[-10.2,-72],[10.6,-87.6],[-10.5,-98],[10.4,-98],[-9.8,-92.6]]}})
+ const BX=18.5,BZ=-25,slabBox=k.wall(BX-1.6,BX+1.6,0,3,BZ-.16,BZ+.16),fly={t:-1}
+ const brace={x:BX,z:BZ,alive:true,glow:glow(root,BX,1.6,BZ+.5,3,3,0xff4a28),
+ reset(){this.alive=true;fly.t=-1;slab.position.set(BX,0,BZ);slab.rotation.set(0,0,0);slabBox.min.y=0;slabBox.max.y=3;this.glow.visible=true},
+ ready:(p,yaw)=>brace.alive&&Math.abs(p.x-BX)<2&&p.z<BZ+3.4&&p.z>BZ&&Math.cos(yaw)>.6,
+ hit(p){if(!brace.alive||Math.abs(p.x-BX)>2||p.z>BZ+3.8||p.z<BZ)return false;brace.alive=false;brace.glow.visible=false;fly.t=0;slabBox.min.y=-90;slabBox.max.y=-87;return true},
+ tick(dt){if(fly.t<0||fly.t>1.3)return;fly.t+=dt;const u=fly.t;slab.position.set(BX+.5*u,Math.max(.14,1.4*u-2.6*u*u),BZ-Math.min(5.4,9*u-3.2*u*u));slab.rotation.set(-Math.min(Math.PI/2,u*3.4),u*.5,0);if(u>1.3)slab.position.y=.14}};brace.reset()
+ // ---- the operating theatre: the eleventh is on the table, and the machine that was working on him has stopped
+ put('table',21.2,-34);put('covered',21.2,-34);wall(20.6,21.8,0,1.15,-35.2,-32.8);shade(21.2,-34,1.2,2.6);put('lamp',21.2,-33.4,.4,5.6);put('surgeon',21.2,-35.6,.3,5.0);block(21.2,5.2,-34.6,.5,.36,12,0x8b969c,{coat:STEEL});for(const e of [-1,1])block(21.2+e*.32,5.0,-34.6,.06,.1,12,0xc79a30,{coat:STEEL})
+ put('gas',23.6,-32.6,-.9);wall(23.2,24,0,1.7,-33,-32.2);put('trolley',19.2,-33.2,1.5);put('trolley',19.4,-35.2,.2);put('monitor',22.9,-36.1,-2.5);put('drip',20,-31.7);put('stool',22.4,-31);put('stool',18.4,-36.6)
+ for(let i=0;i<3;i++)put('sink',29.7,-27.6-i*1.9,-Math.PI/2);wall(29.3,30,0,1.4,-32.2,-26.6);put('bottles',13,-26.4,Math.PI/2);put('bottles',13,-28.2,Math.PI/2);wall(12.4,13.4,0,1.5,-29.2,-25.4)
+ for(const z of [-31,-33.8])cupboard(k,12.72,z,2.5,Math.PI/2)
+ s.films.push(['chest',29.92,2.9,-34.95,1.5,1.5,-Math.PI/2],['spine',29.92,2.9,-36.6,1.5,1.5,-Math.PI/2],['arm',29.92,2.9,-39.45,1.5,1.5,-Math.PI/2],['head',29.92,2.9,-41.05,1.5,1.5,-Math.PI/2]);bench(k,29.1,-37.2,1.1,4.6,-Math.PI/2);put('microscope',29.2,-39,-1.5,1);put('centrifuge',29.2,-35.6,-1.6,1)
+ across(s,-43,12.2,30.2,5.6,[],{clinic:true});s.films.push(['gene',16.2,3.1,-42.75,1.6,1.6],['gel',18,3.1,-42.75,1.6,1.6]);for(let i=0;i<3;i++)cupboard(k,20.5+i*2.8,-42.48,2.6,0,[0x1f3f47,0x33494e,0x264539][i]);s.sign(26.5,4.7,-42.75,4.4,.7,'手術室  THEATRE',0x9fe9ff)
+ for(let i=0;i<3;i++)sticker('arrow',18.4-i*2,.014,-38,1.1,1.1,Math.PI/2,true,0xc79a30);portal(s,{x:12.2,z:-38,side:true,from:1,H:5,label:'◀ 回復室  RECOVERY',back:'手術室  THEATRE ▶'});const second=door(s,12.2,-38,3.2,3.1,{side:true})
+ // ---- the recovery ward, going left: beds along both walls, curtains between them, the nurses' island
+ across(s,-32,-16.2,12.2,5,[],{clinic:true})
+ for(let i=0;i<6;i++)for(const e of [-1,1]){const x=8.6-i*4,z=e>0?-34.4:-45.6;if(e<0&&(i===0||i===5))continue;bed(k,x,z,e>0?0:1,(i+(e>0))%3!==0);const back=e>0?-32.28:-47.72,out=e>0?0:Math.PI
+  block(x,1.75,back-e*.05,2.4,.5,.12,0xc6d0d0,{coat:STEEL});for(let j=0;j<3;j++)lamp(x-.7+j*.5,1.75,back-e*.12,.12,.12,.02,[0x8fffd0,0xffb85a,0x9fe9ff][j]);lamp(x,2.6,back-e*.06,1.8,.1,.06,0xfff2dc);put('drip',x-.9,z+e*.7);if(i%2===(e>0?0:1))put('monitor',x+1.0,z+e*.9,(e>0?Math.PI:0)+.5);if(i<5&&!(e<0&&i===4)){block(x-2,2.62,z,.05,.05,3.6,0xc3cacd,{coat:STEEL});things.curtain(x-2,2.6,z+(i%2?.5:0)*e,i%2?1.5:3.0,2.05,Math.PI/2,i%2?0x86b2ae:0x9ebfc0)}}
+ put('scanner',8.2,-45.6,Math.PI);wall(7,9.4,0,2.5,-46.2,-45);wall(7.9,8.5,0,.9,-45,-42.6);shade(8.2,-44.8,2.4,3.4)
+ bench(k,-1.6,-40,3.6,1.1,0);put('stool',-1.2,-41.3);put('stool',-2.4,-38.9);cupboard(k,4.4,-41.6,1.6,0,0x1f3f47,1.5);put('trolley',2.2,-37.6,.3);put('trolley',-6.4,-42.0,1.8);cupboard(k,-7.4,-38.4,1.8,Math.PI,0x1f3f47,1.5);put('chair',-12.8,-36.8,.7);put('chair',11,-34,-1.9);put('gas',-15,-33.4,.6)
+ for(const x of [8,-9])sticker('floor1',x,.013,-40,1.5,1.5,Math.PI/2,true,0x7a8488);for(let i=0;i<3;i++)sticker('arrow',5.6-i*5.2,.014,-39.2,1.1,1.1,Math.PI/2,true,0xc79a30)
+ across(s,-48,-16.2,12.2,5,[{x:-11.5,label:'観察廊下  OBSERVATION',back:'回復室  RECOVERY'}],{clinic:true});const ward=door(s,-11.5,-48,3.2,3.1,{locked:true})
+ // ---- the corridor, going right, laboratories behind glass on either side
+ const run=(z,x0,x1,e)=>{const n=Math.round((x1-x0)/3.9),w=(x1-x0)/n;for(let i=0;i<n;i++){const x=x0+(i+.5)*w;s.glass.pane(x,1.95,z,w-.14,2.3,false);block(x,.4,z,w,.8,.16,0x8b969c,{coat:STEEL});block(x,3.75,z,w,1.3,.16,0xb9c0c0,{seam:true});lamp(x,.84,z+e*.1,w-.1,.03,.02);block(x-w/2,1.95,z,.14,2.4,.16,steel);sticker(['bio','laser','notice','goggles'][i%4],x+w/2-.5,.45,z+e*.09,.4,.4,e>0?0:Math.PI)}wall(x0,x1,0,.8,z-.08,z+.08);wall(x0,x1,3.1,5,z-.08,z+.08)}
+ run(-52.5,-7.5,11.9,-1);run(-58.5,-15.9,3.5,1);for(const [x,z0,z1] of [[-7.5,-48.2,-52.5],[3.5,-58.5,-62.8]]){block(x,2.2,(z0+z1)/2,.2,4.4,z0-z1,0xb9c0c0,{seam:true});wall(x-.1,x+.1,0,4.4,z1,z0)}
+ for(const [x,z,e] of [[2.2,-50.2,1],[-5.9,-60.8,-1]]){block(x,2.2,z,.16,4.4,4.2,0xb9c0c0,{seam:true});wall(x-.08,x+.08,0,4.4,z-2.1,z+2.1)}
+ // North side: tissue culture and the fume hoods. South side: the cold store and the readers.
+ bench(k,-3,-49.2,4.6,1.0,Math.PI);bench(k,7,-49.2,4.6,1.0,Math.PI);for(const x of [-5,-1.4,5.4,8.6])put('microscope',x,-49.3,Math.PI,1);put('tubes',-4,-49.4,0,1);put('tubes',7.8,-49.4,.1,1);put('centrifuge',9.0,-49.2,Math.PI,1);put('dewar',10.9,-51.4);put('dewar',10.6,-50.6);put('stool',-2.4,-50.6);put('stool',6.2,-50.5)
+ for(let i=0;i<4;i++){const x=-14.5+i*2;cupboard(k,x,-62.45,1.9,0,[0x1d4f40,0x1d4452,0x33494e,0x362a55][i])}bench(k,-1.4,-62.1,4.4,1.0,0);put('tubes',-2.8,-62,0,1);put('microscope',-.2,-62,0,1);put('centrifuge',.4,-62,0,1);put('stool',-1,-60.7);put('trolley',2.6,-60.4,1.5);put('dewar',-7,-60)
+ s.films.push(['cells',-3,2.5,-48.27,1.9,1.9,Math.PI],['gel',-.9,2.5,-48.27,1.9,1.9,Math.PI],['gene',6,2.5,-48.27,1.9,1.9,Math.PI],['cells',8.1,2.5,-48.27,1.9,1.9,Math.PI],['gene',-2.6,2.6,-62.73,1.9,1.9],['skull',-.5,2.6,-62.73,1.9,1.9])
+ for(const [x,z] of [[-5,-54.2],[1.4,-56.9],[7.6,-54.1]])crate(k,x,z,1.5,1,1.08,0x59646b);block(0,4.0,-55.5,.5,.8,.5,steel);for(let i=0;i<4;i++)sticker('arrow',-9+i*5,.014,-55.5,1.1,1.1,-Math.PI/2,true,0xc79a30)
+ sticker('exit',-15.9,2.6,-55.5,.9,.9,Math.PI/2)
+ across(s,-63,-16.2,12.2,4.4,[{x:7.5,label:'階段  STAIRS ▲',back:'観察廊下'}]);const out=door(s,7.5,-63,3.2,3.1)
+ steps(k,-67,-81,5,7.5,30,7.5);block(7.5,9.6,-81.6,5.4,5,.3,0xb9c0c0,{seam:true});s.sign(7.5,10.6,-81.4,3.2,.7,'遺伝子研究  GENE LAB',0x8fe9ff);for(const e of [-1,1]){block(7.5+e*2.75,2.2,-67,.5,4.4,.3,0xb9c0c0,{coat:STEEL});wall(7.5+e*2.5,7.5+e*3,0,4.4,-67.2,-66.9)}
+ const calm=p=>p.z>-26&&p.x<12.4,l=finish(s,f,n,{ceiling:0,hall:9,climb:[-67,-81,7.5],start:{wake:[0,-10.4,0],airlock:[18.5,-21,0]},leave:-80.4,to:9,shine:[46.4,63,.5,7,-31.5],rainTime:helpers.rainTime,extra:{gates:{first,second,ward,out},brace,
+ crew:[{who:'okoro',x:-1.02,z:-8.75,look:.66,does:'unit',flee:[{x:10.6,z:-20.2},first,{x:18,z:-20.4},p=>p.x>11.6,{x:24.8,z:-38.6,look:-.6,does:'stand',mood:'down',deaf:true,near:'okoro5'}]},
+  {who:'ishii',x:1.06,z:-8.8,look:-.62,does:'unit',flee:[{x:10.4,z:-21.4},first,{x:17,z:-21.6},p=>p.x>11.6,{x:26.2,z:-40.2,look:-.9,does:'stand',mood:'down',deaf:true,near:'ishii7'}]},
+  {who:'mori',x:.10,z:-9.35,look:.0,does:'stand',near:'mori7'},
+  {who:'voss',x:-1.7,z:-29.3,look:0,does:'stand',deaf:true,seen:calm,later:{when:p=>p.z<-30,x:-2.9,z:-50.4,look:0,does:'bench',deaf:true,seen:p=>p.z<-40,near:'voss3'}},
+  {who:'tanaka',x:1.9,z:-29.2,look:-.1,does:'unit',deaf:true,seen:calm,later:{when:p=>p.z<-30,x:-1.2,z:-50.5,look:-.5,does:'unit',deaf:true,seen:p=>p.z<-40,sight:'tanaka4'}}],
+ chats:[{lines:['okoro3','ishii4'],when:p=>p.x>12.4&&p.z>-25,tone:900,hushed:true},{lines:['tanaka1','voss1','tanaka2'],when:p=>p.z<-48.6&&p.z>-62,tone:2600}],
+ refuges:[[3.4,-24.8],[-10.8,-21.6],[-4.6,-24.8],[9.6,-24.6],[-6.8,-51.6],[1.4,-51.6],[11.2,-49],[3.2,-49.2]]}})
  const reset=l.reset;l.reset=function(){reset.call(l);doorsReset(l);brace.reset()}
  return l
 }
 const doorsReset=l=>{for(const d of l.doors)d.reset();l.changed()}
 // ---------------------------------------------------------------- 5: the gene lab
 export function buildGenes(n,f,helpers){
- const s=plot(f,[{z0:0,z1:-46,w:36,h:9.4,tubes:[-9,9],tone:[.9,.98,1],k:.62},{z0:-46,z1:-58,w:6,h:4.4,tubes:[0],tone:[1,.86,.66],k:.7,climb:[1,4]}],
- {lights:[[0,8,-10,0xdff4ff,44,34],[0,7,-24,0x9fe4ff,46,34],[0,8,-38,0xdff4ff,44,34]],fog:0x222b30,density:.011});s.sign=helpers.sign
+ // Out of the hall by the left, through the cold store, right, through the records, and up
+ const ice=[.62,.84,1],A={z0:0,z1:-46,w:36,h:9.4,tubes:[-9,9],tone:[.9,.98,1],k:.62},B={x:-11.25,z0:-46.4,z1:-60,w:12.5,h:4.8,tubes:[-3,3],tone:ice,k:.44},C={x:4.2,z0:-47,z1:-62,w:17.6,h:4.8,tubes:[-6.4,-2,2.4,6.8],tone:[.70,.84,1],k:.22,fill:.04},D={x:9,z0:-62.4,z1:-74,w:6,h:4.4,tubes:[0],tone:[1,.86,.66],k:.7,climb:[1,4]}
+ const s=plot(f,[A,B,C,D],{lights:[[0,8,-10,0xdff4ff,44,34],[0,7,-24,0x9fe4ff,46,34],[0,8,-38,0xdff4ff,44,34],[-11.2,3.8,-53,0x9fd8ff,30,20],[3,3.8,-54.5,0xa8c8ff,28,20]],fog:0x222b30,density:.011,
+ extra:`{float r=length(p.xz-vec2(0.,-12.6));e+=accent*.55*(max(0.,dot(n.xz,normalize(vec2(0.,-12.6)-p.xz+1e-3)))+.25)/(1.+.10*r*r)*(.85+.15*sin(p.y*3.-clock*2.4));}`});s.sign=helpers.sign
  const {k,root}=s,{block,lamp,wall,cover,shade,screen,sticker,grille}=k
- cell(s,{z0:0,z1:-46,w:36,h:9.4,tubes:[-9,9]});cell(s,{z0:-46,z1:-58,w:6,h:4.4,tubes:[0],climb:[1,4],lamp:0xffdca8})
+ cell(s,{...A,ground:VINYL,paint:{floor:0x98a5a6}});cell(s,{...B,quilt:true,lamp:0xbfe4ff,paint:{wall:0xa4b2ba,floor:0x8b979c},gaps:{1:[[-55,3.2,3.1]]}});cell(s,{...C,ground:VINYL,lamp:0xa8c4e6,paint:{wall:0x7d8990,floor:0x59646b},gaps:{[-1]:[[-55,3.2,3.1]]}});cell(s,{...D,lamp:0xffdca8});s.films=[]
+ const put=s.things.put
  block(0,4.7,.1,36.4,9.4,.3,0xb9c0c0,{seam:true});wall(-18,18,0,9,0,.4);block(0,1.6,-.1,3.2,3.2,.1,0x6c777d,{coat:STEEL});lamp(0,3.3,-.16,3.2,.06,.03);sticker('stripes',0,.6,-.16,2.8,.4,Math.PI)
  // Galleries down both sides and a bridge across the middle
  for(const e of [-1,1]){
@@ -215,29 +318,53 @@ export function buildGenes(n,f,helpers){
  for(let i=0;i<5;i++){const z=-5-i*9;block(e*13.4,2.05,z,.5,4.1,.5,0xb9c0c0,{coat:STEEL});wall(e*13.4-.25,e*13.4+.25,0,4.1,z-.25,z+.25);lamp(e*13.13,2.2,z,.012,3,.06);block(e*17.2,5.5,z-4.5,1,2,3,0x59646b,{coat:STEEL});screen(e*16.66,5.7,z-4.5,2.4,1.2,-e*Math.PI/2,i%2);lamp(e*15.6,4.08,z-4.5,.5,.03,6)}
  for(const z of [-9.5,-27.5,-36.5]){bench(k,e*15.6,z,1.1,4,-e*Math.PI/2)}
  // Glass rooms under the galleries
- for(const z of [-14.5,-32]){s.glass.pane(e*15.7,1.7,z,4.4,3.2,false);block(e*15.7,3.4,z,4.5,.1,.12,steel)}
+ for(const z of e>0?[-14.5]:[-14.5,-32]){s.glass.pane(e*15.7,1.7,z,4.4,3.2,false);block(e*15.7,3.4,z,4.5,.1,.12,steel)}
  }
  block(0,4.3,-23,26.4,.36,3,0x8b969c,{coat:STEEL});wall(-13.2,13.2,4.1,4.5,-24.5,-21.5);for(const f_ of [-1,1]){block(0,5.5,-23+f_*1.45,26.4,.06,.06,0xc3cacd,{coat:STEEL});lamp(0,4.2,-23+f_*1.52,26,.05,.02);for(let i=0;i<10;i++)block(-12+i*2.65,4.98,-23+f_*1.45,.05,1,.05,steel)}s.sign(0,4.95,-21.42,7,.8,'遺伝子融合  GENE FUSION',0x8fe9ff)
  // Under the bridge the gene itself, his, turning in a column of light, and in front the machines that read it
  for(let i=0;i<4;i++){block(0,.3,-12.6,1.9,.6,4.6,0x59646b,{ry:i*Math.PI/4,coat:STEEL});lamp(0,.62,-12.6,1.7,.03,4.2,f.color,{ry:i*Math.PI/4})}wall(-2,2,0,1.1,-14.6,-10.6);wall(-2.3,2.3,0,1.1,-14,-11.2);shade(0,-12.6,5,5)
  const helix=new T.Group();helix.position.set(0,.7,-12.6);helix.scale.setScalar(1.5);root.add(helix);strand(helix,0,.2,0,f.color,k.updates);glow(root,0,3.4,-12.6,8,8,f.color).material.opacity=.3;s.sign(0,1.0,-10.2,2.8,.42,'SUBJECT K  //  61%',0xffc870)
- for(const [x,z,w,d] of [[-6.4,-6.5,3,1],[6.4,-6.5,3,1],[-8.6,-14,1,3.2],[8.6,-14,1,3.2],[-5,-20,3,1],[5,-20,3,1],[0,-27.6,3.6,1.1],[-8,-29.5,1.1,3],[8,-29.5,1.1,3],[-4.4,-34.6,3,1],[4.4,-34.6,3,1],[-9.6,-39,2.6,1],[9.6,-39,2.6,1]])bench(k,x,z,w,d,0)
+ for(const [x,z,w,d] of [[-6.4,-6.5,3,1],[6.4,-6.5,3,1],[-8.6,-14,1,3.2],[8.6,-14,1,3.2],[-5,-20.2,3,1],[7.4,-20.4,3,1],[0,-27.6,3.6,1.1],[-8,-29.5,1.1,3],[8,-29.5,1.1,3],[-4.4,-34.6,3,1],[4.4,-34.6,3,1],[-9.6,-39,2.6,1],[9.6,-39,2.6,1]])bench(k,x,z,w,d,0)
  for(const [x,z] of [[-3.4,-40.6],[3.4,-40.6],[10.2,-22],[-10.2,-22]])crate(k,x,z,1.5,1.1,1.1,0x59646b)
  s.beacons.push([-6,3.6,-45.75,0,1.6],[6,3.6,-45.75,0,1.6],[-6,6.4,-.1,Math.PI,1.6],[6,6.4,-.1,Math.PI,1.6]);s.sign(0,7,-45.75,12,1.8,'遺伝子研究  GENE LAB',0x8fe9ff)
- front(s,-46,18.2,9.4,{label:'保管庫  EVIDENCE ▲',back:'遺伝子研究  GENE LAB'});const out=door(s,0,-46,3.2,3.1)
- steps(k,-46.4,-58,6,4,18);block(0,6.2,-58.6,6.4,5,.3,0xb9c0c0,{seam:true});s.sign(0,7.2,-58.4,3.2,.7,'保管庫  EVIDENCE',0xffc870)
+ // Two partitions: open on the right, then open on the left
+ glazed(s,-18.7,-13.2,4.8);glazed(s,-31.9,-4.6,13.2)
+ for(const [n_,x,z,ry,y] of [['microscope',-7.2,-6.4,Math.PI,1],['tubes',-5.6,-6.4,Math.PI,1],['centrifuge',6.4,-6.4,Math.PI,1],['tubes',7.4,-6.3,0,1],['tubes',-5.6,-20.1,0,1],['microscope',8.2,-20.3,0,1],['centrifuge',.8,-27.5,0,1],['microscope',-1,-27.5,.3,1],['tubes',4.8,-34.5,0,1],['microscope',-3.6,-34.5,Math.PI,1],['stool',-6.2,-7.6,0],['stool',5.4,-7.7,0],['stool',-4.2,-21.3,0],['stool',1,-29,0],['stool',5,-36,0],['stool',-9.4,-40.2,0],['dewar',12.2,-4,0],['dewar',12.4,-4.9,1],['dewar',-12.2,-17.6,0],['dewar',11.8,-30.7,0],['bottles',-12.4,-33.6,Math.PI/2],['trolley',2.6,-6,.4],['trolley',10.6,-26.6,1.2],['trolley',-10.2,-30,1.8],['monitor',-3.2,-12.6,-1.2],['monitor',3.2,-13.4,1.4],['trolley',6.2,-41.6,.2]])put(n_,x,z,ry,y)
+ for(let i=0;i<4;i++)cupboard(k,5+i*2.6,-45.45,2.4,0,[0x1f3f47,0x264539,0x33494e,0x362a55][i]);s.films.push(['gene',-4.6,2.6,-45.72,2.2,2.2],['cells',-2.1,2.6,-45.72,2.2,2.2],['gel',.4,2.6,-45.72,2.2,2.2],['gene',-3,3,-.1,2.4,2.4,Math.PI],['cells',3,3,-.1,2.4,2.4,Math.PI])
+ for(const [x,z,a] of [[6.6,-17.2,0],[-3,-25.8,Math.PI/2],[-8.4,-30.8,0],[-12,-38.6,0],[-12,-43,0]])sticker('arrow',x,.014,z,1.1,1.1,a,true,0xc79a30)
+ across(s,-46.2,-18.2,18.2,9.4,[{x:-12,label:'極低温庫  COLD STORE',back:'遺伝子研究  GENE LAB'}]);const cold=door(s,-12,-46.2,3.2,3.1)
+ // ---- the cold store: everyone they grew from him, kept
+ tanks(s,[[-16,-49.5,Math.PI/2],[-16,-53,Math.PI/2],[-16,-56.5,Math.PI/2],[-7.4,-49.2,-Math.PI/2],[-7.6,-59,-Math.PI/2+.4]],{r:.72,h:2.5,color:0x7fcfff,deep:.46})
+ for(const [x,z,i] of [[-13.6,-58.9,0],[-12.6,-59.2,1],[-11.6,-58.9,0],[-9,-47.4,1],[-14.4,-47.6,0]])put('dewar',x,z,i);put('gas',-10.4,-58.6,.3);for(const [x,z] of [[-12,-50.6],[-11.2,-53.4],[-8.4,-55]])grille('grate',x,.012,z,1.6,1,0,1)
+ across(s,-60.2,-17.8,-4.8,4.8,[],{coat:QUILT,color:0xa4b2ba});for(const x of [-16.4,-14,-9])sticker('frost',x,1.3,-59.98,1.9,2,0);s.sign(-11.2,3.7,-59.95,4.6,.7,'複製体 1 – 214  //  COPIES',0x9fd8ff);s.films.push(['chest',-15.6,2.6,-59.96,1.4,1.4],['spine',-6.6,2.6,-59.96,1.4,1.4])
+ for(let i=0;i<2;i++)sticker('arrow',-9.6+i*2.4,.014,-55,1,1,-Math.PI/2,true,0xc79a30)
+ portal(s,{x:-4.8,z:-55,side:true,from:-1,H:4.8,label:'記録室  RECORDS ▶',back:'極低温庫  COLD STORE'});const files=door(s,-4.8,-55,3.2,3.1,{side:true})
+ // ---- the records: fifty years of him, in rows
+ across(s,-46.8,-4.8,13.2,4.8,[]);racks(s,-.6,-47.2,-52.6);racks(s,-.6,-57.6,-61.8);racks(s,3.4,-50.2,-58.6);racks(s,7.2,-47.2,-51.6);racks(s,7.2,-54.8,-61.8)
+ bench(k,11.9,-51.6,1.1,4,-Math.PI/2);put('chair',10.4,-50.4,1.4);s.films.push(['gene',12.92,2.7,-48.6,1.9,1.9,-Math.PI/2],['skull',12.92,2.7,-50.7,1.9,1.9,-Math.PI/2],['arm',12.92,2.7,-53.3,1.9,1.9,-Math.PI/2],['cells',12.92,2.7,-55.5,1.9,1.9,-Math.PI/2])
+ for(let i=0;i<4;i++){block(4.2,4.35,-49-i*3.6,17.2,.12,.5,0x3b454c,{coat:STEEL});block(4.2,4.45,-49-i*3.6,17.2,.06,.3,[0x9a3324,0x15181b,0xc8a03a,0x15181b][i],{coat:RAW})}
+ across(s,-62.2,-4.8,13.2,4.8,[{x:9.4,w:3,label:'階段  STAIRS ▲',back:'記録室  RECORDS'}]);const out=door(s,9.4,-62.2,3,3.1)
+ steps(k,-62.4,-74,6,4,18,9);block(9,6.2,-74.6,6.4,5,.3,0xb9c0c0,{seam:true});s.sign(9,7.2,-74.4,3.2,.7,'保管庫  EVIDENCE',0xffc870);s.beacons.push([4,3.9,-61.95,0,1],[-13.8,3.9,-59.9,0,1])
  const cabinets=f.vaults.map(([x,z])=>floorVault(k,x,z))
- const l=finish(s,f,n,{ceiling:9.4,hall:13,climb:[-46.4,-58,4],start:{'':[0,-2,0]},leave:-57.4,to:10,shine:[36,46,.6,0,-23],rainTime:helpers.rainTime,extra:{gates:{out},cabinets,
- crew:[{x:-6.4,z:-5.4,look:Math.PI,does:'bench'},{x:7.4,z:-14,look:Math.PI/2,does:'unit'},{x:-4.4,z:-33.4,look:Math.PI,does:'bench'}],refuges:[[-16,-3],[16,-3],[-16.6,-20],[16.6,-20],[-16.6,-40],[16.6,-40]]}})
+ const l=finish(s,f,n,{ceiling:9.4,hall:13,climb:[-62.4,-74,4],start:{'':[0,-2,0]},leave:-73.4,to:10,shine:[36,46,.6,0,-23],rainTime:helpers.rainTime,extra:{gates:{cold,files,out},cabinets,
+ crew:[{who:'ishii',x:-7,z:-5.3,look:Math.PI-.4,does:'unit',sight:'ishii8',later:{when:p=>p.z<-46.4,x:10.6,z:-52.2,look:Math.PI/2+.5,does:'unit',near:'ishii7'}},
+  {who:'mori',x:-5.4,z:-5.2,look:Math.PI+.5,does:'stand',near:'mori7',later:{when:p=>p.z<-46.4,x:10.7,z:-53.6,look:Math.PI/2-.7,does:'stand',near:'mori7'}},
+  {who:'voss',x:7.4,z:-14,look:Math.PI/2,does:'unit'},{who:'tanaka',x:-4.4,z:-33.4,look:Math.PI,does:'bench',near:'tanaka3'},{who:'okoro',x:-14.6,z:-52.6,look:-Math.PI/2,does:'unit',deaf:p=>p.z>-46,sight:'okoro6',near:'okoro5'}],
+ chats:[{lines:['ishii5','mori5'],when:p=>p.z<-2.4},{lines:['ishii6','mori6'],when:p=>p.x>-4&&p.z<-47}],
+ refuges:[[-16,-3],[16,-3],[-16.6,-20],[16.6,-20],[-16.6,-40],[16.6,-40],[-6.2,-47.6],[-16.6,-47.8],[12.4,-47.6],[5,-61.4]]}})
  const reset=l.reset;l.reset=function(){reset.call(l);doorsReset(l)}
  return l
 }
 // ---------------------------------------------------------------- 6 and 7: the evidence store and the hall of tanks
 export function buildTanks(n,f,helpers){
- const s=plot(f,[{z0:0,z1:-16,w:18,h:4.6,tubes:[-4.5,4.5],tone:[1,.86,.66],k:.6},{z0:-16,z1:-64,w:30,h:7.6,tubes:[0],tone:[.42,1,.74],k:.20,fill:.03}],
- {dim:.44,lights:[[0,4,-8,0xffdca8,26,18],[-8,3,-32,0x4dffa8,34,26],[8,3,-50,0x4dffa8,34,26]],fog:0x0b1814,density:.022,sky:0xa8d8c8,ground:0x24332e});s.sign=helpers.sign
+ // The store, then the hall: in by the middle, left past the first bulkhead, right past the second, out by the right
+ const O={z0:0,z1:-16,w:18,h:4.6,tubes:[-4.5,4.5],tone:[1,.86,.66],k:.6},H={z0:-16,z1:-52,w:30,h:7.6,tubes:[0],tone:[.42,1,.74],k:.20,fill:.03},M={x:22.7,z0:-36,z1:-54,w:14.6,h:4.6,tubes:[-4.6,0,4.6],tone:[.88,.97,1],k:.42},P={x:24,z0:-54,z1:-60,w:5,h:4,tubes:[0],tone:[.70,.46,1],k:.5}
+ const s=plot(f,[O,H,M,P],{dim:.44,lights:[[0,4,-8,0xffdca8,26,18],[-8,3,-24,0x4dffa8,34,26],[8,3,-36,0x4dffa8,34,26],[0,3,-47,0x4dffa8,30,24],[22.7,3.7,-44,0xf0f8ff,34,22]],fog:0x0b1814,density:.022,sky:0xa8d8c8,ground:0x24332e,
+ more:'float wetAt(vec3 p){return step(p.z,-16.)*step(p.x,15.)*(.35+.55*smoothstep(.42,.62,texture2D(cloud,p.xz*.045).r));}',
+ extra:`if(p.x<15.&&p.z<-16.){float w_=(1.-smoothstep(1.,4.2,abs(abs(p.x)-10.)))*smoothstep(5.,1.,p.y)+.10;vec2 q=p.xz*.20+p.y*vec2(.12,.16);float a_=texture2D(cloud,q+clock*vec2(.013,.009)).r,b_=texture2D(cloud,q*1.13+.4-clock*vec2(.011,-.012)).r;e+=vec3(.16,1.,.58)*w_*(.10+1.2*pow(1.-smoothstep(0.,.11,abs(a_-b_)),2.))*.8;}
+ if(p.x>15.4&&p.z>-54.)for(int i=0;i<2;i++){vec3 d=vec3(i==0?20.4:25.4,3.3,-44.4)-p;float r=length(d);d/=r;e+=vec3(1.,.98,.92)*(max(0.,dot(n,d))+.05)*smoothstep(.60,.93,d.y)*13./(r*r+3.);}`});s.sign=helpers.sign
  const {k,root}=s,{block,lamp,wall,cover,shade,screen,sticker,grille}=k
- cell(s,{z0:0,z1:-16,w:18,h:4.6,tubes:[-4.5,4.5],lamp:0xffdca8,rough:true,paint:{wall:0x9a9a92,floor:0x7d7f7a}});cell(s,{z0:-16,z1:-64,w:30,h:7.6,tubes:[0],lamp:0x4a8f74,paint:{wall:0x5d6b68,floor:0x5a6664,roof:0x232b2a,dado:0x2b3338,rib:0x3b454c}})
+ cell(s,{...O,lamp:0xffdca8,rough:true,paint:{wall:0x9a9a92,floor:0x7d7f7a}});s.films=[];const put=s.things.put;cell(s,{...M,clinic:true,ground:HEX,paint:{wall:0xc4cfce,floor:0x9fb0ad,tile:0xcfe0dc},gaps:{[-1]:[[-48.6,3.2,3.1]]}});cell(s,{...H,gaps:{1:[[-48.6,3.2,3.1]]},lamp:0x4a8f74,paint:{wall:0x5d6b68,floor:0x5a6664,roof:0x232b2a,dado:0x2b3338,rib:0x3b454c}})
  block(0,2.3,.1,18.4,4.6,.3,0x9a9a92,{seam:true,coat:RAW});wall(-9,9,0,5,0,.4);block(0,1.6,-.1,3.2,3.2,.1,0x6c777d,{coat:STEEL});lamp(0,3.3,-.16,3.2,.06,.03,GREEN)
  // Racks of boxes, a cage, and his own things on the table in the middle
  for(const e of [-1,1])for(const z of [-3.6,-8,-12.4]){const x=e*7.4;for(const y of [.1,1.1,2.1,3.1])block(x,y,z,1.5,.06,3.4,0x59646b,{coat:STEEL});for(const a of [-1,1])for(const b of [-1,1])block(x+a*.72,1.7,z+b*1.66,.07,3.4,.07,0xc9a227,{coat:PAINT});for(let i=0;i<9;i++){const h=.42+.3*((i*.37+z)%1+1)%1*.6;block(x,(.13+Math.floor(i/3))+h/2,z-1.1+(i%3)*1.1,1.1,h,.85,[0x6b5136,0x4f6656,0x59646b,0x7a6a4a][(i+Math.round(-z))%4],{coat:RAW});sticker('code',x-e*.56,.13+Math.floor(i/3)+h/2,z-1.1+(i%3)*1.1,.36,.26,-e*Math.PI/2)}wall(x-.75,x+.75,0,3.4,z-1.7,z+1.7);shade(x,z,1.6,3.5)}
@@ -246,13 +373,25 @@ export function buildTanks(n,f,helpers){
  s.sign(0,.5,-7.82,2.3,.62,'K  /  SEALED 14.11.2099',0xffc870);s.sign(0,3.9,-15.78,5,.7,'2149.11.14  //  保管 50年',0xffc870)
  front(s,-16,15.2,7.6,{color:0x8b9593,label:null,back:'保管庫  EVIDENCE'});const store=door(s,0,-16,3.2,3.1,{locked:true})
  // ---- the hall: four rows of tanks either side of a raised causeway of light
- const list=[];for(let i=0;i<7;i++)for(const x of [-12.4,-7.6,7.6,12.4])list.push([x,-21-i*6.2+(Math.abs(x)>10?1.6:0),x<0?Math.PI/2:-Math.PI/2,(i*4+Math.round(x))%7===0]);tanks(s,list,{r:.95,h:3.4,color:0x3dffa0,deep:.36})
- lamp(-2.4,.006,-40,.05,.012,46);lamp(2.4,.006,-40,.05,.012,46);for(let i=0;i<8;i++){grille('grate',0,.012,-20-i*5.6,3.4,1,0,1);for(const e of [-1,1])block(e*10,6.9,-20-i*5.6,8,.5,.3,0x3b454c,{coat:STEEL})}
- for(const e of [-1,1])for(let j=0;j<3;j++)block(e*(9.4+j*.4),6.3-j*.2,-40,.22-.04*j,.22-.04*j,46,[0x4a555b,0x15181b,0x6a2a20][j],{coat:STEEL})
- for(const [x,z,w,d] of [[-3.4,-24,1.1,2.4],[3.6,-30,1.1,2.4],[-3.8,-37,1.1,2.4],[3.4,-43,1.1,2.4],[-3.2,-50,1.1,2.4],[3.6,-56,1.1,2.4]])bench(k,x,z,w,d,x>0?-Math.PI/2:Math.PI/2)
- s.beacons.push([-6,4.6,-63.75,0,1.5],[6,4.6,-63.75,0,1.5],[-6,4.6,-16.25,Math.PI,1.5],[6,4.6,-16.25,Math.PI,1.5])
- front(s,-64,15.2,7.6,{color:0x5d6b68,label:'源  THE SOURCE',tone:0xc27aff});const out=door(s,0,-64,3.2,3.1);cell(s,{z0:-64,z1:-70,w:5,h:4,tubes:[0],lamp:0xb48aff,paint:{wall:0x5d6b68}});block(0,2,-70.2,5.4,4,.3,0x3b454c,{seam:true})
- const l=finish(s,f,n,{ceiling:7.6,hall:12,start:{'':[0,-2,0]},leave:-68.4,to:11,shine:[30,48,.75,0,-40],rainTime:helpers.rainTime,extra:{gates:{store,out},gear:[0,.98,-8.4]}})
+ const list=[];for(let i=0;i<5;i++)for(const x of [-12.4,-7.6,7.6,12.4])list.push([x,-21-i*6.2+(Math.abs(x)>10?1.6:0),x<0?Math.PI/2:-Math.PI/2,(i*4+Math.round(x))%7===0]);tanks(s,list,{r:.95,h:3.4,color:0x3dffa0,deep:.36})
+ lamp(-2.4,.006,-34,.05,.012,34);lamp(2.4,.006,-34,.05,.012,34);for(let i=0;i<6;i++){grille('grate',0,.012,-20-i*5.6,3.4,1,0,1);for(const e of [-1,1])block(e*10,6.9,-20-i*5.6,8,.5,.3,0x3b454c,{coat:STEEL})}
+ for(const e of [-1,1])for(let j=0;j<3;j++)block(e*(9.4+j*.4),6.3-j*.2,-34,.22-.04*j,.22-.04*j,35,[0x4a555b,0x15181b,0x6a2a20][j],{coat:STEEL})
+ for(const [x,z,w,d] of [[-3.4,-22.6,1.1,2.4],[3.6,-25.4,1.1,2.4],[-3.8,-35,1.1,2.4],[3.4,-37.4,1.1,2.4],[-3.2,-47.6,1.1,2.4]])bench(k,x,z,w,d,x>0?-Math.PI/2:Math.PI/2)
+ // Bulkheads across it, each with one way through
+ for(const [z,x,t] of [[-29.6,-10,'検体 101 – 160'],[-42.0,10,'検体 161 – 214']]){across(s,z,-15.2,15.2,7.6,[{x,w:2.6,h:3.1,label:t,back:t,tone:0x3dffa0}],{color:0x5d6b68});for(const e of [-1,1])for(const f_ of [-1,1]){const q=e*5.2-Math.sign(x)*2;grille('fan',q,4.9,z+f_*.212,2.4,1.1,f_>0?0:Math.PI);sticker('drip',q,3.2,z+f_*.21,1.6,1.8,f_>0?0:Math.PI);block(q,1.1,z+f_*.3,2.6,2.2,.24,0x2b3338,{coat:STEEL});for(let j=0;j<5;j++)lamp(q-1+j*.5,1.7,z+f_*.43,.3,.05,.01,[0x3dffa0,0x7fefff,0xffb85a][(j+(e>0))%3])}}
+ for(const [x,z,a] of [[-2,-26.6,Math.PI/2],[-6.4,-27.9,Math.PI/2],[-1,-31.6,-Math.PI/2],[5,-40.4,-Math.PI/2],[10,-45.6,0],[12.6,-48.6,-Math.PI/2]])sticker('arrow',x,.014,z,1.1,1.1,a,true,0xc79a30)
+ for(const [n_,x,z,ry,y] of [['dewar',-1.6,-18,0],['dewar',2.4,-18.2,1],['monitor',-5.9,-23.4,1.2],['monitor',5.8,-36.4,-1.2],['trolley',-1.8,-33.4,.3],['trolley',1,-44.6,1.3],['microscope',-3.7,-35.4,1.5,1],['tubes',3.4,-37,1.5,1],['tubes',-3.4,-22.2,1.5,1],['bottles',-14.5,-50.6,Math.PI/2],['bottles',-14.5,-18,Math.PI/2],['gas',-7,-49.6,1]])put(n_,x,z,ry,y)
+ s.beacons.push([-6,4.6,-51.75,0,1.4],[6,4.6,-29.35,0,1.2],[-6,4.6,-16.25,Math.PI,1.5],[18.6,3.9,-53.75,0,1]);across(s,-52.2,-15.2,15.2,7.6,[],{color:0x5d6b68});s.sign(-4,5.2,-51.95,9,1.4,'失敗作  //  214 FAILURES',0x3dffa0)
+ portal(s,{x:15.2,z:-48.6,side:true,from:-1,H:4.6,label:'解剖室  DISSECTION ▶',back:'水槽室  TANKS'});const cut=door(s,15.2,-48.6,3.2,3.1,{side:true})
+ // ---- the dissection room: the drawers, two tables, one of them in use
+ across(s,-36,15.2,30.2,4.6,[],{clinic:true});for(let i=0;i<7;i++)for(let j=0;j<3;j++){const x=17+i*1.5,y=.46+j*.86;block(x,y,-36.42,1.42,.8,.5,0x9aa5a9,{coat:STEEL});block(x,y+.1,-36.69,.5,.05,.05,ink);lamp(x+.56,y+.26,-36.68,.08,.05,.01,(i*3+j)%5?0x59ffb0:0xff5a3a);sticker('code',x-.42,y+.2,-36.675,.36,.24,Math.PI)}wall(16.2,26.8,0,2.7,-36.7,-36.1);block(21.5,2.72,-36.42,10.6,.1,.54,0x59646b,{coat:STEEL})
+ for(const x of [20.4,25.4]){put('table',x,-44.4);put('lamp',x,-44,.3,4.6);wall(x-.6,x+.6,0,1.15,-45.6,-43.2);shade(x,-44.4,1.2,2.6)}put('covered',20.4,-44.4);for(let i=0;i<3;i++)cover(25.1+.3*(i%2),-43.8-i*.5,.16,.12,.02,0x9a3324,{coat:RAW})
+ put('trolley',18.8,-43.6,1.5);put('trolley',27,-44.8,1.7);put('monitor',22.6,-45.8,.4);put('drip',21.5,-43,0);put('stool',23.6,-46);for(const z of [-38.6,-40.5])put('sink',29.7,z,-Math.PI/2);wall(29.3,30,0,1.4,-41.4,-37.8);for(const z of [-44,-46.8])cupboard(k,29.6,z,2.5,-Math.PI/2,0x264539);bench(k,16.2,-42.2,1.1,4,Math.PI/2);put('microscope',16.2,-41.2,1.5,1);put('tubes',16.2,-43.2,1.5,1);put('centrifuge',16.2,-42.2,1.5,1);put('dewar',29,-52.4);put('dewar',28.1,-52.9,1)
+ s.films.push(['spine',29.92,3.3,-43.2,1.3,1.3,-Math.PI/2],['chest',29.92,3.3,-46.6,1.3,1.3,-Math.PI/2],['arm',29.92,2.6,-50.6,1.7,1.7,-Math.PI/2],['gene',28.4,3.2,-36.24,1.5,1.5,Math.PI])
+ for(let i=0;i<2;i++)sticker('arrow',18.6+i*2.4,.014,-49.6,1,1,-Math.PI/2,true,0xc79a30);sticker('arrow',24,.014,-51.8,1,1.2,0,true,0xc79a30)
+ across(s,-54,15.2,30.2,4.6,[{x:24,label:'源  THE SOURCE',back:'解剖室',tone:0xc27aff}],{clinic:true});const out=door(s,24,-54,3.2,3.1);cell(s,{...P,lamp:0xb48aff,bare:[-1,1],paint:{wall:0x5d6b68}});block(24,2,-60.2,5.4,4,.3,0x3b454c,{seam:true});lamp(24,1.6,-60.02,2.6,.05,.02,0xc27aff)
+ const outside=p=>p.x<15.6,l=finish(s,f,n,{ceiling:7.6,hall:12,start:{'':[0,-2,0]},leave:-58.4,to:11,shine:[45,44,.75,7.5,-34],rainTime:helpers.rainTime,extra:{gates:{store,cut,out},crew:[{who:'okoro',x:18.9,z:-45.2,look:Math.PI/2+.3,does:'unit',deaf:outside,sight:'okoro6',near:'okoro5'},{who:'voss',x:21.9,z:-44.9,look:-Math.PI/2-.2,does:'stand',deaf:outside,near:'voss3'},{who:'tanaka',x:27.6,z:-39.8,look:Math.PI/2,does:'unit',deaf:outside,near:'tanaka3'}],
+ chats:[{lines:['okoro4','voss2'],when:p=>p.x>11.4&&p.z<-44,tone:3000}],refuges:[[17,-38],[28.8,-49],[16.4,-52.8],[28.6,-38]],gear:[0,.98,-8.4]}})
  const reset=l.reset;l.reset=function(){reset.call(l);doorsReset(l)}
  return l
 }
@@ -263,7 +402,7 @@ export function buildSource(n,f,helpers){
  {dim:.46,lights:[[0,6,CORE,0xb06aff,90,36],[0,9,-6,0xbfc8ff,34,30],[0,12,-64,0xffc37a,44,34]],fog:0x15121f,density:.0125,sky:0xc8c4ff,ground:0x342f45,
  extra:`{vec3 d=vec3(0.,5.,${g2(CORE)})-p;float r=length(d);e+=vec3(.62,.30,1.)*(max(0.,dot(n,d/r))*.9+.12)*26./(r*r+22.)*(.86+.14*sin(clock*2.3));}`});s.sign=helpers.sign
  const {k,root}=s,{block,lamp,wall,cover,shade,screen,sticker,grille}=k
- cell(s,{z0:0,z1:-44,w:42,h:13,tubes:[-13,13],lamp:0xdcd8ff,paint:{wall:0x8a8f9a,floor:0x6d7078,roof:0x24242c}});cell(s,{z0:-44,z1:-86,w:14,h:6.4,tubes:[-4,4],climb:[1,15],lamp:0xffd9a0,rough:true,paint:{wall:0x8d8f8a,floor:0x7a7c78}})
+ cell(s,{z0:0,z1:-44,w:42,h:13,tubes:[-13,13],lamp:0xdcd8ff,ground:HEX,paint:{wall:0x8a8f9a,floor:0x5f6370,roof:0x24242c}});cell(s,{z0:-44,z1:-86,w:14,h:6.4,tubes:[-4,4],climb:[1,15],lamp:0xffd9a0,rough:true,paint:{wall:0x8d8f8a,floor:0x7a7c78}})
  block(0,6.5,.1,42.4,13,.3,0x8a8f9a,{seam:true});wall(-21,21,0,13,0,.4);block(0,1.6,-.1,3.2,3.2,.1,0x6c777d,{coat:STEEL});lamp(0,3.3,-.16,3.2,.06,.03,RED)
  // Side doors the soldiers come through: alcoves with a door in front of each
  const alcoves=[]
@@ -292,6 +431,8 @@ export function buildSource(n,f,helpers){
  for(const [x,z,w,d] of [[-5,-7,3,1],[5,-7,3,1],[-15.5,-14,1.1,3],[15.5,-14,1.1,3],[-15.5,-29,1.1,3],[15.5,-29,1.1,3],[-5.4,-37.4,3,1],[5.4,-37.4,3,1]])bench(k,x,z,w,d,0)
  for(const e of [-1,1])for(let i=0;i<5;i++){const a=(i-2)*.32+(e>0?Math.PI/2:-Math.PI/2),r=5.2;block(Math.sin(a)*(r+4),.07,CORE+Math.cos(a)*(r+4),.16,.12,8,[0x15181b,0x4a2a6a][i%2],{ry:a,coat:RAW})}
  for(const x of [-7,7])block(x,9.2,-16,.24,7.8,.24,steel)
+ {const put=s.things.put;for(const e of [-1,1]){put('monitor',e*6.6,-16.6,-e*2.4);put('monitor',e*7,-27.4,-e*.8);put('tubes',e*5.6,-6.9,0,1);put('microscope',e*4.4,-6.9,Math.PI,1);put('centrifuge',e*15.5,-13.2,e*1.5,1);put('stool',e*14.2,-14.6,0);put('stool',e*14.2,-28.6,0);put('dewar',e*11.6,-4.6,0);put('dewar',e*12.4,-5,1);put('trolley',e*8.4,-38.6,.4);put('bottles',e*20.4,-26,-e*Math.PI/2);racks(s,e*19.6,-15.4,-20.2,2.9)}
+ s.films=[['gene',-8.4,3.2,-.1,2.6,2.6,Math.PI],['cells',-5.4,3.2,-.1,2.6,2.6,Math.PI],['spine',5.4,3.2,-.1,2.6,2.6,Math.PI],['chest',8.4,3.2,-.1,2.6,2.6,Math.PI]]}
  s.beacons.push([-7,4.4,-43.75,0,1.7],[7,4.4,-43.75,0,1.7],[-10,6,-.1,Math.PI,1.7],[10,6,-.1,Math.PI,1.7])
  // Two throws on the far wall cut its power
  const relays=[-1,1].map((e,i)=>{const r=relay(k,s.sign,e*13,-43.7,i,2,f.color);r.x=e*13;return r})
@@ -314,7 +455,7 @@ export function buildSource(n,f,helpers){
 // ---------------------------------------------------------------- 10: the hangar, and the city he left
 export const NAME='MIKAGE',KANJI='御影'
 export function buildHangar(n,f,helpers){
- const s=plot(f,[{z0:0,z1:-36,w:42,h:13.6,tubes:[-13,0,13],tone:[1,.92,.8],k:.46}],{dim:.46,lights:[[-10,11,-10,0xffe2b8,60,38],[10,11,-26,0xffe2b8,60,38],[0,8,-44,0x7fb8ff,70,40]],fog:0x1d2126,density:.009,sky:0xffeedd,ground:0x4b4a48});s.sign=helpers.sign
+ const s=plot(f,[{z0:0,z1:-36,w:42,h:13.6,tubes:[-13,0,13],tone:[1,.92,.8],k:.46}],{dim:.46,more:`float wetAt(vec3 p){float w_=smoothstep(.50,.66,texture2D(cloud,p.xz*.031+.3).r);return w_*.7+smoothstep(-26.,-37.,p.z)*.7;}`,lights:[[-10,11,-10,0xffe2b8,60,38],[10,11,-26,0xffe2b8,60,38],[0,8,-44,0x7fb8ff,70,40]],fog:0x1d2126,density:.009,sky:0xffeedd,ground:0x4b4a48});s.sign=helpers.sign
  const {k,root}=s,{block,lamp,wall,cover,shade,screen,sticker,grille}=k
  cell(s,{z0:0,z1:-36,w:42,h:13.6,tubes:[-13,0,13],lamp:0xffeccc,rough:true,paint:{wall:0x8f918c,floor:0x777a78,roof:0x2a2d30}})
  block(0,6.8,.1,42.4,13.6,.3,0x8f918c,{seam:true,coat:RAW});wall(-21,21,0,14,0,.4);block(0,2,-.1,6,4,.1,0x6c777d,{coat:STEEL});for(let i=0;i<14;i++)block(0,.2+i*.28,-.16,5.9,.06,.04,0x4c5253,{coat:STEEL});sticker('stripes',0,.6,-.19,5.4,.5,Math.PI)

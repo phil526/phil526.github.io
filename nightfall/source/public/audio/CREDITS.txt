@@ -35,3 +35,7 @@ HACHI-36 submachine gun (25 Dec 2026): smg1-4 single shots (cut to 0.14 s so 15 
 
 The walker in the hangar (26 Dec 2026): walker-step1-3, walker-horn, walker-spin, walker-vent, walker-rocket,
 walker-die: generated in Philip's ElevenLabs account (eleven_text_to_sound_v3), flow "Nightfall sound", then trimmed and levelled.
+
+The doctors in the laboratory (26 Dec 2026): lab-mori1-7, lab-ishii1-8, lab-okoro1-6, lab-tanaka1-4 and lab-voss1-3,
+their lines in voices.js: spoken by eleven_v4 voices from the ElevenLabs library in Philip's account, flow "Nightfall sound",
+then cut apart and levelled.

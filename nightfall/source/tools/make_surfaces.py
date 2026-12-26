@@ -1,6 +1,7 @@
-# Tiling surface detail for the laboratories, lifts and troops: a strip of six 1024 px layers.
+# Tiling surface detail for the laboratories, lifts and troops: a strip of ten 1024 px layers.
 # Red and green hold the surface normal, blue how light the paint is there (128 = unchanged).
-# Layers: 0 painted panel, 1 terrazzo, 2 brushed steel, 3 raw concrete, 4 ripstop cloth, 5 scratched armour.
+# Layers: 0 painted panel, 1 terrazzo, 2 brushed steel, 3 raw concrete, 4 ripstop cloth, 5 scratched armour,
+# 6 glazed wall tiles, 7 sheet vinyl, 8 quilted steel for cold rooms, 9 small hexagon tiles.
 # Run: python3 tools/make_surfaces.py   (numpy, scipy, Pillow) -> textures/surface-detail.webp
 import os
 import numpy as np
@@ -64,6 +65,31 @@ out.append(layer(weave * .42 + rip * .5 + crease * 1.1 + noise(1) * .06, .5 + .0
 # 5 scratched armour: cast grain, gouges, edge dents, soot
 gouge = scratches(38, 10, 70, None, 2, 14); fine = scratches(170, 8, 60, None, 1, 15); dents = blur(np.clip(noise(5) - 2.0, 0, 1), 1.5)
 out.append(layer(noise(1.1) * .05 + grainy() * .03 + fbm(18) * .06 - gouge * 1.1 - fine * .35 - dents * 1.8, .5 + .02 * noise(1) + .05 * fbm(50) + .22 * gouge + .13 * fine - .1 * dents, 1.0))
+# 6 glazed wall tiles, 8 x 8 to the picture: pillowed faces, each a shade and a tilt of its own, crazed glaze, stained grout
+def cells(n):
+    s_ = N / n; u, v = (xx + .5) / s_, (yy + .5) / s_; return np.floor(u).astype(int) % n, np.floor(v).astype(int) % n, (u % 1 - .5) * s_ / S, (v % 1 - .5) * s_ / S
+i, j, a, b = cells(8); half = N / 8 / S / 2; own = rng.uniform(-1, 1, (3, 8, 8)); d = half - np.maximum(np.abs(a), np.abs(b)); grout = 1 - np.clip((d - 1.1) / .8, 0, 1)
+pillow = np.clip(d / 7, 0, 1) ** .5; bad = (own[2][j, i] > .93) * 1.; craze = ink(crack, .3) * .5
+out.append(layer(pillow * 2.2 * (1 - grout) + (own[0][j, i] * a + own[1][j, i] * b) * .012 + noise(5) * .06 - craze * bad * 2, .60 + .035 * own[0][j, i] - .30 * grout * (1 + .25 * fbm(20)) - .06 * np.clip(fbm(50), 0, None) - .12 * bad * craze + .01 * noise(1), .8))
+# 7 sheet vinyl: fine flecks in three tones, soft waves where it was laid, swirls from the polisher, black heel marks
+fleck = np.zeros((N, N)); [np.copyto(fleck, t, where=noise(q) > c) for q, c, t in ((1.1, 1.9, -.10), (1.5, 2.1, .10), (1.0, 2.3, -.2))]
+def swirl(g, ox, oy):
+    r = np.random.default_rng(21)
+    for _ in range(46):
+        x, y, q, a0 = r.uniform(0, N), r.uniform(0, N), r.uniform(40, 170) * S, r.uniform(0, 360); g.arc((x + ox - q, y + oy - q, x + ox + q, y + oy + q), a0, a0 + r.uniform(20, 70), fill=int(r.uniform(60, 170)), width=1)
+sw = ink(swirl, .5); heel = scratches(16, 14, 44, None, 5, 33); heel = blur(heel, 1.6)
+out.append(layer(fbm(60) * .5 + noise(1.3) * .010 - sw * .10, .54 + fleck * .7 + .03 * fbm(80) + .03 * sw - .2 * heel, .8))
+# 8 quilted steel: 4 x 4 pressed cushions with a rivet at every corner, brushed one way
+i, j, a, b = cells(4); half = N / 4 / S / 2; u, v = a / half, b / half; cushion = (np.cos(u * np.pi / 2) * np.cos(v * np.pi / 2)) ** .45; r_ = np.hypot(half - np.abs(a), half - np.abs(b)); rivet = np.clip(1 - (r_ / 5.5) ** 2, 0, 1) ** .5
+out.append(layer(cushion * 9 + rivet * 4 + grain * .06 - sc * .3, .50 + .035 * grain + .10 * (cushion - .6) - .10 * np.exp(-((r_ - 6.5) / 1.5) ** 2) + .12 * sc + .04 * fbm(40), 1.0))
+# 9 hexagon floor tiles, 12 across: a few dark ones, worn paths, grey grout
+cols, rows = 12, 14; hx, hy = N / cols, N / rows; best = np.full((N, N), 1e9); second = best.copy(); who = np.zeros((N, N), int); shade = rng.uniform(0, 1, cols * rows)
+for r in range(rows):
+    for c in range(cols):
+        px, py = (c + .5 * (r % 2)) * hx, r * hy; dx = np.abs(xx - px); dx = np.minimum(dx, N - dx); dy = np.abs(yy - py) * (hx * .866 / hy); dy = np.minimum(dy, N * (hx * .866 / hy) - dy); d = np.hypot(dx, dy)
+        m = d < best; second = np.where(m, best, np.minimum(second, d)); who = np.where(m, r * cols + c, who); best = np.minimum(best, d)
+gap = (second - best) / 2 / S; grout = 1 - np.clip((gap - .8) / .9, 0, 1); t = shade[who]
+out.append(layer(np.clip(gap / 4, 0, 1) ** .5 * 1.3 + noise(1.2) * .03, .56 + np.where(t > .90, -.26, (t - .5) * .08) - .24 * grout + .05 * fbm(50) + .012 * noise(1), .8))
 strip = (np.concatenate(out, 0) * 255).round().astype('uint8')
 here = os.path.dirname(os.path.abspath(__file__)); Image.fromarray(strip).save(os.path.join(here, '../textures/surface-detail.webp'), quality=80, method=5)
-Image.fromarray(np.concatenate([(o * 255).astype('uint8') for o in out], 1)).resize((1536, 256)).save('/tmp/nf/surf.jpg')
+Image.fromarray(np.concatenate([(o * 255).astype('uint8') for o in out], 1)).resize((2560, 256)).save('/tmp/nf/surf.jpg')
