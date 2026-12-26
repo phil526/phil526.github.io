@@ -2,7 +2,8 @@ import * as T from 'three'
 
 // What a charged arm looks like: a skin of light that fills from the elbow to the knuckles,
 // veins crawling through it, and short arcs jumping between the plates.
-const ELBOW=new T.Vector3(-.37,-.235,.17),FIST=new T.Vector3(-.005,-.045,-.245),BITS=44
+export const ELBOW=new T.Vector3(-.37,-.235,.17),FIST=new T.Vector3(-.005,-.045,-.245)
+const BITS=44
 const m4=new T.Matrix4(),q=new T.Quaternion(),axis=new T.Vector3(0,0,1),mid=new T.Vector3(),span=new T.Vector3(),none=new T.Matrix4().makeScale(0,0,0)
 const cold=new T.Color(.16,.72,1),hot=new T.Color(1,.62,.22)
 export function energy(hand){

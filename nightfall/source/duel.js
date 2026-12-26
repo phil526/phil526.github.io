@@ -88,7 +88,7 @@ export function duel(level,ctx){
   if(act==='rouse')amount*=.3
   if(shield>0){
    shell.material.uniforms.hit.value=1
-   shield-=shocked?99:kind==='heavy'?14:kind==='punch'?11:kind==='blast'?12:kind==='cannon'?4:.35;ctx.sound('clank',k.p,.5)
+   shield-=shocked?99:kind==='heavy'?14:kind==='punch'?11:kind==='kick'?5:kind==='blast'?12:kind==='cannon'?4:.35;ctx.sound('clank',k.p,.5)
    if(shield<=0){shield=0;ctx.say('SHIELD DOWN  //  Hit him now',2.4);ctx.sound('glass',k.p,1.1);burst(a.set(k.p.x,1.2,k.p.z),up,60,8,0xff6a70);flare(a,140,0xff4a50,4,16);clearMarks();ghostTo=0;go('stun','stunned',{fade:.1});left=3.2;stunned(e)}
    e.stun=0;return 0
   }

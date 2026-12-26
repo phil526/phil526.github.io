@@ -10,7 +10,7 @@ const ACTIONS=[
  ['leanLeft','Lean left','KeyZ',1],['leanRight','Lean right','KeyX',1],
  ['fire','Fire','Mouse0',1],['aim','Aim','Mouse2',1],['reload','Recharge','KeyR'],['mode','Rapid fire / single shots','KeyN'],
  ['swap','Swap weapon','Wheel'],['rifle','Rifle','Digit1'],['cannon','Hand cannon','Digit2'],['smg','Submachine gun','Digit3'],
- ['frag','Frag grenade','KeyG'],['shock','Shock grenade','KeyH'],['punch','Charged punch, when close','KeyV'],
+ ['frag','Frag grenade','KeyG'],['shock','Shock grenade','KeyH'],['punch','Punch, then kick and slash','KeyV'],
  ['blast','Arm blast, once the Source has given it','Digit4'],['surge','Overdrive, when charged','Tab'],['cloak','Cloak on / off','KeyT'],['pulse','Threat pulse','KeyQ'],['slow','Bullet time','KeyB'],
  ['use','Use, lift button','KeyE',1],['wipe','Wipe lens','KeyL'],['pause','Pause (Esc always works)','KeyP']]
 const TITLE=Object.fromEntries(ACTIONS.map(([a,t])=>[a,t.split(/,| \(/)[0]])),HOLD=new Set(ACTIONS.filter(a=>a[3]).map(a=>a[0]))

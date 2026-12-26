@@ -32,7 +32,7 @@ const bend=new T.ShaderMaterial({transparent:true,uniforms:{fade,clock},
 export function armoury(cam,renderer){
  // The holder carries the arms' own field of view, see motion.js.
  const holder=new T.Group(),rig=new T.Group();cam.add(holder);holder.add(rig)
- const skins=[],body=hunter(rig,renderer,()=>{skins.length=0;rig.traverse(o=>{if(o.isMesh&&!o.material.transparent)skins.push([o,o.material])})})
+ const skins=[],body=hunter(rig,renderer,()=>{skins.length=0;holder.traverse(o=>{if(o.isMesh&&!o.material.transparent)skins.push([o,o.material])})})
  return {rig,pose:operator(rig,cam),show:body.show,issue:body.issue,copy:body.copy,light:body.light,muzzles:body.muzzles,update:body.update,
  // LEDs swap their own materials while visible, so remember the latest one.
  tick(dt,t){
