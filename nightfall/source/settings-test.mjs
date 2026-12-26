@@ -64,7 +64,15 @@ try{
  // A second finger works while the first one holds the joystick, once per touch, and the tap on Pause never reaches the menu.
  await t.tap('#start',{noWaitAfter:true});await t.waitForTimeout(1500);await t.keyboard.press('Escape');await t.waitForSelector('#hud',{timeout:90000});await t.waitForTimeout(500)
  await t.evaluate(()=>{__nf.enter(2);__nf.freeze(true);__nf.tick(.05,45,true)});const pads=await t.evaluate(()=>{window.did=[];const o={};for(const b of document.querySelectorAll('#hud button')){if(!b.offsetWidth)continue;const r=b.getBoundingClientRect();o[b.id]={x:r.left+r.width/2,y:r.top+r.height/2,id:1};const f=b.onclick;if(f)b.onclick=e=>{did.push(b.id);return f.call(b,e)}}return o})
- const thumb={...pads.move,id:0},touch=(type,...touchPoints)=>s.send('Input.dispatchTouchEvent',{type,touchPoints}),both=['burst','leap','duck','sight','frag','swap'];await touch('touchStart',thumb);thumb.y-=60;await touch('touchMove',thumb)
+ const thumb={...pads.move,id:0},touch=(type,...touchPoints)=>s.send('Input.dispatchTouchEvent',{type,touchPoints}),both=['burst','leap','duck','sight','frag','swap'];
+  // The thumb comes down on the drawing in the middle of the button: it still has to walk him forward and fire.
+  const now=()=>t.evaluate(()=>[__nf.cam.position.z,__nf.state.charge]),step=n=>t.evaluate(n=>__nf.tick(.033,n,false),n)
+  for(const way of ['stick','pad']){
+   await t.evaluate(k=>document.querySelector(`#moving [value=${k}]`).click(),way);const [z,n]=await now();await touch('touchStart',{...pads.move,y:pads.move.y-22,id:0});await step(12);assert(z-(await now())[0]>.3,way+' walks forward')
+   await touch('touchStart',{...pads.move,y:pads.move.y-22,id:0},pads.fire);await step(12);assert((await now())[1]<n,'fire button fires');await touch('touchEnd');await step(2)
+  }
+  await t.evaluate(()=>{__nf.do.life(100);__nf.do.rounds(36)})
+  await touch('touchStart',thumb);thumb.y-=60;await touch('touchMove',thumb)
  for(const id of both){await touch('touchStart',thumb,pads[id]);await touch('touchEnd',pads[id]);await t.evaluate(()=>__nf.tick(.05,2,false))}
  assert.deepEqual(await t.evaluate(()=>did),both);assert(await t.evaluate(()=>+dashes.dataset.n)<2);await touch('touchEnd');await t.touchscreen.tap(pads.scan.x,pads.scan.y);assert.equal(await t.evaluate(()=>did.length),both.length+1)
  await t.touchscreen.tap(pads.pause.x,pads.pause.y);await t.waitForTimeout(300);assert(await t.evaluate(()=>hud.hidden&&panel.hidden));await c.close()}

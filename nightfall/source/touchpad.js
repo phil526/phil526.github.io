@@ -2,7 +2,8 @@
 // of the joystick and of everything else. Bigger ones need room, so the layout is worked out here
 // rather than in the style sheet: a handful of arrangements are tried in turn, and the first in
 // which nothing touches anything else is used. A slider stops at the largest size that still fits.
-const $=id=>document.getElementById(id),{min,max,hypot,round}=Math,clamp=(v,a,b)=>min(b,max(a,v))
+import {keep,recall} from './settings'
+const $=id=>document.getElementById(id),{min,max,hypot,round,atan2,cos,sin,PI}=Math,clamp=(v,a,b)=>min(b,max(a,v))
 export const touch=matchMedia('(pointer:coarse)')
 const LEAST=.6,STEP=.05,GAP=2
 const ROUND={move:30,fire:30,sight:26,swap:24,leap:26,burst:26,reload:18,duck:14,leftLean:21,rightLean:21}
@@ -10,11 +11,14 @@ const NAMES={cloak:'Cloak',shock:'Shock',frag:'Frag',mode:'Rapid',blast:'Blast',
 // Widest each word gets, in ems
 const WIDE={cloak:6.6,shock:8.1,frag:7.4,mode:7.6,blast:9.2}
 
+// Everything is bigger on a tablet, where the thumb has further to reach.
+const base=H=>clamp(H*.135,66,108),hand=H=>clamp(H/620,1,1.22)
 // how: 'column' abilities down the right side, 'row' along the top, 'top' beside the pause button,
 // 'grid' two by two for a phone held upright. j: size of the joystick, u: of the buttons.
-function lay(W,H,j,u,how){
+function lay(W,H,j,asked,how){
+ const u=asked*hand(H)
  const r={},put=(id,x,y,w,h=w)=>{r[id]=[x,y,w,h]},right=W*.92,foot=H*.82,upright=how==='grid'
- const d=66*j;put('move',W*.08-clamp((d-66)*.25,0,W*.045),foot-d,d)
+ const d=base(H)*j;put('move',W*.08-clamp((d-66)*.25,0,W*.045),foot-d,d)
  const lean=min(H*(H<=390?.55:.58),foot-d-10)-44*u;put('leftLean',W*.04,lean,44*u);put('duck',W*.04+48*u,lean,44*u);put('rightLean',W*.04+96*u,lean,44*u)
  put('fire',right-66*u,foot-66*u,66*u);put('sight',right-134*u,foot-60*u,54*u);put('leap',right-54*u,foot-134*u,54*u);put('burst',right-134*u,foot-128*u,54*u)
  if(upright){put('swap',right-54*u,foot-196*u,54*u);put('reload',right-129*u,foot-186*u,44*u)}
@@ -35,7 +39,7 @@ function lay(W,H,j,u,how){
  const s=(small?9.6:10)*g,b=(small?9.2:9.6)*g,w=(small?11.4:H<=430?13:17.2)*g
  put('scan',mid-.0045*W-s,row,s,h);put('slow',mid+.0045*W,row,b,h);put('surge',mid-w/2,row-h-6,w,h)
  const p=clamp(W*.0115,12,19)*u;put('punch',W/2-3.2*p,min(H*.58,row-h-14-56*u,upright?lean-56*u-8:H),6.4*p,56*u)
- return {r,f,g,p,u,j}
+ return {r,f,g,p,u:asked,j,round:u}
 }
 const METERS=['scan','slow','surge']
 // The pause button, as style.css draws it
@@ -58,20 +62,38 @@ export function settle(W,H,j,u){
 
 const wants=()=>[$('stickSize').value/100,$('buttonSize').value/100]
 let now={j:1,u:1}
-// How far the thumb travels for a full push of the stick
-export const throw_=()=>36*now.j
+// Moving. The joystick follows the thumb any way at all; the joypad has eight directions, and pressing an
+// arrow goes that way. Both are measured from the middle, so the first touch already counts. A thumb that
+// comes down beside it rather than on it brings it along. Pushed past the ring, either one runs.
+let kind=recall('moving')==='pad'?'pad':'stick',from=null
+const mid=()=>{const [x,y,w]=now.r.move;return [x+w/2,y+w/2,w/2]}
+export function nearStick(x,y){const [X,Y,r]=mid();return x<max(innerWidth*.3,X+r*1.6)&&y>Y-r*2.4}
+export function grip(x,y){
+ const [X,Y,r]=mid(),far=hypot(x-X,y-Y)>r*1.12;from=far?[max(r*.6,x),min(innerHeight-r*.6,y)]:[X,Y]
+ $('move').style.translate=far?`${from[0]-X}px ${from[1]-Y}px`:'';$('move').classList.add('held');return steer(x,y)
+}
+export function steer(x,y){
+ const r=mid()[2],full=r*1.05;let dx=(x-from[0])/full,dy=(y-from[1])/full,d=hypot(dx,dy);const s=$('move').style
+ let way='';if(d<.16){dx=dy=0}
+ else if(kind==='pad'){const h=round(atan2(dy,dx)/(PI/4))*PI/4,k=d>1.45?1.5:1;dx=cos(h)*k;dy=sin(h)*k;way=(dy<-.3?'u':dy>.3?'d':'')+(dx<-.3?'l':dx>.3?'r':'')}
+ const k=min(1,d)/max(d,.001);s.setProperty('--x',(x-from[0])*(d>.16?k:1)+'px');s.setProperty('--y',(y-from[1])*(d>.16?k:1)+'px')
+ $('move').dataset.way=way;$('move').classList.toggle('run',d>1.45);return [dx,dy]
+}
+export function letGo(){from=null;const m=$('move');m.classList.remove('held','run');m.dataset.way='';m.style.translate='';m.style.setProperty('--x','0px');m.style.setProperty('--y','0px')}
+function moving(k){kind=k;document.documentElement.classList.toggle('dpad',k==='pad');for(const b of $('moving').querySelectorAll('button'))b.setAttribute('aria-pressed',b.value===k)}
+$('moving').onclick=e=>{const b=e.target.closest('button');if(b){moving(b.value);keep('moving',b.value)}}
 function arrange(){
  if(!touch.matches)return
  const W=innerWidth,H=innerHeight;now=settle(W,H,...wants())
  for(const [id,[x,y,w,h]] of Object.entries(now.r)){
   const s=$(id).style,word=!ROUND[id];s.top=y+'px';s.bottom='auto';s.height=h+'px'
   if(WIDE[id]||id==='scan'||id==='slow')s.width=w+'px'
-  if(word){s.fontSize=(METERS.includes(id)?now.g:id==='punch'?now.p:now.f)+'px'
+  if(word){s.fontSize=(METERS.includes(id)?now.g:id==='punch'?now.p*1.35:now.f)+'px'
    // Words change, so hold the edge or the middle that should stay still
-   if(id==='surge'||id==='punch'){s.left=x+w/2+'px';s.minWidth=id==='surge'?w+'px':''}
+   if(id==='surge'||id==='punch'){s.left=x+w/2+'px';s.minWidth=w+'px'}
    else if(id==='slow'||id==='blast'&&x<W/2){s.left=x+'px';s.right='auto'}
    else{s.right=W-x-w+'px';s.left='auto'}
-  }else{s.left=x+'px';s.right='auto';s.width=w+'px';s.fontSize=ROUND[id]*(id==='move'?now.j:now.u)+'px'}
+  }else{s.left=x+'px';s.right='auto';s.width=w+'px';s.fontSize=(id==='move'?w*.4545:ROUND[id]*now.round)+'px'}
  }
  $('hud').style.setProperty('--clear',H-now.r.surge[1]+10+'px')
  if(!$('ghosts').hidden)ghosts()
@@ -79,7 +101,7 @@ function arrange(){
 // The sliders' page shows every button where it will be, at its real size.
 function ghosts(){
  $('ghosts').replaceChildren(...Object.entries(now.r).filter(([id])=>id!=='punch'&&id!=='blast').map(([id,[x,y,w,h]])=>{
-  const e=document.createElement('div'),size=ROUND[id]?ROUND[id]*(id==='move'?now.j:now.u):METERS.includes(id)?now.g:now.f
+  const e=document.createElement('div'),size=id==='move'?w*.4545:ROUND[id]?ROUND[id]*now.round:METERS.includes(id)?now.g:now.f
   e.className=(ROUND[id]?'round ':'')+id;if(ROUND[id])e.innerHTML=$(id).innerHTML;else{const k=$(id).querySelector('.k').cloneNode(true),w=document.createElement('em');w.textContent=NAMES[id];e.append(k,w)};e.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${size}px`;return e
  }))
 }
@@ -93,4 +115,4 @@ $('sizes').addEventListener('input',e=>{
 },true)
 $('sizes').addEventListener('input',arrange)
 $('sameSizes').onclick=()=>{for(const id of ['stickSize','buttonSize']){$(id).value=100;$(id).dispatchEvent(new Event('input',{bubbles:true}))}}
-addEventListener('resize',arrange);touch.addEventListener('change',arrange);arrange()
+moving(kind);addEventListener('resize',arrange);visualViewport?.addEventListener('resize',arrange);touch.addEventListener('change',arrange);arrange()

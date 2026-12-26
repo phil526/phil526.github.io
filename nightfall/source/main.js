@@ -24,7 +24,7 @@ import {droneDetail,reflect,animateTroop,callTroops} from './troops'
 import {pad,poll,swallowPad} from './controller'
 import './style.css'
 import {turn,flip,grab} from './settings'
-import {sizing,throw_} from './touchpad'
+import {grip,letGo as loosen,nearStick,sizing,steer} from './touchpad'
 import {watch as guard,isLost,fell} from './lost'
 import {ready} from './warmup'
 import {foresee,lookOut} from './panorama'
@@ -606,8 +606,11 @@ onpointerdown=e=>{
  if(!active||pointer!=='touch')return
  const button=onScreen(e)
  if(button){taps.push({id:e.pointerId,x:e.clientX,y:e.clientY,t:Infinity});button.click();return}
- touches[e.pointerId]={id:e.target.id,x:e.clientX,y:e.clientY}
- if(e.target.id==='fire')firing=true
+ // The finger may land on the drawing inside a button, so ask for the button round it
+ let id=e.target.closest?.('#hud button')?.id
+ if((id==='move'||!id&&nearStick(e.clientX,e.clientY))&&!Object.values(touches).some(t=>t.id==='move')){id='move';joy=grip(e.clientX,e.clientY)}
+ touches[e.pointerId]={id,x:e.clientX,y:e.clientY}
+ if(id==='fire')firing=true
 }
 // The click that may still follow has already been acted on, and after Pause it would land on the menu.
 addEventListener('click',e=>{
@@ -630,13 +633,13 @@ onpointermove=e=>{
  const t=touches[e.pointerId]
  if(t){
  let x=e.clientX-t.x,y=e.clientY-t.y
- if(t.id==='move')joy=[x/throw_(),y/throw_()]
+ if(t.id==='move')joy=steer(e.clientX,e.clientY)
  else{look(x*2,y*2);t.x=e.clientX;t.y=e.clientY}
  }else if(e.pointerType==='mouse')look(e.movementX,e.movementY*flip('invert'))
 }
 onpointercancel=onpointerup=e=>{
  const t=touches[e.pointerId]
- if(t?.id==='move')joy=[0,0]
+ if(t?.id==='move'){joy=[0,0];loosen()}
  if(t?.id==='fire')firing=false
  delete touches[e.pointerId]
  for(const t of taps)if(t.id===e.pointerId&&t.t===Infinity)t.t=e.timeStamp
