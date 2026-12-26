@@ -132,7 +132,7 @@ export class UI {
   // touch: RELOAD turns into OPEN / CLOSE at a door, LIGHT shows when night vision is down
   touchLabels(door, P) {
     if (!this.G.inputTouch) return
-    const r = door ? (door.open ? 'CLOSE' : 'OPEN') : 'RELOAD', l = P.nv ? 'NV ON' : 'LIGHT', k = r + l
+    const r = door ? (door.take ? 'TAKE' : door.open ? 'CLOSE' : 'OPEN') : 'RELOAD', l = P.nv ? 'NV ON' : 'LIGHT', k = r + l
     if (this._tl === k) return; this._tl = k
     const a = $('tbRel'), b = $('tbLight'); if (a) a.textContent = r; if (b) b.innerHTML = `${l}<small>hold: NV</small>`
   }
