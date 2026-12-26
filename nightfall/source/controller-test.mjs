@@ -15,10 +15,10 @@ try{
  requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))
  }),[i,pressed])
  const tap=async i=>{await tick(i,true);await tick(i,false)}
- await tap(13);await tap(0)
- assert.match(await p.innerText('#info'),/RIGHT STICK/i)
- await tap(1);await tap(13);await tap(13);await tap(0)
  const reach=async id=>{for(let i=0;i<14&&await p.evaluate(()=>document.activeElement.id)!==id;i++)await tap(13)}
+ await reach('controls');await tap(0)
+ assert.match(await p.innerText('#info'),/RIGHT STICK/i)
+ await tap(1);await reach('settings');await tap(0)
  await reach('speed');await tap(15);assert.equal(await p.inputValue('#speed'),'5.5')
  await reach('stickSpeed');await tap(15);assert.equal(await p.inputValue('#stickSpeed'),'6')
  await reach('stickInvert');await tap(0);assert(await p.isChecked('#stickInvert'));await tap(0)

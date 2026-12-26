@@ -130,8 +130,8 @@ box(grey,.05,.16,.3,.27,.04,-.05);box(grey,.05,.16,.3,-.27,.04,-.05)
  const spot=glow(g,0,0,0,.55,.55,red)
  return {g,p:g.position,yoke,head,lens,aura,pulse,beam,spot,turret:true}
 }
-export function resetTurret(e,i,x,z){
- e.p.set(x,5.05,z);e.home=i%2?-.5:.5;e.g.visible=true
+export function resetTurret(e,i,x,z,y=5.05){
+ e.p.set(x,y,z);e.home=i%2?-.5:.5;e.g.visible=true
  Object.assign(e,{hp:4,max:4,down:0,lock:0,lost:0,timer:.6,shots:0,flinch:0,alert:false,phase:i*2.1,yawNow:0,pitchNow:.5,stun:0})
  e.beam.visible=e.aura.visible=e.spot.visible=true;e.pulse.visible=false;e.g.rotation.set(0,0,0);e.lens.material.color.set(red)
 }

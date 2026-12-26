@@ -5,6 +5,7 @@ import {buildLabs,GROW} from './labs'
 import {signs} from './signage'
 import {buildSummit} from './summit'
 import {buildFoyer,buildService} from './halls'
+import {buildConfinement,buildGenes,buildTanks,buildSource,buildHangar} from './facility'
 import panorama from '../assets/skyline-DIMqY45I.webp'
 
 // Every floor shares local coordinates with the camera and its actors: in from
@@ -35,7 +36,17 @@ export const floors=[
  guards:[[-1.5,16.5,'stand',null,0],[2,16,'radio',null,0],[-9.9,14.5,'talk'],[-11.1,15.88,'talk'],[10.4,16.75,'walk',[[10.4,-3.75],[5.2,-2.5],[5.6,16.25]]],[-2.4,4.25,'rest',null,.2],[2.6,4,'stand',null,-.3],[-10.2,3.75,'walk',[[-10.4,-15],[-5.2,-15.5],[-5.4,2.5]]],[5.2,-8.25,'talk'],[6.6,-8.88,'talk'],[-3.4,-14.25,'walk',[[3.6,-14.25],[3.2,-23],[-3.6,-23.25]]],[10.6,-17.5,'radio',null,-.6],[-2.6,-28.25,'stand',null,0],[2.6,-28.5,'stand',null,0]],
  bots:[[-6,7.5],[6,-3.75],[0,-20]],turrets:[[-4.6,23.25],[4.6,23.25],[-4.6,-9.75],[4.6,-9.75]],vaults:[[-10.4,26],[10.4,26],[-9.6,-26.75],[9.6,-26.75]]},
  {name:'Goods bay',jp:'搬入口',tag:'B1',color:0xffb13c,
- guards:[[-1.2,7.75,'walk',[[1.2,-4.5],[-1.4,-14.5],[.6,4.5]]],[4.4,-8,'talk'],[5.4,-9,'talk'],[-1.6,-17.25,'rest',null,.2]],bots:[[1.4,-7.5]],turrets:[[0,-1.25]],vaults:[]}
+ guards:[[-1.2,7.75,'walk',[[1.2,-4.5],[-1.4,-14.5],[.6,4.5]]],[4.4,-8,'talk'],[5.4,-9,'talk'],[-1.6,-17.25,'rest',null,.2]],bots:[[1.4,-7.5]],turrets:[[0,-1.25]],vaults:[]},
+ // Fifty years on. The laboratory he breaks out of, rooms drawn full size in facility.js; he comes in at z 0 and
+ // goes towards -z. Guards marked 'held' wait out of sight until breakout.js sends them in.
+ {name:'Confinement',jp:'隔離',tag:'−26 M',color:0x59ffb0,build:buildConfinement,ammo:1,guards:[[-.9,-71,'held'],[.9,-71.4,'held'],[0,-73,'held'],[-1.1,-74.6,'held'],[1.1,-75,'held'],[-1.5,-93,'held'],[1.5,-94,'held'],[-1.2,-96.6,'held'],[1.3,-97.4,'held']],bots:[],turrets:[[1.7,-88,3.72]],vaults:[]},
+ {name:'Gene lab',jp:'遺伝子',tag:'−18 M',color:0x7fd8ff,build:buildGenes,
+ guards:[[-5,-17.4,'talk'],[-3.9,-17.8,'talk'],[10.6,-18.4,'walk',[[10.8,-6],[4,-8.8],[4.6,-17.2]]],[-6.6,-31.6,'walk',[[-11,-34],[-11,-26],[-3,-30]]],[2.4,-42.6,'stand',null,0]],bots:[[-6,-9],[6,-33]],turrets:[],vaults:[[-9,-25.6],[9.4,-35.4],[0,-37.4]]},
+ {name:'Hall of tanks',jp:'保存',tag:'−14 M',color:0x3dffa0,build:buildTanks,
+ guards:[[-1.4,-31,'walk',[[1.4,-31],[1,-46],[-1.4,-46]]],[1.2,-40,'radio',null,.3],[10,-44,'walk',[[10,-24],[5.4,-24],[5.4,-46]]],[-1.6,-58.5,'stand',null,0]],bots:[[-5,-36],[5,-52]],turrets:[],vaults:[]},
+ {name:'The Source',jp:'源',tag:'−14 M',color:0xb47aff,build:buildSource,
+ guards:[[-20,-8.4,'held'],[20,-8.4,'held'],[-20,-35.6,'held'],[20,-34.4,'held'],[-20,-34.4,'held']],bots:[[-3,-58],[3,-62],[0,-72]],turrets:[[-7,-16,5.05],[7,-16,5.05]],vaults:[[-11.5,-16.6],[11.5,-16.6],[-11.5,-27.6],[11.5,-27.6]]},
+ {name:'Hangar',jp:'格納庫',tag:'STREET',color:0xffa94a,build:buildHangar,guards:[[-9,-27,'stand',null,.3],[9,-24,'radio',null,-.3]],bots:[],turrets:[],vaults:[]}
 ]
 // Every floor but the last is written on the plan its building is drawn from (see GROW in labs.js):
 // here every place moves out with the walls. Two who talk stay as near each other as they were.
@@ -63,7 +74,7 @@ function skyPane(rainTime){
 }
 export function buildFloor(n){
  const rainTime={value:0},board=new T.Group(),print=signs(board),sign=print.add
- const level=(n===6?buildFoyer:n===7?buildService:n===5?buildSummit:buildLabs)(n,floors[n],{pane:skyPane(rainTime),rainTime,sign})
+ const level=(floors[n].build||(n===6?buildFoyer:n===7?buildService:n===5?buildSummit:buildLabs))(n,floors[n],{pane:skyPane(rainTime),rainTime,sign})
  print.finish();level.root.add(board)
  return level
 }

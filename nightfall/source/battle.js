@@ -14,7 +14,7 @@ const reuse=(pool,i,make)=>pool[i]??(pool[i]=make())
 export function muster(data,level,bots,enemies){
  flowIn=calmIn=0
  for(const e of [...men,...bots,...androids,...turrets])e.g.visible=false
- const join=e=>{level.root.add(e.g);e.g.visible=true;e.stun=0;e.zap=0;enemies.push(e)}
+ const join=e=>{level.root.add(e.g);e.g.visible=true;e.stun=0;e.zap=0;e.held=e.extra=false;e.ward?.(0);enemies.push(e)}
  data.guards.forEach((post,i)=>{
  const [x,z]=post
  const e=reuse(men,i,()=>Object.assign(trooper(i),{slot:i}))
@@ -31,7 +31,7 @@ export function muster(data,level,bots,enemies){
  })
  arrived=0
  level.cabinets.forEach((c,i)=>{const e=reuse(androids,i,()=>Object.assign(combatAndroid(),{android:true,slot:i}));resetAndroid(e,i,c);e.wakeIn=0;e.power=5;e.memory=0;c.unit=e;join(e)})
- ;(data.turrets||[]).forEach(([x,z],i)=>{const e=reuse(turrets,i,turret);resetTurret(e,i,x,z);e.power=4;join(e)})
+ ;(data.turrets||[]).forEach(([x,z,y],i)=>{const e=reuse(turrets,i,turret);resetTurret(e,i,x,z,y);e.power=4;join(e)})
 }
 // The vaults beside the lift stay shut until the hunter has his bearings.
 let arrived=0
@@ -78,7 +78,7 @@ export function battle(dt,p,time,ctx){
  vaults(dt,p,time,ctx)
  ctx.fodder=enemies.filter(e=>e.android&&e.hp&&!e.dormant)
  for(const e of enemies){
- if(e.boss||e.extra||e.thrown)continue
+ if(e.boss||e.extra||e.thrown||e.held)continue
  // Whoever is shut away behind a bulkhead waits, unseen and undrawn.
  if(level.split&&!e.dormant&&!(e.drone&&!e.hp)){const cut=level.split(e.p,p);e.g.visible=!cut;if(cut){if(e.drone)ctx.hum(e,dt,false);continue}}
  if(!e.hp){

@@ -107,6 +107,7 @@ h1{margin-bottom:.22em}
 #frag{bottom:12.6%}#shock{bottom:calc(12.6% + 2.5em)}#cloak{bottom:calc(12.6% + 5em)}#mode{bottom:calc(12.6% + 7.5em);white-space:pre}
 #mode:before{content:'';width:5px;height:1.1em;background:repeating-linear-gradient(0deg,#7ff0ff 0 3px,#0000 3px 5px)}#mode[data-single=true]{border-color:#ffb45aa0;color:#ffe2bd}#mode[data-single=true]:before{background:linear-gradient(0deg,#ffb45a 0 3px,#0000 3px)}
 #cloak[aria-pressed=true]{background:#0f5b6ee0;border-color:#9ff6ff;box-shadow:inset 0 0 14px #54daff99}
+#hud.bare :is(#ammo,#mode,#cloak,#frag,#shock,#fire,#sight,#reload,#swap,#dot){display:none}
 #ammo:before{content:attr(data-gun);display:block;font-size:.55em;color:#9fdfe8;text-align:right}
 .arriving>*{opacity:0!important}#hud>*{transition:opacity .5s}
 @media(pointer:coarse){#cloak,#frag,#shock,#mode{height:44px;right:4%}#mode{top:calc(26% + 150px);bottom:auto}#cloak{top:26%;bottom:auto}#shock{top:calc(26% + 50px);bottom:auto}#frag{top:calc(26% + 100px);bottom:auto}
