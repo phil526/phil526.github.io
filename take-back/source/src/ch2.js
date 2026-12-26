@@ -9,7 +9,8 @@
 import * as T from 'three'
 import * as A from './audio.js'
 import { Soldier } from './actors.js'
-import { kitMats, table, locker, glow, cone } from './kit.js'
+import { kitMats, table, locker, glow, cone, sandbags, graffiti } from './kit.js'
+import { buildTheatre, TH } from './theatre.js'
 import { V, halberdCrate, crowTag, powerCut, spawn, follower, later, searchlight } from './storykit.js'
 import { makeHeli, skyCard } from './chapter.js'
 
@@ -19,7 +20,7 @@ const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k) 
 
 export function begin(ch, diff) {
   ch.card('CHAPTER 2', 'Critical Condition',
-    `Two days after the house. Officer Matthews wakes in Saint Brannoc's, a hospital the Vrana Brigade took a week ago, with two bullet wounds stitched shut and no idea who else came out alive.<br><br>Dr Lena Varga has kept him hidden. The Brigade's captain thinks he is a spy and is coming to ask him questions. Get your kit back, get your bodycam card back, and get out.<br><br><small>No team mates this time. If you go down, it is over.</small>`,
+    `The same night. Officer Matthews comes round on the table in Theatre Two at Saint Brannoc's, a hospital the Vrana Brigade took a week ago, with two bullet wounds just stitched shut and no idea who else came out alive.<br><br>Dr Lena Varga has kept him hidden. The Brigade's captain thinks he is a spy and is coming to ask him questions. Get your kit back, get your bodycam card back, and get out.<br><br><small>No team mates this time. If you go down, it is over.</small>`,
     'Begin', () => ch.h.startMap({ map: 'wards', time: 'night', squad: 0, diff, chapter: 2, loadTitle: "Chapter 2 · Saint Brannoc's" }))
 }
 // anything that keeps playing between frames (rotor, engines) stops when the part ends or you quit
@@ -63,10 +64,26 @@ function prepWards(ch, w, map, S) {
   halberdCrate(w, .62, 0, -16.6, Math.PI / 2, .8); halberdCrate(w, 44.3, FY, -38.8, .2, .9)
   crowTag(w, 30.6, FY + 2.55, -49.2 + .17, 0, 1, true)
 
-  map.spawn = { p: V(-3.6, 0, 2.4), yaw: -.9 }
+  // Theatre Two, where you wake: the clean room at the north end of the corridor
+  buildTheatre(w)
+  // past its doors the Brigade's field hospital: sandbagged windows, army stretchers on the floor, a red cross on a sheet
+  sandbags(w, m, .95, 2.5, Math.PI / 2, 3, 3); sandbags(w, m, .95, -9.5, Math.PI / 2, 3, 2)
+  const canvas_ = new T.MeshStandardMaterial({ color: 0x4a4f36, roughness: .95 }), pole = new T.MeshStandardMaterial({ color: 0x3a3a34, roughness: .6, metalness: .4 }), blanket = new T.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 1 })
+  const stretcher = (x, z, r, cover) => {
+    const c = Math.cos(r), sn = Math.sin(r), at = (dx, dz) => [x + c * dx + sn * dz, z - sn * dx + c * dz]
+    for (const s2 of [-.28, .28]) { const [px, pz] = at(s2, 0); w.box(pole, px, .1, pz, .04, .04, 2.2, { rot: r, collide: false }) }
+    { const [px, pz] = at(0, 0); w.box(canvas_, px, .12, pz, .56, .02, 1.85, { rot: r, collide: false }) }
+    for (const s2 of [-.8, .8]) { const [px, pz] = at(0, s2); w.box(pole, px, 0, pz, .6, .1, .04, { rot: r, collide: false }) }
+    if (cover) { const [px, pz] = at(.02, .25); w.box(blanket, px, .14, pz, .58, .08, 1.2, { rot: r + .05, collide: false }) }
+  }
+  stretcher(-3, 1.3, .1, true); stretcher(-3.2, -2.4, -.15, false); stretcher(-.55, -5.2, .05, true); stretcher(-4.6, -7.8, 1.5, true)
+  graffiti(w, (g, W, H) => { g.fillStyle = 'rgba(214,206,186,.96)'; g.fillRect(14, 30, W - 28, H - 60); g.fillStyle = 'rgba(160,20,16,.95)'; g.fillRect(W / 2 - 22, 58, 44, 140); g.fillRect(W / 2 - 70, 106, 140, 44); g.fillStyle = 'rgba(80,60,40,.25)'; for (let i = 0; i < 30; i++) g.fillRect(Math.random() * W, 30 + Math.random() * (H - 60), 8, 3) }, -1.12, 1.75, 4.2, Math.PI / 2, 1.3, 1.3)
+  for (const [x, z] of [[-1.05, -3.4], [-5.9, -6.2]]) { w.box(canvas_, x, 0, z, .18, .36, .3, { collide: false }); w.box(pole, x, .36, z - .05, .1, .03, .04, { collide: false }) }   // jerrycans
+
+  map.spawn = { p: V(-.35, 0, 9.3), yaw: -.04 }
   map.loadout = 'pistol'; map.ammo = { pistol: { ammo: 12, reserve: 24 } }; map.kit = { frag: 0, flash: 0, smoke: 0 }
-  map.nv = false; map.torch = false; map.hp = 70
-  map.allies = [{ p: V(-4.25, 0, 2.55), yaw: 0, look: 'officer', faction: 'doctor' }]
+  map.nv = false; map.torch = false; map.hp = 70; map.loot = true
+  map.allies = [{ p: V(-.5, 0, 10.9), yaw: -Math.PI / 2, look: 'voss', faction: 'doctor' }]
   map.enemies = [
     // the captain and his runner: they come to the ward door in the opening, then walk the corridor
     { p: V(.1, 0, -14), yaw: 0, look: 'officer', group: 1, torch: true, patrol: [V(.1, 0, -10), V(-.2, 0, -27)] },
@@ -92,7 +109,7 @@ function prepWards(ch, w, map, S) {
     { text: 'Find your kit in the records room', reach: [-3.7, -31, -1.3, -28.4] },
     { text: 'Take the stairs up', reach: [-1.6, -42.4, 2.3, -39.3] },
     { text: 'Survive the crossfire', clear: [2, 3] },
-    { text: 'Take a rifle off a dead contractor', reach: [0, 0, 0, 0] },
+    { text: 'Search a dead contractor', reach: [0, 0, 0, 0] },
     { text: 'Go through to the day room', reach: [26.5, -42.4, 29, -39] },
     { text: 'Clear the day room', clear: [4] },
     { text: "Open the captain's safe behind the nurses' counter", reach: [32, -49.2, 36.4, -47.75], y: FY },
@@ -102,8 +119,9 @@ function prepWards(ch, w, map, S) {
 
 function prepHospital(ch, w, map, S) {
   map.spawn = { p: V(-.7, 0, -15.5), yaw: 0 }
+  map.loot = true
   map.kit = { frag: 1, flash: 1, smoke: 2 }
-  map.allies = [{ p: V(-.9, 0, -13.6), yaw: Math.PI, look: 'officer', faction: 'doctor' }]
+  map.allies = [{ p: V(-.9, 0, -13.6), yaw: Math.PI, look: 'voss', faction: 'doctor' }]
   const H = (o) => ({ faction: 'halberd', ...o })
   map.enemies = [
     H({ p: V(-.8, 0, -31), yaw: 0, group: 1, patrol: [V(-.8, 0, -31), V(-.6, 0, -40)] }),
@@ -139,6 +157,21 @@ export function onStart(ch, map, opts) {
       G.wound.lid = Math.pow(Math.max(0, Math.sin(t * .37)), 14) * .75 * k
       G.wound.heart = .2 + .25 * k
     })
+    // the theatre staff: not soldiers, nobody's target; they live and die with this map
+    S.staff = [['tanaka', V(-2.6, 0, 11.55), 'type', V(-2.5, 1.5, 12.3)], ['okoro', V(-.05, 0, 11.75), 'type', V(-.05, .9, 12.35)], ['ishii', V(-2.35, 0, 9.7), 'tablet', null]].map(([look, p, clip, face]) => {
+      const n = new Soldier(G, { p, yaw: 0, team: 'ally', look, faction: 'doctor' }); n.workClip = clip; n.workFace = face; n.hp = 1e9; n.damage = () => { n.flinch = .3 }
+      S.objs.push(n.g, n.flash); return n
+    })
+    G.world.update.push(dt => { if (G.state === 'play' || G.state === 'scene') for (const n of S.staff) n.update(dt, G) })
+    // the eye adjusts: the white theatre is far brighter than the dark wards, so the exposure comes down inside it
+    const exWards = map.env.exIn
+    // and the white walls would bloom into milk, so the lamps only glow in here
+    const bl = [map.env.bloom ?? .55, map.env.bloomT ?? 1.6]
+    G.world.update.push(() => {
+      const inT = G.player.pos.z > TH.Z0 + .3
+      map.env.exIn = inT ? exWards * .62 : exWards
+      G.pipe.bloom.strength = inT ? .14 : bl[0]; G.pipe.bloom.threshold = inT ? 3.2 : bl[1]
+    })
     ch.fade(1)
     setTimeout(() => triage(ch, map), 0)
   }
@@ -170,8 +203,10 @@ export function objective(ch, key, i) {
       Object.assign(G.map.objectives[3], { reach: [p.x - 1.7, p.z - 1.7, p.x + 1.7, p.z + 1.7], y: FY })
     }
     if (i === 3) {
-      // the contractor's carbine, and what he had in his pouches
-      W.lock = null; W.state.carbine.ammo = 30; W.state.carbine.reserve = 90; W.switchTo('carbine'); P.kit.frag = 1; P.kit.flash = 1
+      // the contractor's rifle (if you have not already taken one off a body), and what he had in his pouches
+      const st = W.state.carbine
+      if (W.lock === 'pistol') { W.lock = null; st.ammo = 20; st.reserve = 60; W.switchTo('carbine') } else st.reserve = Math.max(st.reserve, 100)
+      P.kit.frag = Math.max(P.kit.frag, 1); P.kit.flash = Math.max(P.kit.flash, 1); ch.h.ui.toast('Halberd kit: rifle magazines, a frag and a flashbang')
       A.play('cock', { vol: .5 })
       ch.line('MATTHEWS: Halberd. Same name that was on the crates in that courtyard.', 'v2-matt4', 3.8)
     }
@@ -203,61 +238,97 @@ export function done(ch, key) {
 // ----------------------------------------------------------------------------------------- Part A: the triage
 // Lying in the bed: Varga talks you round, slips you a pistol, then the captain's torch comes down the corridor.
 function triage(ch, map) {
-  const G = ch.G, P = G.player, cam = ch.h.camera, W = ch.h.W, ui = ch.h.ui
+  const G = ch.G, P = G.player, cam = ch.h.camera, W = ch.h.W, ui = ch.h.ui, S = ch.c2
   G.state = 'scene'; ui.show('scene'); W.rig.visible = false
   if (document.pointerLockElement) document.exitPointerLock()
   const varga = G.allies.find(a => a.faction === 'doctor'), capt = G.enemies[0], mate = G.enemies[1]
-  const head = V(-5.45, 1.0, 3.6), door = V(-1.3, 1.55, .6)
+  const [anaes, scrub, nurse] = S.staff
+  const head = TH.head.clone(), lampP = V(TH.table.x + .05, 2.3, TH.table.z + .25), door = TH.door.clone()
   let t = 0
-  const lines = {}, say = (at, text, dur, vo, o) => { if (t >= at && !lines[at]) { lines[at] = 1; ch.line(text, vo, dur, o) } }
+  // who is speaking when: their mouths move for the length of the line
+  const SAY = [
+    [1.2, 6.7, varga, 'DR VARGA: Easy. Easy... don\'t sit up. We\'ve only just closed you up. Two bullets, and you\'re still here.', 'v2-varga1'],
+    [8.4, 2.9, null, 'MATTHEWS: Where am I? ...Where\'s my team?', 'v2-matt1'],
+    [11.6, 6.8, varga, 'DR VARGA: Saint Brannoc\'s. I\'m sorry... you were the only one they brought in alive.', 'v2-varga2'],
+    [18.8, 3.0, nurse, 'NURSE: Pressure\'s holding, doctor. Ninety over sixty.', 'v2-nurse1'],
+    [22.2, 7.3, varga, 'DR VARGA: This theatre is the last clean room in the building. They keep it running for their own wounded. Everything past those doors is theirs.', 'v2-varga15'],
+    [29.9, 6.4, varga, 'DR VARGA: The Vrana Brigade took this hospital a week ago. Their captain thinks you\'re a spy... and he\'s coming to ask you questions.', 'v2-varga3'],
+    [36.7, 5.1, varga, 'DR VARGA: Take this. It\'s all I could find. Your kit is in the records room, at the end of the corridor.', 'v2-varga4'],
+    [42.3, 3.2, nurse, 'NURSE: Doctor... torches. In the corridor.', 'v2-nurse2'],
+    [45.7, 3.2, varga, 'DR VARGA: Someone\'s coming. Stay down. Don\'t move.', 'v2-varga5'],
+    [50.2, 4.6, capt, 'CAPTAIN: The prisoner wakes up tonight... or the doctor stops being useful.', 'v2-capt1'],
+  ]
+  const said = {}
+  // the pistol she hands you, held out in her right hand while she tells you where your kit is
+  const gun = new T.Group(), gm = new T.MeshStandardMaterial({ color: 0x1b1c1e, roughness: .4, metalness: .6 })
+  const slide = new T.Mesh(new T.BoxGeometry(.03, .035, .2), gm); slide.position.set(0, .03, .02); gun.add(slide)
+  const grip = new T.Mesh(new T.BoxGeometry(.028, .1, .045), gm); grip.position.set(0, -.03, -.06); grip.rotation.x = -.25; gun.add(grip)
+  gun.visible = false; G.scene.add(gun); S.objs.push(gun)
+  const hand = varga.root.getObjectByName('hand_r') || varga.head, hp = V()
+  // Varga: by the table, then between the bed and the door, then out through the staff door at the back
   varga.script = (dt, s) => {
-    if (t < 29.4) { s.face(head, dt, 3); s.play(t > 23 && t < 27 ? 'crouchIdle' : 'idle', .5) }
+    if (t < 36.4) { s.face(head, dt, 3); s.play(t > 13 && t < 18 ? 'folded' : 'talk', .5) }
+    else if (t < 42.2) { s.face(head, dt, 4); s.play('point', .4) }
     else {
-      // she stands between the bed and the door, so the captain talks to her and not to you
-      const goal = V(-2.6, 0, 1.4), to = goal.clone().sub(s.g.position); to.y = 0
-      if (to.length() > .25) { s.face(goal, dt, 5); s.move(to.normalize(), 1.4, dt); s.play('march', .3) } else { s.face(door, dt, 4); s.play('idle', .4) }
+      const goal = V(.45, 0, 8.7), to = goal.clone().sub(s.g.position); to.y = 0
+      if (to.length() > .25) { s.face(goal, dt, 5); s.move(to.normalize(), 1.4, dt); s.play('patrol', .3) } else { s.face(door, dt, 4); s.play('stand', .4) }
     }
   }
+  // the theatre staff at their work: the anaesthetist at the machine, the scrub nurse counting instruments, a nurse with the chart
+  anaes.script = (dt, s) => { s.face(V(-2.5, 1.5, 12.3), dt, 3); s.play(t > 44 ? 'cower' : 'type', .5) }
+  scrub.script = (dt, s) => { s.face(V(-.05, .9, 12.35), dt, 3); s.play(t > 44 ? 'yield' : 'type', .5) }
+  nurse.script = (dt, s) => { s.face(t > 42 ? door : head, dt, 3); s.play(t > 44 ? 'cower' : 'tablet', .5) }
   const walker = (s, x, lag) => (dt) => {
-    if (t < 22 + lag) { s.g.position.set(x, 0, -13 - lag * 1.2); s.play('idle'); return }
-    const goal = t < 37.2 ? V(x, 0, .9 - lag * 1.1) : V(x, 0, -17)
+    if (t < 40 + lag) { s.g.position.set(x, 0, -3.5 - lag * 1.2); s.play('idle'); return }
+    const goal = t < 54.6 ? V(x * .4, 0, 5.35 - lag * 1.3) : V(x, 0, -17)
     const to = goal.clone().sub(s.g.position); to.y = 0
     if (to.length() > .3) { s.face(goal, dt, 5); s.move(to.normalize(), 1.25, dt); s.play('patrol', .3, false, .95) }
-    else { s.face(V(-3, 1, 2), dt, 3); s.play('idle', .4) }
+    else { s.face(TH.table, dt, 3); s.play('idle', .4) }
   }
   capt.script = walker(capt, .1, 0); mate.script = walker(mate, .75, .8)
-  const look = head.clone().add(V(1.2, 2.4, -.2))
+  const look = lampP.clone()
   G.scn = {
-    sat: .6, dark: .04, ko: .5, lid: 1, heart: .5, breath: .35, glare: 0,
+    sat: .7, dark: 0, ko: .3, lid: 1, heart: .5, breath: .35, glare: .15,
     update: dt => {
       t += dt
-      // where the eyes go: the ceiling, then Varga's face, then the door when the torchlight comes
-      const want = t < 4.5 ? head.clone().add(V(1.2, 2.4, -.2)) : t < 29 ? varga.headP.clone() : t < 37.5 ? door.clone().lerp(capt.headP, .35) : varga.headP.clone()
+      for (const [at, dur, who, text, vo] of SAY) {
+        if (t >= at && !said[at]) { said[at] = 1; ch.line(text, vo, dur) }
+        if (who && t >= at && t < at + dur - .2) who.talk = .1
+      }
+      // where the eyes go: the lamp, Varga, the nurse when she speaks, the gun in Varga's hand, the door when the torchlight comes
+      hand.getWorldPosition(hp)
+      const want = t < 4.6 ? lampP : (t > 18.6 && t < 21.8) || (t > 42.2 && t < 45.4) ? nurse.headP : t > 37.4 && t < 41.6 ? hp : t > 45.5 && t < 55 ? door.clone().lerp(capt.headP, t > 49 ? .7 : .2) : varga.headP
       look.lerp(want, Math.min(1, dt * 1.6))
       cam.position.copy(head).add(V(Math.sin(t * .4) * .01, Math.sin(t * 1.1) * .006, 0))
-      cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(.12 + Math.sin(t * .3) * .03)
+      cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(-.1 + Math.sin(t * .3) * .03)
       P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw
-      // the eyelids: drag open, sag shut twice, half shut while you play dead for the captain
-      const blink = t < 3 ? 1 - ease(t / 3) * .8 : (t > 8.6 && t < 9.8) ? Math.sin((t - 8.6) / 1.2 * Math.PI) * .9 : (t > 15.6 && t < 16.8) ? Math.sin((t - 15.6) / 1.2 * Math.PI) * .8 : t > 29.4 && t < 37.6 ? .55 + Math.sin(t * 1.3) * .08 : .14 + Math.sin(t * 1.7) * .04
-      G.scn.lid = Math.max(0, blink); G.scn.ko = Math.max(.25, .55 - t * .008); G.scn.sat = .55 + Math.min(.3, t * .01)
-      ch.fade(Math.max(0, 1 - t / 2.5) + (t > 40.4 ? ease((t - 40.4) / .8) : 0))
-      say(1.2, 'DR VARGA: Easy. Easy. Don\'t sit up yet. You\'ve been out for two days.', 5, 'v2-varga1')
-      say(6.6, 'MATTHEWS: Where am I? ...Where\'s my team?', 2.9, 'v2-matt1')
-      say(9.8, 'DR VARGA: Saint Brannoc\'s. What\'s left of it. I\'m sorry... you were the only one they brought in alive.', 6.8, 'v2-varga2')
-      say(16.9, 'DR VARGA: The Vrana Brigade took this hospital a week ago. Their captain thinks you\'re a spy... and he\'s coming to ask you questions.', 6.4, 'v2-varga3')
-      say(23.6, 'DR VARGA: Take this. It\'s all I could find. Your kit is in the records room, at the end of the corridor.', 5.1, 'v2-varga4')
-      say(29, 'DR VARGA: Someone\'s coming. Stay down. Don\'t move.', 3.2, 'v2-varga5')
-      say(32.6, 'CAPTAIN: The prisoner wakes up tonight... or the doctor stops being useful.', 4.6, 'v2-capt1')
-      if (t > 41.3 && !G.scn.done) {
+      gun.visible = t > 37.2 && t < 42; if (gun.visible) { gun.position.copy(hp); gun.quaternion.copy(varga.g.quaternion); gun.rotateY(-.5) }
+      // the eyelids: drag open under the lamp, sag shut twice, half shut while you play dead for the captain
+      const blink = t < 3 ? 1 - ease(t / 3) * .8 : (t > 9.6 && t < 10.8) ? Math.sin((t - 9.6) / 1.2 * Math.PI) * .9 : (t > 26 && t < 27.2) ? Math.sin((t - 26) / 1.2 * Math.PI) * .8 : t > 46.6 && t < 54.8 ? .4 + Math.sin(t * 1.3) * .06 : .14 + Math.sin(t * 1.7) * .04
+      G.scn.lid = Math.max(0, blink); G.scn.ko = Math.max(.14, .32 - t * .006); G.scn.sat = .7 + Math.min(.25, t * .01)
+      G.scn.glare = t < 6 ? .18 : .06
+      G.scn.dark = t > 45 && t < 56 ? .3 * Math.min(1, (t - 45) / 1.5, (56 - t) / 1.5) : 0
+      ch.fade(Math.max(0, 1 - t / 2.5) + (t > 57.6 ? ease((t - 57.6) / .8) : 0))
+      if (t > 58.5 && !G.scn.done) {
         G.scn.done = true
-        // she goes to find a way out; the patrol carries on down the corridor; the gun she gave you is in your hand
+        // she slips out through the staff door to find a way out; the patrol carries on down the corridor; the gun is in your hand
         varga.g.visible = false; varga.script = () => { }; G.allies.splice(G.allies.indexOf(varga), 1)
         capt.script = null; mate.script = null; capt.pi = 1; mate.pi = 1
+        for (const n of S.staff) n.script = staffWork(G, n)
         cam.up.set(0, 1, 0); P.pitch = -.05; G.scn = null; G.state = 'play'; W.rig.visible = true
         ui.show('hud'); ui.objective(G.map.objectives[0].text); ch.fade(0)
         const c = document.querySelector('canvas'); if (!('ontouchstart' in window) && c?.requestPointerLock) try { c.requestPointerLock() } catch (e) { }
       }
     },
+  }
+}
+// the nurses after the scene: back to work, and down on the floor with their hands over their heads once shooting starts
+function staffWork(G, n) {
+  const work = n.workClip, at = n.g.position.clone(), face = n.workFace
+  return (dt, s) => {
+    const danger = G.contact || G.enemies.some(e => !e.dead && e.alert && e.g.position.distanceTo(at) < 24)
+    if (face) s.face(face, dt, 3)
+    s.play(danger ? 'cower' : work, .5)
   }
 }
 

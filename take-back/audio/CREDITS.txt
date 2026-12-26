@@ -43,3 +43,12 @@ v2-*.mp3, v3-*.mp3, vo-sold2, vo-ow-house (Chapters 2 and 3, and the new OVERWAT
 amb-rain, drone, amb-engine, truck, powerdown, crash, rope, drone-die (Chapters 2 and 3):
   ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound" (N1ZXtaH0rHWtDrbAY1QD), 26 Dec 2026, about 75 credits.
   Loops loudness-normalised to -20 LUFS with ffmpeg.
+
+v2-varga1 (re-recorded), v2-varga15, v2-nurse1, v2-nurse2 (Chapter 2 opens in Theatre Two):
+  ElevenLabs speech, Philip's account, flow "Take Back Chapter 1 voices" (Xw1uqcjfftGkOZSvzfQe), 26 Dec 2026, about 195 credits.
+  Voices: Varga = "Danai"; theatre nurse = "British South London Female".
+  Trimmed, loudness-matched (-16 LUFS) and made mono with ffmpeg.
+
+models/voss, ishii, okoro, tanaka (Varga and the theatre staff):
+  Copied from Nightfall's doctor models (nightfall/source/models/troops, made there with tools/make_doctors.py
+  from MakeHuman, CC0). No credits spent.

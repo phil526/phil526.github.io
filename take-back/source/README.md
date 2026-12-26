@@ -123,4 +123,13 @@ company, does the dirty work; Matthews is branded a traitor and his bodycam card
 - Chapter 1 now ties in: OVERWATCH speaks in the house and in the trap, Halberd crates in the courtyard, the crow on
   the walls, the board of photographs of your team in the trap room, the helicopter repainted matte charcoal with
   Halberd's mark and tail number, the surgeon is Varga, and the end card offers Chapter 2.
+- Theatre Two (theatre.js, `buildTheatre` + `TH`): Chapter 2 opens in a clean operating theatre at the south end
+  of the wards (z 6 to 15.6) with Varga and three theatre staff, before the ragged, sandbagged military corridor.
+  Inside it the exposure drops (x.62) and the bloom is held low, or the white walls turn to milk.
+- Theatre staff and Varga use the Nightfall doctor models (actors.js `STAFF`: voss = Varga, ishii, okoro, tanaka;
+  CC0 MakeHuman, same rig as the soldiers; `staffReady()` loads them lazily, `STAFF_ALIAS` maps missing clips).
+  `soldier.talk > 0` moves the mouth morph; they blink.
+- loot.js: on maps with `map.loot` (Chapters 2 and 3) dead enemies carry 1-2 magazines and maybe a frag; walk over
+  a body to take them. With only the pistol, look down at a body (or have no door in reach) and press E / pad X /
+  touch TAKE to take his rifle.
 - Tests: /tmp/tb3/run.mjs drives a chapter (`__tb.chapter.begin('easy','night',n)` then the story card's button).

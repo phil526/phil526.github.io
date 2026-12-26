@@ -16,6 +16,23 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder)
 const tl = new T.TextureLoader()
 const src = {}
 export const ready = Promise.all(LOOKS.map(n => loader.loadAsync(file(n + '.glb')).then(g => { src[n] = g }))).catch(e => console.warn('soldiers', e))
+// Hospital staff (Nightfall's tools/make_doctors.py, CC0 MakeHuman bodies on the same rig): Dr Varga in a long white
+// coat, nurses in scrubs, a theatre nurse in cap and mask. Loaded only when a chapter needs them.
+export const STAFF = ['voss', 'ishii', 'okoro', 'tanaka']
+let staffP = null
+export const staffReady = () => staffP ??= Promise.all(STAFF.map(n => loader.loadAsync(file(n + '.glb')).then(g => { src[n] = g }))).catch(e => console.warn('staff', e))
+// what an unarmed doctor does in place of a soldier's moves
+const STAFF_ALIAS = { march: 'patrol', crouchWalk: 'patrol', rest: 'idle', radio: 'tablet', crouchIdle: 'cower', aim: 'stand', hit: 'yield', die1: 'cower', die2: 'cower', die3: 'cower', run: 'jog' }
+const staffMats = {}
+function staffSkin(look) {
+  if (staffMats[look]) return staffMats[look]
+  const load = (n, srgb) => { const t = tl.load(file(`${look}_${n}.webp`)); t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t }
+  const orm = load('body_orm')
+  return (staffMats[look] = {
+    p_body: new T.MeshStandardMaterial({ map: load('body_base', true), normalMap: load('body_normal'), roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 }),
+    p_hair: new T.MeshStandardMaterial({ map: load('hair', true), alphaTest: .42, side: T.DoubleSide, roughness: .5 }),
+  })
+}
 
 const mats = {}
 // faction: 'brigade' (the Vrana Brigade militia, desert camo), 'halberd' (Halberd Group's contractors, grey and
@@ -94,10 +111,13 @@ export class Soldier {
     this.vel = V(0, 0, 0); this.anim = ''; this.think = Math.random() * .2; this.idleClip = o.idle || (Math.random() < .3 ? 'rest' : 'idle')
     this.headP = V(); this.faceP = V(); this.chestP = V(); this.pelvisP = V(); this.muzzleP = V()
     const root = skClone(src[this.look].scene.getObjectByName(this.look) || src[this.look].scene)
-    const mat = skin(this.look, this.team, this.faction)
-    root.traverse(m => { if (m.isMesh) { m.material = mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false } })
+    this.staff = STAFF.includes(this.look)
+    const mat = this.staff ? null : skin(this.look, this.team, this.faction), sm = this.staff && staffSkin(this.look)
+    this.faces = []
+    root.traverse(m => { if (m.isMesh) { m.material = sm ? sm[m.material.name] || sm.p_body : mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.morphTargetInfluences) this.faces.push(m) } })
     this.root = root; this.g.add(root); this.g.add(this.shadow = blob())
-    addGear(this, root, this.team, this.faction)
+    if (!this.staff) addGear(this, root, this.team, this.faction)
+    this.talk = 0; this.blinkT = 2 + Math.random() * 3
     // a patrol torch: a soft beam and a hot spot ahead of the chest (the light itself is faked, it costs nothing)
     if (o.torch) { this.torchFx = torchBeam(); this.g.add(this.torchFx) }
     this.mixer = new T.AnimationMixer(root); this.actions = {}
@@ -110,6 +130,7 @@ export class Soldier {
     this.mixer.update(Math.random() * 3)
   }
   play(n, fade = .25, once = false, rate = 1) {
+    if (this.staff && !this.actions[n]) n = STAFF_ALIAS[n] || 'idle'
     const a = this.actions[n]; if (!a) return
     if (this.anim === n && !once) { a.setEffectiveTimeScale(rate); return }
     const prev = this.actions[this.anim]
@@ -170,6 +191,13 @@ export class Soldier {
   }
   update(dt, G) {
     this.mixer.update(dt)
+    // the doctors' faces: the mouth moves while they talk (this.talk > 0), and they blink
+    if (this.faces.length) {
+      this.blinkT -= dt; if (this.blinkT < -.14) this.blinkT = 2 + Math.random() * 4
+      const t = performance.now() / 1000, open = this.talk > 0 ? Math.max(0, Math.sin(t * 13) * .5 + Math.sin(t * 7.3) * .35) * .8 : 0
+      this.talk = Math.max(0, this.talk - dt)
+      for (const f of this.faces) { f.morphTargetInfluences[0] = open; f.morphTargetInfluences[1] = this.blinkT < 0 ? 1 : 0 }
+    }
     if (this.strobe) this.strobe.emissiveIntensity = (G.nvK || 0) > .1 && performance.now() % 1400 < 80 ? 60 : 0
     this.flash.visible = this.flashT > 0; this.flashT -= dt
     if (this.dead) { if (this.torchFx) this.torchFx.visible = false; this.updateBones(); return }

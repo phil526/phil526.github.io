@@ -5,7 +5,8 @@ import { makePipeline, faceRects } from './post.js'
 import { I, poll, bindTouch, isXbox } from './input.js'
 import * as A from './audio.js'
 import { Weapons, SPECS } from './weapons.js'
-import { Soldier, ready as soldiersReady } from './actors.js'
+import { Soldier, ready as soldiersReady, staffReady } from './actors.js'
+import * as loot from './loot.js'
 import { FX } from './fx.js'
 import { World, autoDoors, dressFacades } from './kit.js'
 import { matTime, matWet } from './mats.js'
@@ -120,6 +121,7 @@ async function startMap(opts) {
   G.scn = null; W.rig.visible = true
   if (!opts.keepFade) G.chapter.fade(0)
   await soldiersReady
+  if (opts.chapter === 2 && (opts.map === 'wards' || opts.map === 'hospital')) await staffReady()   // Dr Varga and the nurses
   await new Promise(r => setTimeout(r, 30))
   clearMap()
   const world = new World(scene); G.world = world
@@ -187,6 +189,7 @@ canvas.addEventListener('click', () => { if (G.state === 'play' && !document.poi
 
 // ------------------------------------------------------------------------------------------- hooks used by actors
 G.onKill = (s, head) => {
+  loot.stock(G, s)
   if (s.team === 'enemy') { G.kills++; setTimeout(() => G.fx.pool(s.g.position, G.world), 900); if (Math.random() < .35) setTimeout(() => G.comms('any', 'down'), 400) }
 }
 G.alertNear = (p, r, who) => { if (!G.contact) setTimeout(() => G.comms('any', 'contact'), 500); G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
@@ -514,13 +517,20 @@ function tick(dt, draw = true) {
     if (!P.dead && !scn && P.down) { updateObjectives(dt); ui.marker(0, 0, '', false); ui.prompt('') }
     if (!P.dead && !scn && !P.down) {
       // doors: E (X on the pad, USE on touch) opens or closes the door in front of you; V / right stick kicks it in
-      const door = G.breach.near(P)
+      // a body whose rifle you can take (Chapter 2, while all you have is the pistol): E / X / TAKE picks it up.
+      // Looking down at the body beats a door beside it.
+      let door = G.breach.near(P)
+      const body = loot.gunToTake(G, P, W) && (!door || P.pitch < -.3) ? loot.gunToTake(G, P, W) : null
+      if (body) door = null
+      if (body && (I.pressed.has('use') || (I.pressed.has('reload') && (I.pad || I.touch)))) { loot.takeGun(G, body, W, ui, P); I.pressed.delete('reload'); I.pressed.delete('use') }
       if (I.pressed.has('use') || (I.pressed.has('reload') && (I.pad || I.touch) && door)) { if (G.breach.use(P)) I.pressed.delete('reload') }
+      loot.sweep(G, P, W, ui)
       P.meleeT -= dt
       if (I.pressed.has('melee') && P.meleeT <= 0 && W.t.reload <= 0 && W.t.swap <= 0 && W.lock !== 'none') melee()
       const k = I.pad ? ['X', 'R3'] : I.touch ? ['OPEN', 'KICK'] : ['E', 'V']
-      ui.touchLabels(door, P)
-      ui.prompt(door && I.touch ? `${door.open ? 'CLOSE' : 'OPEN'} the door, or KICK it in` : door ? (door.open ? `<kbd>${k[0]}</kbd> close door` : `<kbd>${k[0]}</kbd> open &nbsp; <kbd>${k[1]}</kbd> kick in`) : '')
+      ui.touchLabels(door || (body && { take: true }), P)
+      ui.prompt(door && I.touch ? `${door.open ? 'CLOSE' : 'OPEN'} the door, or KICK it in` : door ? (door.open ? `<kbd>${k[0]}</kbd> close door` : `<kbd>${k[0]}</kbd> open &nbsp; <kbd>${k[1]}</kbd> kick in`)
+        : body ? (I.touch ? 'TAKE his rifle' : `<kbd>${k[0]}</kbd> take his rifle`) : '')
       // ammo crates
       if (!G.crateCall && G.breach.crates.some(c => c.p.distanceTo(P.pos) < 7 && G.world.clear(P.eye, c.p.clone().setY(c.p.y + .5)))) { G.crateCall = G.comms('r', 'ammo', true) }
       G.breach.resupply(P, W, ui)

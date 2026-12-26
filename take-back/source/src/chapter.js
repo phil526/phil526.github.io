@@ -436,9 +436,11 @@ export class Chapter {
     let t = 0, lines = {}
     const say = (at, text, dur, vo, o) => { if (t >= at && !lines[at]) { lines[at] = 1; this.line(text, vo, dur, o) } }
     // the medics walking alongside: two of the squad models, blurred like every face
-    const { Soldier } = await import('./actors.js')
-    const medics = [new Soldier(G, { p: V(x - .85, 0, z0 + .3), yaw: Math.PI, team: 'ally', look: 'scout', faction: 'doctor' }), new Soldier(G, { p: V(x + .85, 0, z0 - .6), yaw: Math.PI, team: 'ally', look: 'officer', faction: 'doctor' })]
-    medics.forEach((m, i) => { m.script = (dt, s) => { s.play('march', .3, false, 1.15) }; G.allies.push(m) })
+    const { Soldier, staffReady } = await import('./actors.js')
+    await staffReady()
+    // a nurse at the head of the trolley and Dr Varga, the surgeon, beside it: the same faces you wake up to in Chapter 2
+    const medics = [new Soldier(G, { p: V(x - .85, 0, z0 + .3), yaw: Math.PI, team: 'ally', look: 'okoro', faction: 'doctor' }), new Soldier(G, { p: V(x + .85, 0, z0 - .6), yaw: Math.PI, team: 'ally', look: 'voss', faction: 'doctor' })]
+    medics.forEach((m, i) => { m.script = (dt, s) => { s.play('jog', .3, false, .8); if (i && lines[6.8] && t < 15) s.talk = .1 }; G.allies.push(m) })
     // tube lights along the ceiling, sliding past overhead (one in three dead)
     const tubeM = new T.MeshBasicMaterial({ color: new T.Color(2.2, 2.3, 2.4) })
     for (let zz = -15; zz > -45; zz -= 3.4) {

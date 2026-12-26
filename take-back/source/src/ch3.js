@@ -28,7 +28,7 @@ const CPS = {
 export function prep(ch, w, map, opts) {
   stop(ch)
   ch.c3 = { loops: [], objs: [] }
-  map.kit = { frag: 2, flash: 1, smoke: 2 }
+  map.kit = { frag: 2, flash: 1, smoke: 2 }; map.loot = true   // alone in the city: ammo comes off the bodies
   map.allies = [{ p: V(-14.3, 0, -320.2), yaw: -Math.PI / 2, look: 'scout', faction: 'civ' }]
   const cp = CPS[opts.cp]
   if (cp) {

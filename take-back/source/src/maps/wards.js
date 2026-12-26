@@ -41,7 +41,7 @@ export function build(w, opts) {
   for (const d of doors) door(w, m, 'z', d.at, CX0, 0, rnd() < .5 ? 1.6 : -.4, { mat: m.paintMetal })
   // corridor ends: the way in behind, the stairwell ahead
   w.wall(paint, 'x', RX, CX1, CZ0, 0, SH, .3, [{ at: 0, w: 1.4, y0: 0, y1: 2.3 }])
-  w.box(m.darkwood, 0, 0, CZ0 + .25, 1.4, 2.3, .06)
+  if (opts?.chapter !== 2) w.box(m.darkwood, 0, 0, CZ0 + .25, 1.4, 2.3, .06)   // Chapter 2 opens it onto Theatre Two
   // wards: each has iron beds, a west window and junk
   for (let i = 0; i < wards.length; i++) {
     const [za, zb] = wards[i]
