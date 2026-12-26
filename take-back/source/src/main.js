@@ -143,7 +143,7 @@ async function startMap(opts) {
   if (map.sky) scene.add(map.sky)
   // player
   const P = G.player
-  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night; P.blind = 0; P.nv = false; P.kit = { frag: 3, flash: 3 }; P.throwT = 0; P.down = false; P.downs = 0; P.reviveK = 0; P.meleeT = 0; G.reviver = null; G.crateCall = false
+  P.pos.copy(map.spawn.p); P.yaw = map.spawn.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.hp = 100; P.dead = false; P.crouched = false; P.hurt = 0; P.deadT = 0; P.torch = !!map.night; P.blind = 0; P.nv = false; P.kit = { frag: 3, flash: 3, smoke: 2 }; P.deaf = 0; P.ghost = 0; G.koK = 0; G.shock = null; P.throwT = 0; P.down = false; P.downs = 0; P.reviveK = 0; P.meleeT = 0; G.reviver = null; G.crateCall = false
   ui.down(false); ui.prompt('')
   W.torchOn = P.torch
   W.state.carbine.ammo = SPECS.carbine.mag; W.state.carbine.reserve = SPECS.carbine.reserve; W.state.pistol.ammo = SPECS.pistol.mag; W.state.pistol.reserve = SPECS.pistol.reserve
@@ -168,8 +168,8 @@ async function startMap(opts) {
 }
 function nextMap() { const keys = Object.keys(MAPS), i = keys.indexOf(G.last.map); startMap({ ...G.last, map: keys[(i + 1) % keys.length] }) }
 function resume() { G.state = 'play'; ui.show('hud'); if (!I.touch && !isXbox) try { canvas.requestPointerLock() } catch (e) { } }
-function toMenu() { G.chapter.quit(); G.state = 'menu'; clearMap(); A.stopAmbience(); ui.show('menu'); if (document.pointerLockElement) document.exitPointerLock() }
-function pause() { if (G.state !== 'play') return; G.state = 'pause'; ui.show('pause'); if (document.pointerLockElement) document.exitPointerLock() }
+function toMenu() { G.chapter.quit(); G.state = 'menu'; clearMap(); A.stopAmbience(); A.body(0, 0); A.daze(0); ui.show('menu'); if (document.pointerLockElement) document.exitPointerLock() }
+function pause() { if (G.state !== 'play') return; G.state = 'pause'; A.body(0, 0); ui.show('pause'); if (document.pointerLockElement) document.exitPointerLock() }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !I.touch && !I.pad && !isXbox) pause() })
 canvas.addEventListener('click', () => { if (G.state === 'play' && !document.pointerLockElement && !I.touch) try { canvas.requestPointerLock() } catch (e) { } })
 
@@ -211,6 +211,10 @@ G.getUp = a => {
   G.comms(a.slot ? 'o' : 'r', 'revive', true)
 }
 G.boom = (p, power, color) => { boomLight.position.copy(p); boomLight.intensity = power / 30; boomLight.color.set(color) }
+// a blast's shock ring on the lens, from where it went off (if it is in front of you)
+G.shockAt = (p, a) => { const s = p.clone().project(camera); if (s.z > 1 || Math.abs(s.x) > 1.6 || Math.abs(s.y) > 1.6) s.set(0, 0, 0); G.shock = { x: s.x * .5 + .5, y: s.y * .5 + .5, t: 0, a } }
+// keep this moment's picture for the flashbang's burnt-in after-image
+G.grabGhost = () => { pipe.grab.grab = true }
 G.nades = new Throwables(G, scene)
 G.breach = new Breach(G)
 // squad comms: a short call over the radio from a team mate (or you), with a subtitle; never two at once
@@ -472,6 +476,8 @@ function frame(now) {
   tick(dt)
 }
 function tick(dt, draw = true) {
+  // slow motion (the moment you are hit in the trap)
+  if (G.slowT > 0) { G.slowT -= dt; dt *= .28 }
   poll(dt)
   if (I.pressed.has('pause') && G.state === 'play') pause()
   else if (I.pressed.has('pause') && G.state === 'pause') resume()
@@ -500,10 +506,10 @@ function tick(dt, draw = true) {
       if (I.pressed.has('nv')) { P.nv = !P.nv; if (P.nv) A.play('nvon', { vol: .5, vary: 0 }); else A.play('nvoff', { vol: .6, vary: .05 }) }
       // grenades: pin out, the gun dips, the throw leaves the hand a moment later
       P.throwT -= dt
-      for (const kind of ['frag', 'flash']) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0) {
+      for (const kind of ['frag', 'flash', 'smoke']) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0) {
         if (P.kit[kind] <= 0) { A.play('dry', { vol: .4 }); continue }
         P.kit[kind]--; P.throwT = .9; W.t.swap = .6; A.play('pin', { vol: .6, vary: .1 })
-        G.comms('m', kind === 'frag' ? 'frag' : 'flash', true)
+        if (kind !== 'smoke') G.comms('m', kind === 'frag' ? 'frag' : 'flash', true)
         setTimeout(() => { if (G.state !== 'play') return; const d = P.fwd.clone(), o = camera.position.clone().addScaledVector(d, .45).add(V(0, -.15, 0)).add(V(-d.z, 0, d.x).multiplyScalar(.15)); G.nades.toss(kind, o, d, P.vel.clone().multiplyScalar(.6)) }, 280)
       }
       if (I.pressed.has('swap')) W.switchTo(W.cur === 'carbine' ? 'pistol' : 'carbine') && A.play('cock', { vol: .25, rate: 1.6 })
@@ -539,6 +545,25 @@ function tick(dt, draw = true) {
     P.blind = Math.max(0, (P.blind || 0) - dt * .55)
     G.nvK = (G.nvK || 0) + ((P.nv && !scn ? 1 : 0) - (G.nvK || 0)) * Math.min(1, dt * 7)
     u.nv.value = G.nvK; u.blind.value = Math.min(1, P.blind)
+    // your own head: blast deafness, wounds and passing out drive the fading sight, the eyelids and the hearing
+    P.deaf = Math.max(0, (P.deaf || 0) - dt); P.ghost = Math.max(0, (P.ghost || 0) - dt * .3)
+    const tt = u.time.value
+    let ko = 0, lid = 0, heart = 0, breath = 0
+    if (scn) { ko = scn.ko || 0; lid = scn.lid || 0; heart = scn.heart || 0; breath = scn.breath || 0 }
+    else if (P.dead) ko = Math.min(1, P.deadT) * .5
+    else if (P.down) { const bleed = 1 - Math.max(0, P.downT) / 30; ko = .4 + .18 * Math.sin(tt * .6) + bleed * .3; lid = Math.pow(Math.max(0, Math.sin(tt * .5)), 8) * (.5 + bleed * .5); heart = .9; breath = .8 }
+    else if (P.hp < 30) { ko = (1 - P.hp / 30) * .2; heart = (1 - P.hp / 30) * .75; breath = heart * .5 }
+    ko = Math.max(ko, Math.min(.3, P.deaf * .1))
+    G.koK = (G.koK || 0) + (ko - (G.koK || 0)) * Math.min(1, dt * 2.5)
+    u.ko.value = G.koK; u.lid.value = lid; u.ghost.value = Math.min(1, P.ghost)
+    A.daze(Math.max(Math.min(.88, P.deaf * .3), G.koK * .9, P.down ? .55 : 0))
+    A.body(heart, breath)
+    if (G.shock) { G.shock.t += dt * 1.5; u.shock.value.set(G.shock.x, G.shock.y, Math.min(1, G.shock.t), G.shock.t < 1 ? G.shock.a : 0); if (G.shock.t >= 1) G.shock = null }
+    else u.shock.value.w = 0
+    u.glare.value = scn ? (scn.glare || 0) : Math.min(.5, boomLight.intensity / 80)
+    // standing in a smoke screen: daylight makes it a bright grey wall, at night your own torch lights it up
+    const hz = scn ? 0 : G.nades.hazeAt(camera.position), hl = G.map.night ? (P.torch ? .14 : .018) : G.map.inside ? .2 : .34
+    u.haze.value.set(hl, hl * .98, hl * .95, hz)
     if (G.nvK > .01) u.exposure.value *= 1 + G.nvK * .25
     // faces are blurred, bodycam style
     const heads = []

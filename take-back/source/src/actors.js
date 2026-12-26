@@ -160,7 +160,7 @@ export class Soldier {
   sees(target, range) {
     const eye = this.g.position.clone().add(V(0, this.crouch ? 1.1 : 1.6, 0))
     if (eye.distanceTo(target) > range) return false
-    return this.game.world.clear(eye, target)
+    return this.game.world.clear(eye, target) && !this.game.nades?.blocks(eye, target)
   }
   enemyMind(dt, G) {
     const P = G.player, pe = P.eye

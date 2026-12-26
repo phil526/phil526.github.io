@@ -1,13 +1,16 @@
 // The picture: scene and weapon are drawn into a half-float target, lamps bloom, and the last pass turns it into
 // chest-camera footage: a barrel fisheye with a round, colour-fringed housing edge, exposure that hunts, sensor
 // grain, a faint green-cast digital grade, blurred faces (bodycam redaction), a red wash when hit and the slump
-// to grey when the wearer goes down.
+// to grey when the wearer goes down. Round 4 adds the wearer's own head: slipping in and out of consciousness
+// (ko: smeared, doubled, tunnelled sight; lid: eyelids closing over the picture), a blast shock ring, smudges on
+// the lens that catch bright light, and the burnt-in after-image of a flashbang (a frozen copy of that moment).
 import * as T from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { CopyShader } from 'three/addons/shaders/CopyShader.js'
 
 // Contact shadows: occlusion worked out from the depth of the world picture alone (no extra scene draw),
 // so corners, skirting lines, the undersides of beds and the joints of stairs go dark like the clip.
@@ -44,6 +47,17 @@ class AOPass extends Pass {
   }
 }
 
+// Keeps a copy of the picture at one moment (asked for with grab = true): the flashbang's burnt-in after-image.
+class GrabPass extends Pass {
+  constructor() { super(); this.needsSwap = false; this.grab = false; this.rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }); this.mat = new T.ShaderMaterial(CopyShader); this.quad = new FullScreenQuad(this.mat) }
+  setSize(w, h) { this.rt.setSize(Math.max(4, w >> 1), Math.max(4, h >> 1)) }
+  render(renderer, writeBuffer, readBuffer) {
+    if (!this.grab) return
+    this.grab = false; this.mat.uniforms.tDiffuse.value = readBuffer.texture
+    renderer.setRenderTarget(this.rt); this.quad.render(renderer)
+  }
+}
+
 export const MAXFACES = 8
 const Bodycam = {
   uniforms: {
@@ -51,10 +65,11 @@ const Bodycam = {
     hurt: { value: 0 }, dead: { value: 0 }, low: { value: 0 }, k: { value: .32 }, zoom: { value: 1 }, ring: { value: .96 },
     faces: { value: Array.from({ length: MAXFACES }, () => new T.Vector4(-1, -1, -1, -1)) }, nFaces: { value: 0 },
     grain: { value: .032 }, tint: { value: new T.Vector3(1, 1, 1) }, sat: { value: .82 }, flash: { value: 0 }, nv: { value: 0 }, blind: { value: 0 },
+    ko: { value: 0 }, lid: { value: 0 }, shock: { value: new T.Vector4(.5, .5, 0, 0) }, dirt: { value: 1 }, glare: { value: 0 }, tGhost: { value: null }, ghost: { value: 0 }, haze: { value: new T.Vector4(.5, .5, .5, 0) },
   },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader: `
-uniform sampler2D tDiffuse;uniform vec2 res;uniform float time,exposure,hurt,dead,low,k,zoom,ring,grain,sat,flash,nv,blind;uniform vec3 tint;
+uniform sampler2D tDiffuse,tGhost;uniform vec2 res;uniform float time,exposure,hurt,dead,low,k,zoom,ring,grain,sat,flash,nv,blind,ko,lid,dirt,glare,ghost;uniform vec3 tint;uniform vec4 shock,haze;
 uniform vec4 faces[${MAXFACES}];uniform int nFaces;varying vec2 vUv;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
@@ -71,18 +86,53 @@ vec2 redact(vec2 s){
   return s;
 }
 vec3 fetch(vec2 s){return texture2D(tDiffuse,redact(s)).rgb;}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// greasy thumb smears and dried droplets on the housing glass (fixed to the lens, so they never move)
+float smudge(vec2 q){float n=vn(q*1.7)*.6+vn(q*4.3+3.1)*.28+vn(q*11.+7.)*.12;float sp=smoothstep(.8,.97,vn(q*9.+1.7))*.5;
+  return smoothstep(.42,.9,n)*.7+sp;}
 void main(){
   float a=res.x/res.y;vec2 p=vUv*2.-1.;p.x*=a;float r=length(p);
   float R=max(a*ring,1.28);
   float edge=smoothstep(R*.55,R,r);
-  float ca=.0025+.016*edge*edge;
   vec2 dir=normalize(p+1e-5);
+  // the picture swims as he fades: a slow breathing zoom and a drunken drift
+  vec2 uv=vUv;
+  if(ko>.001){uv=.5+(uv-.5)*(1.-ko*.05*(.5+.5*sin(time*1.3)));
+    uv+=vec2(sin(time*.9+uv.y*3.1),cos(time*.7+uv.x*2.3))*.006*ko;}
+  // blast shock ring: a ripple of refraction running out from where it went off
+  if(shock.w>.001){vec2 sp=vUv-shock.xy;sp.x*=a;float sd=length(sp),sr=shock.z*1.9;
+    float sw=exp(-pow((sd-sr)*11.,2.))*(1.-shock.z);uv+=normalize(sp+1e-5)/vec2(a,1.)*sw*shock.w*.045;}
+  float ca=.0025+.016*edge*edge+ko*.012;
+  vec2 L0=lens(uv,1.);
   vec3 c;
-  c.r=fetch(lens(vUv,1.)+dir*ca*.5/vec2(a,1.)).r;
-  c.g=fetch(lens(vUv,1.)).g;
-  c.b=fetch(lens(vUv,1.)-dir*ca*.6/vec2(a,1.)).b;
+  c.r=fetch(L0+dir*ca*.5/vec2(a,1.)).r;
+  c.g=fetch(L0).g;
+  c.b=fetch(L0-dir*ca*.6/vec2(a,1.)).b;
+  if(ko>.001){
+    // smeared towards the middle (radial blur) and seen double, the second image sliding in and out
+    vec3 acc=c;vec2 cd=L0-.5;
+    for(int i=1;i<6;i++){acc+=fetch(L0-cd*(float(i)/5.)*.075*ko);}
+    acc/=6.;
+    vec2 dv=vec2(.05*(.55+.45*sin(time*.83)),.012*sin(time*1.13))*ko;
+    vec3 dbl=fetch(L0+dv);
+    c=mix(c,acc,min(1.,ko*1.1));
+    c=mix(c,(c+dbl)*.62,min(.85,ko*1.2));
+  }
+  // lens smudges light up around anything very bright (lamps, muzzle flash, the searchlight)
+  float dk=0.;
+  if(dirt>.001){
+    float o=.06;vec3 b4=fetch(L0+vec2(o,o))+fetch(L0+vec2(-o,o))+fetch(L0+vec2(o,-o))+fetch(L0+vec2(-o,-o));
+    float bl=dot(b4,vec3(.25*.299,.25*.587,.25*.114))*exposure;
+    dk=smudge(vUv*vec2(a,1.))*(min(1.2,max(0.,bl-1.)*.12)+glare*.5)*dirt;
+    // halation: cheap sensors bleed a warm red fringe round hard light
+    c+=vec3(.5,.12,.04)*min(.6,max(0.,bl-.8)*.05)*dirt;
+  }
   // exposure, a touch of flare when the gun fires
   c*=exposure*(1.+flash*.35);
+  c+=vec3(1.,.9,.74)*min(dk,1.)*.32;
+  // inside a smoke screen: the picture drowns in lit grey, only what is right in front still shows
+  if(haze.w>.001){float hn=vn(vUv*vec2(a,1.)*3.+vec2(time*.07,time*.03))*.5+vn(vUv*9.-time*.05)*.25;
+    c=mix(c,haze.rgb*(.8+hn*.5),clamp(haze.w*(.82+hn*.25),0.,.97));}
   vec3 raw=c;
   c=aces(c*1.05);
   // digital bodycam grade: slight green-cyan cast in the shadows, warm highs, lowered saturation
@@ -105,13 +155,30 @@ void main(){
   vec3 red=vec3(.55,.03,.02);
   c=mix(c,c*vec3(1.25,.35,.3)+red*.25,clamp(hurt*(.45+.55*edge)+low*.25*pul*edge,0.,.85));
   c*=1.-dead*.45;
-  // flashbang: everything burns white, then the after-image fades
+  // half conscious: colour drains, a bruised warm cast, and the world closes in to a tunnel
+  if(ko>.001){
+    float kl=dot(c,vec3(.299,.587,.114));
+    c=mix(c,vec3(kl)*vec3(1.08,.9,.84),ko*.6);
+    float tun=smoothstep(mix(R*.85,R*.18,ko),mix(R*1.15,R*.78,ko),r);
+    c*=1.-tun*min(1.,ko*1.25);
+  }
+  // flashbang: everything burns white, then the after-image of that frozen moment fades
   c=mix(c,vec3(1.,.99,.96),clamp(blind,0.,1.));
+  if(ghost>.001){vec3 gh=aces(texture2D(tGhost,L0).rgb*exposure*2.2);float gl=dot(gh,vec3(.299,.587,.114));
+    c=max(c,vec3(gl)*vec3(1.,.96,.9)*ghost)+gh*ghost*.25;}
   // round housing: dark rim with an orange/blue fringe, black outside
   float rim=smoothstep(R,R-.05,r);
   float fr=smoothstep(R-.11,R-.02,r)*rim;
   c+=fr*(vec3(.35,.16,.04)*max(0.,dir.x)+vec3(.05,.12,.3)*max(0.,-dir.x))*(.5+l);
   c*=mix(.0,1.,rim)*(1.-.55*smoothstep(R*.6,R,r));
+  // eyelids: heavy, closing from top and bottom; light through them glows a dull blood red
+  if(lid>.001){
+    float px=p.x/a,py=vUv.y*2.-1.;
+    float op=(1.-lid)*1.2*(1.-.3*px*px)-lid*.12;
+    float e=abs(py)-op;float sh=smoothstep(-.22-.1*(1.-lid),.06,e);
+    vec3 skin=vec3(.012,.002,.0015)+vec3(.06,.008,.004)*exp(-max(e,0.)*4.)*(1.-lid*.6);
+    c=mix(c,skin,sh);
+  }
   // sensor grain and a little row noise
   float g=hash(vUv*res+fract(time*13.1)*91.)-.5;
   c+=g*grain*(.6+.8*(1.-l));
@@ -130,10 +197,12 @@ export function makePipeline(renderer, scene, vmScene, camera) {
   const vm = new RenderPass(vmScene, camera); vm.clear = false; vm.clearDepth = true
   const bloom = new UnrealBloomPass(new T.Vector2(size.x / 2, size.y / 2), .55, .7, 1.6)
   const cam = new ShaderPass(Bodycam)
-  composer.addPass(main); composer.addPass(ao); composer.addPass(vm); composer.addPass(bloom); composer.addPass(cam)
+  const grab = new GrabPass()
+  composer.addPass(main); composer.addPass(ao); composer.addPass(vm); composer.addPass(bloom); composer.addPass(grab); composer.addPass(cam)
   const u = cam.material.uniforms
+  u.tGhost.value = grab.rt.texture
   return {
-    composer, u, bloom, ao,
+    composer, u, bloom, ao, grab,
     setSize(w, h) { composer.setSize(w, h); u.res.value.set(w, h); bloom.resolution.set(w / 2, h / 2) },
     render() { composer.render() },
   }
