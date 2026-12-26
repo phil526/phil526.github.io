@@ -1,7 +1,7 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
 // a driving synth score that builds into the fight, metal drone clanks, metallic robot hits and failures, and the HACHI-36 submachine gun. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
-const V='?v=6'
+const V='?v=7'
 const FILES={
  carbine:['carbine1','carbine2','carbine3'],carbineStreet:['carbine-street'],carbineRoom:['carbine-room'],
  guard:['guard1','guard2','guard3'],guardFar:['guard-far'],
@@ -14,7 +14,7 @@ const FILES={
  thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
  hover:['drone-hover'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
  glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],caller1:['caller-1'],caller2:['caller-2'],caller3:['caller-3'],caller4:['caller-4'],caller5:['caller-5'],caller6:['caller-6'],hunter1:['hunter-1'],hunter2:['hunter-2'],hunter3:['hunter-3'],hunter4:['hunter-4'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],frag:['frag'],shock:['shock'],cloak:['cloak'],
- punchCharge:['punch-charge'],punchHit:['punch-hit'],wallSlam:['wall-slam'],
+ punchCharge:['punch-charge'],punchHit:['punch-hit'],kickHit:['kick-hit1','kick-hit2'],slash:['slash1','slash2'],slashHit:['slash-hit1','slash-hit2'],wallSlam:['wall-slam'],
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
  smg:['smg1','smg2','smg3','smg4'],smgTailStreet:['smg-tail-street1','smg-tail-street2'],smgTailRoom:['smg-tail-room1','smg-tail-room2'],

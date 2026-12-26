@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {track} from './tracks'
 import {energy} from './charge'
+import {edge,leg,slashing} from './melee'
 import {carbine,sidearm} from './plain'
 import modelURL from './models/viewmodel.glb?url'
 import smgURL from './models/smg.glb?url'
@@ -71,11 +72,12 @@ export function hunter(rig,renderer,ready){
  // Moving parts turn about their own centres.
  const pivot=(parent,at)=>{const g=new T.Group(),inner=new T.Group();g.home=new T.Vector3(...at);g.position.copy(g.home);inner.position.copy(g.home).negate();g.add(inner);g.inner=inner;parent.add(g);return g}
  const hand=pivot(left,HAND),mag=pivot(long,MAG),bolt=pivot(long,[0,0,0]),drum=pivot(short,DRUM),triggers=[pivot(long,[0,-.008,.07]),pivot(short,[0,-.008,.063]),pivot(stub,[0,-.008,.063])],clip=pivot(stub,CLIP),knob=pivot(stub,[0,0,0])
- const power=energy(hand.inner),held=new T.Vector3(),turn=new T.Quaternion(),aim=new T.Quaternion(),euler=new T.Euler(),back=new T.Matrix4(),smooth=x=>x*x*(3-2*x)
+ const power=energy(hand.inner),blade=edge(rig.parent,hand.inner),held=new T.Vector3(),turn=new T.Quaternion(),aim=new T.Quaternion(),euler=new T.Euler(),back=new T.Matrix4(),smooth=x=>x*x*(3-2*x)
  const mats={cyan:led(0x5cf0ff,1.25),red:led(0xff2a14,1.2)},off=led(0x0d272d),low=led(0xff4a28)
  let morph
  const homes={frame:long,bolt:bolt.inner,mag:mag.inner,trigger:triggers[0].inner,pframe:short,drum:drum.inner,ptrigger:triggers[1].inner,sframe:stub,sbolt:knob.inner,smag:clip.inner,strigger:triggers[2].inner,armL:hand.inner,armR:right}
- const env=neonEnvironment(renderer),tl=new T.TextureLoader()
+ const env=neonEnvironment(renderer),limb=leg(rig.parent,env,ready),was=new T.Vector3(),wasTurn=new T.Quaternion();const blowFrom=new T.Vector3(),blowTurn=new T.Quaternion();let blowNo=0,blend=0,blowAt=0
+ const tl=new T.TextureLoader()
  const surface=(base,orm,normal)=>{
  const tex=(u,c)=>{const t=tl.load(u);t.flipY=false;t.anisotropy=8;if(c)t.colorSpace=T.SRGBColorSpace;return t},o=tex(orm)
  return new T.MeshStandardMaterial({map:tex(base,true),normalMap:tex(normal),aoMap:o,roughnessMap:o,metalnessMap:o,metalness:1,roughness:1,envMap:env,envMapIntensity:2.1})
@@ -194,7 +196,7 @@ export function hunter(rig,renderer,ready){
  return {
  // The laboratories are far brighter than the street, so the metal answers them.
  issue,
- light(k){for(const m of Object.values(skins))m.envMapIntensity=k},
+ light(k){for(const m of Object.values(skins))m.envMapIntensity=k;limb.skin.envMapIntensity=k*1.7},
  copy:()=>long.clone(),
  show(i){gun=i;long.visible=i===0;short.visible=i===1;stub.visible=i===2},
  // s: rounds, loading 0..1 (0 = not reloading), rack 0..1, toss 0..1, kick, slow, t
@@ -210,10 +212,17 @@ export function hunter(rig,renderer,ready){
  set(hand,grip)
  if(s.punch.u){
  // The blow is aimed from the eye, so take it back into the space of the gun he is holding aside.
- const u=s.punch.u,b=track('punch',u),w=smooth(Math.min(1,u*8,(1-u)*4));rig.updateMatrix()
- turn.copy(rig.quaternion).invert().multiply(aim.setFromEuler(euler.set(b[3],b[4],b[5])));hand.quaternion.slerp(turn,w)
- hand.position.lerp(held.set(b[0],b[1],b[2]).applyMatrix4(back.copy(rig.matrix).invert()),w);grip[6]+=(b[6]-grip[6])*w
+ const m=s.punch,u=m.u,w=smooth(Math.min(1,u*8,(1-u)*4));let open
+ if(m.move==='slash')open=slashing(m.side,u,held,aim)
+ else{const b=track(m.move,u);held.set(b[0],b[1],b[2]);aim.setFromEuler(euler.set(b[3],b[4],b[5]));open=b[6]}
+ // One blow straight after another: from wherever the last one left the hand.
+ if(m.no!==blowNo){if(blowNo&&s.t-blowAt<.1){blend=1;was.copy(blowFrom);wasTurn.copy(blowTurn)}blowNo=m.no}
+ blend=Math.max(0,blend-(s.t-blowAt)/.15);if(blend){const k=smooth(blend);held.lerp(was,k);aim.slerp(wasTurn,k)}
+ blowFrom.copy(held);blowTurn.copy(aim);blowAt=s.t
+ rig.updateMatrix();turn.copy(rig.quaternion).invert().multiply(aim);const hold=blend?1:w;hand.quaternion.slerp(turn,hold)
+ hand.position.lerp(held.applyMatrix4(back.copy(rig.matrix).invert()),hold);grip[6]+=(open-grip[6])*hold
  }
+ blade(s.t,s.punch);limb.tick(s.t,s.punch)
  if(s.grab){
  // Closed round something out in the world, forearm coming back towards him.
  rig.updateWorldMatrix(true,false);rig.worldToLocal(s.grab.at.getWorldPosition(held));const w=s.grab.hold

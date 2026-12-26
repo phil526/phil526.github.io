@@ -13,7 +13,7 @@ import {floors,buildFloor,sentinel} from './tower'
 import {weapons,armoury,cloak,supply,POUCH} from './arsenal'
 import {muster,battle,release,noiseAt} from './battle'
 import {setupTrails,resetTrails,tickTrails} from './machines'
-import {anyoneNear,blow,fist,gift,setupPunch,resetPunch,spot,swing,tickFist,tickThrown} from './punch'
+import {anyoneNear,blow,fist,gift,setupPunch,resetPunch,spot,swing,tickFist,tickThrown,upcoming} from './punch'
 import {setupGrenades,resetGrenades,tickGrenades,toss,blast,shock,stunned,wave} from './grenades'
 import {district} from './district'
 import {streetPeople,alarm,peopleReady} from './people'
@@ -498,7 +498,7 @@ const brawl=()=>({player:cam.position,yaw,enemies,walls:level.walls,clear,surge:
  sound:(key,gain)=>key==='dash'?S.dash():S.arm(key,gain)||beep(130,34,.4,'sawtooth'),at:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.035),kick:k=>{kick=Math.max(kick,k)},
  smash:(at,dir,reach)=>level.glass?.crash(at,dir,reach)||0,animate:(e,dt)=>animateTroop(e,dt,0,reflex.clock),full:()=>beep(420,1180,.12,'sine')})
 function punch(){
- if(!active||ride||trap||emp||lift.busy||swap||rack||throwing||fist.act)return false
+ if(!active||ride||trap||emp||lift.busy||swap||rack||throwing)return false
  if(!swing(brawl()))return false
  loading=charging=0;zoom=false;$('sight').setAttribute('aria-pressed',false);return true
 }
@@ -634,7 +634,7 @@ function hurt(e,amount,kind){
  return
  }
  ;(flyer?S.droneDie:S.robotDie)(cam.position,yaw,e.p);fail(middle,e.drone?2.2:1.6)
- e.down=.001;score++;jolt(.07);beep(850,85,.42)
+ e.down=Math.max(e.down,.001);score++;jolt(.07);beep(850,85,.42)
  if(e.turret){e.beam.visible=e.aura.visible=e.spot.visible=e.pulse.visible=false;burst(e.p,up,34,4.4);scrap(e.p,up,12)}
  if(e.android){burst(temp.set(e.p.x,1.3,e.p.z).clone(),up,22,3.6,0x7fdcff);scrap(temp,up,7)}
 }
@@ -798,7 +798,7 @@ function update(dt){
  advance(dt,p,x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),top,level.walls,canStand,floorAt,crashThrough)
  if(fighting&&fist.target&&!lift.busy){
  // Eyes on whoever it is for, and one long step to bring them within arm's length.
- const e=fist.target,{x:ex_,z:ez_}=spot(e,p),dx=ex_-p.x,dz=ez_-p.z,d=Math.hypot(dx,dz)||1,k_=1-Math.exp(-dt*(fist.act==='hold'?3:15)),to=Math.atan2(-dx,-dz)-yaw,high=e.drone&&!e.turret?e.p.y:fist.act==='hold'?1.2+e.p.y*.5:1.24,near=e.boss?1.6:1.34
+ const e=fist.target,{x:ex_,z:ez_}=spot(e,p),dx=ex_-p.x,dz=ez_-p.z,d=Math.hypot(dx,dz)||1,k_=1-Math.exp(-dt*(fist.act==='hold'?3:15)),to=Math.atan2(-dx,-dz)-yaw,high=e.drone&&!e.turret?e.p.y:fist.act==='hold'?1.2+e.p.y*.5:1.24,near=e.boss?1.6:fist.move==='punch'?1.34:1.22
  yaw+=Math.atan2(Math.sin(to),Math.cos(to))*k_;pitch+=(Math.atan2(high-p.y,d)-pitch)*k_
  if(fist.act!=='hold'){const go=T.MathUtils.clamp(d-near,-.6,3)*(1-Math.exp(-dt*13));for(let i=0;i<3;i++)move(p,dx/d*go/3,dz/d*go/3)}
  }
@@ -836,7 +836,7 @@ function update(dt){
  trigger_()
  if(!active)return
  const impact=incoming(deltaWorld,p,level.walls,level.glass)
- if(impact&&!fighting)wound(impact,temp.set(p.x+incoming.x,0,p.z+incoming.z))
+ if(impact&&!(fighting&&(fist.target||fist.wide)))wound(impact,temp.set(p.x+incoming.x,0,p.z+incoming.z))
  if(tickShield(dt))beep(260,980,.55,'sine')
  tickShots(dt*pinch,cam,dt);tickThrown(deltaWorld,brawl());tickTrails(deltaWorld)
  tickGrenades(deltaWorld,cam,{walls:level.walls,height:floorAt,smash:(from,dir,len)=>level.glass?.shoot(from,dir,len),
@@ -865,7 +865,7 @@ function update(dt){
  const cell=$('surge'),full=surge.charge>=1&&!surge.left;cell.style.setProperty('--meter',surge.charge*100+'%');cell.classList.toggle('ready',full);cell.classList.toggle('engaged',surge.left>0)
  const word=(pad.using?'R3  ':matchMedia('(pointer:coarse)').matches?'':keyOf('surge')+'  ')+(surge.left?'OVERDRIVE '+surge.left.toFixed(1)+'s':full?'OVERDRIVE READY':'OVERDRIVE '+Math.floor(surge.charge*100)+'%');if(cell.textContent!==word)cell.textContent=word
  watched(dt)
- const jab=$('punch');jab.hidden=!fist.near||lift.busy||!!trap||!!emp||!$('take').hidden;if(!jab.hidden){const key=pad.using?'X':matchMedia('(pointer:coarse)').matches?'':keyOf('punch');if(jab.firstElementChild.textContent!==key)jab.firstElementChild.textContent=key}
+ const jab=$('punch');jab.hidden=!(fist.near||fist.act&&fist.target&&!pad.using&&matchMedia('(pointer:coarse)').matches)||lift.busy||!!trap||!!emp||!$('take').hidden;if(!jab.hidden){const key=pad.using?'X':matchMedia('(pointer:coarse)').matches?'':keyOf('punch');if(jab.firstElementChild.textContent!==key)jab.firstElementChild.textContent=key;const word=upcoming();if(jab.lastElementChild.textContent!==word)jab.lastElementChild.textContent=word}
  {const el=$('blast');el.hidden=!fist.got;if(fist.got){const ready=fist.wave>=1,key=pad.using?'LT + X  ':matchMedia('(pointer:coarse)').matches?'':keyOf('blast')+'  ',word=key+(ready?'BLAST':'BLAST '+Math.floor(fist.wave*100)+'%');el.style.setProperty('--meter',fist.wave*100+'%');el.classList.toggle('ready',ready);if(el.textContent!==word)el.textContent=word}}
  $('ammo').textContent=loading?'Recharging':charge+' / '+weapons[gun].max;$('ammo').dataset.gun=weapons[gun].name;$('mode').hidden=!!gun;$('mode').dataset.single=single;const pick=(pad.using?aiming?'D-PAD ↑  ':'':matchMedia('(pointer:coarse)').matches?'':keyOf('mode')+'  ')+(single?'SINGLE':'RAPID');if($('mode').textContent!==pick)$('mode').textContent=pick
  $('fragN').textContent=pouch[0];$('shockN').textContent=pouch[1];$('hud').classList.toggle('cloaked',cloak.on);$('hud').classList.toggle('bare',bare());$('hud').classList.toggle('arriving',rack>RACK*.25)
@@ -986,7 +986,7 @@ function tally(){
  const left=k=>enemies.filter(e=>e.hp&&!e.dormant&&k(e)).length
  return 'Soldiers '+left(e=>!e.drone&&!e.turret&&!e.android)+'   •   Robots '+left(e=>e.android)+'   •   Drones '+left(e=>e.drone)+'   •   Turrets '+left(e=>e.turret)
 }
-const listen=now=>poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow,aimed=>aimed&&anyoneNear(brawl())?armBlast():fist.near&&punch())
+const listen=now=>poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow,aimed=>aimed&&anyoneNear(brawl())?armBlast():(fist.near||fist.act)&&punch())
 let last=performance.now(),frozen=false
 function loop(now){
  if(isLost())return

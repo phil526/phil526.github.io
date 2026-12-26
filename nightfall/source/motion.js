@@ -12,7 +12,7 @@ const mix=(a,b,k)=>a+(b-a)*k
 // bolt; toss runs 0 to 1 through a throw.
 export function operator(rig,cam){
  let weight=0,sprint=0,focus=0,phase=0,lean=0,lagX=0,lagY=0,lastYaw=0,lastPitch=0
- let burst=0,turn=0
+ let burst=0,turn=0,blowNo=0,ease=0;const tipNow=[0,0,0,0,0,0],tipFrom=[0,0,0,0,0,0]
  return ({dt,t,p,yaw,pitch,aim,run,advance,strafe,loading,kick,damage,shake,drive,charging,gun,stow,rack,toss,press,punch,surge})=>{
  if(t<=dt+.00001){
  weight=sprint=focus=phase=lean=lagX=lagY=0
@@ -39,14 +39,17 @@ export function operator(rig,cam){
  const wide=Math.tan(cam.fov*Math.PI/360)/Math.tan(HOLD.lens*Math.PI/360);rig.parent.scale.set(wide,wide,1)
  // Everything loose fades out completely as the eye settles behind the sight.
  const free=1-focus,drift=shake*free,h=HOLD.hip[gun],r=HOLD.turn[gun]
- const tip=loading?track(['tipMag','tipDrum','tipSmg'][gun],loading):rack?track('tipRack',rack):press?track('tipPress',press):punch.u?track('tipPunch',punch.u):track('tipToss',toss||0)
+ const tip=loading?track(['tipMag','tipDrum','tipSmg'][gun],loading):rack?track('tipRack',rack):press?track('tipPress',press):punch.u?track({punch:'tipPunch',kick:'tipKick',slash:'tipSlash'}[punch.move],punch.u):track('tipToss',toss||0)
+ // Blow after blow: the weapon eases from one place to the next.
+ if(punch.no!==blowNo){blowNo=punch.no;for(let i=0;i<6;i++)tipFrom[i]=tipNow[i];ease=1}
+ ease=Math.max(0,ease-dt/.14);for(let i=0;i<6;i++)tipNow[i]=tip[i]+(tipFrom[i]-tip[i])*ease*ease
  rig.position.set(
- h[0]*free+drift*(.013*sway+.008*lagX)-.030*sprint+tip[0],
- mix(h[1],-SIGHT[gun],focus)+drift*(.009*bob+.006*lagY+.003*breath)-.030*sprint-.30*deploy-.04*drive.land*free+clamp(-drive.vy*.006,-.035,.05)*free-.03*burst*free+tip[1],
- mix(h[2],HOLD.eye[gun],focus)+charging*.014+kick*mix(.040,.020,focus)+.05*burst*free+.03*sprint+.007*gait*sin(phase*2)*free+tip[2])
+ h[0]*free+drift*(.013*sway+.008*lagX)-.030*sprint+tipNow[0],
+ mix(h[1],-SIGHT[gun],focus)+drift*(.009*bob+.006*lagY+.003*breath)-.030*sprint-.30*deploy-.04*drive.land*free+clamp(-drive.vy*.006,-.035,.05)*free-.03*burst*free+tipNow[1],
+ mix(h[2],HOLD.eye[gun],focus)+charging*.014+kick*mix(.040,.020,focus)+.05*burst*free+.03*sprint+.007*gait*sin(phase*2)*free+tipNow[2])
  rig.rotation.set(
- r[0]*free+kick*mix(.10,.006,focus)-.20*sprint-.6*deploy+drift*.018*bob+tip[3],
- r[1]*free+.52*sprint+drift*.014*lagX+tip[4],
- r[2]*free-.16*sprint+drift*(.030*sway-.025*lean)+tip[5])
+ r[0]*free+kick*mix(.10,.006,focus)-.20*sprint-.6*deploy+drift*.018*bob+tipNow[3],
+ r[1]*free+.52*sprint+drift*.014*lagX+tipNow[4],
+ r[2]*free-.16*sprint+drift*(.030*sway-.025*lean)+tipNow[5])
  }
 }
