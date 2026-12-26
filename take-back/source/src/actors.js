@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js'
 import { pick as pickFn, protects as protectsFn, corner as cornerFn } from './cover.js'
 import { addGear } from './gear.js'
+import { BONES } from './gore.js'
 
 const files = import.meta.glob('../models/*', { query: '?url', import: 'default', eager: true })
 const file = n => files['../models/' + n]
@@ -115,13 +116,15 @@ export class Soldier {
     const mat = this.staff ? null : skin(this.look, this.team, this.faction), sm = this.staff && staffSkin(this.look)
     this.faces = []
     root.traverse(m => { if (m.isMesh) { m.material = sm ? sm[m.material.name] || sm.p_body : mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.morphTargetInfluences) this.faces.push(m) } })
-    this.root = root; this.g.add(root); this.g.add(this.shadow = blob())
+    // root hangs from a tilt group pivoting at his feet, which a death can topple (gore.js)
+    this.root = root; this.tilt = new T.Group(); this.tilt.add(root); this.g.add(this.tilt); this.g.add(this.shadow = blob())
     if (!this.staff) addGear(this, root, this.team, this.faction)
     this.talk = 0; this.blinkT = 2 + Math.random() * 3
     // a patrol torch: a soft beam and a hot spot ahead of the chest (the light itself is faked, it costs nothing)
     if (o.torch) { this.torchFx = torchBeam(); this.g.add(this.torchFx) }
     this.mixer = new T.AnimationMixer(root); this.actions = {}
     for (const c of src[this.look].animations) if (c.name.startsWith(this.look + '|')) { const k = c.name.split('|')[1]; this.actions[k] = this.mixer.clipAction(c) }
+    this.bones = {}; for (const n of BONES) this.bones[n] = bone(root, n)
     this.head = bone(root, 'head'); this.neck = bone(root, 'neck_01'); this.spine = bone(root, 'spine_03'); this.pelvis = bone(root, 'pelvis')
     this.muzzle = node(root, this.look + '_muzzle')
     this.flash = muzzleSprite(); game.scene.add(this.flash)
@@ -138,26 +141,50 @@ export class Soldier {
     if (prev && prev !== a) a.crossFadeFrom(prev, fade, false)
     this.anim = n
   }
-  // Hit test against a ray: head sphere, then body capsule. Returns {t, head} or null.
+  // Hit test against a ray: the head, then a capsule round each part of him (torso, upper and lower arms and
+  // legs), so a round hits the part it actually reaches. Returns {t (where it enters), head, bone} or null.
   hit(o, d) {
     if (this.dead) return null
     let best = null
     const hs = this.headP, toC = hs.clone().sub(o), tc = toC.dot(d)
-    if (tc > 0) { const dd = toC.lengthSq() - tc * tc; if (dd < .13 * .13) best = { t: tc - Math.sqrt(.13 * .13 - dd), head: true } }
-    const segHit = (a, b, r) => {
-      // closest approach between the ray and segment ab
+    if (tc > 0) { const dd = toC.lengthSq() - tc * tc; if (dd < .13 * .13) best = { t: tc - Math.sqrt(.13 * .13 - dd), head: true, bone: 'head', pt: o.clone().addScaledVector(d, tc - Math.sqrt(Math.max(0, .1 * .1 - dd))) } }
+    const segHit = (a, b, r, bone) => {
+      // closest approach between the ray and segment ab; the round enters the capsule a little before that
       const u = b.clone().sub(a), w0 = o.clone().sub(a), A = d.dot(d), B = d.dot(u), C = u.dot(u), D = d.dot(w0), E = u.dot(w0)
       const den = A * C - B * B; let sc = den > 1e-6 ? (B * E - C * D) / den : 0, tcc = den > 1e-6 ? (A * E - B * D) / den : 0
       tcc = Math.max(0, Math.min(1, tcc)); sc = Math.max(0, (B * tcc - D) / A)
-      const p = o.clone().addScaledVector(d, sc), q = a.clone().addScaledVector(u, tcc)
-      if (p.distanceTo(q) < r && (!best || sc < best.t)) best = { t: sc, head: false }
+      const p = o.clone().addScaledVector(d, sc), q = a.clone().addScaledVector(u, tcc), dist = p.distanceTo(q)
+      if (dist < r) {
+        const t = Math.max(0, sc - Math.sqrt(r * r - dist * dist))
+        // the hit test is generous; where the round really meets cloth is a little further in (for the blood)
+        const ri = r * .68, pt = o.clone().addScaledVector(d, Math.max(0, sc - Math.sqrt(Math.max(0, ri * ri - dist * dist))))
+        if (!best || t < best.t) best = { t, head: false, bone, pt }
+      }
     }
-    segHit(this.pelvisP, this.chestP, .25)
-    segHit(this.g.position.clone().add(V(0, .3, 0)), this.pelvisP, .2)
+    const Bn = this.bones
+    if (Bn?.pelvis && Bn.foot_l && Bn.hand_r) {
+      const w = n => Bn[n].getWorldPosition(V())
+      segHit(this.pelvisP, this.chestP, .19, 'pelvis'); segHit(this.chestP, w('neck_01'), .17, 'spine_03')
+      for (const s of ['l', 'r']) {
+        const ua = w('upperarm_' + s), la = w('lowerarm_' + s), ha = w('hand_' + s), th = w('thigh_' + s), ca = w('calf_' + s), fo = w('foot_' + s)
+        if (Bn['upperarm_' + s].scale.x > .01) segHit(ua, la, .07, 'upperarm_' + s)
+        if (Bn['lowerarm_' + s].scale.x > .01 && Bn['upperarm_' + s].scale.x > .01) segHit(la, ha, .06, 'lowerarm_' + s)
+        if (Bn['thigh_' + s].scale.x > .01) segHit(th, ca, .1, 'thigh_' + s)
+        if (Bn['calf_' + s].scale.x > .01 && Bn['thigh_' + s].scale.x > .01) segHit(ca, fo, .08, 'calf_' + s)
+      }
+      // the chest bone sits low: a round to the upper chest should be "spine_03"
+      if (best?.bone === 'pelvis' && o.clone().addScaledVector(d, best.t).y > (this.pelvisP.y + this.chestP.y) / 2) best.bone = 'spine_03'
+    } else {
+      segHit(this.pelvisP, this.chestP, .25, 'spine_03')
+      segHit(this.g.position.clone().add(V(0, .3, 0)), this.pelvisP, .2, 'pelvis')
+    }
     return best
   }
-  damage(n, head, from) {
+  // info (optional): { p hit point, dir, weapon, zone } for a round, { frag, k, p } for a grenade (blood and deaths: gore.js)
+  damage(n, head, from, info) {
     if (this.dead) return
+    const GR = this.game.gore
+    if (info && GR) { if (info.frag) GR.hit(this, { p: this.chestP.clone().add(V(0, -.15, 0)), dir: this.chestP.clone().sub(info.p), weapon: 'frag' }); else if (info.p) GR.hit(this, info) }
     this.hp -= head ? 999 : n
     this.flinch = .35
     if (this.team === 'enemy') {
@@ -165,15 +192,16 @@ export class Soldier {
       // hit out in the open: run for cover now; hit while peeking: duck back in
       if (this.hp > 0) { if (!this.cover || this.tac === 'free') this.coverT = Math.min(this.coverT ?? 0, .05); else if (this.tac === 'peek') { this.tac = 'hide'; this.hideT = 1.2 + Math.random() } }
     }
-    if (this.hp <= 0) this.die(head, from)
+    if (this.hp <= 0) this.die(head, from, info)
     else { if (!head) this.play('hit', .08, true, 1.3); if (Math.random() < .45) this.game.audio.voice('hurt', this.g.position) }
   }
   // the first one to spot you calls it out (one shout every few seconds across the map)
   shout(G) { const now = performance.now(); if (this.team !== 'enemy' || now - (G.lastShout || 0) < 4000) return; G.lastShout = now; G.audio.voice('shout', this.g.position) }
-  die(head, from) {
+  die(head, from, info) {
     this.dead = true; this.hp = 0; if (this.cover) this.cover.taken = null
     if (this.team === 'enemy') { const G = this.game; G.bark?.(this, 'mandown'); for (const e of G.enemies) if (!e.dead && e !== this && e.team === 'enemy' && e.faction === this.faction && e.g.position.distanceTo(this.g.position) < 12) { e.suppress = Math.min(3, (e.suppress || 0) + 1.2); if (!e.alert) { e.alert = 1; e.react = .5 + Math.random() * .5; e.lastSeen = (from || G.player.pos).clone() } } }
-    this.play(['die1', 'die2', 'die3'][Math.random() * 3 | 0], .12, true)
+    if (this.game.gore) this.game.gore.kill(this, { ...(info || {}), head, from: from || this.game.player.pos })
+    else this.play(['die1', 'die2', 'die3'][Math.random() * 3 | 0], .12, true)
     if (!head || Math.random() < .3) this.game.audio.voice('die', this.g.position)
     this.game.onKill(this, head)
   }
@@ -191,11 +219,11 @@ export class Soldier {
   }
   move(dir, speed, dt) {
     const w = this.game.world, p = this.g.position
-    p.addScaledVector(dir, speed * dt); w.collide(p, .32, 1.7, .45)
+    p.addScaledVector(dir, speed * (this.limp > 0 ? .55 : 1) * dt); w.collide(p, .32, 1.7, .45)   // a leg wound slows him
     const gy = w.ground(p.x, p.z, p.y + .1, .5); p.y += (gy - p.y) * Math.min(1, dt * 12)
   }
   update(dt, G) {
-    this.mixer.update(dt)
+    if (!this.fall?.rag) this.mixer.update(dt)   // a ragdoll drives the bones once he is down
     // the doctors' faces: the mouth moves while they talk (this.talk > 0), and they blink
     if (this.faces.length) {
       this.blinkT -= dt; if (this.blinkT < -.14) this.blinkT = 2 + Math.random() * 4
@@ -205,8 +233,8 @@ export class Soldier {
     }
     if (this.strobe) this.strobe.emissiveIntensity = (G.nvK || 0) > .1 && performance.now() % 1400 < 80 ? 60 : 0
     this.flash.visible = this.flashT > 0; this.flashT -= dt
-    if (this.dead) { if (this.torchFx) this.torchFx.visible = false; this.updateBones(); return }
-    this.flinch = Math.max(0, this.flinch - dt)
+    if (this.dead) { if (this.torchFx) this.torchFx.visible = false; this.game.gore?.updateFall(this, dt); this.updateBones(); return }
+    this.flinch = Math.max(0, this.flinch - dt); this.limp = Math.max(0, (this.limp || 0) - dt); this.armHit = Math.max(0, (this.armHit || 0) - dt)
     if (this.script) this.script(dt, this)   // a story scene drives this soldier
     else if (this.team === 'enemy') this.enemyMind(dt, G); else this.allyMind(dt, G)
     this.updateBones()
@@ -410,7 +438,7 @@ export class Soldier {
     if (this.target === 'player') {
       const P = G.player, d = from.distanceTo(P.eye)
       // hit chance: worse far away, against a moving or crouched target, in the first second of contact
-      let ch = G.diff.acc * (G.dev?.acc ?? 1) * Math.min(1, 9 / (d + 3)) * (P.moving ? .65 : 1) * (P.crouched ? .75 : 1) * Math.min(1, .35 + this.seen * .5)
+      let ch = G.diff.acc * (G.dev?.acc ?? 1) * (this.armHit > 0 ? .6 : 1) * Math.min(1, 9 / (d + 3)) * (P.moving ? .65 : 1) * (P.crouched ? .75 : 1) * Math.min(1, .35 + this.seen * .5)
       const hitIt = Math.random() < ch
       const aim = P.eye.clone().add(V(0, -.35, 0))
       if (!hitIt) aim.add(V((Math.random() - .5) * 1.6, (Math.random() - .5) * 1.0, (Math.random() - .5) * 1.6))
