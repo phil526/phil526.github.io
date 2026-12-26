@@ -57,6 +57,8 @@ function redLights(ctx,hold=12){
  calmIn=Math.max(calmIn,hold)
  if(!ctx.level.alarmed())ctx.level.raise()
 }
+// The alarm for a set time, whoever has or has not seen him.
+export function siren(level,seconds){calmIn=Math.max(calmIn,seconds);level.raise()}
 export function raiseAlarm(at,p,ctx){
  const {enemies}=ctx
  redLights(ctx,14)

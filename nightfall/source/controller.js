@@ -58,7 +58,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow,punch){
  if(start)pause()
  else if(bullet)slow()
  else if(scan&&!lean)pulse()
- else if(refill)punch()||reload()
+ else if(refill)punch(lean)||reload()
  return
  }
  if(!pad.using)return

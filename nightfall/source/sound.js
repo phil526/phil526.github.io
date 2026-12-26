@@ -1,7 +1,7 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
 // a driving synth score that builds into the fight, metal drone clanks, metallic robot hits and failures, and the HACHI-36 submachine gun. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
-const V='?v=4'
+const V='?v=5'
 const FILES={
  carbine:['carbine1','carbine2','carbine3'],carbineStreet:['carbine-street'],carbineRoom:['carbine-room'],
  guard:['guard1','guard2','guard3'],guardFar:['guard-far'],
@@ -18,6 +18,7 @@ const FILES={
  droneHit:['drone-hit1','drone-hit2','drone-hit3','drone-hit4'],crash:['drone-crash1','drone-crash2'],
  droneFail:['drone-fail1','drone-fail2','drone-fail3'],
  smg:['smg1','smg2','smg3','smg4'],smgTailStreet:['smg-tail-street1','smg-tail-street2'],smgTailRoom:['smg-tail-room1','smg-tail-room2'],
+ walkerStep:['walker-step1','walker-step2','walker-step3'],walkerHorn:['walker-horn'],walkerSpin:['walker-spin'],walkerVent:['walker-vent'],walkerRocket:['walker-rocket'],walkerDie:['walker-die'],
  smgOut:['smg-mag-out'],smgIn:['smg-mag-in'],smgBolt:['smg-bolt'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
 }

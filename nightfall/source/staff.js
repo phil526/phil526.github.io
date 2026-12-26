@@ -5,7 +5,7 @@ import {middle,GROW} from './labs'
 // The people who work here. They are at their benches, comparing notes or on their way between the
 // laboratories when the hunter arrives. They are not fighters: once they see him or hear shooting
 // they run for the nearest corner and stay down, and when it has been quiet for a while they go back.
-const CREW=['chemist','analyst','chemist','analyst','chemist'],pool=[]
+const CREW=['chemist','analyst','chemist','analyst','chemist','analyst'],pool=[]
 // [side, bay, what they do]: 'bench' types, 'unit' reads off a tablet, 'pair' talks to the one before, 'round' walks.
 const SHIFT={
  1:[[-1,1,'bench'],[1,2,'unit'],[1,2,'pair'],[-1,4,'round',5],[1,5,'bench']],
@@ -17,6 +17,10 @@ const at=(s,i,what)=>{const z=middle(i);return what==='bench'?{x:s*15.1-.75,z:z+
 let crew=[]
 export function shift(level,n){
  for(const w of pool)w.g.visible=false
+ if(level.crew){
+  // The military laboratory says where its people stand and where they run to.
+  crew=level.crew.map((post,k)=>{const w=pool[k]??(pool[k]=actor(CREW[k]));level.root.add(w.g);Object.assign(w,{s:1,bay:0,does:post.does,post,other:null,pair:false,leg:0,mood:'work',way:null,hide:null,wait:3+k*1.7,calm:0,told:false});w.p.set(post.x,0,post.z);w.g.rotation.y=post.look;return w});return
+ }
  crew=(SHIFT[n]||[]).map(([s,i,does,to],k)=>{
   const w=pool[k]??(pool[k]=actor(CREW[k])),post=at(s,i,does);level.root.add(w.g)
   Object.assign(w,{s,bay:i,does,post,other:does==='round'?at(s,to,'unit'):null,leg:0,mood:'work',way:null,hide:null,wait:1+k*1.7,calm:0,told:false});w.p.set(post.x,0,post.z);w.g.rotation.y=post.look;return w
@@ -32,6 +36,11 @@ const face=(w,a,dt,k=6)=>{w.g.rotation.y+=turn(a-w.g.rotation.y)*(1-Math.exp(-dt
 // Somewhere low and out of the way in their own laboratory, as far from him as it gets.
 function refuge(w,level,p){
  const z=middle(w.bay);let best=null,far=-1
+ if(level.refuges){
+  // The nearest corner that is not past him
+  let near=1e9;for(const [x,z] of level.refuges){const q={x,z};if(crew.some(o=>o!==w&&o.hide&&Math.hypot(o.hide.x-x,o.hide.z-z)<1.2))continue;const d=Math.hypot(x-w.p.x,z-w.p.z)-.5*Math.min(8,Math.hypot(x-p.x,z-p.z));if(d<near){near=d;best=q}}
+  return w.hide=best||w.post
+ }
  for(const [x,dz] of [[12.55,-.3],[12.6,3.2],[8,3.1],[12.5,-3.2],[7.6,.2]]){const q={x:w.s*x*GROW,z:z+dz};if(!level.free(q)||crew.some(o=>o!==w&&o.hide&&Math.hypot(o.hide.x-q.x,o.hide.z-q.z)<1))continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d>far){far=d;best=q}}
  return w.hide=best||w.post
 }
@@ -42,7 +51,7 @@ export function staff(dt,p,time,ctx){
   const d=Math.hypot(p.x-w.p.x,p.z-w.p.z);w.g.visible=d<34&&!level.split?.(w.p,p);if(!w.g.visible)continue
   const sees=!ctx.hidden&&d<9&&Math.abs(turn(Math.atan2(p.x-w.p.x,p.z-w.p.z)-w.g.rotation.y))<1.3&&ctx.clear(eye.set(w.p.x,1.5,w.p.z),p)
   const danger=level.alarmed()||sees;w.calm=danger?9+w.wait%2:w.calm-dt
-  if(danger&&w.mood==='work'){w.mood='fright';w.left=.25+Math.random()*.4;w.way=null;if(sees&&!w.told){w.told=true;ctx.shout(w.p)}}
+  if(danger&&w.mood==='work'){w.g.rotation.x=0;w.mood='fright';w.left=.25+Math.random()*.4;w.way=null;if(sees&&!w.told){w.told=true;ctx.shout(w.p)}}
   if(w.mood==='fright'){w.play('look',{fade:.12,rate:1.6});if((w.left-=dt)<=0){w.mood='run';w.way=level.route(w.p,refuge(w,level,p))}}
   else if(w.mood==='run'){
    if(sees&&d<2.4){w.mood='yield'}
@@ -52,7 +61,7 @@ export function staff(dt,p,time,ctx){
    // Hands up when he is standing over them; otherwise small, and facing away.
    const near=!ctx.hidden&&d<(w.mood==='yield'?4.2:3);if(near)w.mood='yield';else if(w.mood==='yield')w.mood='down'
    if(near){face(w,Math.atan2(p.x-w.p.x,p.z-w.p.z),dt);w.play('yield',{fade:.3})}else w.play('cower',{fade:.4})
-   if(w.calm<0&&!near){w.mood='back';w.way=level.route(w.p,w.post)}
+   if(w.calm<0&&!near&&!level.lab){w.mood='back';w.way=level.route(w.p,w.post)}
   }
   else if(w.mood==='back'){if(walk(w,level,'patrol',1.35,dt)){w.mood='work';w.wait=3;w.hide=null}}
   else if(w.other){
@@ -62,7 +71,7 @@ export function staff(dt,p,time,ctx){
   else{
    const post=w.post;face(w,post.look,dt,4);const off=Math.hypot(post.x-w.p.x,post.z-w.p.z);if(off>.05){w.p.x+=(post.x-w.p.x)*Math.min(1,dt*3);w.p.z+=(post.z-w.p.z)*Math.min(1,dt*3)}
    if(w.does==='pair'||w.pair){if((w.wait-=dt)<0){w.wait=3.5+Math.random()*3;w.turn=!w.turn}w.play((w.does==='pair')===!!w.turn?'talk':'idle',{fade:.5})}
-   else{if((w.wait-=dt)<0){w.wait=w.pausing?7+Math.random()*6:3;w.pausing=!w.pausing}w.play(w.pausing?w.does==='bench'?'look':'idle':w.does==='bench'?'type':'tablet',{fade:.45})}
+   else{if((w.wait-=dt)<0){w.wait=w.pausing?7+Math.random()*6:3;w.pausing=!w.pausing}w.g.rotation.x=w.does==='lean'?.10:0;w.play(w.does==='lean'?w.pausing?'look':'tablet':w.pausing?w.does==='bench'?'look':'idle':w.does==='bench'?'type':'tablet',{fade:.45})}
   }
   w.tick(dt)
  }

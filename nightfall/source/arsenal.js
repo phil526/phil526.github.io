@@ -10,6 +10,12 @@ export const weapons=[
  // Many light rounds: as strong as the rifle close to, weaker past `near` metres and never quite straight.
  {name:'HACHI-36',max:36,load:1.5,cues:[[.17,'smgOut'],[.58,'smgIn'],[.82,'smgBolt']],damage:.55,gap:.066,kick:.55,near:15,stray:[.024,.007]}
 ]
+// What the army issues: harder on the hands and not as strong, and there are only the two of them.
+const OWN=[...weapons],ARMY=[
+ {name:'ARMY CARBINE',max:30,load:2.1,cues:[[.19,'magOut'],[.61,'magIn'],[.72,'slap'],[.84,'bolt']],damage:.8,gap:.115,kick:1.15,hot:true},
+ {name:'ARMY SIDEARM',max:12,load:1.7,cues:[[.10,'smgOut'],[.55,'smgIn'],[.84,'smgBolt']],damage:1.4,gap:.19,kick:1.3,hot:true,light:true}
+]
+export function supply(army){weapons.splice(0,weapons.length,...(army?ARMY:OWN))}
 export const POUCH=4 // of each grenade, refilled on every floor
 export const cloak={on:false,mix:0}
 const fade={value:0},clock={value:0}
@@ -27,7 +33,7 @@ export function armoury(cam,renderer){
  // The holder carries the arms' own field of view, see motion.js.
  const holder=new T.Group(),rig=new T.Group();cam.add(holder);holder.add(rig)
  const skins=[],body=hunter(rig,renderer,()=>{skins.length=0;rig.traverse(o=>{if(o.isMesh&&!o.material.transparent)skins.push([o,o.material])})})
- return {rig,pose:operator(rig,cam),show:body.show,copy:body.copy,light:body.light,muzzles:body.muzzles,update:body.update,
+ return {rig,pose:operator(rig,cam),show:body.show,issue:body.issue,copy:body.copy,light:body.light,muzzles:body.muzzles,update:body.update,
  // LEDs swap their own materials while visible, so remember the latest one.
  tick(dt,t){
  clock.value=t;const before=cloak.mix

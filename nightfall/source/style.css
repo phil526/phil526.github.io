@@ -36,6 +36,8 @@ label{justify-content:space-between;margin:1.65em 0;gap:10px;font-size:13px}inpu
 #full{position:fixed;top:calc(5vh + 2.4em);right:3.6vw;z-index:3;padding:0;width:44px;height:44px;justify-content:center;font-size:21px;border:1px solid #ffffff40;background:#0007;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
 #full:hover,#full:focus-visible{color:var(--red);border-color:var(--red)}
 .play #cover,.play footer,.play main,.play #rain,.play #full{display:none}
+/* The end of the breakout: the city itself is the picture behind the menu */
+.out #cover,.out #rain{display:none}
 #hud{z-index:1;pointer-events:none;text-shadow:1px 2px 4px black}
 #hud>*{position:absolute}
 #dot{top:50%;left:50%;width:4px;height:4px;border-radius:100%;background:white;box-shadow:0 0 4px black;transform:translate(-50%,-50%)}
@@ -102,18 +104,29 @@ h1{margin-bottom:.22em}
 #touch #leap{right:8%;bottom:calc(18% + 80px)}#touch #burst{right:calc(8% + 80px);bottom:calc(18% + 74px)}
 @media(max-width:570px){#shield{bottom:11.6%}#dashes{bottom:10.6%}}
 /* Abilities: cloak and grenades sit over the ammo count. */
-#cloak,#frag,#shock,#mode{pointer-events:auto;right:4%;width:auto;height:2.1em;padding:0 .8em;gap:.6em;font:500 clamp(10px,.92vw,15px) 'IBM Plex Mono';letter-spacing:.08em;border:1px solid #82cbd9a0;background:#06161bb0;color:#dffcff;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
+#cloak,#frag,#shock,#mode,#blast{pointer-events:auto;right:4%;width:auto;height:2.1em;padding:0 .8em;gap:.6em;font:500 clamp(10px,.92vw,15px) 'IBM Plex Mono';letter-spacing:.08em;border:1px solid #82cbd9a0;background:#06161bb0;color:#dffcff;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
 #frag b,#shock b{all:unset;color:#ffb45a}#shock b{color:#7ff0ff}
 #frag{bottom:12.6%}#shock{bottom:calc(12.6% + 2.5em)}#cloak{bottom:calc(12.6% + 5em)}#mode{bottom:calc(12.6% + 7.5em);white-space:pre}
 #mode:before{content:'';width:5px;height:1.1em;background:repeating-linear-gradient(0deg,#7ff0ff 0 3px,#0000 3px 5px)}#mode[data-single=true]{border-color:#ffb45aa0;color:#ffe2bd}#mode[data-single=true]:before{background:linear-gradient(0deg,#ffb45a 0 3px,#0000 3px)}
 #cloak[aria-pressed=true]{background:#0f5b6ee0;border-color:#9ff6ff;box-shadow:inset 0 0 14px #54daff99}
+/* Waking in the tank: green fluid that drains past his eyes, the glass in front of him, and his own eyelids */
+#tank{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;--level:0;--lids:1}
+#tank .fluid{position:absolute;inset:-4% 0 -6%;transform:translateY(calc(var(--level)*112%));background:linear-gradient(rgba(150,255,214,.34),rgba(34,190,128,.40) 9%,rgba(9,96,64,.62) 70%,rgba(2,38,26,.80));border-top:3px solid rgba(214,255,238,.75);box-shadow:0 -10px 40px rgba(120,255,200,.35)}
+#tank .glass{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,6,4,.92),rgba(180,255,226,.16) 13%,transparent 20%,transparent 30%,rgba(220,255,242,.10) 32%,transparent 36%,transparent 70%,rgba(220,255,242,.13) 73%,transparent 76%,rgba(180,255,226,.14) 87%,rgba(0,6,4,.92))}
+#tank i{position:absolute;background:none;box-shadow:none;transform:none;bottom:-6%;width:1.3vmin;height:1.3vmin;border:1px solid rgba(220,255,240,.7);border-radius:50%;animation:bubble 3.4s linear infinite}
+#tank i:nth-child(1){left:22%}#tank i:nth-child(2){left:31%;animation-delay:-1.1s;scale:.6}#tank i:nth-child(3){left:44%;animation-delay:-2.3s;scale:1.4}#tank i:nth-child(4){left:52%;animation-delay:-.6s;scale:.7}#tank i:nth-child(5){left:63%;animation-delay:-1.8s}#tank i:nth-child(6){left:71%;animation-delay:-2.9s;scale:1.7}#tank i:nth-child(7){left:79%;animation-delay:-.2s;scale:.8}
+@keyframes bubble{to{transform:translate(1.4vw,-112vh)}}
+#tank b{position:absolute;left:-10%;right:-10%;height:62%;background:#000;filter:blur(14px)}
+#tank b:nth-of-type(1){top:-10%;border-radius:0 0 50% 50%;transform:translateY(calc((var(--lids) - 1)*104%))}#tank b:nth-of-type(2){bottom:-10%;border-radius:50% 50% 0 0;transform:translateY(calc((1 - var(--lids))*104%))}
+#hud.army :is(#cloak,#frag,#shock){display:none}
+#hud.film>:not(#hint,#take,#pause){visibility:hidden}
 #hud.bare :is(#ammo,#mode,#cloak,#frag,#shock,#fire,#sight,#reload,#swap,#dot){display:none}
 #ammo:before{content:attr(data-gun);display:block;font-size:.55em;color:#9fdfe8;text-align:right}
 .arriving>*{opacity:0!important}#hud>*{transition:opacity .5s}
-@media(pointer:coarse){#cloak,#frag,#shock,#mode{height:44px;right:4%}#mode{top:calc(26% + 150px);bottom:auto}#cloak{top:26%;bottom:auto}#shock{top:calc(26% + 50px);bottom:auto}#frag{top:calc(26% + 100px);bottom:auto}
+@media(pointer:coarse){#cloak,#frag,#shock,#mode,#blast{height:44px;right:4%}#blast{top:calc(26% + 200px);bottom:auto}#mode{top:calc(26% + 150px);bottom:auto}#cloak{top:26%;bottom:auto}#shock{top:calc(26% + 50px);bottom:auto}#frag{top:calc(26% + 100px);bottom:auto}
 #touch #swap{right:calc(8% + 160px);bottom:18%;width:54px;height:54px;font-size:24px}}
 /* A phone on its side: abilities in a row along the top, clear of the thumb. */
-@media(pointer:coarse) and (max-height:560px){#cloak,#shock,#frag{top:24%}#mode{top:24%;right:calc(4% + 254px)}#cloak{right:4%}#shock{right:calc(4% + 78px)}#frag{right:calc(4% + 166px)}#touch #reload{right:calc(8% + 165px);bottom:calc(18% + 74px)}}
+@media(pointer:coarse) and (max-height:560px){#cloak,#shock,#frag{top:24%}#blast{top:calc(24% + 50px);right:4%}#mode{top:24%;right:calc(4% + 254px)}#cloak{right:4%}#shock{right:calc(4% + 78px)}#frag{right:calc(4% + 166px)}#touch #reload{right:calc(8% + 165px);bottom:calc(18% + 74px)}}
 
 /* Overdrive cell: fills from the left, glows when it can be used. */
 #surge{pointer-events:auto;bottom:calc(5.3% + 2.9em);left:50%;transform:translateX(-50%);width:auto;min-width:17em;justify-content:center;height:2.35em;padding:0 1em;white-space:pre;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';letter-spacing:.08em;border:1px solid #ffb35a80;color:#ffe2bd;background:linear-gradient(90deg,#ff9a2a66 var(--meter,0%),transparent 0),#1a0e04c4;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
@@ -142,7 +155,9 @@ body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:non
 @media(max-width:570px),(max-height:480px){#boss{height:7px;width:40vw}#boss span{letter-spacing:.08em}}
 /* The charged punch: shown only while somebody is in reach and the arm is full. */
 #punch{left:50%;top:63%;transform:translateX(-50%);pointer-events:auto;width:auto;height:2.5em;padding:0 1.1em 0 .5em;gap:.7em;font:600 clamp(12px,1.15vw,19px) 'IBM Plex Mono';letter-spacing:.14em;text-transform:uppercase;color:#eafdff;border:1px solid #7fe9ff;background:linear-gradient(90deg,#0d5f78e6,#06202ccc);clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);animation:charged .5s infinite alternate}
-#punch[hidden]{display:none}
+#punch[hidden],#blast[hidden]{display:none}
+#blast{bottom:calc(12.6% + 10em);white-space:pre;border-color:#b77affb0;color:#eadcff;background:linear-gradient(90deg,#7b3fd0b8 var(--meter,0%),#140a22c8 0)}
+#blast.ready{border-color:#d9b8ff;color:#fff;background:linear-gradient(90deg,#8d4df0e6,#4a1f96d9);box-shadow:0 0 16px #a45cff8c}
 #punch b{all:unset;display:grid;place-items:center;min-width:1.7em;height:1.7em;background:#aef4ff;color:#04222c}#punch b:empty{display:none}
 @keyframes charged{from{box-shadow:inset 0 0 8px #54daff66}to{box-shadow:inset 0 0 22px #54daffcc}}
 @media(pointer:coarse){#punch{height:56px;padding:0 1.3em;top:58%}}
