@@ -219,6 +219,8 @@ export class Soldier {
   }
   enemyMind(dt, G) {
     const P = G.player, pe = P.eye
+    // developer mode: frozen where they stand
+    if (G.dev && !G.dev.ai) { this.play(this.crouch ? 'crouchIdle' : 'idle', .3); return }
     this.think -= dt
     if (this.think <= 0) {
       this.think = .18
@@ -291,7 +293,7 @@ export class Soldier {
       else if (this.tac !== 'move') { if (this.tac === 'peek') { this.tac = 'hide'; this.hideT = this.reloadT + .3 } return }
     }
     const up = this.tac !== 'hide' && this.tac !== 'move' || this.tac === 'move' && this.rusher
-    if (this.target && up && this.react <= 0 && this.fireT <= 0 && this.flinch <= 0) {
+    if (this.target && up && this.react <= 0 && this.fireT <= 0 && this.flinch <= 0 && G.dev?.fire !== false) {
       if (this.burst <= 0) this.burst = (this.coverFire > 0 ? 4 : 2) + (Math.random() * 3 | 0)
       this.burst--; this.fireT = this.burst > 0 ? .11 + Math.random() * .05 : G.diff.pause * (this.coverFire > 0 ? .45 : 1) * (.7 + Math.random() * .8)
       this.shoot(G)
@@ -408,7 +410,7 @@ export class Soldier {
     if (this.target === 'player') {
       const P = G.player, d = from.distanceTo(P.eye)
       // hit chance: worse far away, against a moving or crouched target, in the first second of contact
-      let ch = G.diff.acc * Math.min(1, 9 / (d + 3)) * (P.moving ? .65 : 1) * (P.crouched ? .75 : 1) * Math.min(1, .35 + this.seen * .5)
+      let ch = G.diff.acc * (G.dev?.acc ?? 1) * Math.min(1, 9 / (d + 3)) * (P.moving ? .65 : 1) * (P.crouched ? .75 : 1) * Math.min(1, .35 + this.seen * .5)
       const hitIt = Math.random() < ch
       const aim = P.eye.clone().add(V(0, -.35, 0))
       if (!hitIt) aim.add(V((Math.random() - .5) * 1.6, (Math.random() - .5) * 1.0, (Math.random() - .5) * 1.6))
