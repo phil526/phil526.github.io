@@ -37,10 +37,13 @@ const name=code=>WORDS[code]&&!/^(Minus|Equal|Bracket|Semi|Quote|Back|Intl|Comma
 // What to call an action's key on the screen, in capitals like the rest of it
 export const tag=a=>name(binds[a]).toUpperCase()
 
-const note=(text='')=>{$('keyNote').textContent=text||'Press an action to change its key.'}
+// On a touch screen the list starts with the buttons on the glass
+const TOUCH='<h3>Touch</h3>'+['Move, push all the way to run|Drag ✥','Look around|Swipe','Fire|Hold ◎','Aim down the sight|⌖','Jump, boost in the air|⤒','Dash|»','Crouch, slide at a run|Low','Lean|↶ ↷','Swap weapon|⇄','Recharge|R'].map(l=>l.split('|')).map(([a,b])=>`<label class="glass">${a}<span>${b}</span></label>`).join('')+'<h3>Keyboard</h3>'
+const note=(text='')=>{$('keyNote').textContent=text||(matchMedia('(pointer:coarse)').matches?'Playing with a keyboard? Press an action to change its key.':'Press an action to change its key.')}
 export function listKeys(){
  const row=([a,title])=>`<label>${title}<button class="key${waiting===a?' waiting':''}" data-act="${a}" aria-label="${title}: ${waiting===a?'press a key':name(binds[a]).replace('"','')}"></button></label>`
- $('info').innerHTML=ACTIONS.map(row).join('')+'<label>Look<span>Mouse / arrows</span></label><label>Charged shot, on single<span>Hold fire</span></label>'+(matchMedia('(pointer:coarse)').matches?'<p>Touch: drag the left pad to move, all the way to run. Swipe to look. Hold ◎ to fire.</p>':'')
+ const touch=matchMedia('(pointer:coarse)').matches
+ $('info').innerHTML=(touch?TOUCH:'')+ACTIONS.map(row).join('')+'<label>Look<span>Mouse / arrows</span></label><label>Charged shot, on single<span>Hold fire</span></label>'
  for(const b of $('info').querySelectorAll('.key'))b.textContent=waiting===b.dataset.act?'Press a key':name(binds[b.dataset.act])
 }
 function wait(a){

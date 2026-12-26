@@ -24,6 +24,7 @@ import {droneDetail,reflect,animateTroop} from './troops'
 import {pad,poll,swallowPad} from './controller'
 import './style.css'
 import {turn,flip,grab} from './settings'
+import {sizing,throw_} from './touchpad'
 import {watch as guard,isLost,fell} from './lost'
 import {ready,shaders} from './warmup'
 import {foresee,lookOut} from './panorama'
@@ -126,10 +127,10 @@ $('full').onclick=async e=>{e.stopPropagation();try{if(d.fullscreenElement||d.we
 function panel(which){
  leaveKeys()
  $('panel').hidden=!which;$('home').hidden=!!which
- $('info').hidden=$('keyNote').hidden=which!=='Controls';$('keyTools').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings';$('panel').scrollTop=0
+ $('info').hidden=$('keyNote').hidden=which!=='Controls';$('keyTools').hidden=which!=='Controls';$('prefs').hidden=which!=='Settings';$('sizes').hidden=which!=='Touch controls';sizing(which==='Touch controls');$('scroll').scrollTop=0
  document.querySelector('h2').textContent=which||''
 }
-$('controls').onclick=$('keys').onclick=()=>panel('Controls');$('settings').onclick=()=>panel('Settings');$('back').onclick=()=>panel()
+$('controls').onclick=$('keys').onclick=()=>panel('Controls');$('settings').onclick=()=>panel('Settings');$('touchPage').onclick=()=>panel('Touch controls');$('back').onclick=()=>panel($('sizes').hidden?undefined:'Settings')
 function init(){
  renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'})
  // Set from the start: the opening needs them, and changing them later builds every shader again
@@ -578,7 +579,7 @@ onpointermove=e=>{
  const t=touches[e.pointerId]
  if(t){
  let x=e.clientX-t.x,y=e.clientY-t.y
- if(t.id==='move')joy=[x/36,y/36]
+ if(t.id==='move')joy=[x/throw_(),y/throw_()]
  else{look(x*2,y*2);t.x=e.clientX;t.y=e.clientY}
  }else if(e.pointerType==='mouse')look(e.movementX,e.movementY*flip('invert'))
 }

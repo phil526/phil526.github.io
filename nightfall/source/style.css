@@ -30,7 +30,7 @@ button:hover,button:focus-visible{color:var(--red);background:#ffffff0f}
 #start:hover,#back:hover{background:#fff}
 footer button,#pause,#touch button{padding:0;width:44px;height:44px;justify-content:center;font-size:21px}
 footer span{gap:8px}
-#panel{width:min(84vw,390px);padding:24px;background:#03080beb;border-top:3px solid var(--red);max-height:78vh;overflow:auto;touch-action:pan-y}
+#panel{width:min(84vw,390px);padding:24px;background:#03080beb;border-top:3px solid var(--red);}
 label{justify-content:space-between;margin:1.65em 0;gap:10px;font-size:13px}input{accent-color:var(--red);width:38%}
 #info label{margin:1em 0}#back{margin:24px 0 0}
 #full{position:fixed;top:calc(5vh + 2.4em);right:3.6vw;z-index:3;padding:0;width:44px;height:44px;justify-content:center;font-size:21px;border:1px solid #ffffff40;background:#0007;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
@@ -140,7 +140,7 @@ nav svg{flex:none}#start strong{white-space:nowrap}
 /* Paused or fallen: the frozen scene goes dark behind the words. */
 body.over main,body.over header,body.over footer,body.over #full{z-index:2}
 body.over::before{content:'';z-index:1;position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,#04080af2 0,#04080ad9 34%,#04080a66 68%,#04080a4d)}
-@media(pointer:coarse){#surge{height:44px;bottom:calc(3.5% + 50px)}#hint{bottom:calc(3.5% + 106px)}}
+@media(pointer:coarse){#surge{height:44px;bottom:calc(3.5% + 50px)}#hint{bottom:var(--clear,calc(3.5% + 106px))}}
 @media(max-width:570px){#surge{font-size:10px;min-width:0}}
 #hud:has(#take:not([hidden])) #hint{display:none}
 /* Waking up: the words he hears stay on the screen, with the prompt under them */
@@ -173,12 +173,12 @@ h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);marg
 #prefs input[type=checkbox]{appearance:none;width:42px;height:22px;margin:0;border:1px solid #ffffff59;background:linear-gradient(#eeeee7b0,#eeeee7b0) 3px 50%/15px 14px no-repeat,#0007;cursor:pointer;transition:background-position .12s}
 #prefs input[type=checkbox]:checked{border-color:var(--red);background:linear-gradient(#070909,#070909) 22px 50%/15px 14px no-repeat,var(--red)}
 #keys,#plain,#freshKeys{height:42px;font-size:18px;border:1px solid #ffffff40;justify-content:center}#plain,#freshKeys{margin-top:1.2em}
-#keyNote{text-transform:none;letter-spacing:.01em;color:#a8eeff;font-size:13px;line-height:1.45;position:sticky;top:-24px;z-index:1;background:#03080b;padding:8px 0;margin-top:-.6em}
-#panel{padding-bottom:0}#panel #back{position:sticky;bottom:0;z-index:1;margin-bottom:0;}
+#keyNote{text-transform:none;letter-spacing:.01em;color:#a8eeff;font-size:13px;line-height:1.45;position:sticky;top:0;z-index:1;background:#03080b;padding:8px 0;margin-top:-.6em}
+
 .key{width:auto;min-width:92px;height:30px;padding:0 .7em;justify-content:center;font:500 13px 'IBM Plex Mono';letter-spacing:.03em;border:1px solid #ffffff40;background:#ffffff0a;flex:none}
 .key.waiting{background:var(--red);border-color:var(--red);color:#070909;animation:blink 1s infinite}
 .gamepad :is(#keyTools,#keyNote){display:none}
-@media(max-height:620px){#keyNote{top:-12px}#prefs label{margin:.7em 0}#panel #info label{min-height:28px}.key{height:26px;font-size:11px}#panel:has(#info:not([hidden])){width:min(80vw,760px);padding-bottom:0}#panel #back{height:40px;margin-top:12px}#panel #info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+@media(max-height:620px){#prefs label{margin:.7em 0}#panel #info label{min-height:28px}.key{height:26px;font-size:11px}#panel:has(#info:not([hidden])){width:min(80vw,760px);padding-bottom:0}#panel #back{height:40px;margin-top:12px}#panel #info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 #info p{grid-column:1/-1;margin:.8em 0 0;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;color:#ddd}
 
 #sync,#lost{position:fixed;inset:0;z-index:8;background:#020507;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
@@ -186,3 +186,30 @@ h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);marg
 #lost{z-index:20;padding:0 8vw}#lost strong{font:400 min(11vw,15vh)/1.1 Anton;letter-spacing:-.02em;color:var(--red)}#lost p{max-width:620px;margin:0;line-height:1.6;letter-spacing:.04em;text-transform:none}
 #lost button{width:min(74vw,340px);background:var(--red);color:#070909;clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}#lost button:hover,#lost button:focus-visible{background:#fff}
 #lost #lostWhy{font-size:12px;opacity:.6;user-select:text}
+
+/* Menus longer than the screen: the list scrolls and Back stays put underneath it. Everything in it
+   has to let a finger drag through, or the swipe stops at the first word it lands on. */
+#panel{display:flex;flex-direction:column;max-height:78vh;max-height:78dvh;padding-bottom:18px}
+#scroll,#home{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--red) #ffffff14}
+#scroll,#scroll *,#home,#home *{touch-action:pan-y}
+#scroll{flex:1;min-height:0;padding:0 12px 14px 0;margin-right:-12px;mask-image:linear-gradient(#000 calc(100% - 22px),#0000)}
+#panel #back{flex:none;margin:10px 0 0}#scroll>:last-child{padding-bottom:10px}
+#info h3{grid-column:1/-1;margin:.9em 0 .3em}#info h3:first-child{margin-top:.2em}
+#home{max-height:86vh;max-height:86dvh;padding-right:14px}
+#touchPage,#sameSizes{height:42px;font-size:18px;border:1px solid #ffffff40;justify-content:center}#touchPage{border-color:var(--red);margin-bottom:1.4em}
+@media(max-height:620px){#panel{max-height:80dvh;padding-top:14px}#panel h2{margin-top:0}}
+@media(max-height:480px){#home{max-height:76dvh}#panel #back{margin-top:6px}}
+/* Touch controls: the page shrinks to a strip so that the buttons themselves can be seen. */
+#sizes label{margin:.9em 0;letter-spacing:.05em}#sizes input{margin-left:auto;flex:0 0 40%;height:28px}#sizes output{flex:0 0 3.4em;text-align:right;color:#a8eeff}
+#sizeNote{min-height:1.5em;margin:0 0 .5em;font-size:12px;line-height:1.5;color:#a8eeff;text-transform:none;letter-spacing:.01em}
+.sizing :is(header,footer,#full){display:none}
+.sizing main{z-index:4;top:7%;left:4%;transform:none}.sizing #panel{width:min(38vw,430px);padding:16px 20px}
+.sizing h2{font-size:30px;margin:0}
+#ghosts{position:fixed;inset:0;z-index:3;pointer-events:none;background:#04080ab8}
+#ghosts div{position:absolute;display:flex;align-items:center;justify-content:center;white-space:pre;border:1px solid #82cbd9a0;background:#06161bb0;color:#dffcff;font-family:'IBM Plex Mono';letter-spacing:.06em}
+#ghosts .round{border-radius:50%;border-color:#fff9;background:#0007;font-family:'Barlow Condensed';font-weight:600;letter-spacing:.11em}
+#ghosts .move{border-color:var(--red);box-shadow:0 0 14px #ff392e55}#ghosts .surge{border-color:#ffb35a80;color:#ffe2bd}#ghosts .scan{border-color:#ff7159;color:#ffe9db}
+#info .glass span{font-size:1.35em}
+@media(max-height:560px){.sizing main{top:2%;left:3%}.sizing #panel{width:min(40vw,340px);padding:6px 14px 8px}.sizing h2{display:none}#sizes label{margin:.1em 0;font-size:12px}#sizeNote{font-size:11px;min-height:1.3em;margin:0;line-height:1.3}
+ .sizing #scroll{overflow:visible;padding:0;margin:0;mask-image:none}.sizing #scroll>:last-child{padding:0}#sameSizes,.sizing #panel #back{height:36px;font-size:15px;white-space:nowrap;letter-spacing:.06em;padding:0 .6em;width:calc(50% - 4px)}.sizing #panel #back{position:absolute;right:14px;bottom:8px;width:calc(50% - 18px);margin:0}}
+@media(max-aspect-ratio:1/1){.sizing #panel{width:min(48vw,430px);padding:14px}.sizing h2{font-size:24px}#sizes label{flex-wrap:wrap;gap:4px}#sizes input{order:3;flex:1 0 100%;margin:0}}

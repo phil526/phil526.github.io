@@ -77,7 +77,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow,punch){
  }
  direction=dir
  item.focus()
- if(back&&!$('panel').hidden){$('back').click();$('start').focus()}
+ if(back&&!$('panel').hidden){$('back').click();if($('panel').hidden)$('start').focus()}
  else if(start&&$('panel').hidden||select&&item.id==='start')resume()
  else if(select&&item.type!=='range'){item.click();if(!item.offsetWidth)items()[0]?.focus()}
 }
