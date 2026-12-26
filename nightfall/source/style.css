@@ -121,7 +121,9 @@ h1{margin-bottom:.22em}
 #tank b:nth-of-type(1){top:-10%;border-radius:0 0 50% 50%;transform:translateY(calc((var(--lids) - 1)*104%))}#tank b:nth-of-type(2){bottom:-10%;border-radius:50% 50% 0 0;transform:translateY(calc((1 - var(--lids))*104%))}
 #hud.army :is(#cloak,#frag,#shock){display:none}
 #hud.film>:not(#hint,#take,#pause){visibility:hidden}
-#hud.bare :is(#ammo,#mode,#cloak,#frag,#shock,#fire,#sight,#reload,#swap,#dot){display:none}
+#hud.bare :is(#ammo,#mode,#cloak,#frag,#shock,#sight,#reload,#swap,#dot){display:none}
+/* Empty hands: the same thumb punches, kicks and slashes */
+#hud.bare #fire{font-size:0!important}#hud.bare #fire::after{content:'Hit';font:600 17px 'IBM Plex Mono';letter-spacing:.08em;text-transform:uppercase}
 #ammo:before{content:attr(data-gun);display:block;font-size:.55em;color:#9fdfe8;text-align:right}
 .arriving>*{opacity:0!important}#hud>*{transition:opacity .5s}
 @media(pointer:coarse){#cloak,#frag,#shock,#mode,#blast{height:44px;right:4%}#blast{top:calc(26% + 200px);bottom:auto}#mode{top:calc(26% + 150px);bottom:auto}#cloak{top:26%;bottom:auto}#shock{top:calc(26% + 50px);bottom:auto}#frag{top:calc(26% + 100px);bottom:auto}
