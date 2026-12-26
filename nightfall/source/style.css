@@ -5,8 +5,12 @@
 [hidden]{display:none!important}
 body{margin:0;background:#020507;color:#f2f2eb;font:500 clamp(11px,1vw,16px) 'IBM Plex Mono';text-transform:uppercase;letter-spacing:.09em;overflow:hidden;--red:#ff392e}
 #cover,canvas,#hud{position:fixed;inset:0;width:100%;height:100%}
-#cover{background:linear-gradient(0deg,#030709ae,transparent 18%,transparent 82%,#0005),url('../assets/cover-Cq0X17NE.png') center/cover}
+#cover{background:linear-gradient(0deg,#030709ae,transparent 18%,transparent 82%,#0005),url('./textures/cover.webp') center/cover}
 #rain{pointer-events:none}
+/* Deploy: the words go, the picture drifts closer, and it melts into the first shot of the opening */
+#cover{transition:opacity .9s,visibility .9s,transform 14s cubic-bezier(.2,.5,.5,1)}
+.titles main,.titles header,.titles footer,.titles #full,.filming main,.filming header,.filming footer,.filming #full{opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+.titles #cover,.filming #cover{transform:scale(1.12)}.filming #cover,.filming #rain{opacity:0;visibility:hidden}
 header,footer,span,button,#city,label{display:flex;align-items:center}
 header,footer{position:fixed;left:3.6vw;right:3.6vw;justify-content:space-between;text-shadow:0 2px 5px black;z-index:2}
 header{top:5vh;pointer-events:none}footer{bottom:4vh;font-size:.92em}
@@ -184,6 +188,7 @@ h3{font:600 1.35em 'Barlow Condensed';letter-spacing:.14em;color:var(--red);marg
 @media(max-height:620px){#prefs label{margin:.7em 0}#panel #info label{min-height:28px}.key{height:26px;font-size:11px}#panel:has(#info:not([hidden])){width:min(80vw,760px);padding-bottom:0}#panel #back{height:40px;margin-top:12px}#panel #info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 #info p{grid-column:1/-1;margin:.8em 0 0;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;color:#ddd}
 
+.filming #sync{background:#0205076b!important}
 #sync,#lost{position:fixed;inset:0;z-index:8;background:#020507;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
 #sync span{letter-spacing:.28em}#sync i{--p:0;width:min(52vw,320px);height:3px;border-radius:0;margin:0;animation:none;box-shadow:none;background:linear-gradient(90deg,var(--red) calc(var(--p)*100%),#ffffff24 0)}
 #lost{z-index:20;padding:0 8vw}#lost strong{font:400 min(11vw,15vh)/1.1 Anton;letter-spacing:-.02em;color:var(--red)}#lost p{max-width:620px;margin:0;line-height:1.6;letter-spacing:.04em;text-transform:none}

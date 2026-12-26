@@ -28,7 +28,9 @@ const SAID=[
  [LANDING+4.3,2.45,'hunter3','One street. Five floors.'],
  [LANDING+7.2,1.3,'hunter4','Then I get paid.']]
 const speaking=(t,who)=>SAID.some(([a,d,k])=>k.startsWith(who)&&t>a+.05&&t<a+d-.15)
-export const film={length:OPEN+END,subs:[
+// For as long as the film is still loading
+const TITLES=['Neo Tokyo, 2099','Everything here belongs to somebody','You take back what they lock away','Tonight, Sanei Labs']
+export const film={length:OPEN+END,titles:TITLES,subs:[
  [1,4.4,'','NEO TOKYO  //  2099'],
  on(1,4.2,'','SHINJUKU  //  02:14'),
  on(FLIGHT+1,FLIGHT+4.4,'','SANEI LABS  //  2 KM'),
@@ -172,14 +174,14 @@ export function prologue(api){
  const car=flyingCar(api.env);let hero,caller,home,sky,t=0,done=new Set(),shot=-1
  const box=new T.Box3(new T.Vector3(PARKED[0]-1.2,0,PARKED[1]-2.4),new T.Vector3(PARKED[0]+1.2,1.15,PARKED[1]+2.4))
  // Silent while the pictures are made ready: those frames must not set off the sounds that go with them
- let quiet=false,dry=false;const show=(...a)=>{if(!dry)api.show(...a)},sfx=(...a)=>{if(!quiet)api.sfx(...a)}
+ let quiet=false,dry=false;const show=(world,eye,o)=>{if(!dry)api.show(world,eye,{open:1-smoothstep(t,LANDING+8,END),...o})},sfx=(...a)=>{if(!quiet)api.sfx(...a)}
  const once=(at,fn)=>{if(t>=at&&!done.has(at)){done.add(at);fn()}}
  const from=(a,b,k)=>eye.set(lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)),to=(a,b,k)=>look.set(lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k))
  // blur: how shallow the lens is; it stays focused on whatever it is aimed at unless told how far
  const lens={focus:2,blur:0},aim=(fov,shake=0,blur=.016,focus=0)=>{lens.blur=blur;lens.focus=focus||eye.distanceTo(look);cam.fov=fov;cam.position.copy(eye);cam.lookAt(look);cam.rotation.x+=shake*.004*Math.sin(t*9.1);cam.rotation.z+=shake*.004*Math.sin(t*7.3);cam.updateProjectionMatrix()}
  // The room hangs between the towers: this turns a place in it into a place in the city.
  const berth=new T.Matrix4().makeRotationY(-.10).setPosition(-5.2,3.2,-16),spare=new T.Vector3(),pane=new T.Box3(new T.Vector3(-2.1,.57,-2.95),new T.Vector3(2.1,2.53,-2.85)),frustum=new T.Frustum(),outlook=new T.PerspectiveCamera()
- let view,passer,frame=0
+ let view,passer,frame=0,made=false
  // Lightning, now and then: two quick strokes and a long fade.
  const strikes=[1.5,19.2,33.6],bolt=t=>{let v=0;for(const s of strikes){const u=t-s;if(u>0&&u<1.4)v=Math.max(v,u<.07?1:u<.14?.25:u<.2?.9:.8*Math.exp(-(u-.2)*4.5))}return v}
  // What the film needs made ahead of time, in the order it is needed. Each of these is a heavy
@@ -199,8 +201,13 @@ export function prologue(api){
  ()=>{maps[0]=home.reflection(r,shut(),0)},()=>{maps[1]=quality.shadow?home.reflection(r,shut(),1):maps[0]},()=>{home.maps=maps;home.shine(0)},inside,
  // One frame of each place, so the cuts do not stutter
  // each set up first without drawing it, for the shaders of whoever has just walked in
- ...[1,OPEN-1,OPEN+2,OPEN+8,OPEN+12,OPEN+FLIGHT+2].flatMap(at=>[()=>{dry=true;tick(at,.01);dry=false},at<OPEN||at>OPEN+FLIGHT?here:inside,()=>tick(at,.01)])]
+ ...[1,OPEN-1,OPEN+2,OPEN+12].flatMap(at=>[()=>{dry=true;tick(at,.01);dry=false},at<OPEN?here:inside,()=>tick(at,.01)])]
  }
+ // The flight comes half a minute in, so the car and its driver are made ready while the film is running,
+ // without moving either of them. rest: how long to leave the card alone between pictures.
+ const later=rest=>ready(api.renderer,[car,hero?.root].filter(Boolean).map(o=>[sky.world,cam,api.target(),o]),undefined,rest)
+ // Already made once, and given up since: only the pictures and the shapes have to go back
+ const again=()=>[()=>ready(api.renderer,[[sky.world,cam,api.target()]]),()=>ready(api.renderer,[[home.world,cam,api.target()]])]
  // The same view, drawn again for each frame that has the window in it.
  function outdoors(){
  cam.updateMatrixWorld();if(!frustum.setFromProjectionMatrix(outlook.projectionMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(pane))return
@@ -224,7 +231,7 @@ export function prologue(api){
  }
  // The two of them in the room, as the film finds them.
  function cast(){
- if(hero&&caller){home.world.add(hero.root,caller.root);hero.root.position.set(-1.28,0,.42);hero.root.rotation.set(0,Math.PI/2,0);hero.play('slump',0);caller.root.position.set(1.55,.1,.35);caller.root.scale.set(1.04,.98,1.04);caller.root.rotation.set(0,-Math.PI/2+.15,0)}
+ if(hero&&caller){home.world.add(hero.root,caller.root);hero.root.position.set(-1.28,0,.42);hero.root.rotation.set(0,Math.PI/2,0);hero.root.scale.setScalar(.92);hero.play('slump',0);caller.root.position.set(1.55,.1,.35);caller.root.scale.set(1.04,.98,1.04);caller.root.rotation.set(0,-Math.PI/2+.15,0)}
  }
  function tick(time,dt){
  t=time-OPEN;clock.value=time;car.time(time);cam.aspect=api.aspect();cam.near=.025
@@ -236,7 +243,7 @@ export function prologue(api){
  if(u<3.9){const k=u/3.9,e=k*k*(3-2*k);from([5.4,31,-6],[-1.5,16.5,-27],.55*k+.45*e);to([-1.5,13,-92],[.4,5,-92],e);aim(lerp(50,46,k),.5,.004)}
  else{const k=smoothstep(u,3.7,7);from([w.x+15,w.y+3.4,w.z+9],[w.x+4.3,w.y+.35,w.z+1.3],k);look.set(w.x,lerp(w.y-.3,w.y,k),w.z);aim(lerp(44,36,k),.5)}
  sky.strand();sky.tick(time_(),eye);sky.rain.position.set(eye.x,eye.y+((-u*13)%5),eye.z);sky.rain.rotation.set(0,u<3.9?0:Math.PI/2,0)
- show(sky.world,cam,{...lens,time:time_(),black:Math.max(1-u/1.2,u<3.9?smoothstep(u,3.72,3.88)*.85:1-smoothstep(u,3.9,4.2)-.15,smoothstep(u,5.9,6.35)),lens:.5})
+ show(sky.world,cam,{...lens,time:time_(),black:Math.max(0,u<3.9?smoothstep(u,3.72,3.88)*.85:1-smoothstep(u,3.9,4.2)-.15,smoothstep(u,5.9,6.35)),lens:.5})
  }
  const time_=()=>t+OPEN
  function room(dt){
@@ -320,10 +327,10 @@ export function prologue(api){
  }
  // Gets everything onto the graphics card and starts. going() says whether he is still waiting for it.
  async function prepare(going,progress){
- quiet=true;try{start();const list=home?[]:pieces();let n=0
+ quiet=true;try{start();const list=made?again():pieces();let n=0
  for(const piece of list){if(!going())return;await piece();await idle(api.renderer);progress(++n/list.length)}
- }finally{quiet=false}
+ made=true}finally{quiet=false}
  done=new Set();start()
  }
- return {get debug(){return {home,sky,hero}},prepare,tick,park,length:OPEN+END,car,stop(){sfx('hum',false);resetSparks(api.scene);api.hands(true);api.finer?.(false);park();release()}}
+ return {later,get debug(){return {home,sky,hero}},prepare,tick,park,length:OPEN+END,car,stop(){sfx('hum',false);resetSparks(api.scene);api.hands(true);api.finer?.(false);park();release()}}
 }
