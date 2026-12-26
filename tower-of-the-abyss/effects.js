@@ -24,6 +24,7 @@
   const briar = ['#125437', '#45c461', '#edda47', '#fff9ab'];
   const rime = ['#26379c', '#33beff', '#a1ffff', '#ffffff'];
   const rift = ['#210b43', '#9d2ede', '#ff376b', '#ffe8ec'];
+  const gold = ['#a8640f', '#f2a62a', '#ffd463', '#ffe9a6'];
   const zoneSpells = {
     'Briar Storm': briar,
     'Spore Cloud': venom,
@@ -200,10 +201,11 @@
       swell = at(t, 0.49, 0.54);
     if (!u || u === 1) return;
     const flash = swell * (1 - at(t, 0.54, 0.69)) ** 2;
-    halo(p, r * 1.65, col[1], flash);
-    halo(p, r * 0.7, col[3], flash);
-    star(p, 1.26 * r, col[2], flash, -0.41, 0.64);
-    star(p, r, col[3], flash, 0.36, 0.68);
+    // Philip's rule: small gold hit stars, never a big white comic burst.
+    halo(p, r * 1.25, col[1], flash * 0.8);
+    halo(p, r * 0.42, gold[2], flash * 0.9);
+    star(p, 0.5 * r, gold[1], flash, -0.41, 0.64);
+    star(p, 0.34 * r, gold[3], flash, 0.36, 0.68);
     const shock = ease(u * 1.7) * r;
     disk(p, shock, col[2], swell * (1 - u) ** 3, shock, 3.6);
     for (let i = 0; i < round(20 * strength); i++) {
@@ -214,7 +216,7 @@
       const pos = travel(k);
       const alpha = (1 - k * k) * swell;
       streak(travel(max(0, k - 0.16)), pos, 2.8, col[1 + (i % 3)], alpha);
-      if (i % 5 === 0) star(pos, (1 - k) * 14, col[3], alpha);
+      if (i % 5 === 0) star(pos, (1 - k) * 8, gold[2 + (i % 2)], alpha);
       else box(pos, 4, 4, col[2 + (i % 2)], alpha);
     }
   }

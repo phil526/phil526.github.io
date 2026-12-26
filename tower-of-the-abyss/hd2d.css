@@ -1,0 +1,100 @@
+/* HD-2D battle finish (see hd2d.js and camera.js). The two set canvases share the
+   exact crop of #ambience, so they line up with the painting at every aspect. */
+#dof,
+#zoomblur {
+  position: absolute;
+  display: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: auto;
+}
+body[data-scene='combat'] #world.hd2d :is(#dof, #zoomblur) {
+  display: block;
+}
+/* Tilt-shift: the far wall and the near floor go soft, the band where the
+   fighters stand stays sharp. */
+#dof {
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000c 14%,
+    #0000 34%,
+    #0000 74%,
+    #000a 88%,
+    #000 100%
+  );
+  mask-image: linear-gradient(180deg, #000 0%, #000c 14%, #0000 34%, #0000 74%, #000a 88%, #000 100%);
+}
+#zoomblur {
+  opacity: 0;
+}
+@media (max-aspect-ratio: 9/10) {
+  body[data-scene='combat'] #world.hd2d :is(#dof, #zoomblur) {
+    width: calc(800rem * 1672 / 941);
+    height: 800rem;
+    inset: auto;
+    left: 50%;
+    top: calc(50% - 145rem);
+    transform: translate(-50%, -50%);
+  }
+}
+body[data-scene='combat'] #world {
+  transform-style: flat;
+  backface-visibility: hidden;
+}
+.spellglow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 9;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  image-rendering: auto;
+}
+.grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.grade i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+/* Spell light washes the whole scene, past the stage edges. */
+.grade .tint {
+  inset: -400rem -900rem;
+  mix-blend-mode: soft-light;
+}
+.grade .pool,
+.grade .flash {
+  inset: -400rem -900rem;
+  mix-blend-mode: screen;
+}
+.grade .pool {
+  background: radial-gradient(
+    circle 470rem at calc(900rem + var(--px, 640rem)) calc(400rem + var(--py, 375rem)),
+    var(--pc, #ffc260) 0,
+    transparent 100%
+  );
+}
+/* A warm flash on big blows: gold, never a white screen. */
+.grade .flash {
+  background: radial-gradient(
+    circle 560rem at calc(900rem + var(--px, 640rem)) calc(400rem + var(--py, 375rem)),
+    #ffe2a0d9 0,
+    #ffb44a80 30%,
+    #ff8a2a1f 65%,
+    transparent 100%
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  #zoomblur,
+  .grade .flash {
+    display: none !important;
+  }
+}

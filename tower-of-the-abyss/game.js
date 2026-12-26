@@ -441,6 +441,7 @@
     );
     $('#world').style.transform = '';
     $('#world').style.transformOrigin = 'center center';
+    if (now !== 'combat') HD2D.leave();
     music.scene(
       now === 'combat'
         ? (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
@@ -2323,6 +2324,8 @@
       '<div class="callout"></div></section>';
     currentBattle.lens = $('.lens');
     currentBattle.effect = $('.spellplane').getContext('2d');
+    scenery.style.transform = '';
+    HD2D.attach(currentBattle.lens, $('.spellplane'));
     currentBattle.figures = $$('.fighter').map((el) => {
       const id = Number(el.dataset.combatant),
         hero = id < 4;
@@ -2390,7 +2393,7 @@
         fx.type === 'Piercing' ||
         fx.type === 'Blunt' ||
         fx.name === 'Strike');
-    const duration = reduced.matches
+    let duration = reduced.matches
       ? 250
       : ['Inferno', 'Briar Storm', 'Whiteout', 'Starfall Rift'].includes(fx.name)
         ? 1380
@@ -2400,7 +2403,10 @@
             ? 950
             : 1100;
     const pose = fx.name === 'Defend' ? 'defend' : melee ? 'attack' : 'cast';
-    action = { fx, source, target, melee, pose, start: performance.now(), duration };
+    // Big moves get extra time for the HD-2D push-in and swing (camera.js).
+    if (!reduced.matches) duration = BattleCam.stretch(fx, duration, points);
+    const shot = BattleCam.plan(fx, points, duration);
+    action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
     $('.battleview').classList.add('animated');
     $('.callout').textContent = fx.name;
     $('#announce').textContent = g.log;
@@ -2450,6 +2456,7 @@
     const lift = ease(clamp((p - 0.12) / 0.32)) * (1 - ease(clamp((p - 0.61) / 0.34)));
     const windup = Math.sin(Math.PI * clamp(p / 0.22));
     const recoil = Math.sin(Math.PI * clamp((p - 0.5) / 0.28));
+    const cam = motion ? BattleCam.frame(motion.shot, p, scene.w, scene.h, scene.small ? 0.4 : 1) : null;
     for (const f of scene.figures) {
       const { id, hero, point, body, ink, el } = f;
       const source = fx?.source === id;
@@ -2492,11 +2499,13 @@
         phase = 0.5;
       }
       if (motion) {
+        // Fighters nearer the camera slide further while it swings round.
+        dx += BattleCam.parallax(cam, point.foot, scene.h);
         el.style.transform = 'translate(' + dx.toFixed(2) + 'rem,' + dy.toFixed(2) + 'rem)';
         el.style.zIndex = source ? '6' : '';
         points[id] = { ...point, x: point.x + dx, y: point.y + dy };
         ink.canvas.style.filter =
-          hit && p > 0.5 && p < 0.65 ? 'brightness(2.9) drop-shadow(0 0 10rem #ffca6e)' : '';
+          hit && p > 0.5 && p < 0.65 ? 'brightness(1.9) sepia(0.45) drop-shadow(0 0 10rem #ffca6e)' : '';
       }
       ink.clearRect(0, 0, 360, 290);
       if (hero) drawHero(ink, body.id, 180, 284, 200, time + id * 0.57, pose, phase);
@@ -2512,23 +2521,31 @@
     const { w, h, lens, effect } = scene;
     effect.clearRect(0, 0, w, h);
     drawSpell(effect, fx, points, p);
-    // Pan toward the receiver while the combatants converge. Interface stays anchored.
-    const focus = motion.target;
-    const slam = fx.hits.some(([, , k]) => ['hurt', 'crit'].includes(k));
-    const shake = slam ? Math.max(0, 1 - Math.abs(p - 0.54) * 10) * (fx.name === 'Inferno' ? 9 : 4) : 0;
-    const zoom = 1 + (strike ? 0.1 : 0.07) * Math.sin(Math.PI * p) ** 2;
-    const pan = (w / 2 - focus.x) * (zoom - 1),
-      bob = (h / 2 - focus.y) * (zoom - 1);
-    const camera =
-      'translate(' +
-      (pan + Math.sin(t * 0.08) * shake).toFixed(2) +
+    // HD-2D camera (camera.js): push in on the caster, swing to the target, shake
+    // on the blow, hard cut back to the wide shot. The interface stays anchored.
+    lens.style.transform =
+      'translate(' + cam.tx.toFixed(2) + 'rem,' + cam.ty.toFixed(2) + 'rem) scale(' + cam.zoom.toFixed(4) + ')';
+    const view = cam.world,
+      remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1,
+      vw = innerWidth / remPx,
+      vh = innerHeight / remPx;
+    // Overscan the painting so a pan or a swing never shows its edge.
+    const cover = Math.max(
+      view.zoom,
+      1 + (2 * Math.abs(view.tx) + 30) / vw + Math.abs(view.yaw) * 0.012,
+      1 + (2 * Math.abs(view.ty) + 30) / vh,
+    );
+    scenery.style.transform =
+      'perspective(1500rem) translate(' +
+      view.tx.toFixed(2) +
       'rem,' +
-      (bob + Math.cos(t * 0.052) * shake).toFixed(2) +
-      'rem) scale(' +
-      zoom.toFixed(4) +
+      view.ty.toFixed(2) +
+      'rem) rotateY(' +
+      view.yaw.toFixed(3) +
+      'deg) scale(' +
+      cover.toFixed(4) +
       ')';
-    lens.style.transform = camera;
-    scenery.style.transform = camera;
+    HD2D.play(t, cam, w, h);
   }
 
   /* Overlays pause the enemy timer. */
@@ -2962,6 +2979,7 @@
     ctx.clearRect(0, 0, w, h);
     const motion = !reduced.matches;
     Ambience.draw(motion && screen() === 'combat' ? landscape : null, t);
+    if (screen() === 'combat') HD2D.tick(t);
     if (front) {
       if (front === 'prologue' && dialog) {
         intro.last = t;
