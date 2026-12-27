@@ -4,7 +4,7 @@
    card one at a time; a press moves on. game.js decides when. */
 const Story = (() => {
   'use strict';
-  const INNKEEPER = 'Garrow';
+  const INNKEEPER = 'Bram';
   // Before the fight (second line) and as they fall.
   const keepers = {
     drake: {
@@ -86,6 +86,39 @@ const Story = (() => {
     [6, 0, 'Your stance is sloppy.', 'Sloppy and still standing.'],
     [9, 2, 'Your light scares my foxes.', 'Tell them it’s warm, not angry.'],
   ];
+  // Each founding hero's quest: three scenes, told after boss wins.
+  const quests = [
+    [
+      ['Kaito', 'My father carried the name Homura up these stairs. The fire in the Keep knew it.'],
+      ['Kaito', 'His blade. Here, in the ice. He made it this far... and stopped to save someone.'],
+      ['Kaito', 'I won’t climb for his glory. I’ll climb so nobody has to stop where he did.'],
+    ],
+    [
+      ['Takeru', 'This shield crest... the Aoshiro guard. My order swore to hold the tower’s gate.'],
+      ['Takeru', 'They held it. Every one of them. These are their marks on the wall.'],
+      ['Takeru', 'Then the oath is mine now. Nobody falls behind me. Not today.'],
+    ],
+    [
+      ['Hikari', 'The temple said the star was holy. Then why does its light feel so cold?'],
+      ['Hikari', 'The keepers aren’t monsters. They’re people the light couldn’t let go of.'],
+      ['Hikari', 'I can’t heal what the star did to them. But I can pray them home.'],
+    ],
+    [
+      ['Ren', 'Someone up here owes me. A thief left this tower rich and left me behind.'],
+      ['Ren', 'Found the old crew’s mark. They never got out. Nobody did. I was the lucky one.'],
+      ['Ren', 'Forget the gold. I’m just going to make sure these four walk out. That’s the job.'],
+    ],
+    [
+      ['Shion', 'Every spell I know was written by someone who climbed. I want to read the last page.'],
+      ['Shion', 'The star isn’t power. It’s a hunger. The spellbooks never said that part.'],
+      ['Shion', 'Then I’ll write the last page myself. “Don’t touch it.” Short, but true.'],
+    ],
+    [
+      ['Asagi', 'Kurobane poisons were made to slay a god. My family never said which god.'],
+      ['Asagi', 'It was the star. They tried to poison the star. It ate my grandmother whole.'],
+      ['Asagi', 'One more dose, Grandmother. This time we finish it together.'],
+    ],
+  ];
   const recruits = {
     6: 'A blade with no lord still remembers how to cut. Point me upward.',
     7: 'My oath was to a temple that fell. I’ll keep it here instead.',
@@ -94,6 +127,50 @@ const Story = (() => {
   };
 
   const past = (id) => keepers[id]?.past;
+  // The inn changes as realms fall: Bram's greeting, a trophy for every
+  // keeper and the regulars' gossip.
+  const greetings = [
+    'The Transcendent Tower takes its toll. Rest a while.',
+    'The Drake’s fire went out last night. Half the town came to see the Keep go dark.',
+    'Pip wrote a song about the Hollow. It’s terrible. Everyone’s singing it.',
+    'Sela says the stars over Rimevault are moving again. She hasn’t slept.',
+    'No more Herald’s voice in the night. First quiet sleep I’ve had in thirty years.',
+    'Fen came back from the Shrine soaked and grinning. Says the water remembers you.',
+    'The thunder stopped. Orin’s forge has never burned so clean.',
+    'Every chair is full tonight. They came to see the party that opened the throne hall.',
+    'You did it. The ledger’s closed. Sit. This round is on the house, forever.',
+  ];
+  const gossip = [
+    ['Sela Vey', 'I charted the star’s fall. It isn’t falling down. It’s falling inward.'],
+    ['Fen Ashwolf', 'The pack found tracks on the third floor. Four sets, very old. Going up.'],
+    ['Pip Rowan', 'Bram used to sing, you know. Before. He had a lovely voice.'],
+    ['Orin Flint', 'This buckle came off a shield on the Rimevault stair. Old Aoshiro work.'],
+    ['Sela Vey', 'The blue star over the inn? It was there before the tower. It’s waiting too.'],
+    ['Fen Ashwolf', 'The fox in the Sakura grove tried to lead me off a cliff. Twice.'],
+  ];
+  function inn(data, run) {
+    const cleared = (data.clears || []).filter((n) => n > 0).length;
+    const won = Number(data.summits) > 0;
+    const line = run?.kills ? 'Find anything worth a few coins?' : greetings[won ? 8 : Math.min(7, cleared)];
+    const chat = cleared ? gossip[(cleared + (Number(data.runs) || 0)) % gossip.length] : null;
+    const trophies = (DB.zones || [])
+      .map((z, i) => (Number(data.clears?.[i]) > 0 ? DB.foes[z.boss]?.[0] : null))
+      .filter(Boolean);
+    return { line, chat, trophies };
+  }
+  const quest = (id, step) => quests[id]?.[step - 1];
+  // Journal pages, one per star fragment, each with a painting.
+  const journal = [
+    ['The fallen star', 'Before the realms had names, a star fell and caught on the tip of the tower. It never landed. It is still falling, very slowly, into whoever touches it.'],
+    ['The Herald', 'The first to reach the star came back down with wings of black light and a voice that carried to every floor. He calls himself the Herald, and he serves what waits above.'],
+    ['The endless stair', 'Each floor of the tower is a realm of its own, with a sky of its own. The stairs between them are older than any kingdom below.'],
+    ['The Lantern Inn', 'An inn stands where the first stair begins. Nobody remembers it being built. The lantern over the door has never gone out.'],
+    ['The first door', 'Bram’s ledger says the door to the Ember Keep was carved by four friends who meant to climb together. Their names are on its frame.'],
+    ['The throne hall', 'At the summit is a hall with a single throne. Whoever sits there holds the star’s light, and never stands again. That was the Sovereign’s choice.'],
+    ['Above the clouds', 'From the summit you can see every realm at once, stacked like lanterns. You can also see the inn, very small, very warm.'],
+    ['Home', 'Bram keeps a fifth chair at the corner table. He says it’s for whoever comes down last.'],
+  ];
+  const pages = ['k01-star', 'k02-herald', 'k03-stairs', 'k04-inn-dusk', 'k05-door', 'throne', 'summit', 'inn'];
   function outro(bossId, zone) {
     const lines = [];
     const name = DB.foes[bossId]?.[0] || 'Keeper';
@@ -208,6 +285,10 @@ const Story = (() => {
     innkeeper,
     chatter,
     recruits,
+    quest,
+    inn,
+    journal,
+    pages,
     INNKEEPER,
     get active() {
       return !!root && !passive;

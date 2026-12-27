@@ -1568,7 +1568,7 @@
           ? go
           : row(
               primary('accept', choice) +
-                button('refuse', id === 'pilgrim' ? 'Drink the flask' : 'Walk away'),
+                button('refuse', DB.stories[g.events.at(-1)][4] || 'Walk away'),
             ));
     } else {
       const won = now === 'victory';
@@ -2789,7 +2789,8 @@
       );
       if (!reduced.matches) show = BossFight.rage({ id: g.enemy.id, name: foes[g.enemy.id][0], form: second });
     }
-    let tale = null;
+    let tale = null,
+      quests = [];
     if (fx.result === 'won') {
       if (g.enemy?.type === 'boss') {
         data.tales = Array.isArray(data.tales) ? data.tales : [];
@@ -2797,7 +2798,11 @@
           data.tales.push(g.zone);
           tale = Story.outro(g.enemy.id, g.zone);
         }
+        quests = DB.quest(g, data);
       }
+      const shard = DB.fragment(g, data);
+      if (shard)
+        tip('Star fragment found (' + shard + ' of ' + DB.FRAGMENTS + '). A new journal page: ' + Story.journal[shard - 1][0] + '.');
       DB.reward(g, data);
       for (const name of DB.bond(g, data)) tip('New duo technique: ' + name + '!');
       music.sfx('reward');
@@ -2812,8 +2817,29 @@
       music.sfx('lose');
     }
     render();
-    if (tale?.length && !reduced.matches) setTimeout(() => Story.show(tale, { kind: 'keeper' }), 700);
-    else if (tale?.length) Story.show(tale, { kind: 'keeper' });
+    if (tale?.length || quests.length) setTimeout(() => tell(tale || [], quests), reduced.matches ? 0 : 700);
+  }
+  // A keeper's last words, then each hero's quest scene, one card after another.
+  function tell(lines, quests) {
+    const cards = [];
+    if (lines.length) cards.push([lines, { kind: 'keeper' }]);
+    for (const [id, step] of quests) {
+      const q = DB.quests[id];
+      cards.push([
+        [Story.quest(id, step)],
+        {
+          kind: 'namecard quest',
+          portrait: face(id),
+          title: step === 3 ? q[0] : classes[id].hero,
+          subtitle: step === 3 ? 'Quest complete · ' + q[3] + ' on every climb' : 'Personal quest · part ' + step + ' of 3',
+        },
+      ]);
+    }
+    const next = () => {
+      const card = cards.shift();
+      if (card) Story.show(card[0], { ...card[1], done: next });
+    };
+    next();
   }
   function runFX(fx) {
     if (!fx) return;
@@ -3094,7 +3120,31 @@
       return [['Nothing recorded yet', 'Hit a foe with its weakness to record it here. Ren the Thief learns every weakness of whatever he strikes.']];
     return ids.map((id) => [foes[id][0], 'Weak to ' + book[id].map((t) => sigil(t) + ' ' + t).join(', ') + ' · Resists ' + foes[id][2]]);
   }
+  // Journal: one page per star fragment, each with a painting.
+  function journalText() {
+    const have = Math.min(DB.FRAGMENTS, Number(data?.fragments) || 0);
+    const quests = DB.quests
+      .map((q, id) => [q, Math.min(3, Number(data?.quests?.[id]) || 0), id])
+      .filter(([, n]) => n > 0)
+      .map(([q, n, id]) => classes[id].given + ' · ' + (n === 3 ? q[0] + ' (' + q[3] + ')' : 'part ' + n + ' of 3'));
+    return [
+      [
+        'Star fragments · ' + have + ' of ' + DB.FRAGMENTS,
+        'Treasure-room guards carry pieces of the fallen star. Each one opens a page.' +
+          (quests.length ? '<br>Hero quests: ' + quests.join(' · ') : ''),
+      ],
+      ...Story.journal.map(([h, p], i) =>
+        i < have
+          ? [h, '<img class="journal-art" alt="" src="art/journal/' + Story.pages[i] + '.webp">' + p]
+          : ['Page ' + (i + 1) + ' · sealed', 'Find another star fragment in a treasure room.'],
+      ),
+    ];
+  }
   const guideText = [
+    [
+      'Stories on the climb',
+      'Each hero has a personal quest told after boss wins. Treasure-room guards carry star fragments that open journal pages (see the Journal tab). Choice rooms ask hard questions, and Bram’s inn changes as the realms fall.',
+    ],
     [
       'The Transcendent Tower',
       'Legends promise the power of the gods to those who reach the summit. Few return. Lead four heroes up three floors. Choose a dungeon, shop and clear five rooms before each boss.',
@@ -3170,9 +3220,10 @@
       case 'guide':
       case 'effects':
       case 'bestiary':
+      case 'journal':
       case 'controls': {
         title = 'How to play';
-        const pages = { guide: 'Adventure', effects: 'Effects', controls: 'Controls', bestiary: 'Bestiary' };
+        const pages = { guide: 'Adventure', effects: 'Effects', controls: 'Controls', bestiary: 'Bestiary', journal: 'Journal' };
         const info =
           dialog === 'guide'
             ? guideText
@@ -3180,7 +3231,9 @@
               ? effectText
               : dialog === 'bestiary'
                 ? bestiaryText()
-                : controlText;
+                : dialog === 'journal'
+                  ? journalText()
+                  : controlText;
         text =
           row(
             Object.entries(pages)
@@ -3433,7 +3486,7 @@
     const n = number(id);
     if (id === 'close' || id === 'resume' || id === 'mixdone') return closeDialog();
     if (dialog === 'mixer') return Mixer.preview(id, muted, tip);
-    if (['guide', 'controls', 'effects', 'bestiary', 'abandon', 'mixer'].includes(id)) return openDialog(id);
+    if (['guide', 'controls', 'effects', 'bestiary', 'journal', 'abandon', 'mixer'].includes(id)) return openDialog(id);
     if (actName(id) === 'equipment') {
       Equipment.open(n);
       openDialog('equipment');

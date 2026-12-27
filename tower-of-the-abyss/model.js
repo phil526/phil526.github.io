@@ -725,8 +725,61 @@ const DB = (() => {
       'A pilgrim offers you a flask of starlight. Accept to restore all MP, or follow his lantern into battle for a rare reward.',
       'Follow the light',
       'pilgrim',
+      'Drink the flask',
+    ],
+    [
+      'A wounded climber',
+      'A climber from another party lies against the wall, clutching his side. Share a potion, or take his pack and leave him to the tower.',
+      'Share a potion',
+      'wounded',
+      'Take his pack',
+    ],
+    [
+      'Mirror of the keeper',
+      'A black mirror shows this realm’s keeper, waiting. Gaze into it to learn the keeper’s weaknesses, at the cost of 6 HP from each hero.',
+      'Gaze into it',
+      'mirror',
+    ],
+    [
+      'The rope bridge',
+      'A bridge of frayed rope spans a chasm. Cross together and risk a fall for the gold on the far side, or pay the ferryman 15 gold.',
+      'Cross together',
+      'bridge',
+      'Pay the ferryman',
+    ],
+    [
+      'The weeping blade',
+      'A sword in the stone weeps black tears. Whoever draws it gains +4 attack for this run, and loses a fifth of their max HP.',
+      'Draw the blade',
+      'blade',
+    ],
+    [
+      'A shrine to the lost',
+      'Names are carved into a quiet shrine. Leave 20 gold to rest here and recover 40% HP and MP, or read the names and walk on.',
+      'Leave an offering',
+      'shrine',
+      'Read the names',
+    ],
+    [
+      'The dice of the deep',
+      'A grinning merchant rattles bone dice. Bet 20 gold: double sixes pay 50, anything else and he keeps it. Odds look even.',
+      'Bet 20 gold',
+      'dice',
+      'Decline',
     ],
   ];
+  // A hero's own quest: three scenes after boss wins (1, 3 and 5 realms
+  // cleared, with that hero standing), then a perk for every later climb.
+  const quests = [
+    ['Homura’s Oath', 'power', 3, '+3 attack'],
+    ['Aoshiro Wall', 'armor', 3, '+3 armor'],
+    ['Amane Grace', 'healing', 4, '+4 healing'],
+    ['Kazehaya Step', 'power', 2, '+2 attack and +2 armor', 'armor', 2],
+    ['Yozakura Bloom', 'focus', 10, '+10 max MP'],
+    ['Kurobane Venom', 'toxic', 3, '+3 poison on every dose'],
+  ];
+  const QUEST_AT = [1, 3, 5];
+  const FRAGMENTS = 8;
   const passives = [
     [
       ['Battleborn', 'armor', 3],
@@ -1244,6 +1297,7 @@ const DB = (() => {
     const grid = buildGrid(zone);
     const home = lodge(meta);
     for (const h of heroes) syncHero(h, home.heroes[h.id]);
+    for (const h of heroes) if (natural(meta.quests?.[h.id]) >= 3) questPerk(h);
     const g = {
       screen: 'map',
       zone,
@@ -1359,6 +1413,42 @@ const DB = (() => {
       }
     return fresh;
   }
+  function questPerk(h) {
+    const [, key, n, , key2, n2] = quests[h.id] || [];
+    for (const [k, v] of [[key, n], [key2, n2]]) {
+      if (!k) continue;
+      if (k === 'focus') {
+        h.maxmp += v;
+        h.mp += v;
+      } else h[k] = (h[k] || 0) + v;
+    }
+  }
+  // After a boss win a standing founding hero may take the next step of
+  // their quest. Returns [[heroId, step]] (step 1-3) for the scene, or [].
+  function quest(g, data = saveFor.get(g)) {
+    if (!data || g.enemy?.type !== 'boss') return [];
+    const clears = Array.isArray(data.clears) ? data.clears : [];
+    const realms = clears.filter((n) => n > 0).length + (natural(clears[g.zone]) > 0 ? 0 : 1);
+    data.quests ||= {};
+    // One scene per win: the standing hero furthest behind on their quest.
+    const ready = g.heroes
+      .filter((h) => h.hp && quests[h.id])
+      .map((h) => [h.id, natural(data.quests[h.id])])
+      .filter(([, done]) => done < 3 && realms >= QUEST_AT[done])
+      .sort((a, b) => a[1] - b[1]);
+    if (!ready.length) return [];
+    const [id, done] = ready[0];
+    data.quests[id] = done + 1;
+    return [[id, done + 1]];
+  }
+  // Treasure-room guards carry star fragments (8 in all); each opens a journal page.
+  function fragment(g, data = saveFor.get(g)) {
+    if (!data || g.enemy?.type !== 'treasure') return 0;
+    const have = natural(data.fragments);
+    if (have >= FRAGMENTS) return 0;
+    data.fragments = have + 1;
+    return data.fragments;
+  }
   function resolveEvent(g, yes) {
     const id = stories[g.events.at(-1)][3];
     g.screen = 'story';
@@ -1366,12 +1456,77 @@ const DB = (() => {
       g.heroes.forEach((h) => {
         if (h.hp) h.hp = Math.max(1, h.hp - n);
       });
+    const meta = saveFor.get(g);
     if (!yes) {
       if (id === 'pilgrim') {
         g.heroes.forEach((h) => (h.mp = h.maxmp));
         return (g.result = 'You share the flask. Everyone recovers all MP.');
       }
+      if (id === 'wounded') {
+        g.items.potion++;
+        g.gold += 15;
+        g.greed = natural(g.greed) + 1;
+        return (g.result = 'You take his pack: a potion and 15 gold. He doesn’t call after you.');
+      }
+      if (id === 'bridge') {
+        if (g.gold >= 15) {
+          g.gold -= 15;
+          return (g.result = 'The ferryman poles you across in silence. 15 gold well spent.');
+        }
+        cost(6);
+        return (g.result = 'You can’t pay, so you climb down and around. Each hero loses up to 6 HP.');
+      }
+      if (id === 'shrine')
+        return (g.result =
+          'The oldest names are worn smooth. One near the top reads “Bram”, with three more beside it.');
       return (g.result = 'You leave the mystery undisturbed. The path ahead is clear.');
+    }
+    if (id === 'wounded') {
+      if (g.items.potion > 0) g.items.potion--;
+      else cost(5);
+      g.mercy = natural(g.mercy) + 1;
+      if (meta) meta.crystals = natural(meta.crystals) + 1;
+      return (g.result =
+        'He drinks and his colour returns. “Take this,” he says, pressing a crystal into your hand. +1 crystal.');
+    }
+    if (id === 'mirror') {
+      cost(6);
+      const boss = zones[g.zone].boss;
+      learn(g, boss, foes[boss][1]);
+      return (g.result =
+        'The keeper turns to look at you. You see it clearly now: weak to ' + foes[boss][1].join(' and ') + '.');
+    }
+    if (id === 'bridge') {
+      if (Math.random() < 0.5) {
+        cost(9);
+        return (g.result = 'A rope snaps! Everyone makes it across, bruised. Each hero loses up to 9 HP.');
+      }
+      g.gold += 30;
+      return (g.result = 'You cross without a slip and find 30 gold in a dead climber’s satchel.');
+    }
+    if (id === 'blade') {
+      const h = g.heroes.filter((x) => x.hp).sort((a, b) => b.maxhp - a.maxhp)[0] || g.heroes[0];
+      const loss = Math.floor(h.maxhp / 5);
+      h.maxhp -= loss;
+      h.hp = Math.max(1, Math.min(h.hp, h.maxhp));
+      h.power += 4;
+      return (g.result =
+        classes[h.id].given + ' draws the blade. +4 attack for this run, but ' + loss + ' max HP is gone.');
+    }
+    if (id === 'shrine') {
+      if (g.gold < 20) return (g.result = 'You have nothing to leave. You bow your heads and walk on.');
+      g.gold -= 20;
+      recover(g, 0.4);
+      return (g.result = 'You leave 20 gold. A warm light settles on the party: 40% HP and MP restored.');
+    }
+    if (id === 'dice') {
+      if (g.gold < 20) return (g.result = '“No coin, no game,” he laughs, and vanishes into the wall.');
+      if (Math.random() < 0.5) {
+        g.gold += 30;
+        return (g.result = 'Double sixes! He pays 50 with a sour face. +30 gold.');
+      }
+      g.gold -= 20;
+      return (g.result = 'Snake eyes. He pockets your 20 gold and grins wider.');
     }
     if (id === 'altar') {
       cost(10);
@@ -2463,6 +2618,10 @@ const DB = (() => {
     zones,
     buildGrid,
     stories,
+    quests,
+    quest,
+    fragment,
+    FRAGMENTS,
     conditions,
     lodge,
     values,

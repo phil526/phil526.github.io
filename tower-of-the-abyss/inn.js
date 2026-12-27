@@ -225,11 +225,25 @@ function createInn({
       '</div><p class="inn-save">' +
       uiIcon('Gold') +
       'Allies, crystals, loot and training stay with you.</p></div>' +
-      '<aside class="inn-talk"><b>Bram</b><p>“' +
-      (run?.kills
-        ? 'Find anything worth a few coins?'
-        : 'The Transcendent Tower takes its toll. Rest a while.') +
-      '”</p></aside>'
+      innTalk(run)
+    );
+  }
+  // Bram's greeting, the keepers' trophies over the bar and a regular's gossip.
+  function innTalk(run) {
+    const { line, chat, trophies } = Story.inn(data, run);
+    return (
+      '<aside class="inn-talk"><b>' +
+      Story.INNKEEPER +
+      '</b><p>“' +
+      line +
+      '”</p>' +
+      (chat ? '<small class="inn-gossip"><b>' + chat[0] + '</b> “' + chat[1] + '”</small>' : '') +
+      '</aside>' +
+      (trophies.length
+        ? '<div class="inn-trophies" title="Trophies of fallen keepers">' +
+          trophies.map((t) => '<span>' + t + '</span>').join('') +
+          '</div>'
+        : '')
     );
   }
   function marketView() {
