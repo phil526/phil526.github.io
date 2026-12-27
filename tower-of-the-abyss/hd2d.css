@@ -52,7 +52,7 @@ body[data-scene='combat'] #world {
   z-index: 9;
   pointer-events: none;
   mix-blend-mode: screen;
-  opacity: 0.85;
+  opacity: 1;
   image-rendering: auto;
 }
 .grade {
@@ -91,10 +91,11 @@ body[data-scene='combat'] #world {
 /* A warm flash on big blows: gold, never a white screen. */
 .grade .flash {
   background: radial-gradient(
-    circle 560rem at calc(900rem + var(--px, 640rem)) calc(400rem + var(--py, 375rem)),
-    #ffe2a0d9 0,
-    #ffb44a80 30%,
-    #ff8a2a1f 65%,
+    circle 820rem at calc(900rem + var(--px, 640rem)) calc(400rem + var(--py, 375rem)),
+    #ffe2a0f2 0,
+    #ffc25ab3 22%,
+    #ff9a3a55 50%,
+    #ff7a2a14 75%,
     transparent 100%
   );
 }

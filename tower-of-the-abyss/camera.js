@@ -146,8 +146,9 @@ const BattleCam = (() => {
       orbit = sh.side * (swing + 0.18 * hold);
       // Blur follows how fast the camera is moving in.
       blur = p < 0.22 ? (1 - span(p, 0, 0.22)) ** 1.5 : 0;
-      grade = 0.55 * span(p, 0, 0.16);
-      flash = p > sh.impact && p < sh.impact + 0.05 ? 1 - span(p, sh.impact, sh.impact + 0.05) : 0;
+      grade = 0.75 * span(p, 0, 0.16);
+      // A long warm bloom on the blow, like the clip's blown-out highlight.
+      flash = p > sh.impact && p < sh.impact + 0.16 ? (1 - span(p, sh.impact, sh.impact + 0.16)) ** 1.6 : 0;
     } else if (sh.tier === 'hit') {
       const push = out3(span(p, 0, 0.3));
       focus = {

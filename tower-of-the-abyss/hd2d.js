@@ -162,8 +162,9 @@ const HD2D = (() => {
       glowCtx.globalCompositeOperation = 'source-over';
     }
     glowCtx.globalCompositeOperation = 'lighter';
-    glowCtx.globalAlpha = 0.55;
+    glowCtx.globalAlpha = 0.85;
     glowCtx.drawImage(glow, 0, 0);
+    glowCtx.drawImage(glow, -glow.width * 0.04, -glow.height * 0.04, glow.width * 1.08, glow.height * 1.08);
     glowCtx.globalAlpha = 1;
     glowCtx.globalCompositeOperation = 'source-over';
   }

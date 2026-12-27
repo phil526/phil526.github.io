@@ -82,6 +82,9 @@
   // A third layer, `floor`, sits under the fighters for sigils and shock rings,
   // so heroes stand silhouetted in their own light.
   let c, body, light, floor;
+  // The stage edges in the scratch layers' units, so a bloom can fade out
+  // before the canvas ends (the camera pans past the stage edge).
+  let edge = { l: -1e9, t: -1e9, r: 1e9, b: 1e9 };
   function on(target, fn) {
     const keep = c;
     c = target;
@@ -390,6 +393,19 @@
     if (kind === 'dark') smoke(p, field * 1.2, t, 0.56, '#1d1030');
   }
 
+  // The clip's big moves blow the highlight out across half the frame for a
+  // beat. A warm, element-tinted bloom (never a white comic burst) that swells
+  // on the blow and fades over about a third of a second.
+  function overexpose(p, r, col, t) {
+    const u = at(t, 0.47, 0.92);
+    if (!u || u === 1) return;
+    const a = ease(at(t, 0.47, 0.53)) * (1 - at(t, 0.53, 0.92)) ** 1.4;
+    const room = min(p.x - edge.l, edge.r - p.x, p.y - edge.t, edge.b - p.y) / 3.2;
+    r = min(r, max(room, r * 0.45));
+    halo(p, r * 3.2, col[1], a * 0.34);
+    halo(p, r * 1.9, col[2], a * 0.42);
+    halo(p, r * 0.95, col[3], a * 0.42);
+  }
   function fireOrb(p, radius, col, alpha) {
     halo(p, radius * 2.2, col[1], alpha * 0.6);
     disk(p, radius, col[0], alpha);
@@ -1083,7 +1099,10 @@
     for (const [i, text, kind] of [...hits, ...shown]) {
       const p = points[i];
       if (!p) continue;
-      const field = min(p.h * 0.56, 94);
+      // Hero skills and big enemy moves fill far more of the frame (as in the
+      // reference clip); plain attacks keep their tight hit.
+      const field = min(p.h * 0.56, 94) * (skill ? 1.7 : grand ? 1.5 : 1);
+      if ((skill || grand) && (kind === 'hurt' || kind === 'crit')) overexpose(p, field, col, t - i * 0.01);
       if (kind === 'dot') {
         impact(p, field * 0.67, venom, t);
         continue;
@@ -1116,8 +1135,8 @@
       } else if (type === 'Light') {
         holy(p, field, col, t, name === 'Sunburst');
       } else if (['Dark', 'Ice', 'Fire'].includes(type) && cast) {
-        comet(cast, p, col, t, name, 0, skill ? 1.45 : grand ? 1.3 : 1);
-        if (type === 'Fire') erupt(p, field, col, t);
+        comet(cast, p, col, t, name, 0, skill ? 2.1 : grand ? 1.7 : 1);
+        if (type === 'Fire') erupt(p, field * (skill ? 1.35 : 1), col, t);
         if (type === 'Ice') {
           for (const j of [-1, 1]) comet(cast, p, col, t, name, 0.042 * j, 0.71);
           const q = at(t, 0.45, 0.93),
@@ -1174,7 +1193,7 @@
     const all = points.filter(Boolean);
     if (!all.length) return;
     const unit = max(0.48, min(1.6, (points.slice(0, 4).find(Boolean)?.h || 120) / 120));
-    const pad = 300 * unit;
+    const pad = 660 * unit; // room for the big blooms (overexpose)
     const left = Math.floor(max(0, min(...all.map((p) => p.x)) - pad));
     const top = Math.floor(max(0, min(...all.map((p) => p.y)) - pad));
     const w = Math.ceil(min(ctx.canvas.width, max(...all.map((p) => p.x)) + pad) - left);
@@ -1193,6 +1212,7 @@
     floor.globalCompositeOperation = 'lighter';
     c = body;
     const relative = points.map((p) => p && { x: (p.x - left) / unit, y: (p.y - top) / unit, h: p.h / unit });
+    edge = { l: -left / unit, t: -top / unit, r: (ctx.canvas.width - left) / unit, b: (ctx.canvas.height - top) / unit };
     render(fx, relative, phase);
     ctx.save();
     ctx.globalAlpha = 1;
