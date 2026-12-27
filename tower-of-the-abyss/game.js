@@ -129,10 +129,9 @@
   }
   function showIntro() {
     if (front === 'title' || front === 'slots') render();
-    film(['tower', 'inn'], [], (played) => {
+    film(['intro'], [], (played) => {
       if (!played) return showSlides();
       // A new file lands on the innkeeper's ledger: the real hero select.
-      if (slot && !g) Cinema.voice('remember', muted);
       render();
     });
   }

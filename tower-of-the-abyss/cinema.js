@@ -5,36 +5,24 @@
    If a film cannot play, the game carries on as if it had been skipped. */
 const Cinema = (() => {
   'use strict';
+  // One narrator, the Innkeeper, for every line (recut 27 Dec, ChatGPT voice + mix).
   const lines = {
-    tower: [
-      [0.5, 7.3, 'Innkeeper', 'Before the realms had names, a star fell… and never landed.'],
-      [7.6, 13.7, 'Innkeeper', 'It caught on the tip of a tower that reaches past the sky. The Transcendent Tower.'],
-      [14.0, 19.7, 'Innkeeper', 'Legend says whoever touches it will wield the power of the gods.'],
-      [20.8, 25.5, 'The Herald', 'I fell so the stars would go dark…'],
-      [28.6, 34.2, 'Innkeeper', 'Every floor became a kingdom. And every kingdom found a keeper.'],
-      [38.4, 45.7, 'Innkeeper', 'They came from every corner of the realm. The stairs shift beneath their feet… and few return.'],
+    intro: [
+      [0.8, 6.7, 'Innkeeper', 'Before the realms had names, a star fell… and never landed.'],
+      [8.0, 13.5, 'Innkeeper', 'It caught on the tip of a tower that reaches past the sky.'],
+      [14.4, 19.5, 'Innkeeper', 'Whoever touches it, they say, will hold the power of the gods.'],
+      [20.3, 25.6, 'Innkeeper', 'So every floor became a kingdom. And every kingdom found a keeper.'],
+      [26.4, 30.3, 'Innkeeper', 'Many have climbed. Few come back.'],
+      [32.4, 37.3, 'Innkeeper', 'Every climb starts in the same place. My inn.'],
+      [50.2, 53.8, 'Innkeeper', 'Choose four. The tower remembers.'],
     ],
-    inn: [
-      [0.8, 5.6, 'Innkeeper', 'Every climb starts in the same place. Mine.'],
-      [7.6, 11.3, 'Innkeeper', 'Four names, then. Who’s climbing with you?'],
-      [13.5, 16.6, 'Kaito', 'Put me down first. I’m not waiting for the stairs to stop moving.'],
-      [18.5, 21.0, 'Takeru', 'Somebody has to stand in front of you.'],
-      [23.6, 25.7, 'Hikari', 'And somebody has to bring you back.'],
-      [28.5, 31.0, 'Ren', 'Relax. I only rob the tower.'],
-      [32.4, 36.9, 'Shion', 'The star is real. I’ve seen it in the fire.'],
-      [37.0, 40.8, 'Asagi', 'Every trap up there was built by someone. I unbuild them.'],
-      [41.2, 47.3, 'Innkeeper', 'Them? They don’t climb for free. Bring back gold, and they’ll follow you.'],
-    ],
-    climb: [
-      [0.4, 6.0, 'Innkeeper', 'Four names. Four more stories. Let’s see how far yours goes.'],
-      [13.6, 18.4, 'The Warden', 'The Keep has burned for a thousand years…'],
-    ],
+    climb: [[0.4, 4.9, 'Innkeeper', 'Four names. Let’s see how far yours goes.']],
   };
   // Where the party walks in the climb film (seconds, then frame fractions).
   // Heroes face left on their sheets, so they enter from the right.
   const walks = [
-    { from: 0.15, to: 6.95, enter: 0.5, x0: 1.15, x1: 0.36, floor: 0.74, size: 0.24 },
-    { from: 13.2, to: 20.1, enter: 0.3, x0: 1.12, x1: 0.37, floor: 0.62, size: 0.2 },
+    { from: 0.15, to: 5.95, enter: 0.5, x0: 1.15, x1: 0.36, floor: 0.74, size: 0.24 },
+    { from: 9.1, to: 14.95, enter: 0.3, x0: 1.12, x1: 0.37, floor: 0.62, size: 0.2 },
   ];
   // Slot 0-1 stand at the front (left), 2-3 behind (right, a little higher).
   const spots = [
@@ -89,7 +77,7 @@ const Cinema = (() => {
     const span = walk.to - walk.from;
     const k = Math.min(1, local / (span * 0.72));
     const ease = 1 - (1 - k) ** 2;
-    const fade = Math.min(1, local / walk.enter, (walk.to - t) / 0.35);
+    const fade = Math.min(1, local / walk.enter, (walk.to - t) / 0.6);
     const size = 720 * walk.size;
     const moving = k < 1;
     const order = playing.party
@@ -137,7 +125,7 @@ const Cinema = (() => {
     layer.querySelector('.cine-sub').dataset.key = '-';
     subtitle(name, 0);
     party(0);
-    video.src = 'film/' + name + '.mp4?v=abyss13';
+    video.src = 'film/' + name + '.mp4?v=abyss15';
     video.muted = playing.muted;
     const go = video.play();
     if (go && go.catch)
@@ -188,18 +176,9 @@ const Cinema = (() => {
     next();
   }
 
-  function voice(name, muted) {
-    if (muted) return;
-    try {
-      const a = new Audio('film/' + name + '.mp3?v=abyss13');
-      a.play().catch(() => {});
-    } catch {}
-  }
-
   return {
     play,
     skip,
-    voice,
     get active() {
       return !!playing;
     },
