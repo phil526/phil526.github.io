@@ -559,7 +559,9 @@ function createInn({
     if (page === 'dungeons') {
       if (id === 'travel') return pickDungeon(preview);
       if (id.startsWith('zone-')) {
-        preview = Number(id.split('-')[1]);
+        const zone = Number(id.split('-')[1]);
+        if (!DB.zoneOpen(data, zone)) return warn(DB.lockReason(zone));
+        preview = zone;
         music.sfx('pick');
         draw('travel');
       }
