@@ -13,7 +13,11 @@ const { DB, Traders } = Function(
 Object.assign(DB.ROW, { frontWeapon: 1, backWeapon: 1, backSpell: 1, backGuard: 1, pull: false });
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const slotNames = ['weapon', 'armor', 'spirit', 'relic'];
-const slots = slotNames.map((_, i) => Traders.catalog.filter((item) => item.slot === i));
+// Class boons are measured on trinkets with plain stats. Trinkets that also add a
+// status on hit or at the start of battle are checked on their own further down.
+const statusKeys = ['scorch', 'frost', 'sunder', 'sap', 'valor', 'mend', 'goad', 'hexed', 'frail'];
+const plain = (item) => !statusKeys.some((k) => item.stats[k]);
+const slots = slotNames.map((_, i) => Traders.catalog.filter((item) => item.slot === i && plain(item)));
 let passed = 0;
 const errors = [];
 function check(label, test) {
@@ -30,7 +34,7 @@ function buy(g, index, item) {
   // Choose a reproducible first draw for this item's column. No forced
   // purchase or manual gear assignment bypasses the actual merchant.
   const { slot, cursed } = Traders.catalog.find((o) => o.id === item);
-  const pool = slots[slot].filter((o) => o.cursed === cursed);
+  const pool = Traders.catalog.filter((o) => o.slot === slot && o.cursed === cursed);
   const draw = (pool.findIndex((o) => o.id === item) + 0.5) / pool.length;
   math.random = () => draw;
   const shelf = Traders.stock(g, cursed);
@@ -358,6 +362,56 @@ check('A spare charm transfers its class boon and base stats only to the new wea
   const plain = control(resumed, 1);
   assert.equal(dealt(resumed, 0, 'Slash') - dealt(plain, 0, 'Slash'), 0);
   assert.equal(dealt(resumed, 0, 'Blunt') - dealt(plain, 0, 'Blunt'), 4);
+});
+// Status trinkets: debuffs on hit, buffs (or cursed debuffs) when a battle opens.
+const item = (id) => Traders.catalog.find((o) => o.id === id);
+const strike = (g, n = 0) => {
+  g.order = [0, 4, 1, 2, 3];
+  g.enemy.hp = g.enemy.maxhp = 999;
+  assert(DB.act(g, n, DB.classes[g.heroes[0].id].skills[n][1]));
+  return g.enemy.buffs;
+};
+check('Cinder Brand sets the foe burning for two turns', () => {
+  const g = equip(0, item('cinder'));
+  assert.equal(strike(g).burn, 3);
+  assert.equal(g.enemy.burnTurns, 2);
+});
+check('Rime Charm chills the foe and its next attack is 20% weaker', () => {
+  const g = equip(0, item('rime'));
+  const plain = control(g);
+  for (const run of [g, plain]) {
+    run.round = 4;
+    run.enemy.atk = 50;
+  }
+  strike(g);
+  assert.equal(g.enemy.buffs.chill, 20);
+  g.round = plain.round = 4;
+  g.order = plain.order = [4, 0, 1, 2, 3];
+  assert.equal(DB.intent(g).damage, Math.ceil(DB.intent(plain).damage * 0.8));
+  DB.enemyAct(g);
+  assert(!g.enemy.buffs.chill, 'Chill lasts one enemy action');
+});
+check('Shatter Fang exposes only with MP skills; Sapping Thorn weakens only with attacks', () => {
+  const g = equip(0, item('shatter'));
+  assert(!strike(g, 0).expose);
+  const again = equip(0, item('shatter'));
+  again.heroes[0].mp = 20;
+  assert(strike(again, 1).expose);
+  const sap = equip(0, item('sap'));
+  assert(strike(sap, 0).weaken);
+});
+check('Battle-start trinkets: War Horn Power, Moss Mail Regen, Lion Crest taunt', () => {
+  assert.equal(equip(0, item('horn')).heroes[0].buffs.rally, 30);
+  const moss = equip(2, item('moss'));
+  assert.equal(moss.heroes[0].buffs.regen, 3);
+  assert.equal(moss.heroes[0].regenTurns, 3);
+  assert(equip(1, item('lion')).heroes[0].buffs.taunt);
+});
+check('Cursed status trinkets open each battle Hexed or Frail', () => {
+  assert(equip(4, item('pyre')).heroes[0].buffs.Hex);
+  assert(equip(1, item('martyr')).heroes[0].buffs.Frail);
+  assert(equip(0, item('bloodhorn')).heroes[0].buffs.Frail);
+  assert(item('pyre').cursed && !item('cinder').cursed);
 });
 assert.equal(errors.length, 0, errors.join('\n'));
 console.log(

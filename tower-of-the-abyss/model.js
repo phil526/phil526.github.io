@@ -956,6 +956,7 @@ const DB = (() => {
     poison: 'Poison',
     burn: 'Burn',
     expose: 'Exposed',
+    chill: 'Chill',
     weaken: 'Weak',
     regen: 'Regen',
     provoke: 'Provoke',
@@ -1031,6 +1032,15 @@ const DB = (() => {
       'ice',
       'dark',
       'flame',
+      'scorch',
+      'frost',
+      'sunder',
+      'sap',
+      'valor',
+      'mend',
+      'goad',
+      'hexed',
+      'frail',
     ];
     for (const h of g.heroes) {
       const bonus = Traders.bonuses(h) || {};
@@ -1400,6 +1410,16 @@ const DB = (() => {
     g.heroes.forEach((h) => {
       const ward = shield + (h.startWard || 0);
       h.buffs = ward ? { ward } : {};
+      // Trinkets that open each battle with a buff, or (cursed ones) a debuff.
+      if (h.valor > 0) h.buffs.rally = Math.max(2, h.valor);
+      if (h.mend > 0) {
+        h.buffs.regen = h.mend;
+        h.regenTurns = 3;
+      }
+      if (h.goad > 0) h.buffs.taunt = 1;
+      // Cursed trinkets store their self-debuff as a negative value.
+      if (h.hexed < 0) h.buffs.Hex = 1;
+      if (h.frail < 0) h.buffs.Frail = 1;
       if (h.hp && h.mending) gain(h, 'hp', h.mending);
     });
     g.order = order(g, 1);
@@ -1474,7 +1494,8 @@ const DB = (() => {
           ? taunt
           : pool[turnPick(round + g.path.length - 2 + slot - 4, slot) % pool.length];
     const damage = Math.ceil(
-      e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (e.id === 'drake' && e.enraged ? 1.2 : 1) *
+      e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (1 - (e.buffs.chill || 0) / 100) *
+        (e.id === 'drake' && e.enraged ? 1.2 : 1) *
         (e.enraged ? bossTraits.get(e.id)?.rage?.dmg || 1 : 1),
     );
     return {
@@ -1698,6 +1719,17 @@ const DB = (() => {
     advance(g);
     return 'next';
   }
+  // Trinket debuffs that land with every damaging hit.
+  function inflict(h, victim, s) {
+    const b = victim.buffs;
+    if (h.scorch > 0 && (b.burn || 0) <= h.scorch) {
+      b.burn = h.scorch;
+      victim.burnTurns = 2;
+    }
+    if (h.frost > 0) b.chill = Math.min(60, Math.max(b.chill || 0, h.frost));
+    if (h.sunder > 0 && s.cost) b.expose = 1;
+    if (h.sap > 0 && !s.cost) b.weaken = 1;
+  }
   function act(g, n, style) {
     const h = current(g),
       e = g.enemy,
@@ -1733,6 +1765,7 @@ const DB = (() => {
           victim.buffs.poison = (victim.buffs.poison || 0) + dose;
           victim.poisonTurns = 3;
         }
+        if (victim.hp) inflict(h, victim, s);
       }
       if (h.leech > 0) heal(h, h.leech);
       delete h.buffs.rally;
@@ -1921,6 +1954,7 @@ const DB = (() => {
     } else g.log = foes[e.id][0] + ' fell to lingering damage.';
     delete b.expose;
     delete b.weaken;
+    delete b.chill;
     delete b.provoke;
     delete b.challenge;
     if (b.poison && !--e.poisonTurns) delete b.poison;
@@ -2156,6 +2190,9 @@ const DB = (() => {
     if (g.screen !== 'victory' || g.promotedFloor === g.floor) return 'Clear the boss to level up.';
     if (!data) return 'No active profile.';
     g.promotedFloor = g.floor;
+    // A beaten boss counts as a clear of its realm, which opens the next realm.
+    if (Array.isArray(data.clears)) data.clears[g.zone] = natural(data.clears[g.zone]) + 1;
+    else data.clears = zones.map((_, i) => (i === g.zone ? 1 : 0));
     g.crystalGain = 1 + 2 * g.floor;
     data.crystals = natural(data.crystals) + g.crystalGain;
     data.highest = Math.max(natural(data.highest), g.floor);
@@ -2184,11 +2221,23 @@ const DB = (() => {
     g.promoting++;
     return '';
   }
+  // Realms open in order: each one unlocks once the realm before it has been
+  // cleared (its boss beaten) at least once. A realm already beaten stays open.
+  function zoneOpen(data, i) {
+    if (!zones[i]) return false;
+    const clears = data?.clears || [];
+    return i === 0 || natural(clears[i - 1]) > 0 || natural(clears[i]) > 0;
+  }
+  function lockReason(i) {
+    const before = zones[i - 1];
+    return before ? 'Beat ' + foes[before.boss][0] + ' in ' + before.name + ' to unlock ' + zones[i].name + '.' : '';
+  }
   function nextFloor(g, zone, data = saveFor.get(g)) {
     if (!['promotion', 'ascent'].includes(g.screen) || g.promoting !== g.heroes.length)
       return 'Choose a skill for every hero.';
     if (g.floor >= 3) return 'The tower is clear.';
     if (!Number.isInteger(zone) || !zones[zone]) return 'Choose a destination.';
+    if (data && !zoneOpen(data, zone)) return lockReason(zone);
     g.floor++;
     g.zone = zone;
     if (data) {
@@ -2232,6 +2281,8 @@ const DB = (() => {
     levelUp,
     promote,
     nextFloor,
+    zoneOpen,
+    lockReason,
     start,
     rowOf,
     rowDamage,

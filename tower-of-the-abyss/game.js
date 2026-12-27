@@ -64,6 +64,9 @@
     data.clears = DB.zones.map((_, i) =>
       Math.max(0, Math.floor(Number(data.clears?.[i] ?? (i === 0 ? data.wins : 0)) || 0)),
     );
+    // Older saves could pick any realm; point them back at the furthest open one.
+    if (!DB.zoneOpen(data, data.zone) && activeRun()?.zone !== data.zone)
+      data.zone = DB.zones.reduce((best, _, i) => (DB.zoneOpen(data, i) ? i : best), 0);
     data.favourites ??= fresh ? {} : Saves.favourites(file);
     Commands.profile(data.favourites, store);
     squad =
@@ -180,6 +183,7 @@
   const realm = () => DB.zones[g?.zone ?? data.zone];
   function pickDungeon(i) {
     if (!DB.zones[i]) return;
+    if (!DB.zoneOpen(data, i)) return warn(DB.lockReason(i));
     data.zone = i;
     const run = activeRun();
     if (run && !run.path.length && run.zone !== i) {
@@ -952,6 +956,7 @@
       }
       case 'ascent': {
         if (actName(id) === 'zone' && DB.zones[n]) {
+          if (!DB.zoneOpen(data, n)) return warn(DB.lockReason(n));
           previewZone = n;
           render();
           return updateFocus('travel');
@@ -1393,7 +1398,6 @@
     data.best = Math.max(data.best, g.path.length);
     if (g.screen === 'victory') {
       data.wins++;
-      data.clears[g.zone]++;
       const error = DB.levelUp(g, data);
       if (error) return warn(error);
       music.sfx('win');
@@ -2131,9 +2135,9 @@
     return Object.entries(actor.buffs)
       .filter(([k, n]) => n)
       .map(([k, n]) => {
-        const negative = ['Slow', 'Hex', 'Frail', 'burn', 'expose', 'poison', 'weaken'].includes(k);
+        const negative = ['Slow', 'Hex', 'Frail', 'burn', 'expose', 'poison', 'weaken', 'chill'].includes(k);
         return span(
-          DB.conditions[k] + (['ward', 'poison', 'burn'].includes(k) ? ' ' + n : ''),
+          DB.conditions[k] + (['ward', 'poison', 'burn'].includes(k) ? ' ' + n : k === 'chill' ? ' ' + n + '%' : ''),
           negative ? 'bad' : 'good',
         );
       })
@@ -2773,6 +2777,8 @@
         drawMonster(ink, body.id, 260, 354, 200, time + id * 0.33, pose, phase);
         ink.restore();
       }
+      // Burn, chill, poison, hex and the rest show on the body itself.
+      if (body.hp && pose !== 'fallen') StatusFX.draw(ink, body.buffs, time + id * 0.21, (hero ? 'h' : 'm') + body.id);
     }
     if (show && !staged) endShow();
     if (!motion) return;

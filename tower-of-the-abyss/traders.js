@@ -86,6 +86,7 @@ const Traders = (() => {
     '#ffd27a',
     '#7eea9f',
   ];
+  const extraTints = ['#ff6a2a', '#ffcc55', '#a8ecff', '#ffb25a', '#e9f3ff', '#9be37c', '#b8a6ff', '#ff9a4a'];
   const regular = [
     ['ember', 'Ember Fang', 12, { flame: 3 }, '+3 Fire damage on every hit.'],
     ['bastion', 'Oak Guard', 14, { armor: 2 }, '+2 armor against every hit.'],
@@ -103,6 +104,15 @@ const Traders = (() => {
     ['hide', 'Frost Hide', 16, { armor: 1, ice: 15 }, '+1 armor and +15% Ice damage.'],
     ['bell', 'Bellflower', 14, { healing: 2, fortify: 2 }, '+2 healing. Party starts with 2 shield.'],
     ['coil', 'Coil Ring', 18, { flame: 1, toxic: 1 }, '+1 Fire damage and 1 poison per hit.'],
+    // Debuffs on hit and buffs at the start of battle (27 Dec).
+    ['cinder', 'Cinder Brand', 18, { scorch: 3 }, 'Hits set the foe burning: 3 a turn for 2 turns.'],
+    ['lion', 'Lion Crest', 16, { goad: 1, armor: 1 }, 'Start each battle taunting, so foes aim at you. +1 armor.'],
+    ['rime', 'Rime Charm', 18, { frost: 20 }, 'Hits chill the foe: its next attack deals 20% less.'],
+    ['horn', 'War Horn', 16, { valor: 30 }, 'Start each battle with Power: your first hit deals 30% more.'],
+    ['shatter', 'Shatter Fang', 20, { sunder: 1 }, 'MP skills expose the foe: it takes 25% more damage.'],
+    ['moss', 'Moss Mail', 16, { mend: 3, armor: 1 }, 'Start each battle with Regen 3 for 3 turns. +1 armor.'],
+    ['sap', 'Sapping Thorn', 18, { sap: 1 }, 'Basic attacks weaken the foe: it deals 35% less.'],
+    ['kindle', 'Kindle Bell', 18, { scorch: 2, valor: 15 }, 'Hits burn 2 a turn. First hit each battle +15%.'],
   ];
   const cursed = [
     ['hellfire', 'Hellfire', 20, { flame: 8, armor: -2 }, '+8 Fire damage on every hit.'],
@@ -151,6 +161,14 @@ const Traders = (() => {
       { flame: 4, toxic: 2, power: -2 },
       '+4 Fire damage and 2 poison per hit.',
     ],
+    ['pyre', 'Pyre Brand', 24, { scorch: 7, hexed: -1 }, 'Hits burn 7 a turn for 2 turns.'],
+    ['martyr', 'Martyr Plate', 24, { goad: 1, armor: 4, frail: -1 }, 'Start each battle taunting. +4 armor.'],
+    ['glacier', 'Glacier Heart', 24, { frost: 45, regen: -1 }, 'Hits chill the foe: its next attack deals 45% less.'],
+    ['bloodhorn', 'Blood Horn', 24, { valor: 70, frail: -1 }, 'Start each battle with Power: first hit +70%.'],
+    ['ruin', 'Ruin Edge', 26, { sunder: 1, power: 2, hexed: -1 }, 'MP skills expose the foe. +2 base damage.'],
+    ['gravemoss', 'Grave Moss', 24, { mend: 7, power: -2 }, 'Start each battle with Regen 7 for 3 turns.'],
+    ['wither', 'Wither Root', 24, { sap: 1, toxic: 2, armor: -2 }, 'Basic attacks weaken the foe. 2 poison per hit.'],
+    ['emberskull', 'Ember Skull', 26, { scorch: 4, frost: 25, frail: -1 }, 'Hits burn 4 a turn and chill the foe 25%.'],
   ];
   const charms = [regular, cursed].flatMap((rows, tier) =>
     rows.map(([id, name, price, stats, desc], i) => ({
@@ -161,8 +179,8 @@ const Traders = (() => {
       desc,
       slot: i % slots.length,
       cursed: tier === 1,
-      symbol: symbols[i],
-      tint: tints[i],
+      symbol: symbols[i % symbols.length],
+      tint: tints[i] || extraTints[(i - tints.length) % extraTints.length],
     })),
   );
   const find = (id) => charms.find((c) => c.id === id);
@@ -223,15 +241,37 @@ const Traders = (() => {
       fortify: 0,
       ice: 0,
       dark: 0,
+      scorch: 0,
+      frost: 0,
+      sunder: 0,
+      sap: 0,
+      valor: 0,
+      mend: 0,
+      goad: 0,
+      hexed: 0,
+      frail: 0,
     };
     slots.forEach((_, i) => {
       for (const [key, amount] of Object.entries(worn(h, i)?.stats || {})) value[key] += amount;
     });
     return value;
   }
+  // Effects that are a switch rather than a number read as plain words.
+  const flags = {
+    sunder: 'MP skills expose',
+    sap: 'attacks weaken',
+    goad: 'start taunting',
+    hexed: 'start Hexed',
+    frail: 'start Frail',
+  };
   const concise = (item) =>
     Object.entries(item.stats)
       .map(([k, v]) => {
+        if (flags[k]) return (['hexed', 'frail'].includes(k) ? '−' : '+') + flags[k];
+        if (k === 'scorch') return '+' + v + ' burn per hit';
+        if (k === 'frost') return '+' + v + '% chill per hit';
+        if (k === 'valor') return '+' + v + '% first hit';
+        if (k === 'mend') return '+' + v + ' regen at start';
         const name = {
           armor: 'armor',
           power: 'power',

@@ -24,7 +24,8 @@ const DungeonViews = (() => {
     const route = DB.zones
       .map((area, i) => {
         const checked = pick === i,
-          bossName = DB.foes[area.boss][0],
+          open = DB.zoneOpen(data, i),
+          bossName = open ? DB.foes[area.boss][0] : 'Locked',
           clears = data.clears[i];
         const badge = clears
           ? '<span class="clear-badge" title="' +
@@ -34,18 +35,20 @@ const DungeonViews = (() => {
             clears +
             '</span>'
           : '';
-        const title = area.name + ', ' + labels[i] + ', boss ' + bossName + ', ' + clears + ' clears';
+        const title = open
+          ? area.name + ', ' + labels[i] + ', boss ' + bossName + ', ' + clears + ' clears'
+          : area.name + ', locked. ' + DB.lockReason(i);
         return button(
           'zone-' + i,
           `
        <span class="landscape" style="background-image:${scene(i)}"></span>
        <span class="sector">${numerals[i]}</span>${badge}
-       <span class="patron">${sprite(area.boss, 208)}</span>
+       ${open ? `<span class="patron">${sprite(area.boss, 208)}</span>` : `<span class="zone-lock">${uiIcon('lock')}</span>`}
        <span class="zone-text"><span class="zone-title">${area.name}</span>
        <span class="zone-boss">${bossName}</span>
        <span class="zone-rank">${diamonds(i)}${labels[i]}</span></span>
        ${corners()}`,
-          'route-tile route-' + i + (checked ? ' chosen-zone' : ''),
+          'route-tile route-' + i + (checked ? ' chosen-zone' : '') + (open ? '' : ' locked-zone'),
           'aria-label="' + title + '" aria-pressed="' + checked + '"',
         );
       })
