@@ -1399,6 +1399,9 @@ const DB = (() => {
         armor: realm.armor + tier,
         buffs: {},
         enraged: false,
+        // Break shield: weakness hits chip it; at zero the foe loses its next turn.
+        shield: boss ? 4 + tier : elite ? 3 : 2,
+        maxShield: boss ? 4 + tier : elite ? 3 : 2,
       };
     });
     g.screen = 'combat';
@@ -1410,6 +1413,7 @@ const DB = (() => {
     g.heroes.forEach((h) => {
       const ward = shield + (h.startWard || 0);
       h.buffs = ward ? { ward } : {};
+      h.bp = 1;
       // Trinkets that open each battle with a buff, or (cursed ones) a debuff.
       if (h.valor > 0) h.buffs.rally = Math.max(2, h.valor);
       if (h.mend > 0) {
@@ -1665,21 +1669,31 @@ const DB = (() => {
         regen: 'Restore ' + recovery + ' HP per hero for 3 turns.',
         cleanse: 'Remove all party debuffs. Heal ' + (recovery + 4) + ' HP each.',
       }[effect] || 'Recover ' + basicMP + ' MP.';
+    // Status combos, break and boost all apply after the base calculation, so
+    // the preview and the real hit always agree.
+    const combo = base ? comboFor(h, e, type) : '';
+    let total = damage;
+    if (combo === 'shatter') total += 6 + 2 * (e.buffs.burn || 0) + Math.round((e.buffs.chill || 0) / 5);
+    if (total && e.broken) total = Math.round(total * 1.5);
+    const boost = Math.max(0, Math.min(3, g.boost || 0, h.bp || 0));
+    const more = (v) => (boost && v ? Math.round(v * (1 + 0.5 * boost)) : v);
     return {
       name,
       type,
       cost,
-      damage,
+      damage: more(total),
+      combo,
+      boost,
       effect,
       tip,
       good,
       bad,
-      rally,
-      ward,
-      heal,
-      poison,
-      shield,
-      recovery,
+      rally: more(rally),
+      ward: more(ward),
+      heal: more(heal),
+      poison: more(poison),
+      shield: more(shield),
+      recovery: more(recovery),
       area,
       stolen,
       prayMP,
@@ -1715,9 +1729,28 @@ const DB = (() => {
       if (e.id === 'titan') e.armor += 3;
       e.armor += bossTraits.get(e.id)?.rage?.armor || 0;
       g.log = 'Enraged! Now weak to ' + weak(e).join(' & ') + '.';
+      // From the third realm on, half HP wakes a stronger second form.
+      if (zones.indexOf(bossTraits.get(e.id)) >= 2) {
+        e.form = 2;
+        e.atk = Math.round(e.atk * 1.2);
+        e.hp = Math.min(e.maxhp, e.hp + Math.round(e.maxhp * 0.1));
+        e.maxShield = (e.maxShield || 4) + 2;
+        e.shield = e.maxShield;
+        e.broken = 0;
+        g.log = 'Second form! ' + foes[e.id][0] + ' grows stronger. Now weak to ' + weak(e).join(' & ') + '.';
+      }
     }
     advance(g);
     return 'next';
+  }
+  // Burn meeting ice (or chill meeting fire) shatters for bonus damage; a hit
+  // on a poisoned, exposed foe spreads the poison to the rest of the pack.
+  function comboFor(h, e, type) {
+    const b = e?.buffs || {};
+    if (b.burn && (type === 'Ice' || h.frost > 0)) return 'shatter';
+    if (b.chill && (type === 'Fire' || h.scorch > 0 || h.flame > 0)) return 'shatter';
+    if (b.poison && b.expose) return 'spread';
+    return '';
   }
   // Trinket debuffs that land with every damaging hit.
   function inflict(h, victim, s) {
@@ -1745,6 +1778,11 @@ const DB = (() => {
       }
     };
     gain(h, 'mp', s.cost ? -s.cost : n === 3 ? 4 : s.effect === 'mana' ? s.drainMP : s.basicMP);
+    if (s.boost) {
+      h.bp -= s.boost;
+      fx.boost = s.boost;
+    }
+    g.boost = 0;
     if (s.damage) {
       const victims = s.area ? [e, ...g.enemies.filter((a) => a !== e && a.hp)] : [e];
       for (const victim of victims) {
@@ -1764,6 +1802,23 @@ const DB = (() => {
         if (dose && victim.hp) {
           victim.buffs.poison = (victim.buffs.poison || 0) + dose;
           victim.poisonTurns = 3;
+        }
+        const at = 4 + g.enemies.indexOf(victim);
+        if (hit.combo === 'shatter') {
+          delete victim.buffs.burn;
+          delete victim.buffs.chill;
+          fx.hits.push([at, 'Shatter!', 'note']);
+        } else if (hit.combo === 'spread' && victim.hp) {
+          for (const other of g.enemies)
+            if (other !== victim && other.hp) {
+              other.buffs.poison = Math.max(other.buffs.poison || 0, victim.buffs.poison);
+              other.poisonTurns = 3;
+            }
+          fx.hits.push([at, 'Spread', 'note']);
+        }
+        if (hit.good && victim.hp && victim.shield > 0 && !victim.broken && !--victim.shield) {
+          victim.broken = 1;
+          fx.hits.push([at, 'Break!', 'note']);
         }
         if (victim.hp) inflict(h, victim, s);
       }
@@ -1896,6 +1951,7 @@ const DB = (() => {
     return fx;
   }
   function endHero(g, h) {
+    h.bp = Math.min(5, (h.bp || 0) + 1);
     if (h.regen) gain(h, 'mp', h.regen);
     delete h.buffs.Hex;
     delete h.buffs.Slow;
@@ -1914,7 +1970,14 @@ const DB = (() => {
       e.hp -= dot;
       fx.hits.push([slot, '−' + dot, 'dot']);
     }
-    if (e.hp > 0) {
+    if (e.hp > 0 && e.broken) {
+      // A broken foe spends its turn recovering, then its shield is restored.
+      e.broken = 0;
+      e.shield = e.maxShield;
+      fx.name = 'Broken';
+      fx.hits.push([slot, 'Stunned', 'note']);
+      g.log = foes[e.id][0] + ' is broken and loses its turn.';
+    } else if (e.hp > 0) {
       g.heroes.forEach((h, i) => {
         if (!h.hp || (!move.aoe && i !== move.victim)) return;
         const a = h.buffs;

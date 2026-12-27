@@ -94,10 +94,17 @@ const BossFight = (() => {
       who,
       final: false,
       rage: true,
-      beats: [
-        { kind: 'line', speaker: boss.name, text: who.rage, len: 1.6 },
-        { kind: 'aura', len: 1.5 },
-      ],
+      form: !!boss.form,
+      beats: boss.form
+        ? [
+            { kind: 'line', speaker: boss.name, text: who.rage, len: 1.6 },
+            { kind: 'aura', len: 2.4 },
+            { kind: 'form', len: 1.5 },
+          ]
+        : [
+            { kind: 'line', speaker: boss.name, text: who.rage, len: 1.6 },
+            { kind: 'aura', len: 1.5 },
+          ],
       beat: 0,
       at: 0,
       last: null,
@@ -149,7 +156,9 @@ const BossFight = (() => {
       who.tone +
       '" aria-live="polite"><i class="bar top"></i><i class="bar bottom"></i>' +
       (show.rage
-        ? ''
+        ? show.form
+          ? '<div class="formcard"><small>' + show.boss.name + ' awakens</small><b>Second Form</b></div>'
+          : ''
         : '<div class="bosscard"><small>' +
           who.title +
           '</small><b>' +

@@ -1058,3 +1058,63 @@ body[data-scene='combat'] #hud {
 .battleview.animated .statuslist {
   opacity: 1;
 }
+
+/* Break shield pips under a foe's health thread. */
+.shieldline {
+  display: flex;
+  gap: 4rem;
+  margin: -1rem 0 4rem;
+  min-height: 10rem;
+  align-items: center;
+}
+.shieldline i {
+  width: 9rem;
+  height: 9rem;
+  transform: rotate(45deg);
+  border: 1.5rem solid #bcd6ff88;
+  background: #0008;
+}
+.shieldline i.up {
+  background: #9cc8ff;
+  border-color: #e8f3ff;
+  box-shadow: 0 0 5rem #6fb0ff;
+}
+.shieldline.broken {
+  font:
+    700 12rem Display,
+    Georgia,
+    serif;
+  letter-spacing: 2rem;
+  text-transform: uppercase;
+  color: #ffe08a;
+  text-shadow: 0 0 8rem #ff9a2e;
+  animation: brokenpulse 0.7s ease-in-out infinite alternate;
+}
+@keyframes brokenpulse {
+  to {
+    color: #fff7d8;
+    text-shadow: 0 0 14rem #ffb84a;
+  }
+}
+.hitlabel.note {
+  color: #ffe08a;
+  font-size: 30rem;
+  text-shadow:
+    0 2rem 0 #170a14,
+    0 0 12rem #ff8a1e;
+}
+.hitlabel.boost {
+  color: #fff3d0;
+  font-size: 26rem;
+  text-shadow:
+    0 2rem 0 #170a14,
+    0 0 14rem #ffc35f;
+}
+#hud .tool.pace b {
+  margin-right: 6rem;
+  color: #e4c994;
+}
+#hud .tool.pace.on b {
+  color: #fff3d0;
+  text-shadow: 0 0 8rem #ffb43c;
+}
