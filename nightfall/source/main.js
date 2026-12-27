@@ -294,12 +294,13 @@ function enter(n,{car,kind,z,at}={}){
  arms.light(n===7?1.9:n&&n!==5?2.6:1.6,n>=breakout.FIRST)
  level.root.add(cam);resetShots(level.root);resetGore(level.root,level,enemies);resetTrails(level.root);resetGrenades(level.root);resetPunch(level.root);charging=climb=throwing=0
  pouch=[POUCH,POUCH]
- enemies.length=0;lent=false
+ enemies.length=0;lent=false;jolting=0;cam.far=level.reach||180;cam.updateProjectionMatrix()
  level.reset()
  if(level.vault){level.vault.prepare(renderer);reflect(labEnvironment(renderer));level.vault.on(machinery_)}
  level.broken=pane=>S.at('glass',cam.position,yaw,pane,.8)
  lift.grab=null;muster(data,level,bots,enemies);shift(level,n)
  iron?.clear();if(n===11)walkerReady();if(n===12){iron??=makeWalker(level,Object.assign(arena(),{done(){$('boss').hidden=true}}),renderer);iron.hang()}
+ chief?.clear();chief=null;if(level.boss){chief=level.chief??=level.boss(level,arena(),labEnvironment(renderer));chief.clear()}
  emp=0;fight?.clear();if(n===5)(fight??=makeDuel(level,arena())).clear()
  $('boss').hidden=true;$('hud').classList.remove('burnt')
  const from=car&&{x:car.x,z:car.z}
@@ -323,8 +324,9 @@ function arrive(){
  arrival=2.7;if(!level.lab)checkpoint.save({floor,kind:level.entry?.kind,gun,life})
 }
 // The top floor: what the duel needs to know, and the two scenes either side of it.
-let fight=null,iron=null,drag=0,dragTo=1,quake=0
-const arena=()=>({enemies,get player(){return cam.position},yaw:()=>yaw,clear,move,free:q=>canStand(temp.set(q.x,.5,q.z),.6),wound,
+let jolting=0
+let fight=null,iron=null,chief=null,drag=0,dragTo=1,quake=0
+const arena=()=>({enemies,low:()=>stooped,get player(){return cam.position},yaw:()=>yaw,clear,move,free:q=>canStand(temp.set(q.x,.5,q.z),.6),wound,
  kick:k=>{kick=Math.max(kick,k)},quake:k=>{quake=Math.max(quake,k)},knock:(x,z)=>{drive.vx+=x;drive.vz+=z;drive.slide=0;if(!drive.air){drive.vy=2.4;drive.air=true}},slow:(s,to)=>{drag=s;dragTo=to},say,sound:(key,at,gain,rate)=>S.at(key,cam.position,yaw,at,gain,.06,rate),fire:(e,spread,lead=0)=>{lead*=cam.position.distanceTo(e.p)/26/dev.bolt;launch(level.root,e,lead?aimAt.set(cam.position.x+drive.vx*lead,cam.position.y,cam.position.z+drive.vz*lead):cam.position,spread);S.enemyShot('sentry',cam.position,yaw,e.p,true)},
  puffs:(at,k=1)=>{for(let i=0;i<7*k;i++)level.fog.puff(at.x,.2+Math.random()*1.7,at.z,{vy:.3,life:.9,size:1.1,color:0x8a5a5c,wide:.5})},
  life:n=>{life=Math.min(100,life+n)},over:()=>S.overdrive(true),music:()=>S.restartMusic(),began:()=>nameBoss(IRON_KANJI,IRON),
@@ -477,7 +479,7 @@ if(fell){introSeen=true;brief('The graphics card gave up last time, so Nightfall
 onChange(()=>{sharp=1;climbs=3;resize()})
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;steps();$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
-if(/[?&]debug\b/.test(location.search))window.__nf={thud:(e,d)=>pulp(e,new V(e.p.x+d.x*.35,1.15,e.p.z+d.z*.35),d.clone().negate())||hurt(e,99,"punch"),get warm(){return warm},sees:e=>clear(new V(e.p.x,e.drone||e.turret?e.p.y:1.3,e.p.z),cam.position),get way(){return goal(cam.position,0,0)},get level(){return level},finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},get iron(){return iron},listen:()=>listen(performance.now()),challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,blast:armBlast,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:(n,o)=>enter(n,o),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(...a)=>hurt(...a),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
+if(/[?&]debug\b/.test(location.search))window.__nf={thud:(e,d)=>pulp(e,new V(e.p.x+d.x*.35,1.15,e.p.z+d.z*.35),d.clone().negate())||hurt(e,99,"punch"),get warm(){return warm},sees:e=>clear(new V(e.p.x,e.drone||e.turret?e.p.y:1.3,e.p.z),cam.position),get way(){return goal(cam.position,0,0)},get level(){return level},finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},get iron(){return iron},get chief(){return chief},listen:()=>listen(performance.now()),challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,blast:armBlast,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:(n,o)=>enter(n,o),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(...a)=>hurt(...a),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
 let parting=''
 function stop(msg='Paused'){
  if(!active&&!paused)return
@@ -874,6 +876,7 @@ function update(dt){
  const flat=1-Math.abs(swap/.22-1)
  arms.pose({dt,t:elapsed,p,yaw,pitch,aim:aiming,run,advance:Math.hypot(p.x-beforeX,p.z-beforeZ),strafe:x,loading:loading?1-loading/weapons[gun].load:0,kick:kick*dev.recoil,damage,shake,drive,charging,gun,stow:bare()?1:emp?Math.min(1,emp*1.5):swap?flat:lift.stow*.72,rack:rack?1-rack/RACK:0,toss:throwing?1-throwing/THROW:0,press:lift.press,punch:fist,surge:surge.mix})
  // Something very heavy has come down: the picture shudders and settles
+ if(jolting>.004){cam.rotation.z+=.0032*jolting*shake*Math.sin(elapsed*2.1)+.0010*jolting*shake*Math.sin(elapsed*23);p.y+=.004*jolting*shake*Math.sin(elapsed*41)}
  if(quake>.01){quake=Math.max(0,quake-dt*(quake>1?2.6:1.5));const q=shake*Math.min(1.6,quake)**2;cam.rotation.z+=.022*q*Math.sin(elapsed*43);cam.rotation.x+=.016*q*Math.sin(elapsed*57+1);p.y+=.035*q*Math.sin(elapsed*67)}
  if(lift.shake>.004){cam.rotation.z+=.0035*lift.shake*Math.sin(elapsed*31);p.y+=.006*lift.shake*Math.sin(elapsed*47)}
  arms.tick(dt,elapsed)
@@ -885,7 +888,7 @@ function update(dt){
  const outdoors=!floor&&p.z>-6
  lensAmt=updateLens(dt,outdoors?1:0,Math.hypot(p.x-beforeX,p.z-beforeZ)/dt)
  flashV=0
- S.ambience(outdoors,floor,reflex.mix>.5||fist.mix>.4);S.alarm(!outdoors&&level.alarmed()&&!level.hold)
+ S.ambience(outdoors,floor,reflex.mix>.5||fist.mix>.4);S.rumble(jolting,level.outside);S.alarm(!outdoors&&level.alarmed()&&!level.hold)
  level.update(worldTime,dt*pinch,p)
  if(level.vault&&!trap)wakeRoom(p)
  const use=!!(k('use')||pad.take||take)
@@ -911,6 +914,7 @@ function update(dt){
  staff(deltaWorld,p,worldTime,{level,hidden:cloak.on||dev.unseen||filming(),clear,yaw,say,shout:at=>noiseAt(at,9,field())})
  if(floor===5){fight.tick(bossTime(fight,deltaWorld),p,worldTime);if(!active)return;bossBar(fight)}
  if(floor===12){iron.tick(bossTime(iron,deltaWorld),p,worldTime);bossBar(iron)}
+ if(chief){chief.tick(bossTime(chief,deltaWorld),p,worldTime);bossBar(chief);if(chief.down&&!$('boss').hidden)$('boss').hidden=true}
  if(!floor&&!forked&&p.z<33){forked=true;checkpoint.save({floor:0,z:34,gun,life});say('CHECKPOINT  //  THE FORK')}
  if(life<=0){stop('Signal lost');return}
 
@@ -1005,7 +1009,7 @@ function clearFloor(){
  return n?n+' down.':'Nobody is left here.'
 }
 const ATTACKS=[['Main gun','gun'],['Claw','stomp'],['Rockets','rockets'],['Charge','charge'],['Leg sweep','sweep'],['Belly slam','slam'],['Arc','arc']]
-const deeds=()=>[['Fill me up',refill],['Knock out everyone',clearFloor],...(floor===12&&iron?.phase==='fight'?[['Spider: knock down',()=>{iron.knock();deploy(pad.using)}],...ATTACKS.map(([name,order])=>['Spider: '+name,()=>{iron.order(order);deploy(pad.using)}])]:[])]
+const deeds=()=>[['Fill me up',refill],['Knock out everyone',clearFloor],...(floor===12&&iron?.phase==='fight'?[['Spider: knock down',()=>{iron.knock();deploy(pad.using)}],...ATTACKS.map(([name,order])=>['Spider: '+name,()=>{iron.order(order);deploy(pad.using)}])]:[]),...(chief?.phase==='fight'?chief.orders.map(([name,order])=>['Gunship: '+name,()=>{chief.order(order);deploy(pad.using)}]):[])]
 // Every place in the game. A jump ends the run he is in.
 function go(from){if(paused)stop('Aborted');deploy(pad.using,true,from)}
 const places=()=>[['Street',{floor:0,life:100,gun:0}],['The fork',{floor:0,z:34,life:100,gun:0}],...[[6,'scan'],[7,'tunnel'],[1],[2],[3],[4],[5]].map(([n,kind='main'])=>[n===5?'Kurogane':floors[n].name,{floor:n,kind,life:100,gun:0}]),
@@ -1037,16 +1041,18 @@ function zapped(e){
 }
 // The last picture: his hands are gone from it, he faces the city, and it stays behind the menu.
 function farewell(){
- if(floor===15)cam.position.set(8.4,1.8,-57)
- cam.rotation.set(pitch=floor===15?.03:.16,yaw=.6,0);cam.updateMatrixWorld();rig.visible=false;quad.uniforms.damage.value=0
+ const [x,z,look,tilt]={15:[8.4,-57,.6,.03],18:[-.2,-45.6,0,.10]}[floor]||[cam.position.x,cam.position.z,.6,.16]
+ cam.position.set(x,floor>12?1.8:cam.position.y,z);cam.rotation.set(pitch=tilt,yaw=look,0);cam.updateMatrixWorld();rig.visible=false;quad.uniforms.damage.value=0
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);renderer.setRenderTarget(null);renderer.render(post,cam);rig.visible=true
 }
+let stooped=false
 function escape(dt,p,use,time,low){
+ stooped=low
  if(use&&/^Punch/.test(labPrompt)&&!fist.act)punch(),use=false
  numb=Math.max(0,numb-dt)
  labPrompt=breakout.tick(dt,p,{use,hit:fist.act==='jab'&&fist.t+frameTime>=.08,time,low,say,life,enemies,p,player:p,clear,move,hidden:cloak.on||dev.unseen,zap:zapped,drop:leaveGuns,hurt,arm:outfit,
  sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.03),yaw,kick:k=>{kick=Math.max(kick,k)},gift(){lent=false;gift()},going:[...joy,pad.x,pad.z].some(v=>Math.abs(v)>.4)||['forward','back','left','right'].some(k=>held(keys,k)),pip:(f,k)=>beep(f,f,.09+.05*k,'sine'),teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
- moving:Math.hypot(drive.vx,drive.vz)>.6,leave:(to,way)=>ascend(to,way),walker:iron,descend:descends,next:!!floors[floor+1],end:(words,stay)=>{if(!stay)breakout.forget();parting=words;farewell();stop('You are out')}})
+ moving:Math.hypot(drive.vx,drive.vz)>.6,leave:(to,way)=>ascend(to,way),walker:iron,boss:chief,meet(){chief.come();nameBoss(chief.kanji,chief.name);S.restartMusic()},wound,fill:refill,shake:v=>{jolting=v},descend:descends,next:!!floors[floor+1],end:(words,stay)=>{if(!stay)breakout.forget();parting=words;farewell();stop('You are out')}})
 }
 // Which way next, for the line at the top of the screen.
 function goal(p,ex,ez){

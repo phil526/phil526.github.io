@@ -8,6 +8,8 @@ import {buildFoyer,buildService} from './halls'
 import {buildConfinement,buildGenes,buildTanks,buildSource,buildHangar} from './facility'
 import {buildDrowned} from './oldtown'
 import {buildMarket,buildStation} from './undertown'
+import {buildCars,buildRoof,buildGeneCar} from './train'
+import {gunship} from './gunship'
 import {roadX} from './route'
 import panorama from '../assets/skyline-DIMqY45I.webp'
 
@@ -59,7 +61,15 @@ export const floors=[
  {name:'The lower market',jp:'闇市',tag:'−41 M',color:0xffa050,build:buildMarket,
  guards:[[-4.6,-20,'held'],[4.6,-21.4,'held'],[-3.4,-24.6,'held'],[3.4,-26,'held'],[-5,-41,'held'],[5,-43,'held'],[-3.4,-52,'held'],[3.8,-47,'held'],[0,-44.6,'held']],bots:[],turrets:[],vaults:[]},
  {name:'Old Shinjuku station',jp:'旧新宿駅',tag:'−36 M',color:0xff6a48,build:buildStation,
- guards:[[-2,-18.6,'talk'],[-1,-19,'talk'],[8,-9.6,'walk',[[8,-16],[14,-17],[14.6,-10]]],[-9,-22.6,'stand',null,0],[7,-37.6,'radio',null,.4],[1,-46,'walk',[[1,-53],[7,-53],[7.4,-46]]],[5,-60,'stand',null,0],[9,-70,'held'],[-1,-66,'held'],[8,-86,'held'],[1,-88,'held'],[-3,-90,'held']],bots:[[4,-52],[6,-76]],turrets:[],vaults:[[6,-90],[0,-83]]}
+ guards:[[-2,-18.6,'talk'],[-1,-19,'talk'],[8,-9.6,'walk',[[8,-16],[14,-17],[14.6,-10]]],[-9,-22.6,'stand',null,0],[7,-37.6,'radio',null,.4],[1,-46,'walk',[[1,-53],[7,-53],[7.4,-46]]],[5,-60,'stand',null,0],[9,-70,'held'],[-1,-66,'held'],[8,-86,'held'],[1,-88,'held'],[-3,-90,'held']],bots:[[4,-52],[6,-76]],turrets:[],vaults:[[6,-90],[0,-83]]},
+ // The night train (train.js): four carriages, along the roof under the gunship's guns, then the car with the gene
+ {name:'The night train',jp:'夜行列車',tag:'160 KM/H',color:0xffb060,build:buildCars,
+ guards:[[-.5,-12.4,'talk'],[.45,-12.9,'talk'],[.2,-18.6,'stand',null,.1],[1.0,-28.4,'rest',null,.3],[-.4,-34.4,'talk'],[.5,-34.9,'talk'],[.1,-43.8,'stand',null,0],[-.4,-54,'walk',[[.3,-54],[.3,-61],[-.4,-61]]],[.9,-67.8,'radio',null,.2],[-.5,-46.8,'held'],[.5,-46.8,'held'],[0,-74.2,'held'],[.5,-74.2,'held']],
+ bots:[[0,-7.6],[0,-39]],turrets:[[-1.7,-95.6,2.95]],vaults:[[-1.2,-79.4],[1.2,-84.4],[-1.2,-84.4],[1.2,-90]]},
+ {name:'The roof',jp:'屋上',tag:'160 KM/H',color:0xff5a3c,build:buildRoof,boss:gunship,
+ guards:[[.6,-11.4,'stand',null,.1],[-1.2,-16,'radio',null,.3],[0,-30.2,'held'],[0,-30.2,'held'],[1.3,-36.8,'stand',null,0],[0,-52.6,'held'],[0,-52.6,'held'],[-.4,-58.8,'stand',null,0]],bots:[[2,-24],[-2,-45],[1,-55]],turrets:[],vaults:[]},
+ {name:'The gene car',jp:'遺伝子車',tag:'160 KM/H',color:0x59ffb0,build:buildGeneCar,
+ guards:[[-1.4,-11.6,'talk'],[-.6,-12,'talk'],[1.6,-18.4,'stand',null,.1],[0,-25.2,'held'],[.5,-25.2,'held'],[-.4,-34.4,'stand',null,0]],bots:[],turrets:[],vaults:[]}
 ]
 // Every floor but the last is written on the plan its building is drawn from (see GROW in labs.js):
 // here every place moves out with the walls. Two who talk stay as near each other as they were.
@@ -88,7 +98,7 @@ function skyPane(rainTime){
 export function buildFloor(n){
  const rainTime={value:0},board=new T.Group(),print=signs(board),sign=print.add
  const level=(floors[n].build||(n===6?buildFoyer:n===7?buildService:n===5?buildSummit:buildLabs))(n,floors[n],{pane:skyPane(rainTime),rainTime,sign})
- print.finish();level.root.add(board)
+ print.finish();level.root.add(board);level.boss=floors[n].boss
  return level
 }
 

@@ -235,7 +235,20 @@ export function ambience(outdoors,floor,slow){
  musicGain.gain.setTargetAtTime(.42*musicLevel*(outdoors?1:.85),t,.8)
  musicTone.frequency.setTargetAtTime(slow?1800:outdoors?18000:5200,t,.5)
 }
+// Wheels on the rails, 0 to 1, louder in the open: a low roar with two joints going by in every bar. Made once.
+let rails=null
+export function rumble(on,open){
+ if(!ctx||!rails&&!on)return
+ if(!rails){
+  const rate=ctx.sampleRate,n=Math.round(rate*2.52),buf=ctx.createBuffer(1,n,rate),d=buf.getChannelData(0);let low=0,mid=0
+  for(let i=0;i<n;i++){const t=i/rate,w=Math.random()*2-1;low+=(w-low)*.018;mid+=(w-mid)*.12;let v=low*3.4+mid*.10;for(const at of [.10,.24,1.36,1.50]){const s=t-at;if(s>0&&s<.2)v+=(Math.sin(s*2*Math.PI*(92-190*s))*.75+w*.32)*Math.exp(-s*34)}d[i]=v*.55}
+  for(let i=0;i<900;i++){const k=i/900;d[n-900+i]=d[n-900+i]*(1-k)+d[0]*k}
+  const src=ctx.createBufferSource(),tone=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buf;src.loop=true;tone.type='lowpass';gain.gain.value=0;src.connect(tone).connect(gain).connect(fx);src.start();rails={src,tone,gain}
+ }
+ const t=ctx.currentTime;rails.gain.gain.setTargetAtTime(inStory?0:on*(open?.62:.40),t,.5);rails.tone.frequency.setTargetAtTime(open?3400:620,t,.4);rails.src.playbackRate.setTargetAtTime(.35+.65*on,t,.3)
+}
 export function menuAmbience(){
+ rails?.gain.gain.setTargetAtTime(0,ctx.currentTime,.3)
  if(!ctx||!rainGain||inStory)return
  const t=ctx.currentTime
  rainGain.gain.setTargetAtTime(.22,t,.6);rainTone.frequency.setTargetAtTime(3000,t,.4)
