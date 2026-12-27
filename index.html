@@ -156,11 +156,11 @@ const pre=(h,as,hi)=>{const l=document.createElement('link');l.rel=as?'preload':
 if(!/[?&]hallcapture\b/.test(q)){let fg=false;try{const r=document.referrer;if(r&&r.indexOf(location.origin+'/')===0){const p=new URL(r).pathname;fg=!(p==='/'||p==='/index.html')}}catch(e){}
 if(/[?&]walkin\b/.test(q))fg=false;
 const door=!fg&&sessionStorage.getItem('arcade.hall.seen')!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-const u='hall/poster/'+(door?'door':'in')+'-'+(innerWidth<innerHeight?'p':'l')+'.webp?v=1';
+const u='hall/poster/'+(door?'door':'in')+'-'+(innerWidth<innerHeight?'p':'l')+'.webp?v=2';
 R.style.setProperty('--hp','url("'+u+'")');R.classList.add('hall-poster');if(fg)R.classList.add('hall-poster-dim');
 pre(u,'image',1)}
 /* start the hall's code and its wall and floor maps downloading now rather than when the parser reaches them */
-pre('hall/hall.js?v=2');['brickC','brickN','brickR','paverC','paverN','paverD','macro'].forEach(n=>pre('hall/tex/'+n+'.webp?v=1','image'))
+pre('hall/hall.js?v=3');['brickC','brickN','brickR','paverC','paverN','paverD','macro'].forEach(n=>pre('hall/tex/'+n+'.webp?v=1','image'))
 setTimeout(()=>{if(R.classList.contains('hall-boot')&&!window.TrocaderoHall){R.classList.remove('hall-on','hall-boot');const h=document.getElementById('hall');if(h)h.remove()}},20000)}}catch(e){}})();
 </script>
 <script src="intro.js"></script>
@@ -402,6 +402,6 @@ focusCard(start,{sound:false,scroll:false});
 }
 </script>
 <script src="/arcade-stats.js" defer></script>
-<script type="module" src="hall/hall.js?v=2"></script>
+<script type="module" src="hall/hall.js?v=3"></script>
 </body>
 </html>
