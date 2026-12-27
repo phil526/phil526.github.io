@@ -445,7 +445,9 @@
     if (now !== 'combat') HD2D.leave();
     music.scene(
       now === 'combat'
-        ? (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
+        ? g.enemy.id === 'sovereign'
+          ? 'final'
+          : (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
         : front === 'prologue'
           ? 'prologue'
           : activeRun() && !front

@@ -89,7 +89,7 @@ const music = (() => {
     master = gain(limiter, 0);
     for (const key in levels) channels[key] = gain(master, levels[key] / 100);
     duck = gain(channels.music);
-    score = createScore(ctx, duck);
+    score = createSoundtrack(ctx, duck, createScore(ctx, duck));
     foley = createFoley(ctx, channels.effects);
     score.scene(current);
     document.addEventListener('visibilitychange', sync);

@@ -83,6 +83,16 @@ window.SPRITE_ATLAS = {
    "face": "right",
    "tone": "#ff7a2f"
   },
+  "kuzunoha": {
+   "src": "sprites/kuzunoha.webp",
+   "w": 358,
+   "h": 311,
+   "ax": 157.2,
+   "ay": 300.0,
+   "body": 280,
+   "face": "right",
+   "tone": "#6fb8ff"
+  },
   "mizuchi": {
    "src": "sprites/mizuchi.webp",
    "w": 359,
@@ -93,6 +103,16 @@ window.SPRITE_ATLAS = {
    "face": "right",
    "tone": "#3fe6c4"
   },
+  "raikou": {
+   "src": "sprites/raikou.webp",
+   "w": 353,
+   "h": 297,
+   "ax": 166.6,
+   "ay": 290.9,
+   "body": 280,
+   "face": "right",
+   "tone": "#ffe34d"
+  },
   "regent": {
    "src": "sprites/regent.webp",
    "w": 334,
@@ -102,6 +122,16 @@ window.SPRITE_ATLAS = {
    "body": 280,
    "face": "right",
    "tone": "#8dff5a"
+  },
+  "sovereign": {
+   "src": "sprites/sovereign.webp",
+   "w": 334,
+   "h": 293,
+   "ax": 159.4,
+   "ay": 290.9,
+   "body": 280,
+   "face": "right",
+   "tone": "#a64dff"
   },
   "titan": {
    "src": "sprites/titan.webp",
