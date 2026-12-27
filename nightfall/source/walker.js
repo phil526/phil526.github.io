@@ -33,7 +33,7 @@ const a=new V(),b=new V(),c=new V(),ray=new T.Ray(),color=new T.Color(),VIOLET=0
 // Where its beams leave the face: two eyes in the middle, then outwards.
 const EYES=[[.20,.08,1.93],[-.20,.08,1.93],[.35,.13,1.85],[-.35,.13,1.85],[.57,.09,1.74],[-.57,.09,1.74]]
 const PLATE=0,SHARD=1,CABLE=4,GEAR=5,STRUT=6,BONE=0xa8a294
-// ctx: enemies, player, clear, move, wound, knock, slow, kick, say, sound(key,at,gain,rate), life(n), over(), music(), done()
+// ctx: enemies, player, clear, move, wound, knock, slow, kick, say, sound(key,at,gain,rate), life(n), over(), done()
 export function walker(level,ctx,renderer){
  const root=level.root,rig=spider(root,renderer),{G,body,head,spin,plate,legs,pulse,mat,glow,dark,mark,guards}=rig,fx=marks(root),wave_=fx.wave,fume=fumes(root),scan=lasers(root),eyes_=EYES.map(()=>new V())
  const e={boss:true,walker:true,name:NAME,g:G,p:new V(),hp:0,max:HP,down:0,flinch:0,duck:0,alert:true,timer:2,power:5,stun:0,look:null,pulse,aura:new T.Object3D(),head:new T.Object3D(),memory:9}
