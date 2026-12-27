@@ -416,6 +416,8 @@ export class Room {
       cu.uRim.value.copy(c1).lerp(c2, 0.5).multiplyScalar((0.15 + 0.7 * e) * (0.3 + 0.7 * n)).add(new THREE.Color(1.0, 0.55, 0.3).multiplyScalar(1.5 * (1 - n)));
       cu.uFog.value.setRGB(0.16, 0.1, 0.07).multiplyScalar(1 - n).add(new THREE.Color(0.015, 0.02, 0.04).multiplyScalar(n));
       U.uHazeCol.value.copy(c1).multiplyScalar(0.2 * n);
+      // the video festival is lit by the sun until dark: only pull it towards the show colours at night
+      if (this.video) U.uVideo.value = 0.0001 + (this.vGrade ?? 0.22) * 0.9 * n;
     }
     // crowd
     this.crowd.sunShadow = this.key === 'field' ? Math.max(0, 1 - 1.6 * (this.look.night || 0)) * 0.8 : 0;

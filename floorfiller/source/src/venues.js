@@ -23,7 +23,7 @@ export const VENUES = {
     video: {
       poster: 'video/loft/quiet.jpg', W: 1280, H: 556, texH: 720, f: 950, cx: 640, cy: 248, h: 2.0, cut: 1.4,
       box: { x0: -4.5, x1: 4.5, z1: -10.5, y1: 3.0 },
-      view: { u: 0.5, hz: 0.42, zoom: 1.0 },
+      view: { u: 0.5, hz: 0.36, zoom: 1.0 },
       clips: {
         quiet_bored: 'video/loft/quiet_bored.mp4', quiet_groove: 'video/loft/quiet_groove.mp4', quiet_build: 'video/loft/quiet_build.mp4',
         busy_groove: 'video/loft/busy_groove.mp4', busy_drop: 'video/loft/busy_drop.mp4', busy_singalong: 'video/loft/busy_singalong.mp4',
@@ -84,6 +84,23 @@ export const VENUES = {
     view: { u: 0.5, hz: 0.5, zoom: 1.0 },
     led: [1.0, 0.55, 0.2], wash: [1, 1, 1],
     lights: {},
+    // v0.9 video crowd: a Flow still from the stage at sunset and the same shot after dark, three clips each.
+    // The stage desk in the photo sits below row 596, so the view stops there.
+    video: {
+      poster: 'video/fest/sunset.jpg', W: 1280, H: 596, texH: 720, f: 1000, cx: 640, cy: 220, h: 3.0, cut: 4.0,
+      box: null,
+      view: { u: 0.5, hz: 0.24, zoom: 1.0 },
+      clips: {
+        sunset_groove: 'video/fest/sunset_groove.mp4', sunset_build: 'video/fest/sunset_build.mp4', sunset_drop: 'video/fest/sunset_drop.mp4',
+        night_groove: 'video/fest/night_groove.mp4', night_drop: 'video/fest/night_drop.mp4', night_singalong: 'video/fest/night_singalong.mp4',
+      },
+      sets: {
+        sunset: { poster: 'video/fest/sunset.jpg', moods: { groove: 'sunset_groove', steady: 'sunset_groove', bored: 'sunset_groove', build: 'sunset_build', drop: 'sunset_drop', singalong: 'sunset_drop' } },
+        night: { poster: 'video/fest/night.jpg', moods: { groove: 'night_groove', steady: 'night_groove', bored: 'night_groove', build: 'night_groove', drop: 'night_drop', singalong: 'night_singalong' } },
+      },
+      // the lamps on the two delay towers (pixel x, y, height in m, 1 = a tower with four heads)
+      heads: [[386, 125, 9.0, 1], [898, 125, 9.0, 1]],
+    },
     acoustics: 'festival', energyTarget: [0.65, 1.0],
   },
 };
