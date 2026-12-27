@@ -250,15 +250,21 @@ function tags(ch) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')
     g.fillStyle = '#d8d2c0'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#1a1a18'; g.font = 'bold 40px Arial'; g.textAlign = 'center'; g.fillText(txt, 128, 46)
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
-    const m = new T.Mesh(new T.PlaneGeometry(.36, .09), new T.MeshStandardMaterial({ map: t, roughness: .7 })); m.position.set(-11.12, 1.62, z); m.rotation.y = Math.PI / 2; w.add(m)
+    const m = new T.Mesh(new T.PlaneGeometry(.34, .085), new T.MeshStandardMaterial({ map: t, roughness: .7 })); m.position.set(-11.255, 1.7, z); m.rotation.y = Math.PI / 2; w.add(m)
   }
   plate('RICHARDS', -162.8); plate('OWENS', -164)
-  // the tags on their chains, hanging off the hooks just inside the open doors
+  // a photo taped inside each door frame: the three of them, sunburnt, somewhere hot
+  const photo = (z, k) => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d')
+    g.fillStyle = '#e8e0cc'; g.fillRect(0, 0, 128, 96); const sk = g.createLinearGradient(0, 6, 0, 60); sk.addColorStop(0, '#8ab0d0'); sk.addColorStop(1, '#d8c8a0'); g.fillStyle = sk; g.fillRect(6, 6, 116, 60); g.fillStyle = '#b89a6a'; g.fillRect(6, 60, 116, 24)
+    for (let i = 0; i < 3; i++) { const x = 30 + i * 34 + (k ? 4 : 0); g.fillStyle = '#5a5238'; g.fillRect(x - 9, 40, 18, 32); g.fillStyle = '#c89a7a'; g.beginPath(); g.arc(x, 34, 7, 0, 7); g.fill(); g.fillStyle = '#4a4430'; g.fillRect(x - 8, 26, 16, 5) }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(.13, .1), new T.MeshStandardMaterial({ map: t, roughness: .5 })); m.position.set(-11.685, 1.62, z + (k ? .06 : -.05)); m.rotation.set(0, Math.PI / 2, k ? .06 : -.05); w.add(m) }
+  photo(-162.8, 0); photo(-164, 1)
+  // the tags on their chains, hanging off a hook under the shelf inside each open locker
   const steel = new T.MeshStandardMaterial({ color: 0xb8bab4, roughness: .3, metalness: .9 })
   S.tags = []
   for (const z of [-162.8, -164]) {
-    const g = new T.Group(); g.position.set(-11.05, 1.4, z)
-    for (let i = 0; i < 2; i++) { const tg = new T.Mesh(new T.BoxGeometry(.004, .05, .03), steel); tg.position.set(0, -.16 - i * .012, i * .012); tg.rotation.x = i * .3; g.add(tg) }
+    const g = new T.Group(); g.position.set(-11.36, 1.47, z)
+    for (let i = 0; i < 2; i++) { const tg = new T.Mesh(new T.BoxGeometry(.004, .052, .03), steel); tg.position.set(.01 + i * .005, -.17 - i * .012, i * .012); tg.rotation.x = i * .3; g.add(tg) }
     const chain = new T.Mesh(new T.TorusGeometry(.05, .004, 5, 24, Math.PI * 1.6), steel); chain.rotation.set(0, Math.PI / 2, -Math.PI * .3); chain.position.y = -.1; chain.scale.set(1, 1.6, 1); g.add(chain)
     G.scene.add(g); S.objs.push(g); S.tags.push(g)
   }
@@ -402,11 +408,11 @@ function raven(ch) {
   { const nav = (c, x, y, z, s) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: G.nades.glowMat.map, color: new T.Color(c), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.setScalar(s); H.g.add(sp); return sp }
     nav(0xff2010, 1.1, .9, .4, .7); nav(0x20ff40, -1.1, .9, .4, .7); const st = nav(0xffffff, 0, 1.6, -6.4, 1.2)
     let bt = 0; w.update.push(dt => { if (S.dead) return; bt += dt; st.visible = !H.dead && (bt % 1.1) < .08 }) }
-  const C = V(0, 14, -236)
+  const C = V(0, 12.5, -236)
   let t = 0, fireT = 0, mode = 'circle', modeT = 0, ang = Math.PI * .5, smokeT = 0, fall = null, warned = false
   const pos = V(60, 30, -260)
   const SL = searchlight(G, {
-    src: () => H.lampWorld(), dist: 70, angle: .12, len: 28, r: 3.4, k: .014, flare: .25, power: 900,
+    src: () => H.lampWorld(), dist: 70, angle: .12, len: 28, r: 3.4, k: .014, flare: .12, power: 900,
     sweep: tt => V(P.pos.x + Math.sin(tt * .6) * 7, 0, P.pos.z + Math.cos(tt * .45) * 7),
     onLit: (s, dt) => {
       if (H.dead) return
@@ -461,8 +467,8 @@ function raven(ch) {
     const fire = w.lamp(p.clone().add(V(0, 2.5, 0)), 0xff7a28, 220, 48, { flicker: .4 })
     G.nades.cloud(p.clone().add(V(0, 1, 0)), { emit: 30, life: 200, tail: 10, rMax: 4, max: 30, color: 0x2a2622, emissive: 0x3a1608, o: .9, size: [2, 6], rise: .8 })
     const flames = []
-    for (let i = 0; i < 9; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: G.nades.fireMat.map, color: new T.Color(6, 2.4, .6), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.userData.t = i / 9; s.userData.o = V((Math.random() - .5) * 4, 0, (Math.random() - .5) * 6); G.scene.add(s); S.objs.push(s); flames.push(s) }
-    w.update.push(dt => { if (S.dead) return; for (const s of flames) { s.userData.t = (s.userData.t + dt * .9) % 1; const k = s.userData.t; s.position.copy(p).add(s.userData.o).add(V(0, .5 + k * 3.2, 0)); s.scale.setScalar(1.4 + k * 2); s.material.opacity = (1 - k) * .9 } fire.power = 180 + Math.random() * 80 })
+    for (let i = 0; i < 16; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: G.nades.fireMat.map, color: new T.Color(6, 2.4, .6), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.userData.t = i / 16; s.userData.o = V((Math.random() - .5) * 4, 0, (Math.random() - .5) * 6); G.scene.add(s); S.objs.push(s); flames.push(s) }
+    w.update.push(dt => { if (S.dead) return; for (const s of flames) { s.userData.t = (s.userData.t + dt * .9) % 1; const k = s.userData.t; s.position.copy(p).add(s.userData.o).add(V(0, .5 + k * 3.2, 0)); s.scale.setScalar(2.4 + k * 4); s.material.opacity = (1 - k) * .9 } fire.power = 180 + Math.random() * 80 })
     rotor.stop(1.5); wash.stop(1.5)
     later(G, 2.4, () => ch.line('MATTHEWS: That was for Carl and Rick.', null, 2.6))
     later(G, 6, () => varga(ch))
@@ -493,7 +499,9 @@ function raven(ch) {
     if (mode === 'circle' && modeT > 13) { mode = 'hover'; modeT = 0; ch.sub('It\'s turning to fire.', 1.6) }
     if (mode === 'hover' && modeT > 5) { mode = 'circle'; modeT = 0 }
     let want
-    if (mode === 'circle') { ang += dt * .14; want = V(C.x + Math.cos(ang) * 32, C.y + Math.sin(t * .7) * 1.2, C.z + Math.sin(ang) * 26) }
+    // the circle drifts after him across the airstrip, close enough to fill the sky (kept over the strip)
+    C.x += (Math.max(-40, Math.min(40, P.pos.x)) - C.x) * Math.min(1, dt * .25); C.z += (Math.max(-280, Math.min(-200, P.pos.z)) - C.z) * Math.min(1, dt * .25)
+    if (mode === 'circle') { ang += dt * .17; want = V(C.x + Math.cos(ang) * 24, C.y + Math.sin(t * .7) * 1.2, C.z + Math.sin(ang) * 20) }
     else want = pos.clone()
     pos.lerp(want, Math.min(1, dt * (mode === 'circle' ? .8 : .2)))
     if (t < 6) pos.y = 30 - ease(t / 6) * 16

@@ -181,8 +181,10 @@ export function searchlight(G, o) {
       L.p.copy(src); L.target.copy(S.aim); L.power = (o.power ?? 900) * S.on
       const dir = S.aim.clone().sub(src).normalize()
       beam.position.copy(src); beam.quaternion.setFromUnitVectors(V(0, -1, 0), dir)
-      beam.material.uniforms.k.value = (o.k ?? .09) * S.on; beam.visible = S.on > .01
-      flare.position.copy(src).addScaledVector(dir, .3); flare.scale.setScalar(S.on * (o.flare ?? .8))
+      // looking up the beam from inside it, the haze would stack into a wall of white: thin it out, keep the lamp
+      const cam = G.camera || P, ce = (cam.position || P.eye).clone().sub(src), inBeam = ce.length() > 1 ? 1 - Math.min(1, Math.max(0, (ce.normalize().angleTo(dir) - L.angle * .8) / (L.angle * 1.2))) : 0
+      beam.material.uniforms.k.value = (o.k ?? .09) * S.on * (1 - inBeam * .85); beam.visible = S.on > .01
+      flare.position.copy(src).addScaledVector(dir, .3); flare.scale.setScalar(S.on * (o.flare ?? .8) * (1 - inBeam * .4))
       // you are caught when you stand in the cone, in clear sight of the lamp, with no smoke between
       const toP = P.eye.clone().sub(src), dP = toP.length()
       S.inside = S.on > .5 && !P.dead && dP < (o.dist ?? 60) && toP.normalize().angleTo(dir) < L.angle * 1.05 && w.clear(src, P.eye) && !G.nades.blocks(src, P.eye)

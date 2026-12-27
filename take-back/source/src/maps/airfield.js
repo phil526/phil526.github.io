@@ -95,7 +95,7 @@ export function build(w, opts) {
     const tail = new T.ConeGeometry(2.4, 8, 28, 1, true); tail.rotateX(Math.PI / 2); tail.translate(0, 0, 4); tail.rotateX(-.16); tail.scale(1, .85, 1); tail.translate(px, 4.2, pz + 11.9); w.batch(white2, tail)
     w.box(white, px, 5.3, pz + 17.4, .3, 5.6, 3.6); w.box(white, px, 5.25, pz + 18, 10, .22, 2.4, { collide: false })
     w.box(white, px, 5.8, pz - 1, 34, .4, 4.2, { collide: false })
-    for (const sd of [-1, 1]) for (const k of [6.5, 11.5]) { const e = new T.CylinderGeometry(.8, .8, 3.4, 18); e.rotateX(Math.PI / 2); e.translate(px + sd * k, 5, pz - 2.2); w.batch(grey, e); w.box(m.black, px + sd * k, 4.2, pz - 3.92, 1.4, 1.6, .02, { collide: false }) }
+    for (const sd of [-1, 1]) for (const k of [6.5, 11.5]) { const e = new T.CylinderGeometry(.95, .8, 4.4, 20); e.rotateX(Math.PI / 2); e.translate(px + sd * k, 5, pz - 1.8); w.batch(grey, e); const ex = new T.CylinderGeometry(.35, .45, .8, 12); ex.rotateX(Math.PI / 2); ex.translate(px + sd * k, 4.8, pz + .7); w.batch(m.black, ex) }
     { const gl = new T.SphereGeometry(2.43, 24, 6, Math.PI / 2 - .75, 1.5, .5, .32); gl.scale(1, 1.6, 1); gl.rotateX(-Math.PI / 2); gl.translate(px, 4.2, pz - 12)
       w.batch(new T.MeshStandardMaterial({ color: 0x0c1014, roughness: .08, metalness: .9 }), gl) }   // the cockpit glazing wrapped round the nose
     // four-bladed propellers on each engine, spinners at the front
@@ -108,7 +108,17 @@ export function build(w, opts) {
     // the rear ramp is down, a pallet of crates half loaded
     w.box(grey, px, .2, pz + 14, 3.6, .2, 4, { collide: false }); crate(w, m, px, .4, pz + 13, 1, .1)
     const lettering = (t, x, y, z, ry) => sign(w, t, x, y, z, ry, { w: 3.2, h: .6, size: 70, bg: '#d8d8d2', fg: '#2a3a5a' })
-    lettering('VAREK CARGO', px - 2.42, 5.2, pz - 3, -Math.PI / 2); lettering('VAREK CARGO', px + 2.42, 5.2, pz - 3, Math.PI / 2) }
+    lettering('VAREK CARGO', px - 2.42, 5.2, pz - 3, -Math.PI / 2); lettering('VAREK CARGO', px + 2.42, 5.2, pz - 3, Math.PI / 2)
+    for (const sd of [-1, 1]) sign(w, 'VK-207', px + sd * .17, 8.4, pz + 17.6, sd * Math.PI / 2, { w: 2, h: .45, size: 60, bg: '#d8d8d2', fg: '#2a3a5a' })
+    // panel seams and a row of cabin windows down each side, a door outline
+    for (const sd of [-1, 1]) { for (let z = pz - 10; z < pz + 11; z += 2.6) w.box(new T.MeshStandardMaterial({ color: 0x8a8a86, roughness: .6 }), px + sd * 2.41, 2.8, z, .01, 2.8, .02, { collide: false })
+      for (let z = pz - 9; z < pz + 9; z += 1.8) w.box(m.black, px + sd * 2.405, 5.6, z, .01, .28, .22, { collide: false })
+      w.box(new T.MeshStandardMaterial({ color: 0x6a6a66, roughness: .6 }), px + sd * 2.405, 2.4, pz - 8, .012, 1.9, 1, { collide: false }) } }
+  // steel tie beams across the shed under the arched roof, with hangers up into the dark: the roof has structure
+  { const st = prop(0x6e7274, { metal: .6, rough: .5, stain: .6 })
+    for (let z = HZ0 - 6; z > HZ1; z -= 9) { w.box(st, 0, 12.2, z, 51, .35, .25, { collide: false }); w.box(st, 0, 11.5, z, 51, .12, .12, { collide: false })
+      for (let x = -24; x <= 24; x += 4) w.box(st, x, 11.5, z, .08, .75, .08, { collide: false })
+      for (const x of [-16, -8, 0, 8, 16]) w.box(st, x, 12.5, z, .12, 6, .12, { collide: false }) } }
   // the film set on the right: lights on stands, a camera on its tripod, a monitor cart, TB-07's flag on a board
   const SX = 14, SZ_ = -86
   flood(w, m, SX - 6, SZ_ + 6, V(SX, 1.8, SZ_ - 3.6), 0xf4f0ff, 200, { h: 2.8, coneLen: 7, shadow: true })
@@ -120,8 +130,13 @@ export function build(w, opts) {
   w.box(m.metal, SX + 3.5, 0, SZ_ + 9, 1, 1, .6); w.box(emissive(0x6a8ab0, 1.4), SX + 3.5, 1.05, SZ_ + 9.29, .7, .45, .02, { collide: false })
   { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#16181a'; g.fillRect(0, 0, 512, 256)
     g.strokeStyle = '#c8c4b4'; g.lineWidth = 8; g.beginPath(); g.arc(256, 128, 90, 0, Math.PI * 2); g.stroke(); g.fillStyle = '#c8c4b4'; g.font = 'bold 72px Arial'; g.textAlign = 'center'; g.fillText('TB-07', 256, 152)
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const ms = new T.Mesh(new T.PlaneGeometry(4, 2), new T.MeshStandardMaterial({ map: t, roughness: .9 })); ms.position.set(SX, 2.4, SZ_ - 3.95); w.add(ms) }
-  w.box(m.darkwood, SX, 0, SZ_ - 4.1, 6, 4, .2)
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const ms = new T.Mesh(new T.PlaneGeometry(4.6, 2.3), new T.MeshStandardMaterial({ map: t, roughness: .9 })); ms.position.set(SX, 2.2, SZ_ - 3.95); w.add(ms) }
+  w.box(m.darkwood, SX, 0, SZ_ - 4.1, 7, 4.4, .2)
+  // the fake 'terminal' they mean to shoot up: a departures board and a check-in desk, lit by the set floods
+  sign(w, 'DEPARTURES', SX - 5.2, 3.3, SZ_ - 2.4, .5, { w: 2.6, h: .5, size: 64, bg: '#101418', fg: '#f2c040' })
+  w.box(m.black, SX - 5.2, 3.0, SZ_ - 2.45, 2.7, .1, .1, { rot: .5, collide: false })
+  w.box(prop(0x8a8e92, { metal: .3, rough: .5 }), SX - 4.4, 0, SZ_ - 1.4, 2.4, 1.05, .7, { rot: .5 }); w.box(prop(0x2a4a7a, { rough: .6 }), SX - 4.4, 1.05, SZ_ - 1.4, 2.5, .05, .8, { rot: .5, collide: false })
+  w.lamp(V(SX, 3.6, SZ_ - .5), 0xf4f0ff, 18, 7)
   // the staged "checkpoint" they're about to shoot up: sandbags, a barrier, a lorry's worth of crates
   sandbags(w, m, SX - 2, SZ_ - 1, 0, 4, 2); barrier(w, m, SX + 3, SZ_ + 1, .3, 3)
   table(w, m, SX + 6, SZ_ - 8, 0); chair(w, m, SX + 5, SZ_ - 7.2, 2.4)
@@ -207,6 +222,16 @@ export function build(w, opts) {
     w.box(frame, cx, CAB, cz, lx || .12, .9, lz || .12, { collide: false }); w.box(frame, cx, CAB + 3.2, cz, (lx || .12) + .1, .2, (lz || .12) + .1, { collide: false })
     for (let k = 0; k <= 4; k++) w.box(frame, x0 + (x1 - x0) * k / 4, CAB, z0 + (z1 - z0) * k / 4, .1, 3.3, .1, { collide: false })
   }
+  // rain running down the glass: faint streaks that catch the cab lights
+  { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 140; i++) { const x = Math.random() * 256, y = Math.random() * 256, L = 20 + Math.random() * 120, a = .15 + Math.random() * .35
+      const gr = g.createLinearGradient(0, y, 0, y + L); gr.addColorStop(0, `rgba(200,215,230,${a})`); gr.addColorStop(1, 'rgba(200,215,230,0)'); g.strokeStyle = gr; g.lineWidth = 1 + Math.random() * 1.5
+      g.beginPath(); g.moveTo(x, y); for (let k = 0; k < L; k += 8) g.lineTo(x + Math.sin((y + k) * .1 + i) * 1.5, y + k); g.stroke(); g.fillStyle = `rgba(220,230,240,${a + .2})`; g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill() }
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(210,220,235,${Math.random() * .3})`; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, Math.random() * 1.5, 0, 7); g.fill() }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping
+    for (const [x0, z0, x1, z1] of [[CX0, CZ0, CX1, CZ0], [CX0, CZ1, CX1, CZ1], [CX0, CZ1, CX0, CZ0], [CX1, CZ1, CX1, CZ0]]) {
+      const lx = Math.abs(x1 - x0), lz = Math.abs(z1 - z0), tt = t.clone(); tt.needsUpdate = true; tt.repeat.set(Math.max(lx, lz) / 2.4, 1)
+      w.box(new T.MeshBasicMaterial({ map: tt, transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false }), (x0 + x1) / 2, CAB + .9, (z0 + z1) / 2, lx || .06, 2.3, lz || .06, { collide: false }) } }
   w.box(mats.ceiling({ tint: 0x8a8a84 }), 0, CAB + 3.4, (CZ0 + CZ1) / 2, CX1 - CX0, .2, CZ0 - CZ1, { collide: false })
   const consoles = []
   for (const [x, z, ry, L] of [[0, CZ0 - .6, 0, 12], [0, CZ1 + .6, Math.PI, 8], [CX0 + .6, -125, Math.PI / 2, 12]]) {
