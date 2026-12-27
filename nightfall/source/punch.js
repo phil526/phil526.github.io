@@ -112,6 +112,7 @@ function letLoose(ctx){
  got++;stunned(e)
  if(e.boss){if(e.open())e.shove(new V(e.p.x-p.x,0,e.p.z-p.z).normalize(),'blast');continue}
  if(e.turret){ctx.hurt(e,4,'blast');e.stun=4;continue}
+ if(e.sturdy){sturdy(e,5,ctx);continue}
  if(e.guard)ctx.hurt(e,99,'punch') // the shield goes, the man goes after it
  if(d>FLING+perk.wave){e.stun=Math.max(e.stun||0,2.4);ctx.hurt(e,1.5,'blast');continue}
  fling(e,line(e,ctx))
@@ -129,8 +130,13 @@ function line(e,ctx){
  }
  return best
 }
+// Too heavy to throw. A full punch only rocks him, for long enough to run round behind him.
+function sturdy(e,amount,ctx){
+ ctx.sound(amount>3?'punchHit':'kickHit',1);ctx.kick(1.5);fist.flash=.7;burst(a.set(e.p.x,1.35,e.p.z),up,22,5,0xffc873);if(amount>3){e.stun=1.5;stunned(e)}ctx.hurt(e,amount,'kick')
+}
 function land(ctx){
  const e=fist.target,p=ctx.player;ctx.kick(1.7);fist.flash=1
+ if(e?.hp&&e.sturdy){sturdy(e,6,ctx);return}
  if(e?.hp&&e.guard){ctx.sound('punchHit',1);ctx.hurt(e,5,'punch');return} // the shield goes first
  if(!e||!e.hp){ctx.smash(a.set(p.x,1.3,p.z),dir.set(-Math.sin(ctx.yaw),0,-Math.cos(ctx.yaw)),1.9)&&ctx.kick(1.2);ctx.sound('dash',.6);return}
  const way=line(e,ctx),hit=spot(e,p),at=new V(hit.x,chest(e),hit.z).addScaledVector(dir.set(p.x-hit.x,0,p.z-hit.z).normalize(),flyer(e)?.24:.2)
@@ -146,6 +152,7 @@ function boot(ctx){
  const hit=spot(e,p),way=line(e,ctx),at=new V(hit.x,flyer(e)?e.p.y:1.16,hit.z).addScaledVector(dir.set(p.x-hit.x,0,p.z-hit.z).normalize(),.22)
  ctx.kick(1.3);ctx.sound('kickHit',1.1);burst(at,way.dir,16,4.6,0xffc873);chip(at,way.dir,6);for(let i=0;i<3;i++)puff(a.copy(at).addScaledVector(dir,.05),.35,.8,0x8a8d8f)
  if(e.boss){e.part='punch';ctx.hurt(e,5,'kick');return}
+ if(e.sturdy){sturdy(e,1.6,ctx);return}
  if(e.guard){ctx.hurt(e,5,'kick');return}
  fling(e,way,{speed:11,room:4.2,reach:4.4,style:'kick'})
 }
@@ -158,7 +165,7 @@ function sweep(ctx){
  if(e!==fist.target&&(d>2.5||(dx*hx+dz*hz)/d<.35||flyer(e)&&e.p.y>2.6||!ctx.clear(a.copy(p),b.set(hit.x,chest(e),hit.z))))continue
  const way=room(e,across(ctx.yaw,fist.side,.25),ctx),at=new V(hit.x-dx/d*.22,chest(e),hit.z-dz/d*.22);got++
  burst(at,way.dir,26,6,0x7fe6ff);burst(at,way.dir,9,4,0xffc873);chip(at,way.dir,5);for(let i=0;i<2;i++)fork(at,.35,0x6fd8ff);if(got===1)flare(at.clone().setY(at.y+.4),7,0x62dcff,3.4,9)
- if(e.boss){e.part='punch';ctx.hurt(e,5,'kick')}else if(e.guard)ctx.hurt(e,5,'kick');else fling(e,way,{speed:10,room:3.6,reach:4,style:'slash'})
+ if(e.boss){e.part='punch';ctx.hurt(e,5,'kick')}else if(e.sturdy)sturdy(e,1.6,ctx);else if(e.guard)ctx.hurt(e,5,'kick');else fling(e,way,{speed:10,room:3.6,reach:4,style:'slash'})
  }
  ctx.smash(a.set(p.x,1.25,p.z),dir.set(hx,0,hz),1.9)
  if(got){ctx.kick(1.1);ctx.sound('slashHit',1.05);fist.flash=.7}

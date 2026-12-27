@@ -45,6 +45,7 @@ const HEAD={boss:1500,android:60,turret:50,drone:35,man:45}
 export function bounty(e,part,kind){
  if(e.extra)return 0
  let n=HEAD[e.boss?'boss':e.turret?'turret':e.drone?'drone':e.android?'android':'man']
+ if(e.foe)n=e.kind.pay
  if(!e.boss){if(kind==='silent')n*=2;else if(part)n*=1.5}
  return earn(n*mode.score)
 }

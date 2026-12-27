@@ -42,7 +42,7 @@ export function hush(enemies,p,clear,time){
  }
 }
 // Can he be taken without a sound? Whoever has not seen him, hangs on nobody's wall and is not behind a shield.
-export const unaware=e=>!!e&&(e.duty||e.android)&&!e.dormant&&!e.boss&&!e.guard&&!e.asleep&&!(e.memory>0)&&!(e.heat>=1)&&!(e.stun>0)
+export const unaware=e=>!!e&&(e.duty||e.android)&&!e.dormant&&!e.boss&&!e.guard&&!e.asleep&&!e.sturdy&&!(e.memory>0)&&!(e.heat>=1)&&!(e.stun>0)
 // Somebody on the floor who should not be. Whoever sees him walks over; when he gets there he calls it in.
 let look=0
 export function bodies(dt,enemies,clear,found){

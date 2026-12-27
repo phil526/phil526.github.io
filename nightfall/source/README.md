@@ -118,3 +118,13 @@ Gunshots are the recorded weapon takes from The Dons of London: the KIRI-09 uses
 - **Rounds** (`supplies.js`). Each gun has a reserve. The fallen leave some, a new floor tops up to two magazines, bosses have more dropped nearby. With nothing left he goes to the next gun, and the pistol makes a round every two seconds so that he is never stuck. The developer page's endless ammo still works.
 - **Bounty and upgrades** (`gear.js`). `bounty` pays for every kill, more for clean and silent ones. `GEAR` is the list on the Upgrades page; what is bought ends up in `perk`, which the rest of the game reads. Kept under `nightfall.gear`.
 - **Chapters and grades** (`chapters.js`). Seven chapters. `moved` in `main.js` notices when a floor belongs to the next one, pauses, and shows the grade for time, aim, damage and style. A run survives a restart (`nightfall.run`); best grades and floors reached are under `nightfall.chapters`. `chapters/N.webp` are the pictures.
+
+## The four specialists
+`foes.js`. A floor lists them as `foes:[[kind,x,z,look,'held'?],…]` in `tower.js`, away from the guards; none stand in a boss's room.
+- **Sniper** keeps far off and follows him with a red line. When the line stops moving, he has under half a second to step off it.
+- **Shield breaker** is a walking suit. Its orb empties his shield and it stamps when he comes close. From the front it shrugs most of a hit off; the pack on its back is the weak point. It can't be taken silently.
+- **Swordsman** is cloaked. A strip on the floor shows where the lunge will go.
+- **Husk** is grown from the alien tissue: it runs, leaps and claws, and melts when it dies. The light in its chest is the weak point.
+
+Bodies: ChatGPT sheets (front, left, back, right) to Hunyuan 3D in Higgsfield, then `tools/make_foes.py` (rig, weights and clips in Blender) and `tools/pack_foes.sh` (packing). Their sounds are recipes in `tools/sounds/`.
+`mode.guns` is how many soldiers may be firing in the same half second. A soldier who was hit used to stay flinching for good and never fired again; that is mended, so floors were measured afresh (test player on Normal: 25 to 260 damage a floor).
