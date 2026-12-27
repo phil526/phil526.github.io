@@ -235,7 +235,7 @@ export function ruin(e,where,dir,how=''){
  if(how==='blast'){away.y=.55;away.normalize()}
  if(machine(e)){
   shed([PLATE,PLATE,SHARD,GEAR,STRUT,CABLE],from,away,{count:e.smashed?4:big?16:e.drone||e.turret?12:9,speed:big?6:3.6,spread:big?2.6:1.9,color,size:e.drone||e.turret?1.25:1.1})
-  if(e.android&&!e.smashed)for(let i=0,n=big?3:1+(Math.random()<.5);i<n;i++)sever(e,any(big?WORST:[...LEFT,'head']),away,big?6:3.4)
+  if(e.android&&!e.smashed)for(let i=0,n=big?3:1+(Math.random()<.5);i<n;i++)sever(e,/head/.test(how)&&!i?'head':any(big?WORST:[...LEFT,'head']),away,big?6:3.4)
   return
  }
  shed([PLATE,SHARD,SHARD,CABLE],from,away,{count:big?7:4,speed:big?5:3,color})

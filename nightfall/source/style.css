@@ -142,6 +142,19 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 #dot{top:50%;left:50%;width:calc(var(--h)*44);height:calc(var(--h)*44);min-width:30px;min-height:30px;margin:0;transform:translate(-50%,-50%);transition:none!important}
 #dot svg{display:block;width:100%;height:100%;overflow:visible;stroke:#fff;stroke-width:2.4}#dot .edge{stroke:#000a;stroke-width:4.6}#dot circle{fill:var(--red);stroke:#000a;stroke-width:1}
 #dot.hit svg{stroke:#ffc64a;transform:scale(1.18)}#dot.hit circle{fill:#ffc64a}
+/* What he hit: ticks, a gold star for a weak point, red for a kill */
+#mark{top:50%;left:50%;width:max(44px,calc(var(--h)*62));height:max(44px,calc(var(--h)*62));margin:0;transform:translate(-50%,-50%);transition:none!important;opacity:0}
+#mark svg{display:block;width:100%;height:100%;overflow:visible;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:square;filter:drop-shadow(0 0 1.5px #000)}
+#mark .star{fill:#ffc64a;stroke:#5c3300;stroke-width:1;visibility:hidden;transform-origin:50% 50%}
+#mark b{position:absolute;left:112%;top:50%;transform:translateY(-50%) skewX(var(--lean));padding:.02em .5em;white-space:nowrap;font:italic 700 max(14px,calc(var(--h)*26))/1.15 'Barlow Condensed';text-transform:uppercase;letter-spacing:.04em;color:#ffd06a;background:#08090bc8}#mark b:empty{display:none}
+#mark.go{animation:mark .22s ease-out}#mark.weak svg,#mark.prime svg{stroke:#ffc64a}#mark:is(.weak,.prime) .star{visibility:visible;animation:star .3s ease-out}
+#mark:is(.kill,.prime) svg{stroke:#ff3b40;stroke-width:4}#mark.kill{animation:mark .42s ease-out}#mark.prime{animation:mark .95s ease-out}
+@keyframes mark{0%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}25%{opacity:1;transform:translate(-50%,-50%)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%)}}
+@keyframes star{0%{transform:scale(1.7) rotate(-20deg)}100%{transform:scale(.8)}}
+/* Somebody has thrown one at him: which way it lies, and how far */
+#nade{top:50%;left:50%;width:0;height:0;margin:0;transition:none!important}
+#nade svg{position:absolute;width:calc(var(--h)*34);height:calc(var(--h)*34);left:calc(var(--h)*-17);top:calc(var(--h)*-17);fill:var(--red);stroke:#000a;stroke-width:1;transform:rotate(var(--turn)) translateY(calc(var(--h)*-150))}
+#nade b{position:absolute;top:calc(var(--h)*86);left:0;transform:translateX(-50%) skewX(var(--lean));padding:.1em .7em;white-space:nowrap;background:var(--red);font:italic 700 max(14px,calc(var(--h)*28))/1.15 'Barlow Condensed';text-transform:uppercase;letter-spacing:.03em;animation:pulse .16s infinite alternate}
 /* Health is a sword. The blade shortens as he is hurt; the line under it is the shield. */
 #hp{--life:1;--blade:394;left:3.25%;bottom:calc(var(--h)*40);height:calc(var(--h)*64);width:calc(var(--h)*(86 + var(--blade)))}
 #hp strong{position:absolute;left:calc(var(--h)*86);bottom:calc(var(--h)*52);font:italic 700 calc(var(--h)*62)/1 'Barlow Condensed'}
@@ -189,7 +202,7 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 #hud.film #take{top:89%}#hud.film:has(#take:not([hidden])) #hint{display:block}#hud.film #hint{bottom:max(18%,70px)}
 #hud.film>:not(#hint,#take,#pause){visibility:hidden}
 #hud.army :is(#cloak,#frag,#shock){display:none}
-#hud.bare :is(#ammo,#mode,#cloak,#frag,#shock,#sight,#reload,#swap,#dot){display:none}
+#hud.bare :is(#mark,#ammo,#mode,#cloak,#frag,#shock,#sight,#reload,#swap,#dot){display:none}
 #alarm{inset:0;background:radial-gradient(ellipse at center,#ff1a0a00 45%,#ff1a0a80);mix-blend-mode:hard-light;animation:alarm .55s infinite alternate}
 @keyframes alarm{from{opacity:.25}to{opacity:1}}
 

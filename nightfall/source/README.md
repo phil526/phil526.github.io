@@ -101,3 +101,7 @@ Gunshots are the recorded weapon takes from The Dons of London: the KIRI-09 uses
 ## The look of the menus and the display
 
 "Blade": black panels cut on a slant, white edges, one red stroke. `style.css` has two units, `--u` for the menus and `--h` for the display in play; both are one pixel on a 1600 by 900 picture. `hud.js` writes every value and touches the page only when one changes (`tile`, `vitals`, `rounds`, `task`, `tally`). Health is the sword bottom left and its thin blue line is the shield. `touchpad.js` still decides where each button sits on glass. The kanji are `fonts/kanji.woff2`, a cut of IBM Plex Sans JP (SIL Open Font License) with only the characters in use: a new character needs a new cut.
+
+## Aim, difficulty and the controller
+`zones.js` says where a shot landed: a soldier's head, an android's reactor or skull, a drone's eye, a turret's lens, and what each is worth. It also holds the aim help for a stick or a finger (slows near somebody, goes part of the way with him, and comes onto him as the sight is raised). `hitmark.js` draws the ticks, the gold star and the word beside the sights.
+`mode.js` is Easy, Normal and Hard: how many guards are on duty, their armour, aim, bursts, wits and grenades, and how soon the hunter's shield returns. In `battle.js`, `flush()` has a soldier lob a grenade at a hunter who stays in one place. `rumble.js` drives the controller's motors. `record.js` counts how he did.

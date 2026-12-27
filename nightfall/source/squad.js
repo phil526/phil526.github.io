@@ -1,4 +1,5 @@
 import {Vector3} from 'three'
+import {mode} from './mode'
 import {settle,want,along,carry,straight,WALK,MARCH,STALK,JOG,RUN} from './stride'
 
 // Mercenaries on the research floors fight as a squad. Some pin the hunter down
@@ -45,7 +46,7 @@ export function hear(enemies,at,reach){
 // second or more across the hall, longer still if the hunter keeps low.
 export function notice(e,seen,d,dt,p){
  if(!seen){e.heat=Math.max(0,e.heat-dt*(e.heard?.05:.22));return false}
- e.heat+=dt*(d<4?6:d<9?2.6:d<16?1.35:.8)*(p.y<1.2?.55:1)
+ e.heat+=dt*mode.wits*(d<4?6:d<9?2.6:d<16?1.35:.8)*(p.y<1.2?.55:1)
  if(e.heat<1){e.heard={x:p.x,z:p.z,left:5,wait:.7};e.way=null;return false}
  e.heat=1;return true
 }
@@ -143,11 +144,11 @@ export function squad(e,p,visible,dt,ctx){
  want(e,0,0);e.reload=Math.max(0,(e.reload||0)-dt);e.shy=Math.max(0,e.shy-dt)
  if(e.stun>0){e.stun-=dt;e.path=null;e.vx=e.vz=e.travel=0;e.want=0;return null}
  e.memory=Math.max(0,e.memory-dt);e.think-=dt
- let shot=null,down=0
+ let shot=null,down=0;e.wild=1
  const gap=Math.hypot(p.x-e.p.x,p.z-e.p.z)
  if(visible){
  // The first sight of him costs a heartbeat before anyone moves.
- if(!e.wary)e.react=.22+.4*Math.random()
+ if(!e.wary){e.react=(.22+.4*Math.random())/mode.wits;e.timer=.2;if(Math.random()<.65)e.think=1.2}
  if((e.react-=dt)<=0)order(e,ctx)
  if(e.memory<7)alert(ctx.enemies,e.p,level.hall>6?11:14,p);e.memory=8;e.lastSeen.copy(p);e.searched=0
  }
@@ -160,11 +161,11 @@ export function squad(e,p,visible,dt,ctx){
  e.gaze=Math.atan2(e.lastSeen.x-e.p.x,e.lastSeen.z-e.p.z)
  if(e.react>0){carry(e,dt,ctx);e.want=0;return null}
  // A hit sends him down behind whatever is there, or makes him flinch away.
- if(e.flinch>.2)e.shy=Math.max(e.shy,.7+Math.random()*.7)
+ if(e.flinch>.1&&!e.stung){e.stung=true;if(Math.random()<.45/mode.wits)e.shy=Math.max(e.shy,.7+Math.random()*.7)}else if(e.flinch<=0)e.stung=false
  if(e.rounds<=0&&!e.reload){e.reload=1.7;e.rounds=18+Math.floor(Math.random()*8)}
  if(!e.path&&!e.spot&&e.think<=0){
  e.think=.5+Math.random()*.5
- const s=choose(e,e.lastSeen,ctx),near=s&&Math.hypot(s.x-e.p.x,s.z-e.p.z)<3,route=s&&(near||crossing(e,ctx)<2)&&level.route(e.p,s)
+ const s=choose(e,e.lastSeen,ctx),near=s&&Math.hypot(s.x-e.p.x,s.z-e.p.z)<3,route=s&&(near||crossing(e,ctx)<mode.pack)&&level.route(e.p,s)
  if(route){e.spot=s;e.path=route;e.hold=0}
  else if(!visible){
  // Nobody has eyes on him: walk to the last place he was seen.
@@ -176,15 +177,15 @@ export function squad(e,p,visible,dt,ctx){
  const n=e.path.at(-1),left=Math.hypot(n.x-e.p.x,n.z-e.p.z),run=e.spot&&(left>2.2||e.running)
  e.running=run;e.aimed=!run
  const pace=(e.flinch>0?1.5:!e.spot?STALK:run?(e.role==='pin'&&left<6?JOG:RUN):STALK)*e.tread
- if(along(e,e.path,pace,level)){e.path=null;e.running=false;e.hold=0;e.shots=3;e.timer=.5+Math.random()*.35;if(!e.spot)e.think=.8}
+ if(along(e,e.path,pace,level)){e.path=null;e.running=false;e.hold=0;e.shots=mode.burst;e.timer=(.4+Math.random()*.3)/mode.tempo;if(!e.spot)e.think=.8}
  else if(e.blocked>.5){e.path=e.spot=null;e.think=.2;e.blocked=0}
- else if(run)e.gaze=Math.atan2(e.wx,e.wz)
- else if(visible&&gap<17)shot=burst(e,dt,.55)
+ else if(run&&!(visible&&gap<15&&mode.level))e.gaze=Math.atan2(e.wx,e.wz)
+ else if(visible&&gap<17){shot=burst(e,dt,.4);if(shot&&run)e.wild=1.7}
  }else if(e.spot){
  e.path=null;e.running=false;e.hold+=dt
- const beat=(e.role==='pin'?3.6:3)+.8*Math.sin(e.seed),cycle=e.hold%beat,hiding=cycle<(e.role==='pin'?1.05:.8)||e.shy>0||e.reload>0
+ const beat=(e.role==='pin'?3.6:3)+.8*Math.sin(e.seed),cycle=e.hold%beat,hiding=cycle<(e.role==='pin'?1.05:.8)/mode.tempo||e.shy>0||e.reload>0
  down=hiding&&e.spot.low?.77:0
- if(hiding){e.timer=.35+.3*Math.random();e.shots=e.role==='pin'?4:3}
+ if(hiding){e.timer=.35+.3*Math.random();e.shots=mode.burst+(e.role==='pin'?1:0)}
  else if(visible)shot=burst(e,dt,.35)
  const exposed=hiding&&ctx.clear(crouch.set(e.p.x,.72,e.p.z),p)&&visible
  if(e.hold>(e.role==='pin'?9.3:6.2)+(ctx.fodder.length&&e.role!=='flank'?5:0)||(exposed&&gap<6)||(!visible&&e.hold>3.4)){e.spot=null;e.think=.1;e.side*=-1;if(Math.random()<.4)e.role=e.role==='pin'?'flank':'pin'}
@@ -206,7 +207,7 @@ function burst(e,dt,wait){
  if(e.flinch>0||e.reload>0)return null
  e.timer-=dt
  if(e.timer>0)return null
- if(e.shots<=0)e.shots=3
- e.shots--;e.rounds--;e.timer=e.shots>0?.15+.05*Math.random():wait+1+Math.random()*.7
+ if(e.shots<=0)e.shots=mode.burst+(Math.random()<.4?1:0)
+ e.shots--;e.rounds--;e.timer=e.shots>0?.15+.05*Math.random():wait*.6+(.75+Math.random()*.6)/mode.tempo
  return 'fire'
 }
