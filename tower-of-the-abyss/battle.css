@@ -320,7 +320,7 @@ body[data-scene='combat'] #hud {
   mix-blend-mode: screen;
 }
 .spelllight {
-  opacity: 0.8;
+  opacity: 0.62;
 }
 .spellfloor {
   z-index: 0;
@@ -1024,4 +1024,12 @@ body[data-scene='combat'] #hud {
   .hitlabel {
     font-size: 30rem;
   }
+}
+
+/* While a move plays out, the party panel steps back so the action reads. */
+.statuslist {
+  transition: opacity 0.25s;
+}
+.battleview.animated .statuslist {
+  opacity: 0.55;
 }

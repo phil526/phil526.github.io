@@ -430,7 +430,8 @@
     const head = point(u);
     const size = (16 + ease(k) * 11) * scale;
     const fiery = col === fire;
-    const trail = 0.29 * ease(k);
+    const frosty = col === ice;
+    const trail = 0.16 * ease(k) * (fiery ? 1.2 : 1);
     if (fiery) {
       for (let i = 26; i >= 0; i--) {
         const v = i / 26;
@@ -440,6 +441,15 @@
         disk(pos, r * 0.6, col[2], fade * (1 - v));
       }
       fireOrb(head, size, col, fade);
+    } else if (frosty) {
+      // A single angular ice shard trailing frost motes that slow and fade.
+      for (let i = 0; i < 14; i++) {
+        const v = i / 14;
+        const pos = add(point(max(0, u - trail * 1.4 * v)), sin(i * 2.1) * 6 * v, cos(i * 1.7) * 6 * v);
+        lit(() => disk(pos, size * 0.18 * (1 - v) + 1.5, col[2 + (i % 2)], fade * (1 - v)));
+      }
+      halo(head, size * 2.2, col[1], fade * 0.55);
+      shard(point(max(0, u - 0.09)), head, size * 0.5, col, fade);
     } else {
       for (let i = -1; i <= 1; i++) {
         const pts = [];
@@ -542,11 +552,14 @@
       alpha = sin(PI * u);
     const floor = add(p, 0, r * 0.72);
     const shield = ['Defend', 'Bulwark', 'Block', 'Intercept'].includes(name);
-    halo(p, r * 1.46, col[1], alpha * 0.57);
+    halo(p, r * (shield ? 0.9 : 1.2), col[1], alpha * (shield ? 0.25 : 0.4));
     if (!shield) {
       const radius = r * (0.39 + 0.54 * ease(u));
-      disk(floor, radius, col[2], alpha, radius * 0.24, 2.5);
-      disk(floor, radius * 0.78, col[3], alpha * 0.72, radius * 0.17, 1.8);
+      under(() => {
+        disk(floor, radius * 1.15, col[1], alpha * 0.35, radius * 1.15 * ground);
+        disk(floor, radius * 1.15, col[2], alpha, radius * 1.15 * ground, 2.5);
+        disk(floor, radius * 0.8, gold[2], alpha * 0.7, radius * 0.8 * ground, 1.5);
+      });
       for (let j = 0; j < 10; j++) {
         const v = (j * 0.42 + u + i * 0.13) % 1;
         const pos = add(floor, (rand(j + i) - 0.5) * r * 1.54, -v * r * 1.57);
@@ -559,11 +572,18 @@
       }
     }
     if (shield) {
-      const radius = r * (0.31 + 0.61 * ease(at(t, 0.14, 0.56)));
-      disk(p, radius, col[1], alpha * 0.13, radius * 1.18);
-      disk(p, radius, col[2], alpha * 0.95, radius * 1.18, 2.5);
-      const center = add(p, -r * 0.36, (0.72 - u) * r * 0.72);
-      const size = radius * 0.68;
+      const delay = (i % 4) * 0.05;
+      const pop = at(t, 0.14 + delay, 0.42 + delay);
+      const back = 1 + 2.2 * (pop - 1) ** 3 + 1.2 * (pop - 1) ** 2; // ease out, small overshoot
+      const radius = r * 0.62 * (0.6 + 0.4 * back) * (pop > 0 ? 1 : 0);
+      const life = sin(PI * at(t, 0.14 + delay, 0.92));
+      lit(() => {
+        disk(p, radius, col[1], life * 0.12, radius * 1.18);
+        disk(p, radius, col[2], life * 0.8, radius * 1.18, 2);
+      });
+      under(() => disk(add(p, 0, r * 0.78), radius * 1.1, col[2], life * 0.7, radius * 1.1 * ground, 2));
+      const center = add(p, -r * 0.42, (0.72 - u) * r * 0.5 - r * 0.2);
+      const size = radius * 0.34;
       const perimeter = [
         [0, -0.83],
         [0.76, -0.57],
@@ -576,11 +596,9 @@
         [0, -0.83],
       ];
       const shape = perimeter.map(([x, y]) => add(center, x * size, y * size));
-      path(shape, col[0], alpha * 0.72);
-      path(shape, col[3], alpha, 3.5);
-      path([...shape.slice(0, 5)], col[2], alpha * 0.69);
-      star(center, size * 0.68, col[3], alpha);
-      for (let j = 0; j < 4; j++) star(ray(p, t * 3 + (PI / 2) * j, radius), 11, col[3], alpha);
+      path(shape, col[0], life * 0.35);
+      path(shape, col[2], life * 0.9, 2);
+      for (let j = 0; j < 4; j++) star(ray(p, t * 3 + (PI / 2) * j, radius), 6, gold[2], life * 0.8);
     }
     if (name === 'War Cry') {
       for (let j = 0; j < 2; j++) {
@@ -626,9 +644,9 @@
       const q = at(t, 0.4, 0.85);
       const sunR = r * (0.34 + 0.8 * ease(q));
       disk(p, sunR * 0.59, col[2], sin(PI * q), sunR * 0.59, 4);
-      for (let i = 0; i < 12; i++) {
-        const a = (i * tau) / 12 + t;
-        streak(ray(p, a, sunR * 0.54), ray(p, a, sunR * (i % 2 ? 1.4 : 1)), 6, col[2 + (i % 2)], sin(PI * q));
+      for (let i = 0; i < 7; i++) {
+        const a = (i * tau) / 7 + 0.4;
+        star(ray(p, a, sunR * (0.5 + 0.5 * ease(q))), 4 + 3 * rand(i), gold[1 + (i % 2)], sin(PI * q), a);
       }
     }
   }
@@ -646,6 +664,27 @@
         const dir = Math.atan2(p.y - a.y, p.x - a.x);
         disk(u, r * 0.53, col[1], sin(PI * q), r, 10, dir, 1.39);
         disk(u, r * 0.53, col[3], sin(PI * q), r, 3, dir, 1.39);
+      }
+      return;
+    }
+    if (name === 'Acid Rain') {
+      // Droplets fall from a cloud above the target at a slight slant.
+      const cloud = add(p, -20, -p.h * 1.5);
+      const q0 = at(t, 0.12, 0.3);
+      disk(cloud, 70 * ease(q0), '#2b3a2a', sin(PI * at(t, 0.1, 0.8)) * 0.45, 22 * ease(q0));
+      for (let j = 0; j < 34; j++) {
+        const seed = j * 3 + idx;
+        const q = at(t, 0.2 + rand(seed) * 0.3, 0.32 + rand(seed) * 0.3);
+        const x = (rand(seed + 1) - 0.5) * p.h * 1.3;
+        const land = add(p, x, p.h * 0.48 - rand(seed + 2) * 10);
+        if (q > 0 && q < 1) {
+          const top = add(land, -p.h * 0.28, -p.h * 1.6);
+          const pt = between(top, land, q * q);
+          streak(between(top, land, max(0, q * q - 0.05)), pt, 1.5, col[1 + (j % 2)], 0.9);
+        } else if (q === 1) {
+          const v = at(t, 0.32 + rand(seed) * 0.3, 0.5 + rand(seed) * 0.3);
+          if (v < 1) under(() => disk(land, 4 + 10 * ease(v), col[2], (1 - v) * 0.8, (4 + 10 * ease(v)) * ground, 1.5));
+        }
       }
       return;
     }
@@ -1033,7 +1072,12 @@
             ['Briar Storm', 'Whiteout', 'Starfall Rift'].includes(name),
         );
     }
-    for (const [i, text, kind] of hits) {
+    // A party heal blooms on every hero, even those already at full health.
+    const shown =
+      !enemy && ['Blessing', 'Spirit Ward'].includes(name) && fx.source >= 0
+        ? [0, 1, 2, 3].filter((i) => points[i] && !hits.some(([j]) => j === i)).map((i) => [i, '', 'heal'])
+        : [];
+    for (const [i, text, kind] of [...hits, ...shown]) {
       const p = points[i];
       if (!p) continue;
       const field = min(p.h * 0.56, 94);
@@ -1044,8 +1088,9 @@
       if (kind === 'heal' || (kind === 'buff' && !enemy)) {
         const tint = kind === 'heal' && source !== -1 ? leaf : col;
         const glow = sin(PI * at(t, 0.28, 0.98));
-        pillar(add(p, 0, p.h * 0.48), field * 0.95, field * 3.4, tint, glow * 0.45, true);
-        motes(add(p, 0, p.h * 0.4), field * 0.9, tint, t, 0.3, 0.98, 16, 1.6);
+        if (kind === 'heal') pillar(add(p, 0, p.h * 0.48), field * 0.95, field * 3.4, tint, glow * 0.45, true);
+        else pillar(add(p, 0, p.h * 0.48), field * 0.7, field * 2.2, tint, glow * 0.35);
+        motes(add(p, 0, p.h * 0.4), field * 0.9, tint, t, 0.3, 0.98, kind === 'heal' ? 16 : 8, 1.6);
         if (name === 'Sanctuary') {
           const alpha = sin(PI * t);
           seal(add(p, 0, field * 0.68), field * 0.82, sun, alpha, -t * 2, 0.29);
@@ -1080,7 +1125,7 @@
             const len = field * (1.9 - abs(j) * 0.26) * ease(q * 3.7 - abs(j) * 0.21);
             const tip = ray(base, a, len);
             shard(base, tip, len * 0.144, col, alpha);
-            star(tip, len * 0.13, col[3], alpha);
+            star(tip, len * 0.07, col[2], alpha);
           }
         }
         if (name === 'Nightfall') {

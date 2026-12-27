@@ -165,7 +165,9 @@
 .battleview:has(.bossshow) .commands,
 .battleview:has(.bossshow) .orderbox,
 .battleview:has(.bossshow) .statuslist,
-.battleview:has(.bossshow) .reading {
+.battleview:has(.bossshow) .reading,
+.battleview:has(.bossshow) .nameplate,
+.battleview:has(.bossshow) .foepointer {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.3s;
