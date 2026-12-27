@@ -12,6 +12,8 @@ import {buildCars,buildRoof,buildGeneCar} from './train'
 import {gunship} from './gunship'
 import {buildAtrium,buildGrown,buildNursery} from './spire'
 import {copies} from './copies'
+import {buildPenthouse} from './penthouse'
+import {mikage} from './mikage'
 import {roadX} from './route'
 import panorama from '../assets/skyline-DIMqY45I.webp'
 
@@ -80,7 +82,8 @@ export const floors=[
  guards:[[-4,-16.2,'talk'],[-2.9,-16.6,'talk'],[3.4,-21.4,'stand',null,.3],[-8.6,-21.6,'walk',[[-8.6,-26.6],[8.6,-26.6],[8.6,-21.4]]],[0,-30.6,'radio',null,.1],[7.6,-35.8,'stand',null,-.3],[-7.4,-35.6,'rest',null,.3],[-4,-61.6,'talk'],[-2.9,-62,'talk'],[8.6,-76,'walk',[[8.6,-86],[4,-86],[4,-82.6]]],[-8,-86.6,'stand',null,.2],[-5,-65,'held'],[5,-67,'held'],[-6,-79,'held'],[6,-82,'held'],[0,-85,'held']],
  bots:[[0,-22],[4,-66],[-5,-84]],turrets:[],vaults:[[-1.6,-35.4],[1.8,-25.4],[4.4,-63.4],[-8.6,-70],[7.6,-79.6]]},
  {name:'The nursery',jp:'苗床',tag:'52F',color:0x8fffd0,build:buildNursery,boss:copies,
- guards:[[-1.2,-15.2,'talk'],[-.1,-15.6,'talk'],[3.6,-20.6,'walk',[[3.6,-30],[2,-35],[-3.6,-30],[-3.6,-20]]],[-3.6,-31.2,'radio',null,.3],[2.4,-35.6,'stand',null,0]],bots:[[0,-24]],turrets:[],vaults:[]}
+ guards:[[-1.2,-15.2,'talk'],[-.1,-15.6,'talk'],[3.6,-20.6,'walk',[[3.6,-30],[2,-35],[-3.6,-30],[-3.6,-20]]],[-3.6,-31.2,'radio',null,.3],[2.4,-35.6,'stand',null,0]],bots:[[0,-24]],turrets:[],vaults:[]},
+ {name:'The owner',jp:'御影',tag:'99F',color:0xff6a44,build:buildPenthouse,boss:mikage,guards:[],bots:[],turrets:[],vaults:[]}
 ]
 // Every floor but the last is written on the plan its building is drawn from (see GROW in labs.js):
 // here every place moves out with the walls. Two who talk stay as near each other as they were.
@@ -93,9 +96,9 @@ skyline.colorSpace=T.SRGBColorSpace
 const steel=0x242a30
 // The night city behind rain-streaked glass.
 function skyPane(rainTime){
- return new T.ShaderMaterial({uniforms:{sky:{value:skyline},t:rainTime},
+ return new T.ShaderMaterial({uniforms:{sky:{value:skyline},t:rainTime,dawn:{value:0}},
  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 v;uniform sampler2D sky;uniform float t;
+ fragmentShader:`varying vec2 v;uniform sampler2D sky;uniform float t,dawn;
  void main(){
  vec2 grid=v*vec2(164.,6.);
  float seed=fract(sin(floor(grid.x)*37.56)*893.03);
@@ -103,7 +106,8 @@ function skyPane(rainTime){
  vec2 q=fract(grid)-.5;
  float drip=step(.47,seed)*(1.-smoothstep(.04,.2,abs(q.x)))*(1.-smoothstep(.005,.32,abs(q.y-.15)));
  vec3 city=texture2D(sky,v+drip*vec2(.003,-.007)).rgb;
- gl_FragColor=vec4(city*vec3(.35,.52,.64)+drip*vec3(.08,.13,.15),1.);
+ vec3 night=city*vec3(.35,.52,.64)+drip*vec3(.08,.13,.15),day=city*vec3(.62,.46,.42)+mix(vec3(1.,.50,.22),vec3(.30,.26,.42),smoothstep(.42,1.,v.y))*smoothstep(.25,.62,v.y)*.85;
+ gl_FragColor=vec4(mix(night,day,dawn),1.);
  }`})
 }
 export function buildFloor(n){

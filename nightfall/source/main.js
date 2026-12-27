@@ -337,6 +337,12 @@ const stage5=()=>({cam,clock:()=>reflex.clock,hands:v=>{rig.visible=v},sound:(ke
  aim(at,dt,now){const dx=at.x-cam.position.x,dz=at.z-cam.position.z,k=now?1:1-Math.exp(-dt*5),turn=Math.atan2(-dx,-dz)-yaw;yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*k;pitch+=(Math.atan2(at.y-cam.position.y,Math.hypot(dx,dz))-pitch)*k;cam.rotation.set(pitch,yaw,0,'YXZ');this.own=true},
  film(time,o){show(level.world,this.own?cam:this.eye||lensEye,{time,...o});this.own=false},fx:dt=>tickShots(dt,cam,dt),card:on=>story.card(on?IRON_KANJI:'',IRON)})
 // The iron spider comes down off its crane. Seen once, the scene starts where the clamps let go.
+// Any other scene of a level's own: make(level, boss, stage) in reunion.js. Then he has his hands back.
+function perform(make,then){
+ let film_;curtain();noteLeft=0;story.playLive({length:60,subs:[],tick:(t,dt)=>film_.tick(t,dt)},{ready(){resetShots(level.root);film_=make(level,chief,stage5());story.subtitles(film_.subs,film_.length)},done(){
+  film_?.end();rig.visible=true;active=true;$('hud').hidden=false;yaw=pitch=0;cam.rotation.set(0,0,0);resetStance();take=false;then?.()}})
+}
+function credits(then){curtain();story.play('credits',{sfx:storySfx,done:()=>{active=true;then()}})}
 let met=false
 function descends(){
  let film_;curtain();const x=T.MathUtils.clamp(cam.position.x,-4,4)
@@ -485,11 +491,11 @@ function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
  S.quietDrones();S.menuAmbience()
- document.exitPointerLock?.();document.body.className=msg==='You are out'?'over out':'over';$('hud').hidden=$('tank').hidden=true
+ document.exitPointerLock?.();const out=msg==='You are out'||msg==='The end';document.body.className=out?'over out':'over';$('hud').hidden=$('tank').hidden=true
  title(msg==='Aborted'?'Nightfall':msg)
  fallen=msg==='Signal lost';if(msg==='Prelude complete')checkpoint.clear()
  onward=msg==='Prelude complete'
- brief(onward?'The chip was bait. Fifty years later, in a military lab, he wakes.':msg==='You are out'?parting:'')
+ brief(onward?'The chip was bait. Fifty years later, in a military lab, he wakes.':out?parting:'')
  if(!paused)runOver()
  $('quit').hidden=!paused;offers()
  if(fallen&&pad.using)$('start').focus()
@@ -1041,7 +1047,7 @@ function zapped(e){
 }
 // The last picture: his hands are gone from it, he faces the city, and it stays behind the menu.
 function farewell(){
- const [x,z,look,tilt]={15:[8.4,-57,.6,.03],18:[-.2,-45.6,0,.10],21:[0,-45,0,.10]}[floor]||[cam.position.x,cam.position.z,.6,.16]
+ const [x,z,look,tilt]={15:[8.4,-57,.6,.03],18:[-.2,-45.6,0,.10],21:[0,-45,0,.10],22:[-1.4,-77.4,-.1,.06]}[floor]||[cam.position.x,cam.position.z,.6,.16]
  cam.position.set(x,floor>12?1.8:cam.position.y,z);cam.rotation.set(pitch=tilt,yaw=look,0);cam.updateMatrixWorld();rig.visible=false;quad.uniforms.damage.value=0
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);renderer.setRenderTarget(null);renderer.render(post,cam);rig.visible=true
 }
@@ -1052,7 +1058,7 @@ function escape(dt,p,use,time,low){
  numb=Math.max(0,numb-dt)
  labPrompt=breakout.tick(dt,p,{use,hit:fist.act==='jab'&&fist.t+frameTime>=.08,time,low,say,life,enemies,p,player:p,clear,move,hidden:cloak.on||dev.unseen,zap:zapped,drop:leaveGuns,hurt,arm:outfit,
  sound:(key,at,gain,rate)=>S.at(key,cam.position,yaw,at,gain,.03,rate),yaw,kick:k=>{kick=Math.max(kick,k)},gift(){lent=false;gift()},going:[...joy,pad.x,pad.z].some(v=>Math.abs(v)>.4)||['forward','back','left','right'].some(k=>held(keys,k)),pip:(f,k)=>beep(f,f,.09+.05*k,'sine'),teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
- moving:Math.hypot(drive.vx,drive.vz)>.6,leave:(to,way)=>ascend(to,way),walker:iron,boss:chief,meet(){chief.come();nameBoss(chief.kanji,chief.name);S.restartMusic()},wound,fill:refill,shake:v=>{jolting=v},descend:descends,next:!!floors[floor+1],end:(words,stay)=>{if(!stay)breakout.forget();parting=words;farewell();stop('You are out')}})
+ moving:Math.hypot(drive.vx,drive.vz)>.6,leave:(to,way)=>ascend(to,way),walker:iron,boss:chief,meet(){chief.come();nameBoss(chief.kanji,chief.name);S.restartMusic()},wound,fill:refill,shake:v=>{jolting=v},descend:descends,next:!!floors[floor+1],film:perform,credits,end:(words,stay,last='You are out')=>{if(!stay)breakout.forget();parting=words;farewell();stop(last)}})
 }
 // Which way next, for the line at the top of the screen.
 function goal(p,ex,ez){

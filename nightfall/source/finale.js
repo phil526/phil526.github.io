@@ -9,8 +9,8 @@ const {lerp,clamp,smoothstep}=T.MathUtils,HUNTER='The Hunter',BOSS='The Benefact
 const ease=(t,a,b)=>smoothstep(t,a,b),at=new V(),look=new V(),turn=new T.Matrix4()
 const eye=new T.PerspectiveCamera(60,1,.03,180)
 const lamp=(ctx,x,y,z)=>ctx.cam.position.set(x+.55,y-.95,z-.25)
-function lens(from,to,fov,roll=0){eye.position.copy(from);eye.fov=fov;eye.aspect=innerWidth/innerHeight;eye.updateProjectionMatrix();eye.up.set(0,1,0);eye.quaternion.setFromRotationMatrix(turn.lookAt(from,to,eye.up));if(roll)eye.rotateZ(roll)}
-const steam=(level,z,k)=>{for(const s of [-1,1])if(Math.random()<k)level.fog.puff(s*(1.2+Math.random()*1.5),.2+Math.random()*4.6,z+.4,{vx:s*.5,vy:.2,vz:1.7,life:2.4,size:2.1,color:0xc49a92,wide:.3})}
+export function lens(from,to,fov,roll=0){eye.position.copy(from);eye.fov=fov;eye.aspect=innerWidth/innerHeight;eye.updateProjectionMatrix();eye.up.set(0,1,0);eye.quaternion.setFromRotationMatrix(turn.lookAt(from,to,eye.up));if(roll)eye.rotateZ(roll)}
+export const steam=(level,z,k)=>{for(const s of [-1,1])if(Math.random()<k)level.fog.puff(s*(1.2+Math.random()*1.5),.2+Math.random()*4.6,z+.4,{vx:s*.5,vy:.2,vz:1.7,life:2.4,size:2.1,color:0xc49a92,wide:.3})}
 
 // ctx: show(world,eye,opts), hands(on), sound(key,at,gain), cam, clock()
 export function entrance(level,duel,ctx){
