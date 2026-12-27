@@ -29,11 +29,30 @@ function mats() {
     shemagh: new T.MeshStandardMaterial({ map: sh, roughness: 1, color: 0xffffff }),
     knit: new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 1, normalMap: weave(), normalScale: new T.Vector2(1.2, 1.2) }),
     robberDark: cordura(0x121214, .8),
+    eyes: new T.MeshStandardMaterial({ map: eyeBand(), roughness: .55 }),
     antenna: new T.MeshStandardMaterial({ color: 0x111111, roughness: .6 }),
   }
   return M
 }
 
+// what shows through a balaclava's eye slot: skin, two eyes with dark irises and lids, shadowed at the edges
+function eyeBand() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d')
+  const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, '#5a3a2a'); g.addColorStop(.35, '#a8775c'); g.addColorStop(.75, '#b88468'); g.addColorStop(1, '#6a4634')
+  x.fillStyle = g; x.fillRect(0, 0, 256, 64)
+  for (const cx of [86, 170]) {
+    x.fillStyle = 'rgba(60,34,24,.55)'; x.beginPath(); x.ellipse(cx, 30, 30, 15, 0, 0, 7); x.fill()                       // the socket's shadow
+    x.fillStyle = '#8a7f75'; x.beginPath(); x.ellipse(cx, 32, 18, 6.5, 0, 0, 7); x.fill()                                   // white
+    x.fillStyle = '#3a2618'; x.beginPath(); x.arc(cx + (cx < 128 ? 3 : -3), 31.5, 6.5, 0, 7); x.fill()                     // iris
+    x.fillStyle = '#080605'; x.beginPath(); x.arc(cx + (cx < 128 ? 3 : -3), 31.5, 3, 0, 7); x.fill()                       // pupil
+    x.fillStyle = '#fff'; x.fillRect(cx + (cx < 128 ? 4 : -2), 29, 2, 2)                                             // catch light
+    x.strokeStyle = '#1c120c'; x.lineWidth = 3.5; x.beginPath(); x.ellipse(cx, 32, 19, 7.5, 0, Math.PI * 1.05, Math.PI * 1.95); x.stroke()   // upper lid
+  }
+  // the slot's edges fall into the knit's shadow
+  const e = x.createLinearGradient(0, 0, 256, 0); e.addColorStop(0, 'rgba(10,8,8,.95)'); e.addColorStop(.16, 'rgba(10,8,8,0)'); e.addColorStop(.84, 'rgba(10,8,8,0)'); e.addColorStop(1, 'rgba(10,8,8,.95)')
+  x.fillStyle = e; x.fillRect(0, 0, 256, 64)
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t
+}
 // rest-pose measurements of a body: helmet top, front and back of the head, chest front and back
 function measure(root, skinned) {
   const sk = skinned.skeleton; root.updateMatrixWorld(true)   // freshly cloned bones sit in the rest pose
@@ -69,6 +88,10 @@ function robberHead(soldier, root, skinned, s) {
       const e = Math.hypot(d.x / .092, d.y / .126, d.z / .112)
       if (e > 1 && v.y > s.head.y + .02) { d.divideScalar(e * 1.05); v.copy(hc).add(d).applyMatrix4(mi); pos.setXYZ(i, v.x, v.y, v.z) }
     }
+    // the face's front at eye and mouth height, so the balaclava covers the nose and chin
+    let fz = -9; for (let i = 0; i < pos.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === hi) w += sw.getComponent(i, k)
+      if (w < .5) continue; v.fromBufferAttribute(pos, i).applyMatrix4(m); if (Math.abs(v.x) < .05 && v.y > s.head.y - .02 && v.y < s.head.y + .12) fz = Math.max(fz, v.z) }
+    g.userData.faceZ = fz
     g.deleteAttribute('normal'); g.computeVertexNormals(); bareGeo[key] = g   // a fresh float normal: rewriting the packed 8-bit one scrambled it
   }
   skinned.geometry = bareGeo[key]
@@ -111,18 +134,26 @@ export function addGear(soldier, root, team, faction) {
   } else if (faction === 'robber') {
     // no helmet: the helmet's vertices are pulled in under a black knit balaclava that shows only the eyes
     robberHead(soldier, root, skinned, s)
+    { const ru = skinned.material.userData.ru, bs = s.sk.bones
+      if (ru) { ru.uHeadB.value = bs.findIndex(b => b.name === 'head' || /^head_\d+$/.test(b.name))
+        const legs = bs.map((b, i) => /^(thigh|calf|foot|ball)_[lr]/.test(b.name) ? i : -1).filter(i => i >= 0)
+        for (let j = 0; j < 8; j++) ru.uLegB.value[j] = legs[j] ?? -1 } }
     const hc = V(0, head.y + .085, head.z + .012)
     const g = new T.SphereGeometry(1, 28, 20), pos = g.attributes.position, idx = g.index, keep = []
     for (let i = 0; i < idx.count; i += 3) {
       const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2)
       const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3
       const az = Math.atan2(cx, cz), el = Math.asin(Math.max(-1, Math.min(1, cy)))
-      if (Math.abs(az) < .62 && el > -.16 && el < .1) continue   // the eye slot
+      if (Math.abs(az) < .66 && el > -.2 && el < .14) continue   // the eye slot
       if (el < -.75) continue                                    // open under the chin (it goes into the collar)
       keep.push(a, b, c)
     }
-    g.setIndex(keep); g.scale(.096, .132, .118); g.translate(hc.x, hc.y, hc.z)
+    const fz = skinned.geometry.userData.faceZ, rz = Math.max(.118, fz + .014 - hc.z)
+    g.setIndex(keep); g.scale(.096, .132, rz); g.translate(hc.x, hc.y, hc.z)
     add('head', 'knit', g)
+    // in the slot: a band of skin with two eyes looking out, set just behind the knit
+    const band = new T.CylinderGeometry(1, 1, .046, 18, 1, true, -.72, 1.44); band.scale(.094, 1, rz - .006); band.translate(hc.x, hc.y - .132 * .045, hc.z)
+    add('head', 'eyes', band)
     // the neck of the balaclava down into the collar
     const nk = neck || head, tube = new T.CylinderGeometry(.062, .07, .12, 16, 1, true); tube.translate(0, nk.y + .03, nk.z + .005); add('neck_01', 'knit', tube)
     // a radio on the chest, a dark pouch

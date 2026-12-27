@@ -128,6 +128,22 @@ vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));v
     col*=1.-damp*.6;col=mix(col,col*vec3(.7,.78,.6),damp*.5);
     col*=1.-.5*smoothstep(uStorey-.7,uStorey,ly)*uDirt*(.4+.6*mid);
     if(uKind==1){col*=mix(.6,1.,smoothstep(0.,1.4,vWp.y-uFloor));}
+  } else if(uKind==7){
+    // a clean photographed finish (ambientCG, CC0): the photo carries the detail, so only a whisper of wear on top.
+    // uTile 1 = the photo is a neutral grey that the tint colours (paint, carpet); walls split at the dado into two tones.
+    bool wallF=ax!=1;
+    vec3 tc=uTile>.5?(wallF&&uDado>0.?(ly<uDado?uLower:uUpper):uTileA)*col*2.:col*uTileA;
+    if(wallF&&uDado>0.){
+      tc*=1.-.45*smoothstep(.03,.0,abs(ly-uDado));                       // dado rail
+      float sk=step(ly,.12);tc=mix(tc,uLower*.55,sk);                    // skirting board
+      tc*=1.-.4*smoothstep(.16,.12,ly)*(1.-sk);                          // its shadow line
+    }
+    tc*=.94+.1*big;                                                      // light, broad unevenness only
+    if(wallF)tc*=mix(.55,1.,smoothstep(0.,.45,ly))*mix(.6,1.,smoothstep(uStorey,uStorey-.6,ly));   // contact shadow where wall meets floor and ceiling
+    float sc=wallF?smoothstep(.9,0.,ly)*.18*uDirt:smoothstep(.55,.8,fbm3(vWp*.6+2.))*.25*uDirt;
+    col=tc*(1.-sc);
+    nm.xy*=uDet;
+    gR=uRough*(.55+orm.g*.9);
   } else if(uKind==2||uKind==3||uKind==4){
     if(uKind==3){
       vec2 t=uv/uTile;vec2 f=fract(t);float ch=mod(floor(t.x)+floor(t.y),2.);
@@ -195,9 +211,9 @@ vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));v
     {vec3 g=grime(tGC,uv,vec2(1.6),1);col*=max(.3,1.+g.x*.7*uDet*uStain);}
   }
   // the finish's own occlusion darkens its crevices; its roughness map breaks up the sheen
-  float aoW=uKind<=1?.25:uKind==6?.3:.55;
+  float aoW=uKind<=1?.25:uKind==6?.3:uKind==7?.7:.55;
   col*=mix(1.,orm.r,aoW);
-  gR=clamp(gR*mix(1.,.55+orm.g*.9,uKind<=1?.2:.5),.04,1.);
+  if(uKind!=7)gR=clamp(gR*mix(1.,.55+orm.g*.9,uKind<=1?.2:.5),.04,1.);else gR=clamp(gR,.04,1.);
   diffuseColor.rgb*=col;
   gN=nm;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')

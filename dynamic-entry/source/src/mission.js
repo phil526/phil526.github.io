@@ -99,6 +99,20 @@ export class Mission {
     c.mixer.update(0); this.kneel(c)
     if (near && !(c.shy && d > 2.2)) this.armsPose(c, 'show', c.tremble = (c.tremble ?? Math.random() * 9) + dt)
     else if (!c.shy) this.armsPose(c, 'head', c.tremble = (c.tremble ?? Math.random() * 9) + dt)
+    // the cower clip buries the face in the chest; lift it so you see who you're saving: up to the officer when he's
+    // close, eyes half-down otherwise. Eased so the head doesn't snap.
+    c.lookK = (c.lookK ?? 0) + ((near ? 1 : 0) - (c.lookK ?? 0)) * Math.min(1, dt * 3)
+    this.liftHead(c, .28 + .42 * c.lookK)
+  }
+  // tip the neck and head back by `a` radians about the body's side axis (world space, after the clip has posed them)
+  liftHead(s, a) {
+    if (!s.neck || !s.head) return
+    const side = V(Math.cos(s.yaw), 0, -Math.sin(s.yaw))
+    s.g.updateMatrixWorld(true)
+    for (const [b, k] of [[s.neck, .45], [s.head, .55]]) {
+      _q.setFromAxisAngle(side, -a * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq)
+      b.quaternion.copy(_pq.invert().multiply(_q).multiply(_wq)); b.updateMatrixWorld(true)
+    }
   }
   // the cower clip crouches on its heels as if on a low stool; put the knees and shins on the floor instead,
   // hips back over the heels, the way people kneel when they're told to get down
