@@ -419,7 +419,7 @@ export function build(w, opts) {
   for (let x = -2.4; x <= 2.41; x += .2) w.box(M.darkSteel, x, YB, -98.6, .03, 2.8, .03, { collide: false })
   w.solid(-2.5, YB, -98.7, 2.5, YB + 2.8, -98.5)
   for (const y of [.1, 1.4, 2.7]) w.box(M.darkSteel, 0, YB + y, -98.6, 5, .05, .05, { collide: false })
-  for (let i = 0; i < 6; i++) { w.box(M.cash, -1.8 + (i % 3) * 1.2, YB, -99.6 - Math.floor(i / 3) * .9, .9, .5 + (i % 2) * .3, .6, { collide: false }) }
+  for (let i = 0; i < 6; i++) { w.box(M.cashPallet, -1.8 + (i % 3) * 1.2, YB, -99.6 - Math.floor(i / 3) * .9, .9, .5 + (i % 2) * .3, .6, { collide: false }) }
   drillRig(w, .8, YB, -97.0, 0)
   { // the lance's sparks: a hot flickering light at the cage and a glow that jumps about
     const L = w.lamp(V(.8, YB + .9, -98.2), 0xffa040, 4, 6, { flicker: .9 })
@@ -433,7 +433,7 @@ export function build(w, opts) {
     const g = new T.CylinderGeometry(r, r, 11, 10); g.rotateX(Math.PI / 2); put(w, m, g, x, y, -86.5) }
   w.box(M.darkSteel, .5, YB + 3.02, -86.5, .3, .04, 11, { collide: false })
   for (let z = -81.5; z > -92; z -= 1.5) w.box(M.darkSteel, .5, YB + 3.04, z, .02, .3, .02, { collide: false })
-  for (let i = 0; i < 2; i++) { w.box(M.cash, 2.7 + i * .5, YB + .9, -95.4, .4, .25, .3, { collide: false }) }   // bags on the cash cart
+  for (let i = 0; i < 2; i++) { w.box(M.cashPallet, 2.7 + i * .5, YB + .9, -95.4, .4, .25, .3, { collide: false }) }   // bags on the cash cart
   // security office (west): the CCTV wall still running on its battery, a desk, lockers
   slab(w, vinyl, -8, -80.5, -2, -90, YB + .01, .01)
   for (let i = 0; i < 8; i++) {
