@@ -458,6 +458,7 @@
       '--land',
       'var(--' + (landscape === 'garden' ? 'court' : landscape) + ')',
     );
+    document.body.style.setProperty('--land-zoom', (GROUND[landscape] || GROUND.keep)[1]);
     $('#world').style.transform = '';
     $('#world').style.transformOrigin = 'center center';
     if (now !== 'combat') HD2D.leave();
@@ -2160,6 +2161,42 @@
       })
       .join('');
   }
+  // Where each painting's walkable floor begins (fraction of its height) and how
+  // much it is enlarged from the bottom edge in battle (ground.css). Fighters'
+  // feet are kept below that line so nobody stands against the sky.
+  const GROUND = {
+    keep: [0.42, 1],
+    garden: [0.42, 1],
+    summit: [0.43, 1],
+    briar: [0.52, 1.04],
+    rime: [0.56, 1.14],
+    eclipse: [0.58, 1.15],
+    tide: [0.59, 1.15],
+    storm: [0.53, 1.06],
+    sakura: [0.56, 1.14],
+    abyss: [0.54, 1.09],
+  };
+  // The lowest foot height (stage rem) that still lands on the painted floor.
+  function groundLine(small) {
+    const [edge, zoom] = GROUND[landscape] || GROUND.keep;
+    const remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1,
+      vh = innerHeight / remPx,
+      stageH = small ? 1080 : 750,
+      top = (vh - stageH) / 2;
+    // Landscape: the painting fills the screen, enlarged from the bottom.
+    // Portrait: it is 800rem tall, 145rem above centre, enlarged from its bottom.
+    const floor = small
+      ? (vh + 800) / 2 - 145 - 800 * zoom + 800 * zoom * edge
+      : vh - (1 - edge) * zoom * vh;
+    return floor - top + 14;
+  }
+  function grounded(foot, small) {
+    const [lo, hi] = small ? [232, 500] : [315, 566];
+    const line = groundLine(small);
+    if (line <= lo) return foot;
+    const bottom = Math.min(small ? 560 : 610, Math.max(hi, line + (small ? 190 : 200)));
+    return Math.round(line + ((foot - lo) * (bottom - line)) / (hi - lo));
+  }
   function combatPoints(small) {
     // Formation: slots 0-1 are the front row (nearer the foes), 2-3 the back row.
     const heros = small
@@ -2201,12 +2238,14 @@
           ],
         ];
     const locs = formations[g.enemies.length - 1];
-    const points = heros.map(([x, foot], i) => {
+    const points = heros.map(([x, raw], i) => {
+      const foot = grounded(raw, small);
       const h = (small ? 72 : 79) + i * 2 + (g.heroes[i].id === 1 ? 4 : 0);
       return { x: x - (i === g.order[0] ? 26 : 0), y: foot - h * 0.5, h, foot };
     });
     g.enemies.forEach((e, i) => {
-      const [x, foot] = locs[i],
+      const [x, raw] = locs[i],
+        foot = grounded(raw, small),
         base =
           e.type === 'boss'
             ? 291
