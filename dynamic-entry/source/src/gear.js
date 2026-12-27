@@ -69,7 +69,7 @@ function robberHead(soldier, root, skinned, s) {
       const e = Math.hypot(d.x / .092, d.y / .126, d.z / .112)
       if (e > 1 && v.y > s.head.y + .02) { d.divideScalar(e * 1.05); v.copy(hc).add(d).applyMatrix4(mi); pos.setXYZ(i, v.x, v.y, v.z) }
     }
-    g.computeVertexNormals(); bareGeo[key] = g
+    g.deleteAttribute('normal'); g.computeVertexNormals(); bareGeo[key] = g   // a fresh float normal: rewriting the packed 8-bit one scrambled it
   }
   skinned.geometry = bareGeo[key]
 }

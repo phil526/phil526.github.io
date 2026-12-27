@@ -65,11 +65,11 @@ for (let i = 0; i < 3; i++) {
   const l = new T.SpotLight(0xffffff, 0, 30, .7, .6, 2); l.castShadow = i < 2; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.0006; l.shadow.normalBias = .02
   scene.add(l, l.target); spots.push(l)
 }
-const torch = new T.SpotLight(0xf4f0ff, 0, 45, .5, .8, 1.6);
+const torch = new T.SpotLight(0xf2f4ff, 0, 45, .5, .8, 1.2);
 // the torch's light pattern: a hot core, a softer body, a faint bright ring at the reflector's edge and a dim spill
 { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128)
-  for (const [t, v] of [[0, 1], [.12, .95], [.3, .62], [.48, .42], [.56, .5], [.62, .3], [.8, .1], [1, 0]]) g.addColorStop(t, `rgb(${v * 255 | 0},${v * 255 | 0},${v * 250 | 0})`)
-  x.fillStyle = g; x.fillRect(0, 0, 256, 256); torch.map = new T.CanvasTexture(c); torch.map.colorSpace = T.SRGBColorSpace } torch.castShadow = true; torch.shadow.mapSize.set(1024, 1024); torch.shadow.bias = -.0008; torch.shadow.camera.near = .2
+  for (const [t, v] of [[0, 1], [.15, .9], [.35, .55], [.55, .3], [.75, .12], [1, 0]]) g.addColorStop(t, `rgb(${v * 255 | 0},${v * 255 | 0},${v * 255 | 0})`)
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256); torch.map = new T.CanvasTexture(c); torch.map.colorSpace = T.SRGBColorSpace } torch.castShadow = true; torch.shadow.mapSize.set(1024, 1024); torch.shadow.bias = -.0006; torch.shadow.normalBias = .035; torch.shadow.camera.near = .2   // normalBias: without it the torch's shadow speckled people's clothes like snow camo
 scene.add(torch, torch.target)
 const muzzleLight = new T.PointLight(0xffb060, 0, 9, 2); scene.add(muzzleLight)
 // blasts get their own light; night vision has an infrared lamp that only the goggles see (it lifts the shadows)
@@ -482,17 +482,22 @@ function updateLights(dt) {
   const tp = W.torchWorld(camera)
   torch.position.copy(tp); torch.target.position.copy(tp).addScaledVector(P.fwd, 10)
   // up against a wall the camera's exposure would clamp the hot spot: dim the torch when the beam lands close
-  const wallHit = G.world.ray(camera.position, P.fwd, 3), nk = wallHit ? Math.max(.22, Math.pow(Math.max(0, wallHit.t) / 3, 1.5)) : 1
+  // the torch backs off when something is close in front of it, like a bodycam's exposure would: a wall, or a person
+  const wallHit = G.world.ray(camera.position, P.fwd, 3); let tNear = wallHit ? Math.max(0, wallHit.t) : 3
+  for (const L of [G.enemies, G.civs, G.allies]) for (const a of L || []) { if (a.dead || !a.g) continue
+    const dx = a.g.position.x - camera.position.x, dz = a.g.position.z - camera.position.z, d = Math.hypot(dx, dz)
+    if (d < tNear && d > .1 && Math.abs(a.g.position.y + .9 - camera.position.y) < 1.6 && (dx * P.fwd.x + dz * P.fwd.z) / d > .9) tNear = d }
+  const nk = tNear < 3 ? Math.max(.22, Math.pow(tNear / 3, 1.5)) : 1
   G.torchK = (G.torchK ?? 1) + (nk - (G.torchK ?? 1)) * Math.min(1, dt * 8)
   if (!isFinite(G.torchK)) G.torchK = 1
-  torch.intensity = P.torch && !P.dead ? 30 * G.torchK : 0; G.fx.torchOn = P.torch && !P.dead
-  vmTorch.intensity = P.torch ? .02 : 0
+  torch.intensity = P.torch && !P.dead ? 46 * G.torchK : 0; G.fx.torchOn = P.torch && !P.dead
+  vmTorch.intensity = P.torch ? .035 : 0
   muzzleLight.intensity *= Math.exp(-dt * 40); vmFlash.intensity = muzzleLight.intensity * .08
   boomLight.intensity *= Math.exp(-dt * 9)
 
   irLight.position.copy(camera.position); irLight.intensity = P.nv && G.state === "play" ? 2.2 : 0
   // the weapon takes the room's light
-  vmHemi.color.copy(hemi.color); vmHemi.groundColor.copy(hemi.groundColor); vmHemi.intensity = hemi.intensity * (G.map.inside ? .4 : .7) + .025
+  vmHemi.color.copy(hemi.color); vmHemi.groundColor.copy(hemi.groundColor); vmHemi.intensity = hemi.intensity * (G.map.inside ? .55 : .8) + .03
   vmKey.color.copy(sun.color); vmKey.intensity = (G.map.inside ? .08 : sun.intensity * .35)
   const near = pts[0]; if (near) { const d = near.p.distanceTo(P.pos); vmKey.intensity = Math.min(.3, vmKey.intensity + near.power / (1 + d * d) * .05); vmKey.color.lerp(near.color, Math.min(1, near.power / (1 + d * d) * .1)) }
 }

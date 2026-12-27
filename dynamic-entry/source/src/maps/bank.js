@@ -140,11 +140,22 @@ export function build(w, opts) {
   // --- corridor: noticeboard, fire extinguisher point, the emergency lights and exit sign over the glass doors
   w.box(M.oakDesk, 1.3, Y1 + 1.2, -36.5, .03, .9, 1.4, { collide: false })
   for (let i = 0; i < 6; i++) w.box(M.paperWhite, 1.27, Y1 + 1.3 + (i % 2) * .35, -36.0 - (i >> 1) * .42, .01, .28, .21, { collide: false })
-  bulkhead(w, 0, Y1 + 2.75, -31.0, 0, 1.3)
-  bulkhead(w, 0, Y1 + 2.75, -40.0, 0, 1.1)
+  bulkhead(w, 0, Y1 + 2.75, -31.0, 0, .9)
+  bulkhead(w, 0, Y1 + 2.75, -40.0, 0, .7)
   exitSign(w, 0, Y1 + 2.65, -44.8, 0)
   cctv(w, 1.1, Y1 + 2.78, -31.3)
   papers(w, -1.2, -31, 1.2, -44.5, Y1, 14)
+  // lived in: skirting both sides, sockets, a fire extinguisher on its bracket, a fire action notice, door
+  // plates, a chair someone dragged out and left, a cleaner's wet-floor sign
+  for (const sx of [-1.38, 1.38]) w.box(M.plastic, sx, Y1, -37.7, .02, .1, 14.4, { collide: false })
+  for (const [sx, z] of [[-1.38, -32.2], [1.38, -35.0], [-1.38, -41.6], [1.38, -43.4]]) w.box(M.beige, sx, Y1 + .3, z, .02, .08, .12, { collide: false })
+  w.box(M.belt, 1.3, Y1 + .55, -38.6, .16, .5, .16, { collide: false }); w.box(M.black, 1.3, Y1 + 1.05, -38.6, .06, .1, .06, { collide: false })
+  w.box(M.darkSteel, 1.37, Y1 + .5, -38.6, .02, .7, .22, { collide: false })
+  sign(w, 'FIRE ACTION', 1.36, Y1 + 1.45, -38.6, -Math.PI / 2, { w: .26, h: .34, size: 18, bg: '#1d4f8f', fg: '#e8eef8' })
+  sign(w, 'MANAGER', -1.36, Y1 + 1.75, -33.4, Math.PI / 2, { w: .3, h: .09, size: 26, bg: '#2a2622', fg: '#c9b27a' })
+  sign(w, 'OFFICE 1A', 1.36, Y1 + 1.75, -42.0, -Math.PI / 2, { w: .3, h: .09, size: 26, bg: '#2a2622', fg: '#c9b27a' })
+  officeChair(w, -.7, Y1, -37.2, 2.2, true)
+  { const g = new T.ConeGeometry(.2, .62, 4, 1, true); g.translate(0, .31, 0); put(w, prop(0xc9a21a, { rough: .45 }), g, .8, Y1, -43.5) }
 
   // --- manager's office (west, front): exec desk, cabinets, a safe hauled open, papers everywhere
   deskOffice(w, -7, Y1, -33.6, Math.PI / 2, { len: 2.0, mat: M.walnut, monitor: true, on: true, chair: true })
@@ -228,7 +239,7 @@ export function build(w, opts) {
   }
   balustrade(-X, -2.05, -49.5, Y1); balustrade(2.05, X, -49.5, Y1)
   // the stair: wide marble flight with brass-capped glass sides
-  stairs(w, marbleF, -2, -49.5, 2, -56, Y1, 0, 'z')
+  stairs(w, flr('floor.terrazzo', 0x6e6e6a, 1.1, { rough: .4, dirt: .3, det: .3 }), -2, -49.5, 2, -56, Y1, 0, 'z')
   for (const sd of [-1, 1]) {
     const a = V(sd * 2.05, Y1 + 1.0, -49.5), b = V(sd * 2.05, 1.0, -56), L = a.distanceTo(b), r = cyl(.03, .03, L, 8)
     r.translate(0, L / 2, 0); r.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())); r.translate(a.x, a.y, a.z); w.batch(M.brass, r)
@@ -315,6 +326,12 @@ export function build(w, opts) {
   duffel(w, 1.6, 0, -72.6, .4, true); duffel(w, -.9, 0, -72.9, 1.4); duffel(w, 6.2, 0, -70.8, 2.1, true)
   for (let i = 0; i < 10; i++) cashStack(w, (rnd() - .5) * 3, 0, -71.5 - rnd() * 1.5, rnd() * 3, 1)
   papers(w, -10, -50, 6, -73, 0, 30)
+  // what the customers dropped when the robbers came in: bags, a coat, a phone, deposit slips, a coffee cup on its side
+  for (const [x, z, r, o] of [[-4.6, -58.4, .7, true], [2.8, -62.2, 2.4, false], [-1.9, -66.7, 4.1, true], [5.1, -57.1, 1.2, false]]) duffel(w, x, 0, z, r, o)
+  w.box(M.fabricGrey, -2.6, 0, -60.8, 1.1, .05, .6, { rot: .5, collide: false })   // coat on the floor
+  for (const [x, z, r] of [[.6, -59.3, .4], [-5.2, -63.9, 2.1], [3.9, -66.0, 1.0]]) w.box(M.black, x, 0, z, .075, .01, .15, { rot: r, collide: false })   // phones
+  { const g = new T.CylinderGeometry(.04, .035, .11, 10); g.rotateZ(Math.PI / 2); put(w, M.paperWhite, g, 1.4, .04, -61.4, .8) }
+  bin(w, -8.2, 0, -56.6, true); bin(w, 7.6, 0, -69.4)
   // a rope cordon of zip-tied hostages' things: bags, a coat, a phone smashed on the floor
   w.box(M.fabricBlue, -3.8, 0, -61.5, .5, .08, .7, { rot: .4, collide: false })
   w.box(M.plastic, 3.1, .0, -60.7, .08, .01, .16, { rot: 1.1, collide: false })
@@ -409,6 +426,12 @@ export function build(w, opts) {
   for (let i = 0; i < 3; i++) duffel(w, -3.2 + i * .7, YB, -95.4 - (i % 2) * .4, i * 1.3, i === 1)
   w.box(M.steel, 3.0, YB, -95.4, 1.2, .9, .6)   // a cash cart
   bulkhead(w, -5.0, YB + 2.9, -96.0, -Math.PI / 2, 1.2)
+  // services along the basement corridor ceiling: two pipes, a conduit and a cable tray with its hangers
+  for (const [x, y, r, m] of [[-1.0, YB + 3.12, .07, M.darkSteel], [-.75, YB + 3.16, .045, M.steel], [.9, YB + 3.2, .025, M.darkSteel]]) {
+    const g = new T.CylinderGeometry(r, r, 11, 10); g.rotateX(Math.PI / 2); put(w, m, g, x, y, -86.5) }
+  w.box(M.darkSteel, .5, YB + 3.02, -86.5, .3, .04, 11, { collide: false })
+  for (let z = -81.5; z > -92; z -= 1.5) w.box(M.darkSteel, .5, YB + 3.04, z, .02, .3, .02, { collide: false })
+  for (let i = 0; i < 2; i++) { w.box(M.cash, 2.7 + i * .5, YB + .9, -95.4, .4, .25, .3, { collide: false }) }   // bags on the cash cart
   // security office (west): the CCTV wall still running on its battery, a desk, lockers
   slab(w, vinyl, -8, -80.5, -2, -90, YB + .01, .01)
   for (let i = 0; i < 8; i++) {
@@ -482,7 +505,7 @@ export function build(w, opts) {
     { text: 'Secure the vault', clear: [7, 8] },
   ]
 
-  const env = { fog: 0x07080b, fogD: .024, hemi: [0x34405a, 0x0d0b0a, .34], sun: [0x9aaed6, .5, [-.4, 1, .3]], ex: 1.9, exIn: 1.75, wet: .3, sat: .66, motes: [0xd8e0ff, .16], env: .08, bloom: .5 }
+  const env = { fog: 0x07080b, fogD: .024, hemi: [0x34405a, 0x0d0b0a, .34], sun: [0x9aaed6, .5, [-.4, 1, .3]], ex: 1.9, exIn: 1.6, wet: .3, sat: .66, motes: [0xd8e0ff, .16], env: .08, bloom: .5 }
   return {
     title: 'First Sterling Bank', night: true, env, amb: 'amb-inside', startInside: false,
     sky: nightSky(),
@@ -491,7 +514,7 @@ export function build(w, opts) {
     torch: true,
     enemies, hostages, objectives,
     rooms: { A: { name: 'boardroom', guards: [3] }, B: { name: 'banking hall', guards: [6], clear: [5, 6] } },
-    fade: true, fadeK: .9,
+    fade: true, fadeK: .92,
     floors: Y,
   }
 }

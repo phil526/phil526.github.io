@@ -94,7 +94,7 @@ export class Mission {
       c.face(P.pos, dt, 2.5)
       if (c.pleaT <= 0 && d < 4) { c.pleaT = 7 + Math.random() * 5; c.talk = 1.2; if (Math.random() < .6) this.sub(`HOSTAGE: ${PLEAS[Math.random() * PLEAS.length | 0]}`, 1.8) }
     } else c.play('cower', .5)
-    if (!near || (c.shy && d > 2.2)) { c.mixer.update(0); this.kneel(c) }
+    if (!near || (c.shy && d > 2.2)) { c.mixer.update(0); this.kneel(c); if (!c.shy) this.armsPose(c, 'head') }
   }
   // the cower clip crouches on its heels as if on a low stool; put the knees and shins on the floor instead,
   // hips back over the heels, the way people kneel when they're told to get down
@@ -239,6 +239,10 @@ export class Mission {
     for (const sd of ['l', 'r']) {
       const sg = sd === 'l' ? 1 : -1, ua = s.bones['upperarm_' + sd], la = s.bones['lowerarm_' + sd], ha = s.bones['hand_' + sd]
       if (!ua || !la || !ha) continue
+      if (how === 'head') {   // fingers laced on the head: elbows out to the sides, forearms folded in over the crown
+        aimBone(ua, la, up.clone().multiplyScalar(.5).addScaledVector(side, sg * .85).addScaledVector(fwd, .1).normalize())
+        aimBone(la, ha, side.clone().multiplyScalar(-sg).addScaledVector(up, .45).addScaledVector(fwd, .05).normalize()); continue
+      }
       const wantU = how === 'up' ? up.clone().multiplyScalar(.35).addScaledVector(side, sg * .9).addScaledVector(fwd, .15) : up.clone().multiplyScalar(-.9).addScaledVector(fwd, -.35).addScaledVector(side, sg * .15)
       const wantL = how === 'up' ? up.clone().addScaledVector(fwd, .1).addScaledVector(side, sg * .05) : fwd.clone().multiplyScalar(-.3).addScaledVector(side, -sg * .9).addScaledVector(up, .1)
       aimBone(ua, la, wantU.normalize()); aimBone(la, ha, wantL.normalize())
