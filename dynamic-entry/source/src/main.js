@@ -80,7 +80,9 @@ const irLight = new T.PointLight(0xdfffe8, 0, 20, 1.2); scene.add(irLight)
 const vmHemi = new T.HemisphereLight(0x8090a0, 0x202020, .4), vmKey = new T.DirectionalLight(0xffffff, .6), vmTorch = new T.PointLight(0xffffff, 0, 2, 2), vmFlash = new T.PointLight(0xffb060, 0, 2, 2)
 vmKey.position.set(.5, 1, .3); vmTorch.position.set(.06, -.02, -.85); vmFlash.position.set(0, 0, -.6)
 const vmRoot = new T.Group(); vmScene.add(vmRoot)
-vmScene.add(vmHemi, vmKey); vmRoot.add(vmTorch, vmFlash)
+// light thrown back off whatever the torch is hitting: it is what lets you read the rifle's metal in a dark room
+const vmBounce = new T.PointLight(0xdfe6ff, 0, 3.5, 1.6); vmBounce.position.set(.1, .15, -1.7)
+vmScene.add(vmHemi, vmKey); vmRoot.add(vmTorch, vmFlash, vmBounce)
 
 // ------------------------------------------------------------------------------------------- game state
 const G = {
@@ -382,7 +384,7 @@ function updatePlayer(dt) {
   // maps that go underground (fade) let the daylight die away below, leaving the lamps
   if (G.map.fade) {
     const e = G.map.env, k = G.inK = G.inK + ((G.map.inside ? 1 : 0) - G.inK) * Math.min(1, dt * 1.5)
-    hemi.intensity = e.hemi[2] * (1 - (G.map.fadeK ?? .8) * k); sun.intensity = e.sun[1] * (1 - .9 * k); scene.environmentIntensity = (e.env ?? .25) * (1 - .7 * k); vmScene.environmentIntensity = (e.env ?? .25) * (1.1 - .75 * k)
+    hemi.intensity = e.hemi[2] * (1 - (G.map.fadeK ?? .8) * k); sun.intensity = e.sun[1] * (1 - .9 * k); scene.environmentIntensity = (e.env ?? .25) * (1 - .7 * k); vmScene.environmentIntensity = Math.max(.22, (e.env ?? .25) * (1.1 - .75 * k))
   }
 }
 // melee: kick the door in front of you, or drive the rifle butt into whoever is within arm's reach, or smash the glass
@@ -482,7 +484,9 @@ function updateLights(dt) {
   sun.position.copy(P.pos).addScaledVector(G.sunDir, 60); sun.target.position.copy(P.pos)
   // torch from the weapon light
   const tp = W.torchWorld(camera)
-  torch.position.copy(tp); torch.target.position.copy(tp).addScaledVector(P.fwd, 10)
+  // aim the light at what the crosshair is on (zeroed like a real weapon light), not parallel to the barrel below it
+  { const hit = G.world.ray(camera.position, P.fwd, 25), dz = hit ? Math.max(1.5, hit.t) : 25
+    torch.position.copy(tp); torch.target.position.copy(camera.position).addScaledVector(P.fwd, dz) }
   // up against a wall the camera's exposure would clamp the hot spot: dim the torch when the beam lands close
   // the torch backs off when something is close in front of it, like a bodycam's exposure would: a wall, or a person
   const wallHit = G.world.ray(camera.position, P.fwd, 3); let tNear = wallHit ? Math.max(0, wallHit.t) : 3
@@ -494,13 +498,18 @@ function updateLights(dt) {
   if (!isFinite(G.torchK)) G.torchK = 1
   torch.intensity = P.torch && !P.dead ? 46 * G.torchK : 0; G.fx.torchOn = P.torch && !P.dead
   vmTorch.intensity = P.torch ? .035 : 0
+  vmBounce.intensity = torch.intensity > 0 ? (.18 + 1.0 * Math.max(0, 1 - tNear / 3)) * (G.bounceK ?? 1) : 0
+  // the beam you see in the air: torch axis in view space, strength with the torch (backs off near walls too)
+  { const au = pipe.ao.mat.uniforms; au.beamDir.value.copy(P.fwd).transformDirection(camera.matrixWorldInverse)
+    au.beam.value = torch.intensity / 46 * (G.map.inside ? .0105 : .004) * (G.beamK ?? 1)
+    au.air.value.setRGB(.0013, .0015, .0021).multiplyScalar(G.airK ?? 1) }
   muzzleLight.intensity *= Math.exp(-dt * 40); vmFlash.intensity = muzzleLight.intensity * .08
   boomLight.intensity *= Math.exp(-dt * 9)
 
   irLight.position.copy(camera.position); irLight.intensity = P.nv && G.state === "play" ? 2.2 : 0
   // the weapon takes the room's light
   vmHemi.color.copy(hemi.color); vmHemi.groundColor.copy(hemi.groundColor); vmHemi.intensity = hemi.intensity * (G.map.inside ? .55 : .8) + .03
-  vmKey.color.copy(sun.color); vmKey.intensity = (G.map.inside ? .08 : sun.intensity * .35)
+  vmKey.color.copy(sun.color); vmKey.intensity = (G.map.inside ? .12 : sun.intensity * .35)
   const near = pts[0]; if (near) { const d = near.p.distanceTo(P.pos); vmKey.intensity = Math.min(.3, vmKey.intensity + near.power / (1 + d * d) * .05); vmKey.color.lerp(near.color, Math.min(1, near.power / (1 + d * d) * .1)) }
 }
 

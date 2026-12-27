@@ -18,7 +18,7 @@ function bakedMat(set) {
   const orm = load('orm')
   const m = new T.MeshStandardMaterial({ map: load('base', true), normalMap: load('normal'), aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 1, envMapIntensity: .55 })
   // no mirror-like spots up close: keep a little roughness everywhere
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor*1.1,.46);') }
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor*1.1,.46);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=.6;') }   // part dielectric: anodised and parkerised finishes take light, not only reflections, so the rifle reads in a dark room
   return m
 }
 // holographic sight reticle: a red 65 MOA ring and centre dot, drawn once into a canvas and laid on the rear
@@ -193,7 +193,7 @@ export class Weapons {
     this.casingGeo = new T.CylinderGeometry(.0045, .0045, .022, 8); this.casingGeo.rotateZ(Math.PI / 2)
     this.torchOn = false
     // where the weapon sits: at the hip and aimed (z of the aimed eyepiece), tilt at the hip
-    this.pose = { cHip: V(.15, -.16, -.35), cAimZ: -.045, sHip: V(.13, -.158, -.315), sAimZ: -.115, cTilt: V(-.17, -.04, -.05), lHip: V(0, 0, 0), sTilt: V(-.07, -.05, -.07), sHand: V(0, -.016, 0) }
+    this.pose = { cHip: V(.15, -.16, -.35), cAimZ: -.095, sHip: V(.13, -.158, -.315), sAimZ: -.115, cTilt: V(-.17, -.04, -.05), lHip: V(0, 0, 0), sTilt: V(-.07, -.05, -.07), sHand: V(0, -.016, 0) }
     this.loadModels()
   }
   loadModels() {
