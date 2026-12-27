@@ -189,3 +189,19 @@ export function drawJog(c, tex, deck, angle) {
   }
   tex.needsUpdate = true;
 }
+
+// the mixer's little beat FX display: effect, beat length, which channel, on/off
+export function drawFxScreen(scr, fx, bpm) {
+  const g = scr.ctx, W = scr.w, H = scr.h;
+  g.fillStyle = '#04080a'; g.fillRect(0, 0, W, H);
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillStyle = fx.on ? '#40ffd0' : '#3c8a78'; g.font = `700 ${Math.round(H * 0.36)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+  g.fillText(fx.type.toUpperCase(), W * 0.06, H * 0.3);
+  const b = { 0.5: '1/2', 0.75: '3/4', 1: '1', 2: '2' }[fx.beats] || fx.beats;
+  g.textAlign = 'right'; g.fillStyle = '#e8f4f0'; g.fillText(b, W * 0.94, H * 0.3);
+  g.font = `600 ${Math.round(H * 0.24)}px "IBM Plex Mono", monospace`; g.textAlign = 'left'; g.fillStyle = '#9fb8b0';
+  g.fillText(`CH ${fx.target === 'A' ? '1' : fx.target === 'B' ? '2' : 'MST'}`, W * 0.06, H * 0.74);
+  g.textAlign = 'right'; g.fillText(bpm ? `${Math.round(bpm * 10) / 10}` : '---', W * 0.94, H * 0.74);
+  if (fx.on) { g.strokeStyle = '#40ffd0'; g.lineWidth = H * 0.05; g.strokeRect(2, 2, W - 4, H - 4); }
+  scr.tex.needsUpdate = true;
+}

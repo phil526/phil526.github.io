@@ -30,7 +30,8 @@ export const MIXER_LAYOUT = {
   meters: { x: [140, 160], z0: 56, z1: 280 },
   xf: { z: 408, x0: 98, x1: 202 },
   left: { x: 30, phmix: 60, phlvl: 110, split: 160, horn: 214, rewind: 250 },
-  right: { x: 270, types: [44, 70, 96], beats: [128, 150, 172, 194], target: [222, 244, 266], depth: 300, on: 344 },
+  // DJM-style right column: master level, then the beat FX section (display, select knob, beat arrows, channel, depth, on)
+  right: { x: 270, master: 44, scr: { x: 246, z: 78, w: 48, h: 26 }, fxsel: 134, beat: 172, target: 208, depth: 252, on: 300 },
 };
 
 export class Booth {
@@ -230,8 +231,9 @@ export class Booth {
       // side-column captions sit on the near side of each control, where the knobs can't hide them from the DJ
       g.fillText('PHONES MIX', L.left.x, L.left.phmix + 16); g.fillText('CUE ⟷ MST', L.left.x, L.left.phmix + 23); g.fillText('PHONES LVL', L.left.x, L.left.phlvl + 17);
       g.fillText('SAMPLER', L.left.x, L.left.rewind + 17);
-      g.fillText('BEAT FX', L.right.x, L.right.types[0] - 19); g.fillText('BEATS', L.right.x, L.right.beats[0] - 15);
-      g.fillText('CH', L.right.x, L.right.target[0] - 14); g.fillText('DEPTH', L.right.x, L.right.depth + 17);
+      g.fillText('MASTER', L.right.x, L.right.master + 17); g.fillText('BEAT FX', L.right.x, L.right.scr.z - 7);
+      g.fillText('FX SELECT', L.right.x, L.right.fxsel + 17); g.fillText('BEAT', L.right.x, L.right.beat + 12);
+      g.fillText('CH', L.right.x, L.right.target + 12); g.fillText('DEPTH', L.right.x, L.right.depth + 17);
       g.fillText('CROSSFADER', (L.xf.x0 + L.xf.x1) / 2, L.xf.z + 10);
       g.fillStyle = '#5c6068'; g.font = `700 8px ${FONT}`; g.fillText('FF-M2  CLUB MIXER', W / 2, 14);
       // meter windows
@@ -253,9 +255,12 @@ export class Booth {
     this.button(u, 'split', L.left.x, L.left.split, 24, 10, 0x40c0ff, { label: 'SPLIT' });
     this.button(u, 'horn', L.left.x, L.left.horn, 26, 18, 0xff3060, { label: 'HORN', body: 0x141518 });
     this.button(u, 'rewind', L.left.x, L.left.rewind, 26, 18, 0xffd040, { label: 'REWIND', body: 0x141518 });
-    ['ECHO', 'REVERB', 'FLANGER'].forEach((lab, i) => this.button(u, 'fx.' + lab.toLowerCase(), L.right.x, L.right.types[i], 34, 12, 0x40ffd0, { label: lab }));
-    ['1/2', '3/4', '1', '2'].forEach((lab, i) => this.button(u, 'fxb.' + i, L.right.x, L.right.beats[i], 26, 11, 0x40ffd0, { label: lab }));
-    ['1', 'M', '2'].forEach((lab, i) => this.button(u, 'fxt.' + i, L.right.x, L.right.target[i], 26, 11, 0x40ffd0, { label: lab }));
+    this.knob(u, 'master', L.right.x, L.right.master, 10, { value: 0.75, center: false });
+    m.fxScr = this.screen(u, L.right.scr.x, L.right.scr.z, L.right.scr.w, L.right.scr.h);
+    this.knob(u, 'fxsel', L.right.x, L.right.fxsel, 10.5, { value: 0, center: false });
+    this.button(u, 'fxb.dn', L.right.x - 12, L.right.beat, 20, 12, 0x40ffd0, { label: '◀' });
+    this.button(u, 'fxb.up', L.right.x + 12, L.right.beat, 20, 12, 0x40ffd0, { label: '▶' });
+    ['1', 'M', '2'].forEach((lab, i) => this.button(u, 'fxt.' + i, L.right.x + (i - 1) * 19, L.right.target, 17, 12, 0x40ffd0, { label: lab }));
     this.knob(u, 'fxdepth', L.right.x, L.right.depth, 10, { value: 0.5, center: false });
     this.button(u, 'fxon', L.right.x, L.right.on, 30, 20, 0xff3030, { label: 'ON' });
     // meters: LED segment strips (instanced)
@@ -268,7 +273,6 @@ export class Booth {
       }
       u.add(seg); return { seg, n };
     });
-    m.fxScr = null;
     return m;
   }
   // ---------------------------------------------------------------- camera fit for the booth viewport
@@ -292,7 +296,7 @@ export class Booth {
     const dist = cam.position.distanceTo(target);
     let hf = 2 * Math.atan(span / 2 / dist);
     let vf = 2 * Math.atan(Math.tan(hf / 2) / A);
-    const needV = 2 * Math.atan((0.19 - 0.02 * za) / dist);
+    const needV = 2 * Math.atan(((this.touch ? 0.205 : 0.19) - 0.02 * za) / dist);   // touch: a little room below PLAY
     if (vf < needV) { vf = needV; }
     cam.fov = vf * 180 / Math.PI; cam.aspect = A; cam.lookAt(target); cam.updateProjectionMatrix();
   }
