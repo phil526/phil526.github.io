@@ -148,7 +148,7 @@ const liquid=(color,deep)=>new T.ShaderMaterial({transparent:true,depthWrite:fal
  gl_FragColor=vec4(c*(.10+.22*wave*.5+glowUp*.55+rim*.85)+vec3(.5,.8,.7)*b*.35+vec3(.6,.8,.8)*rim*.12,deep+rim*.45+b*.3);}`})
 const tube=new T.CylinderGeometry(1,1,1,28,1,true)
 // Tanks of liquid with somebody in them. at: [x, z, turn, empty?]
-export function tanks(s,at,{r=.82,h=3,color=0x59ffb0,deep=.40}={}){
+export function tanks(s,at,{r=.82,h=3,color=0x59ffb0,deep=.40,solid=true}={}){
  const {k}=s,{block,lamp,wall,shade}=k,mat=liquid(color,deep),o=new T.Object3D(),n=at.length
  const glass=new T.InstancedMesh(tube.clone(),mat,n);glass.geometry.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(at.map((a,i)=>(i*.618)%1)),1));glass.frustumCulled=false;glass.renderOrder=2
  const who=at.map((a,i)=>[a,i]).filter(([a])=>!a[3]),people=[];figure().then(geos=>geos.forEach((geo,i)=>{const m=new T.InstancedMesh(geo,i?hoseMat:bodyMat,who.length);m.frustumCulled=false;k.root.add(m);people.push(m)}))
@@ -157,7 +157,7 @@ export function tanks(s,at,{r=.82,h=3,color=0x59ffb0,deep=.40}={}){
  const side=2*(r+.12)*Math.tan(Math.PI/8);for(let j=0;j<4;j++){const a=j*Math.PI/4;block(x,.28,z,side,.56,2*(r+.12),0x4a555b,{ry:a,coat:STEEL});block(x,h+.75,z,side,.42,2*(r+.10),0x8b969c,{ry:a,coat:STEEL});lamp(x,.575,z,side*.9,.03,2*(r+.02),color,{ry:a});lamp(x,h+.53,z,side*.8,.02,2*(r-.05),0xdffff0,{ry:a})}
  for(let j=0;j<4;j++){const a=ry+j*Math.PI/2+Math.PI/4;block(x+Math.sin(a)*(r+.06),.55+h/2,z+Math.cos(a)*(r+.06),.09,h,.09,steel,{ry:a});block(x+Math.sin(a)*(r-.25),h+1.5,z+Math.cos(a)*(r-.25),.08,1.4,.08,[0x15181b,0x9a3324,0x15181b,0xc8a03a][j],{coat:RAW})}
  k.screen(x+Math.sin(ry)*(r+.2),1.02,z+Math.cos(ry)*(r+.2),.62,.36,ry,1,-.5);block(x+Math.sin(ry)*(r+.12),.72,z+Math.cos(ry)*(r+.12),.7,.5,.26,0x59646b,{ry,coat:STEEL})
- wall(x-r*.82,x+r*.82,0,h+1,z-r-.1,z+r+.1);wall(x-r-.1,x+r+.1,0,h+1,z-r*.82,z+r*.82);shade(x,z,2.6*r,2.6*r)})
+ if(solid){wall(x-r*.82,x+r*.82,0,h+1,z-r-.1,z+r+.1);wall(x-r-.1,x+r+.1,0,h+1,z-r*.82,z+r*.82)}shade(x,z,2.6*r,2.6*r)})
  s.k.root.add(glass)
  k.updates.push(t=>{mat.uniforms.t.value=t;who.forEach(([[x,z,ry=0],i],j)=>{o.position.set(x+.03*Math.sin(t*.4+i),.55+h*.46+.07*Math.sin(t*.55+i*1.7),z);o.rotation.set(.12+.05*Math.sin(t*.3+i),ry+.25*Math.sin(t*.22+i*2.3),.04*Math.sin(t*.5+i));o.scale.setScalar(1.06);o.updateMatrix();for(const m of people)m.setMatrixAt(j,o.matrix)});for(const m of people)m.instanceMatrix.needsUpdate=true})
  return {glass,mat}

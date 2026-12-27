@@ -35,10 +35,12 @@ function skinOf(name){
 // Kurogane (tools/make_boss.py) is painted the way the hunter's gun is: his own full set of maps for skin and for
 // metal, a room to reflect in his armour, hair cards, and red lamps that burn as hard as he is fighting.
 const PAINTED=['kurogane','owner'],coats={}
+// Models whose materials are made elsewhere, a fresh set for every body: name -> () => ({material name: material}).
+export const tailors={}
 // The doctors (tools/make_doctors.py): one full set of maps for skin and clothes, one sheet for hair, brows and
 // lashes, and two shapes the face can make: mouth open and eyes shut.
 export const DOCTORS=['mori','ishii','voss','tanaka','okoro']
-const CLINIC={body:['.02,.01,.01','.05,.06,.07','.17,.18,.19',.30],hair:['.02,.01,.01','.10,.11,.12','.16,.17,.18',.30]},own=n=>PAINTED.includes(n)||DOCTORS.includes(n)
+const CLINIC={body:['.02,.01,.01','.05,.06,.07','.17,.18,.19',.30],hair:['.02,.01,.01','.10,.11,.12','.16,.17,.18',.30]},own=n=>PAINTED.includes(n)||DOCTORS.includes(n)||!!tailors[n]
 // red: the edge light from the alarm; cold: the one from above; fill: what the room gives back; own: how much of the
 // red light on them is taken back out so their own colours show.
 const LIT={kurogane:{body:['.36,.04,.05','.10,.15,.20','.16,.17,.19',.72],gear:['.40,.04,.05','.20,.28,.36','.62,.64,.68',.6],hair:['.30,.03,.04','.12,.15,.18','.15,.16,.18',.6],env:1.7},
@@ -111,7 +113,7 @@ export const troopsReady=call.then(()=>Promise.all(CAST.map(n=>loader.loadAsync(
 
 function rig(name){
  const root=skClone(src[name].scene.getObjectByName(name))
- const mine=own(name)&&coat(name),faces=[]
+ const mine=tailors[name]?tailors[name]():own(name)&&coat(name),faces=[]
  root.traverse(o=>{if(o.isMesh){if(o.morphTargetInfluences)faces.push(o);o.material=mine?mine[o.material.name]||mine.p_gear:skinOf(name);o.frustumCulled=false;o.castShadow=false}})
  // Drawn only when in view: a ball big enough for any pose, lying down included.
  root.updateMatrixWorld(true)

@@ -139,7 +139,7 @@ export function tick(dt,p,ctx){
  const {gates}=level;life=ctx.life
  for(const d of level.doors){const e=d.tick(dt,p);if(e==='start')ctx.sound('serviceDoor',new V(d.x,1,d.z),.7);if(e==='pass')level.changed()}
  tickCaptors(dt,p,ctx.time,{...ctx,level})
- left=ctx.enemies.filter(e=>e.hp&&!e.held&&!e.drone&&!e.turret&&!(e.android&&e.dormant)).length
+ left=ctx.enemies.filter(e=>e.hp&&!e.held&&!e.drone&&!e.turret&&!e.boss&&!(e.android&&e.dormant)).length
  if(film){if(ctx.use)strike();waking(dt,p,ctx);return offer(p)?.[0]||''}
  if(rooms[floor])rooms[floor](dt,p,ctx,gates);else{t+=dt;journey.rooms[floor](dt,p,st,ctx)}journey.always(dt,p,st,ctx)
  const now=offer(p),deed=now?.[1]

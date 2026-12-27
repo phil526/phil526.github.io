@@ -18,11 +18,11 @@ const STAGES=[
  {name:'OVERDRIVE',pace:1.3,rest:.72,menu:['lunge','lunge','slam','cut','lunge','shoot','slam']}]
 const angle=x=>Math.atan2(Math.sin(x),Math.cos(x)),a=new V(),b=new V(),c=new V(),up=new V(0,1,0)
 
-// The light a blade leaves behind it.
-function ribbon(root){
+// The light a blade leaves behind it. deep, pale: its colours, as GLSL.
+export function ribbon(root,deep='1.,.05,.12',pale='1.,.72,.7'){
  const N=16,geo=new T.BufferGeometry(),pos=new Float32Array(N*6),heat=new Float32Array(N*2),ix=[];for(let i=0;i<N-1;i++)ix.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2)
  geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('heat',new T.BufferAttribute(heat,1));geo.setIndex(ix)
- const m=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,vertexShader:'attribute float heat;varying float h;void main(){h=heat;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float h;void main(){gl_FragColor=vec4(mix(vec3(1.,.05,.12),vec3(1.,.72,.7),h*h)*h*.62,1.);}'}))
+ const m=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,vertexShader:'attribute float heat;varying float h;void main(){h=heat;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying float h;void main(){gl_FragColor=vec4(mix(vec3(${deep}),vec3(${pale}),h*h)*h*.62,1.);}`}))
  m.frustumCulled=false;root.add(m);const past=[]
  return {mesh:m,tick(hilt,tip,hot){
   past.unshift([hilt.clone(),tip.clone(),hot]);past.length=Math.min(past.length,N)
