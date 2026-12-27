@@ -121,7 +121,7 @@ company, does the dirty work; Matthews is branded a traitor and his bodycam card
   gate hold; Varga brings the ambulance to the gate) -> road (9 trucks over ~2 minutes; a roadblock rams the
   ambulance off the road) -> maps/docks.js (hidden; rain, the crash at the dock gate, container yard under the
   crane's searchlight, warehouse, then hold the jetty against waves and the helicopter while Varga starts the boat).
-  New lines in these parts are subtitles only (ElevenLabs credits ran out on 26 Dec).
+  All of Chapter 2 was re-voiced with ChatGPT on 27 Dec (tools/voice-lines-ch2.md); the ElevenLabs takes are in public/audio/elevenlabs-ch2/.
   Lamps with power 0 no longer take a slot in the light pool (main.js updateLights).
 - ch3.js + maps/city.js (hidden), Chapter 3 "Dark Network": the news screen, rooftops under two searchlights, the
   night market with a Halberd drone (shootable, `G.targets`), the dead metro (NV), the safe house: Nadia Kerr cracks
@@ -249,7 +249,7 @@ Options > Blood and gore: Full / Blood only (no limbs off) / Off. Developer > "L
 - Hale: grey hair, a fuller beret, his mouth moves on his lines and Soldier.gesture() turns his arms for an explaining hand and open hands.
 - Skies (maps/common.js sky): `dawn` (0..1, raised through Chapter 4 and by the RAVEN fight) and `storm` (a cloud deck lit from below; `flash` for lightning, faded on game time by whoever sets it). Chapter 5 throws lightning and thunder every 20-40 s.
 - Wet world (src/wet.js): lamps smear streaks of light across wet ground towards the camera; rain rings round your feet.
-- Voices: all 56 Chapter 4-5 lines and four of the five spoken ending lines are voiced with ChatGPT speech (27 Dec), listed with keys in tools/voice-lines-ch45.md. Voiced lines duck the ambience bed (audio.js say()), and chapter.js line() keeps a subtitle up for at least the length of its recording.
+- Voices: all 54 Chapter 2 lines (tools/voice-lines-ch2.md) and all 56 Chapter 4-5 lines and four of the five spoken ending lines are voiced with ChatGPT speech (27 Dec), listed with keys in tools/voice-lines-ch45.md. Voiced lines duck the ambience bed (audio.js say()), and chapter.js line() keeps a subtitle up for at least the length of its recording.
 - Graphics: Options > Graphics Fast / Smooth / Sharp (Fast: 0.8 resolution cap, no shadows, no AO, lighter rain), Options > Frame rate.
   Measured in Chapters 4-5: Smooth 880-1,270 draw calls and 1.4-2.3 M triangles a frame; Fast 260-715 and about 0.5 M.
 - Dead men drop their rifles (actors.js dropGun: the rifle triangles are the islands of the soldier mesh moved only by hand_r; the dead

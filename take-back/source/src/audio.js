@@ -15,6 +15,9 @@ const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-stre
   'heart', 'smoke', 'blowout', 'breath', 'heli-close', 'debris',
   // Chapters 2 and 3 (and the Chapter 1 tie-ins): voice lines and the sounds of the hospital escape, the chase and the city
   'v2-varga1', 'v2-varga15', 'v2-nurse1', 'v2-nurse2', 'v2-matt1', 'v2-varga2', 'v2-varga3', 'v2-varga4', 'v2-varga5', 'v2-capt1', 'v2-matt2', 'v2-varga6', 'v2-capt2', 'v2-voss1', 'v2-matt3', 'v2-matt4', 'v2-matt5', 'v2-varga7', 'v2-varga8', 'v2-voss2', 'v2-varga9', 'v2-varga10', 'v2-varga11', 'v2-varga12', 'v2-varga13', 'v2-voss3', 'v2-varga14', 'v2-ow1', 'v3-news1', 'v3-varga1', 'v3-matt1', 'v3-matt2', 'v3-varga2', 'v3-varga3', 'v3-nadia1', 'v3-matt4', 'v3-nadia2', 'v3-voss4', 'v3-nadia3', 'v3-nadia4', 'v3-matt5', 'vo-sold2', 'vo-ow-house', 'v3-matt3',
+  // Chapter 2 lines that were subtitle-only until it was re-voiced with ChatGPT (27 Dec 2026). All v2- files are ChatGPT now;
+  // the original ElevenLabs takes of v2-varga1..15, v2-matt1..5, v2-voss1..3, v2-nurse, v2-capt and v2-ow1 are kept in public/audio/elevenlabs-ch2/
+  'v2-matt6', 'v2-varga16', 'v2-varga17', 'v2-varga18', 'v2-varga19', 'v2-matt7', 'v2-varga20', 'v2-varga21', 'v2-varga22', 'v2-matt8', 'v2-matt9', 'v2-voss4', 'v2-matt10', 'v2-voss5', 'v2-matt11', 'v2-matt12', 'v2-varga23', 'v2-matt13', 'v2-varga24', 'v2-voss6', 'v2-varga25', 'v2-voss7', 'v2-varga26', 'v2-varga27', 'v2-matt14', 'v2-varga28',
   'amb-rain', 'drone', 'amb-engine', 'truck', 'powerdown', 'crash', 'rope', 'drone-die',
   // Chapters 4 and 5 voice lines (ChatGPT speech, 27 Dec 2026; see tools/voice-lines-ch45.md)
   'v4-kerr1', 'v4-kerr2', 'v4-matthe1', 'v4-matthe2', 'v4-halber1', 'v4-kerr3', 'v4-varga1', 'v4-matthe3', 'v4-matthe4', 'v4-kerr4', 'v4-matthe5', 'v4-halber2', 'v4-kerr5', 'v4-kerr6', 'v4-kerr7',
