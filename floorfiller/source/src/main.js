@@ -23,7 +23,7 @@ window.addEventListener('error', e => { const el = $('err'); if (el) el.textCont
 window.addEventListener('unhandledrejection', e => { const el = $('err'); if (el) el.textContent += 'Promise: ' + (e.reason?.message || e.reason) + '\n'; });
 
 const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
-save.stars ??= {}; save.assist ??= 'tempo'; save.best ??= {};
+save.stars ??= {}; save.assist ??= 'tempo'; save.best ??= {}; save.flash ??= 'reduced';
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
 
 // ------------------------------------------------------------ app state
@@ -32,6 +32,7 @@ let renderer, room, booth, hud, engine, store;
 
 async function boot() {
   if (TOUCH) document.body.classList.add('touch');
+  if (IS_XBOX) document.body.classList.add('xbox');
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -41,7 +42,7 @@ async function boot() {
   hud = new Hud($('hud'));
   engine = new Engine(); await engine.init();
   store = new TrackStore(); store.onError = m => { $('err').textContent += m + '\n'; };
-  room = new Room(renderer); room.crowdScale = lowEnd ? 0.6 : 1; await room.init(BASE);
+  room = new Room(renderer); room.crowdScale = lowEnd ? 0.6 : 1; room.fullFlash = save.flash === 'full'; await room.init(BASE);
   booth = new Booth(renderer); booth.onAction = act;
   await room.setVenue('box');
   store.loadCrowd().then(kit => { engine.crowdKit = kit; });
@@ -61,12 +62,12 @@ function resize() {
   renderer.setSize(W, H, false);
   hud.resize(W, H, app.dpr);
   const portraitish = W / H < 1.45;
-  app.layout = { W, H, boothFrac: portraitish ? 0.48 : 0.42, waveH: Math.round(clamp(H * (portraitish ? 0.12 : 0.135), 88, 150)) };
+  app.layout = { W, H, boothFrac: portraitish ? 0.48 : 0.42, waveH: Math.round(clamp(H * (IS_XBOX ? 0.17 : portraitish ? 0.13 : 0.145), 92, 210)), safe: IS_XBOX ? Math.round(W * 0.035) : 0 };
   placeOverlay();
 }
 export function hudGeo(L) {
-  const pad = Math.max(4, Math.round(L.W * 0.004)), infoW = Math.round(clamp(L.W * 0.17, 150, 250));
-  return { pad, infoW, rowH: (L.waveH - pad * 3) / 2, wx: infoW + pad * 2 };
+  const pad = Math.max(4, Math.round(L.W * 0.004)), infoW = Math.round(clamp(L.W * 0.17, 150, 330)), sf = L.safe || 0;
+  return { pad, infoW, rowH: (L.waveH - sf * 0.6 - pad * 3) / 2, wx: infoW + pad * 2 + sf, sf, top: sf * 0.6 };
 }
 function views() {
   const { W, H, boothFrac } = app.layout;
@@ -82,8 +83,9 @@ function placeOverlay() {
   // score bar sits just under the seam, in the dark strip behind the gear; the rest hangs under the waveforms
   // crowd meter fills the empty left cell under deck 1's info, the buttons the empty right cell above deck 2's
   const G = hudGeo(L);
-  Object.assign($('topbar').style, { left: G.pad + 'px', top: (G.pad * 2 + G.rowH) + 'px', width: G.infoW + 'px', height: G.rowH + 'px' });
-  Object.assign($('tbtns').style, { left: (L.W - G.pad - G.infoW) + 'px', top: G.pad + 'px', width: G.infoW + 'px', height: G.rowH + 'px' });
+  Object.assign($('topbar').style, { left: (G.pad + G.sf) + 'px', top: (G.top + G.pad * 2 + G.rowH) + 'px', width: G.infoW + 'px', height: G.rowH + 'px' });
+  Object.assign($('tbtns').style, { left: (L.W - G.pad - G.infoW - G.sf) + 'px', top: (G.top + G.pad) + 'px', width: G.infoW + 'px', height: G.rowH + 'px' });
+  $('goals').style.left = $('coach').style.left = (12 + G.sf) + 'px'; $('padhint').style.right = (12 + G.sf) + 'px';
   $('goals').style.top = top + 'px';
   $('coach').style.top = top + 'px';
   $('padhint').style.top = top + 'px';
@@ -284,7 +286,7 @@ function pollPad(dt) {
   const B = i => p.buttons[i] && p.buttons[i].pressed, V = i => p.buttons[i] ? p.buttons[i].value : 0, ax = i => { const v = p.axes[i] || 0; return Math.abs(v) < 0.16 ? 0 : v; };
   const now = {}; for (let i = 0; i < 17; i++) now[i] = B(i);
   const pressed = i => now[i] && !padPrev[i], released = i => !now[i] && padPrev[i];
-  if (Object.values(now).some(Boolean) || p.axes.some(a => Math.abs(a) > 0.4)) { if (!app.padUsed) { app.padUsed = true; document.body.classList.add('hasPad'); showPadHint(); } engine.resume(); }
+  if (Object.values(now).some(Boolean) || p.axes.some(a => Math.abs(a) > 0.4)) { if (!app.padUsed) { app.padUsed = true; document.body.classList.add('hasPad'); $('bCrate').querySelector('kbd').textContent = 'VIEW'; $('bCam').querySelector('kbd').textContent = 'L3+R3'; $('bPause').querySelector('kbd').textContent = 'MENU'; showPadHint(); } engine.resume(); }
   if (app.mode === 'menu' || app.mode === 'results' || app.mode === 'pause' || app.mode === 'soundcheck') { padMenu(pressed, ax); Object.assign(padPrev, now); return; }
   if (app.mode !== 'play') { Object.assign(padPrev, now); return; }
   if (app.crateOpen) { padCrate(pressed, ax, dt); Object.assign(padPrev, now); return; }
@@ -295,6 +297,7 @@ function pollPad(dt) {
   if (pressed(3)) tap(`${fd}.sync`);
   if (pressed(1)) tap(`${fd}.chcue`);
   d._padNudge = (V(7) - V(6)) * 0.1; other(d)._padNudge = 0;
+  if (now[10] && now[11] && (pressed(10) || pressed(11))) { toggleCam(); Object.assign(padPrev, now); return; }
   if (pressed(10)) tap(`${fd}.loop4`);
   const bands = ['trim', 'hi', 'mid', 'low'];
   if (pressed(12)) app.eqSel = (app.eqSel + 3) % 4; if (pressed(13)) app.eqSel = (app.eqSel + 1) % 4;
@@ -332,9 +335,9 @@ function buildCrate() {
     const kd = m ? keyDistance(m.track, t) : 9;
     const kc = kd <= 1 ? 'ok' : kd === 2 ? 'near' : '';
     const busy = store.busy.has(t.id) ? `pressing ${Math.round((store.progress.get(t.id) || 0) * 100)}%` : '';
-    const played = app.session && app.session.played.has(t.id);
+    const played = (app.session && app.session.played.has(t.id)) || engine.decks.some(d => d.track && d.track.id === t.id);
     li.className = (played ? 'played ' : '') + (i === crateSel ? 'f' : '');
-    li.innerHTML = `<div><span class="t">${t.title}</span><span class="a">${t.artist}</span></div><span>${t.genre === 'tribal' ? 'Tribal' : 'UKG'}</span><span>${t.bpm}</span><span class="k ${kc}">${t.camelot}</span><span class="en">${'▮'.repeat(t.energy)}<span style="opacity:.2">${'▮'.repeat(9 - t.energy)}</span></span><span class="ld"><button data-d="0">◀ DECK 1</button><button data-d="1">DECK 2 ▶</button></span>${busy ? `<span class="busy">${busy}</span>` : ''}`;
+    li.innerHTML = `<div><span class="t">${t.title}</span><span class="a">${t.artist}</span></div><span>${t.genre === 'tribal' ? 'Tribal' : 'UKG'}</span><span>${t.bpm}</span><span class="k ${kc}">${t.camelot}</span><span class="len">3:15</span><span class="en">${'▮'.repeat(t.energy)}<span style="opacity:.2">${'▮'.repeat(9 - t.energy)}</span></span><span class="ld"><button data-d="0">◀ DECK 1</button><button data-d="1">DECK 2 ▶</button></span>${busy ? `<span class="busy">${busy}</span>` : ''}`;
     li.querySelectorAll('button').forEach(b => b.onclick = ev => { ev.stopPropagation(); loadTo(+b.dataset.d, t.id); });
     li.onclick = () => { crateSel = i; [...ol.children].forEach((x, k) => x.classList.toggle('f', k === i)); };
     ol.appendChild(li);
@@ -486,10 +489,13 @@ function showPanel(html) { $('mainNav').hidden = true; const p = $('panel'); p.h
 function showSettings() {
   $('mainNav').hidden = true; const p = $('panel'); p.hidden = false;
   const opts = [['off', 'Off'], ['tempo', 'Tempo'], ['full', 'Tempo + beat']];
+  const fl = [['reduced', 'Reduced'], ['full', 'Full strobe']];
   p.innerHTML = `<h2>SETTINGS</h2><div class="opt"><b>Mixing help</b>${opts.map(([k, l]) => `<button data-a="${k}" class="${save.assist === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-  <p>Off: you match tempo and beats yourself (score bonus). Tempo: the incoming record's tempo is matched for you; you still have to start it on the beat. Tempo + beat: it also starts in time.</p>`;
+  <p>Off: you match tempo and beats yourself (score bonus). Tempo: the incoming record's tempo is matched for you; you still have to start it on the beat. Tempo + beat: it also starts in time.</p>
+  <div class="opt"><b>Flashing lights</b>${fl.map(([k, l]) => `<button data-f="${k}" class="${save.flash === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <p>Reduced keeps the strobe to one short flash per beat at most. Full adds the fast strobe chase on drops. It may affect people with photosensitive epilepsy.</p>`;
   navItems = [...p.querySelectorAll('button')];
-  navItems.forEach((b, i) => { b.onclick = () => { save.assist = b.dataset.a; persist(); showSettings(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
+  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
   navI = Math.max(0, opts.findIndex(o => o[0] === save.assist)); markNav();
   app.back = showMenu;
 }
@@ -660,6 +666,8 @@ function updateGame(dt) {
   $('epct').textContent = Math.round(s.energy * 100) + '%';
   $('pts').textContent = Math.round(s.score).toLocaleString('en-GB');
   $('mult').textContent = '×' + s.mult.toFixed(1).replace('.0', '');
+  const hc = Math.round(app.levelDef.venue === 'field' ? s.present * 7.5 : s.present);
+  $('epct').textContent = Math.round(s.energy * 100) + '% · ' + hc.toLocaleString('en-GB') + ' IN';
   const gl = s.goals();
   const html = gl.map(g => `<li class="${g.done ? 'done' : ''}">${g.done ? '✓' : '○'} ${g.text}<b>${g.prog}</b></li>`).join('');
   if ($('goals').dataset.h !== html) { $('goals').innerHTML = html; $('goals').dataset.h = html; }

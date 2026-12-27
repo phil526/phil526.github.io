@@ -38,7 +38,8 @@ const BG_FS = /* glsl */`
     float sat = max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b));
     float led = smoothstep(0.32, 0.75, base.r) * smoothstep(0.25, 0.6, sat) * uLedMask;
     // the room's own light recoloured: luminance times the current wash, kept a touch of the original
-    vec3 col = mix(base, lum * uWash * 2.2, uWashMix);
+    vec3 tint = uWash / max(max(uWash.r, uWash.g), max(uWash.b, 1e-3));
+    vec3 col = base * mix(vec3(1.0), (0.3 + 0.7 * tint) * (0.38 + 0.22 * uLedGain), uWashMix) + lum * uWash * 0.35 * uWashMix;
     col = mix(col, uLed * (0.35 + 1.6 * lum) * uLedGain, led);
     // surface reflectance for live light: a dim, de-saturated version of the photo
     vec3 alb = vec3(0.06) + vec3(lum) * 0.9;
@@ -56,13 +57,14 @@ const BG_FS = /* glsl */`
         vec2 g = vec2(az * 26.0 * max(0.2, cos(el)), el * 26.0);
         vec2 cell = floor(g), f = fract(g) - 0.5;
         float h = hash(cell);
-        float dot1 = smoothstep(0.26, 0.1, length(f + (vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5) * 0.3));
+        float sz = 0.08 + 0.12 * hash(cell + 1.7);
+        float dot1 = smoothstep(sz + 0.06, sz * 0.5, length((f + (vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5) * 0.75) * vec2(1.0, 0.6 + 0.4 * abs(dot(N, v)))));
         float facing = max(0.0, dot(N, -v));
         add += uBallCol * dot1 * step(0.25, h) * (0.5 + h) * uBall.w * facing * 14.0 / (dist * dist + 2.0);
       }
     }
     col += alb * add;
-    col += alb * uStrobe * 1.6 + uStrobe * 0.03;
+    col += alb * uStrobe * (0.25 + 0.75 * max(N.y, 0.0)) * 1.1;
     // haze: light scattering in the air, more with distance
     float fogK = 1.0 - exp(-min(t, 60.0) * 0.035);
     col += uHazeCol * uHaze * fogK;
@@ -75,7 +77,7 @@ const BEAM_VS = /* glsl */`
   void main() { vAlong = -position.y; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(transpose(inverse(mat3(modelMatrix))) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const BEAM_FS = /* glsl */`
   precision highp float;
-  uniform vec3 uCol; uniform float uI, uTime; uniform vec3 uCam;
+  uniform vec3 uCol; uniform float uI, uTime; uniform vec3 uCam; uniform vec2 uHalo;
   varying float vAlong; varying vec3 vN; varying vec3 vW;
   float n3(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -88,7 +90,7 @@ const BEAM_FS = /* glsl */`
     float fall = pow(max(0.0, 1.0 - vAlong), 1.4) * smoothstep(0.0, 0.02, vAlong);
     float haze = 0.55 + 0.9 * noise(vW * 1.3 + vec3(0.0, uTime * 0.25, uTime * 0.1)) * noise(vW * 0.4 - uTime * 0.05);
     float a = core * fall * haze * uI;
-    gl_FragColor = vec4(uCol * a, 1.0);
+    gl_FragColor = vec4(uCol * a * uHalo.x + uCol * edge * fall * haze * uI * uHalo.y, 1.0);
   }`;
 
 const GLOW_FS = /* glsl */`
@@ -111,6 +113,7 @@ export class Room {
     this.scene = new THREE.Scene();
     this.bgScene = new THREE.Scene(); this.bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
+    this.buildFront();
     this.crowd = new Crowd(); this.scene.add(this.crowd.group);
     this.beams = []; this.glows = []; this.lasers = [];
     this.t = 0; this.pan = { x: 0, y: 0 }; this.zoom = 1; this.loader = new THREE.TextureLoader();
@@ -138,21 +141,42 @@ export class Room {
     for (const b of this.beams) this.scene.remove(b.mesh);
     for (const g of this.glows) this.scene.remove(g);
     this.beams = []; this.glows = [];
+    // balcony rail: an invisible cut-out at the rail's plane, so the photo's slab edge and rail stay in front of the
+    // people up there (solid fascia and top rail, see-through mesh with uprights every 12 cm)
+    if (this.balcOcc) { this.scene.remove(this.balcOcc); this.balcOcc.geometry.dispose(); this.balcOcc = null; }
+    if (v.balcony) {
+      const b = v.balcony, w = b.x1 - b.x0 + 3, y0 = b.y - 0.6, hgt = b.top - y0;
+      const og = new THREE.PlaneGeometry(w, hgt); og.translate(b.x0 - 1.5 + w / 2, y0 + hgt / 2, b.front);
+      const om = new THREE.ShaderMaterial({ colorWrite: false, depthWrite: true, uniforms: { uY: { value: new THREE.Vector2(b.y, b.top) } },
+        vertexShader: 'varying vec3 vW; void main() { vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform vec2 uY; varying vec3 vW;
+          void main() {
+            float solid = step(vW.y, uY.x + 0.06) + step(uY.y - 0.08, vW.y) + step(abs(vW.y - (uY.x + uY.y) * 0.5), 0.025);
+            float bar = step(fract(vW.x * 8.0), 0.22) + step(fract(vW.x * 0.45), 0.03);
+            if (solid + bar < 0.5) discard;
+            gl_FragColor = vec4(0.0);
+          }` });
+      this.balcOcc = new THREE.Mesh(og, om); this.balcOcc.renderOrder = -10; this.balcOcc.frustumCulled = false; this.scene.add(this.balcOcc);
+    }
     const cone = new THREE.CylinderGeometry(0.02, 1, 1, 28, 1, true); cone.translate(0, -0.5, 0);
     const heads = (v.lights.heads || []).map(([px, py, y]) => pixToWorld(v, px, py, y));
     if (key === 'loft') for (const s of v.lights.spots) heads.push(s);
     if (key === 'field') {
       // the stage roof is behind and above the camera: a line of beams fires out over the crowd
       for (let i = 0; i < 12; i++) heads.push({ x: (i - 5.5) * 2.4, y: 9.5, z: 1.5 });
+      // and four heads on top of each delay tower in the plate, firing up and over the field after dark
+      for (const tx of [-15.3, 12.6]) for (let k = 0; k < 4; k++) heads.push({ x: tx + (k - 1.5) * 0.55, y: 9.4, z: -38, tower: true });
     }
     heads.forEach((h, i) => {
-      const mat = new THREE.ShaderMaterial({ vertexShader: BEAM_VS, fragmentShader: BEAM_FS, uniforms: { uCol: { value: new THREE.Color(1, 0, 0) }, uI: { value: 0 }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3(0, v.h, 0) } },
+      const mk = (halo) => new THREE.ShaderMaterial({ vertexShader: BEAM_VS, fragmentShader: BEAM_FS, uniforms: { uCol: { value: new THREE.Color(1, 0, 0) }, uI: { value: 0 }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3(0, v.h, 0) }, uHalo: { value: new THREE.Vector2(halo ? 0 : 1, halo ? 0.07 : 0.15) } },
         transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const mat = mk(false), hmat = mk(true);
       const mesh = new THREE.Mesh(cone, mat); mesh.position.set(h.x, h.y, h.z); mesh.frustumCulled = false;
+      const halo = new THREE.Mesh(cone, hmat); halo.frustumCulled = false; halo.scale.set(3.2, 1, 3.2); mesh.add(halo); mesh.userData.halo = halo;
       this.scene.add(mesh);
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { uCol: { value: new THREE.Color() }, uI: { value: 0 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.position.copy(mesh.position); glow.scale.setScalar(key === 'field' ? 2.2 : 0.9); this.scene.add(glow); this.glows.push(glow);
-      this.beams.push({ mesh, mat, glow, home: h, i, dir: new THREE.Vector3(0, -1, 0), pan: 0, tilt: 0, len: 10, I: 0, side: h.x < 0 ? -1 : 1, small: key === 'loft' });
+      this.beams.push({ mesh, mat, hmat, glow, home: h, tower: !!h.tower, sp: null, i, dir: new THREE.Vector3(0, -1, 0), pan: 0, tilt: 0, len: 10, I: 0, side: h.x < 0 ? -1 : 1, small: key === 'loft' });
     });
     this.crowd.populate(v, Math.round(v.crowd.max * (v.crowd.max > 100 ? (this.crowdScale || 1) : 1)), key.length * 101, this.instantCrowd ?? v.crowd.start);
     this.present = v.crowd.start;
@@ -162,6 +186,35 @@ export class Room {
     this.layout(this.vp || { w: 16, h: 9 });
   }
   // fit the plate crop to the viewport's shape: the widest view the photo allows, then zoom and pan inside it
+  // The front of the booth (or the stage deck at the festival), right in front of the DJ: it sits along the bottom of
+  // the room view, so the dancers disappear behind it instead of being cut off by the edge of the screen.
+  buildFront() {
+    const g = this.front = new THREE.Group();
+    const dark = new THREE.MeshBasicMaterial({ color: 0x050506 });
+    this.frontTop = new THREE.MeshBasicMaterial({ color: 0x141416 });
+    const top = new THREE.Mesh(new THREE.BoxGeometry(6, 0.04, 0.16), this.frontTop); top.position.set(0, -0.02, -0.42); g.add(top);
+    this.frontEdge = new THREE.MeshBasicMaterial({ color: 0x2a2a2e }); const edge = new THREE.Mesh(new THREE.BoxGeometry(6, 0.006, 0.006), this.frontEdge); edge.position.set(0, 0.001, -0.34); g.add(edge);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 0.04), dark); face.position.set(0, -0.62, -0.5); g.add(face);
+    this.frontLed = new THREE.MeshBasicMaterial({ color: 0xff2010 });
+    const led = new THREE.Mesh(new THREE.BoxGeometry(6, 0.012, 0.012), this.frontLed); led.position.set(0, -0.06, -0.52); g.add(led);
+    // monitor wedges at the corners, angled back at the DJ
+    const grille = new THREE.MeshBasicMaterial({ color: 0x0b0b0d }), rim = new THREE.MeshBasicMaterial({ color: 0x1a1a1d });
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.3, 0.36), rim); w.add(box);
+      const gr = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.25), grille); gr.position.z = 0.182; w.add(gr);
+      w.rotation.set(-0.5, sx * -0.4, 0); w.position.set(sx * 1.6, -0.1, -0.3); g.add(w);
+    }
+    this.scene.add(g);
+  }
+  placeFront() {
+    const v = this.v, c = this.crop; if (!v || !c) return;
+    // put the front's top edge at 93% down the view (a bit lower at the festival, where it's the stage edge)
+    const z = 1.1, want = c.y0 + c.ch * (this.key === 'field' ? 0.95 : 0.93);
+    const y = v.h - (want - v.cy) * z / v.f;
+    this.front.position.set(0, y, -z + 0.25);
+    this.front.visible = true;
+  }
   // vp = the room's viewport; hud = how many px at its top are covered by the waveforms.
   // The crop puts the horizon (eye level, where the dancers' heads are) at view.hz of the uncovered part.
   layout(vp, hud = 0) {
@@ -184,6 +237,7 @@ export class Room {
     cam.position.set(0, v.h, 0); cam.rotation.set(0, 0, 0);
     cam.setViewOffset(fullW, fullH, (fullW / 2 - v.cx) + x0, (fullH / 2 - v.cy) + y0, cw, ch);
     cam.updateProjectionMatrix();
+    this.placeFront();
   }
   // music: { beat, bpm, energy, section, kick, drop, build, breakdown, playing, level }
   update(dt, m) {
@@ -199,16 +253,19 @@ export class Room {
     const pal = PALETTES[m.breakdown ? 1 : L.pal];
     const c1 = new THREE.Color(...pal[0]), c2 = new THREE.Color(...pal[1]);
     // strobe: on the beat through the last bars of a build, a burst on the drop
+    // Reduced (default): one short flash per beat at most (under 3 a second). Full: a fast 1-frame chase on the drop.
     let strobe = 0;
-    if (m.build > 0.5 && m.playing) strobe = (beatF < 0.08 ? 1 : 0) * (m.build - 0.5) * 2 * (this.key === 'loft' ? 0.35 : 0.8);
-    if (m.dropHit > 0) strobe = Math.max(strobe, ((this.t * 14) % 1 < 0.5 ? 1 : 0) * m.dropHit);
+    const flashOn = (rate, duty) => ((this.t * rate) % 1) < duty ? 1 : 0;
+    if (m.build > 0.5 && m.playing) strobe = (beatF < 0.05 ? 1 : 0) * (m.build - 0.5) * 2 * (this.key === 'loft' ? 0.3 : 0.6);
+    if (m.dropHit > 0) strobe = Math.max(strobe, (this.fullFlash ? flashOn(9, 0.18) : (beatF < 0.06 ? 1 : 0)) * m.dropHit * (this.fullFlash ? 0.8 : 0.5));
     L.flash = Math.max(L.flash - dt * 6, 0);
     U.uStrobe.value = strobe * 0.9; cu.uStrobe.value = strobe * 0.7;
     // wash colour follows the palette, LED bars pulse with the kick
     const washTarget = new THREE.Color().copy(c1).lerp(c2, 0.3 + 0.3 * Math.sin(this.t * 0.2));
     U.uWash.value.lerp(washTarget, Math.min(1, dt * 1.5));
-    U.uWashMix.value = this.key === 'field' ? 0 : 0.78;
+    U.uWashMix.value = this.key === 'field' ? 0 : 1;
     U.uLed.value.lerp(c1, Math.min(1, dt * 3));
+    if (this.frontLed) { this.frontLed.color.copy(U.uLed.value).multiplyScalar(0.5 + 0.5 * U.uLedGain.value); this.frontTop.color.setRGB(0.008, 0.008, 0.009).lerp(U.uLed.value, 0.008); this.frontEdge.color.setRGB(0.03, 0.03, 0.034).lerp(U.uLed.value, 0.05); }
     U.uLedGain.value = 0.35 + 0.65 * (0.25 + 0.75 * e) * (0.55 + 0.45 * (m.kick || 0));
     U.uHaze.value = 0.015 + 0.05 * e; U.uHazeCol.value.copy(c1).multiplyScalar(0.35);
     U.uTime.value = this.t;
@@ -219,7 +276,13 @@ export class Room {
       const k = i / Math.max(1, nb - 1) - 0.5, ph = m.beat * Math.PI / 2;
       let pan = 0, tilt = 0.35, I = 0;
       const mode = m.breakdown ? 4 : L.mode;
-      if (this.key === 'field') {
+      if (b.tower) {
+        // delay-tower heads: a mirrored fan into the night sky that sweeps on the phrase
+        const side = b.home.x < 0 ? -1 : 1, kk = (i % 4) - 1.5;
+        tilt = Math.PI - (0.75 + 0.2 * Math.abs(kk) + 0.2 * Math.sin(ph * 0.25 + kk));
+        pan = side * (0.5 + kk * 0.28) + 0.35 * Math.sin(ph * 0.125) * side;
+        I = (0.2 + 0.8 * e) * (0.08 + 0.92 * (this.look.night || 0)) * (m.dropHit ? 1.4 : 1);
+      } else if (this.key === 'field') {
         // fan out over the crowd from behind
         tilt = 1.15 + 0.25 * Math.sin(ph * 0.5 + i);
         pan = k * 1.3 + 0.35 * Math.sin(ph * 0.25 + (i % 2 ? 0 : Math.PI));
@@ -241,6 +304,11 @@ export class Room {
       }
       if (!m.playing) I *= 0.2;
       b.I += (I - b.I) * Math.min(1, dt * 5);
+      // moving heads have motors: glide to the new position instead of snapping (about 3 rad/s)
+      if (!b.sp) b.sp = { pan, tilt };
+      const maxStep = dt * 3.2;
+      b.sp.pan += Math.max(-maxStep, Math.min(maxStep, pan - b.sp.pan)); b.sp.tilt += Math.max(-maxStep, Math.min(maxStep, tilt - b.sp.tilt));
+      pan = b.sp.pan; tilt = b.sp.tilt;
       // direction: straight down, tilted towards the back of the room (+ for the field: out over the crowd), panned
       const dir = new THREE.Vector3(Math.sin(pan) * Math.sin(tilt), -Math.cos(tilt), -Math.cos(pan) * Math.sin(tilt));
       if (this.key === 'field') dir.set(Math.sin(pan) * Math.sin(tilt), -Math.cos(tilt), -Math.cos(pan) * Math.sin(tilt));
@@ -254,12 +322,13 @@ export class Room {
         if (dir.x < 0) len = Math.min(len, (v.box.x0 - o.x) / dir.x);
         if (dir.x > 0) len = Math.min(len, (v.box.x1 - o.x) / dir.x);
       }
-      const half = b.small ? 0.09 : this.key === 'field' ? 0.035 : 0.055;
+      const half = b.small ? 0.07 : b.tower ? 0.022 : this.key === 'field' ? 0.03 : 0.032;
       b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
       b.mesh.scale.set(len * Math.tan(half), len, len * Math.tan(half));
       const col = (i % 2 ? c2 : c1);
       b.mat.uniforms.uCol.value.copy(col);
-      b.mat.uniforms.uI.value = b.I * (b.small ? 0.35 : this.key === 'field' ? 0.9 : 1.0);
+      b.mat.uniforms.uI.value = b.hmat.uniforms.uI.value = b.I * (b.small ? 0.35 : b.tower ? 1.3 : this.key === 'field' ? 0.9 : 1.15);
+      b.hmat.uniforms.uCol.value.copy(i % 2 ? c2 : c1); b.hmat.uniforms.uTime.value = this.t;
       b.mat.uniforms.uTime.value = this.t;
       // the lens glows when it points our way
       const toCam = new THREE.Vector3(0, v.h, 0).sub(o).normalize();
@@ -280,7 +349,8 @@ export class Room {
       const bl = v.lights.ball;
       U.uBall.value.set(bl.x, bl.y, bl.z, m.playing ? 0.25 + 0.5 * e : 0.05);
       U.uBallRot.value = this.t * 0.25;
-    } else U.uBall.value.w = 0;
+      cu.uBall.value.copy(U.uBall.value); cu.uBallRot.value = U.uBallRot.value;
+    } else { U.uBall.value.w = 0; cu.uBall.value.w = 0; }
     // crowd light
     cu.uWash.value.copy(U.uWash.value).multiplyScalar(this.key === 'field' ? 0 : 0.09 + 0.06 * e);
     cu.uRim.value.copy(c1).lerp(c2, 0.5).multiplyScalar(0.35 + 1.1 * e);
@@ -290,7 +360,7 @@ export class Room {
       // sunset to night: the sky plate crossfades and the crowd loses the sun
       const n = this.look.night;
       U.uNightMix.value = n;
-      cu.uWash.value.setRGB(0.55, 0.38, 0.28).multiplyScalar(0.55 * (1 - n)).add(new THREE.Color(0.05, 0.06, 0.12).multiplyScalar(n));
+      cu.uWash.value.setRGB(0.55, 0.38, 0.28).multiplyScalar(0.36 * (1 - n)).add(new THREE.Color(0.05, 0.06, 0.12).multiplyScalar(n));
       cu.uKey.value.setRGB(0.14, 0.1, 0.07).multiplyScalar(1 - n * 0.8);
       cu.uRimDir.value.set(0, 0.25, -1);
       cu.uRim.value.copy(c1).lerp(c2, 0.5).multiplyScalar((0.15 + 0.7 * e) * (0.3 + 0.7 * n)).add(new THREE.Color(1.0, 0.55, 0.3).multiplyScalar(0.9 * (1 - n)));

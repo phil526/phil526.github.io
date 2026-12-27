@@ -107,6 +107,8 @@ export class Deck {
   // match tempo and line the beat (and the bar) up with the other player
   syncTo(o, bar = true) {
     if (!this.data || !o.data) return false;
+    // just started and the player hasn't reported its position yet: try again in a moment
+    if ((this.playing && !this.rep.playing) || (o.playing && !o.rep.playing)) { setTimeout(() => this.syncTo(o, bar), 60); return true; }
     const want = o.bpm() / this.data.bpm - 1;
     if (Math.abs(want) > this.range) { this.range = Math.abs(want) > 0.16 ? 0.5 : 0.16; }
     this.setPitch(want);

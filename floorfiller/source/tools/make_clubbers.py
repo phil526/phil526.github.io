@@ -10,7 +10,7 @@ import sys, os, math, json, struct, random
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.argv = [sys.argv[0]] + [a for a in sys.argv[1:]]
-import bpy
+import bpy, bmesh
 from mathutils import Vector, Matrix
 import make_people as mp
 from make_people import Pose, D, leg_dirs, arm_pose, stand_base, apply_pose, rest_palm
@@ -32,6 +32,62 @@ def M(name, race, skin, **kw):
              height=kw.pop('height', None), hw=kw.pop('hw', 0.4), budget=9000, ao=0.55)
     d.update(kw); d['cols']['skin'] = skin; return name, d
 
+
+# ------------------------------------------------------------------ extra hairstyles (afro, puffs, locs, braids, durag, headwrap)
+_orig_gear = mp.gear
+def extra_hair(p):
+    spec = p.spec; C = spec['cols']; M = p.M; hc = p.cube('joint-head'); hy = hc.y + 0.01
+    hairc = mp.hexcol(C.get('hair', 0x15110e))
+    rnd = random.Random(hash(p.name) & 0xffff)
+    def rough(b, amt):
+        for v in b.verts:
+            n = v.co.normalized() if v.co.length > 1e-6 else Vector((0, 0, 1))
+            v.co += n * (rnd.random() - 0.5) * amt
+    def cap(rad=0.113, cut=-0.01, amt=0.004, front=0.0):
+        def fn(b):
+            bmesh.ops.create_uvsphere(b, u_segments=22, v_segments=14, radius=rad)
+            bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < cut or (v.co.y < -0.06 and v.co.z < 0.045 + front)], context='VERTS')
+            rough(b, amt)
+        return fn
+    for g in spec.get('hair2', ()):
+        if g == 'afro':
+            def afro(b):
+                bmesh.ops.create_uvsphere(b, u_segments=30, v_segments=20, radius=0.165)
+                bmesh.ops.delete(b, geom=[v for v in b.verts if (v.co.y < -0.085 and v.co.z < 0.045) or v.co.z < -0.13], context='VERTS')
+                rough(b, 0.03)
+            p.piece(cap(amt=0.003), hairc, (0, hy + 0.012, M.z + 0.02))
+            p.piece(afro, hairc, (0, hy + 0.03, M.z + 0.025), (1.12, 1.04, 0.98))
+        elif g == 'puffs':
+            p.piece(cap(), hairc, (0, hy + 0.012, M.z + 0.02))
+            for sx in (-1, 1):
+                def puff(b):
+                    bmesh.ops.create_uvsphere(b, u_segments=14, v_segments=10, radius=0.062); rough(b, 0.01)
+                p.piece(puff, hairc, (sx * 0.072, hy + 0.035, M.z + 0.1))
+        elif g in ('locs', 'braids'):
+            p.piece(cap(amt=0.003), hairc, (0, hy + 0.012, M.z + 0.02))
+            n = 18 if g == 'locs' else 24; L = 0.27 if g == 'locs' else 0.4; r = 0.011 if g == 'locs' else 0.0075
+            for k in range(n):
+                a = -2.3 + 4.6 * k / (n - 1)                     # around the sides and back of the head
+                x0 = math.sin(a) * 0.1; y0 = hy + 0.012 + math.cos(a) * 0.095
+                z0 = M.z + 0.06 - abs(math.sin(a)) * 0.03
+                out = Vector((math.sin(a), math.cos(a), 0)) * 0.03
+                ln = L * (0.85 + 0.3 * rnd.random())
+                pts = [(x0, y0, z0), (x0 + out.x, y0 + out.y, z0 - 0.06), (x0 + out.x * 1.3, y0 + out.y * 1.4, z0 - ln * 0.6), (x0 + out.x * 1.4, y0 + out.y * 1.7, z0 - ln)]
+                p.tube(pts, r, mp.scale(hairc, 0.8 + 0.4 * rnd.random()) if hasattr(mp, 'scale') else hairc, 'head', seg=5)
+        elif g == 'durag':
+            dc = mp.hexcol(C.get('durag', 0x111114))
+            p.piece(cap(0.114, -0.03, 0.001, front=0.01), dc, (0, hy + 0.012, M.z + 0.02), (1.0, 1.04, 1.0))
+            p.tube([(0, hy + 0.1, M.z - 0.02), (0.01, hy + 0.13, M.z - 0.1), (0.015, hy + 0.12, M.z - 0.22)], 0.018, dc, 'head', seg=5)
+        elif g == 'headwrap':
+            wc = mp.hexcol(C.get('wrap', 0xb8862a))
+            p.piece(cap(0.117, -0.02, 0.006, front=0.02), wc, (0, hy + 0.015, M.z + 0.02))
+            def tall(b):
+                bmesh.ops.create_uvsphere(b, u_segments=18, v_segments=12, radius=0.1); rough(b, 0.012)
+            p.piece(tall, wc, (0, hy + 0.01, M.z + 0.11), (0.95, 1.0, 1.25), rot=(0.15, 0, 0))
+def _gear(p):
+    _orig_gear(p); extra_hair(p)
+mp.gear = _gear
+
 AF = {'african': 1.0}
 CAST = dict([
  # ---- women (10)
@@ -43,7 +99,7 @@ CAST = dict([
    look=dict(sleeves='short', hair='bun', volume=0.006, baggy_legs=1), gear=('bun',), ethnic='black'),
  F('kemi', AF, SK['b3'], weight='average',
    cols=dict(hair=0x1a1210, top=0xb4893a, legs=0xb4893a, skirt=0xb4893a, shoes=0x2a2018, lips=0x6a2e2a),
-   look=dict(sleeves='none', skirt='mini', bare='all', hair='bob', volume=0.014, sole=0.012), gear=('bob',), ethnic='black'),
+   look=dict(sleeves='none', skirt='mini', bare='all', hair='short', volume=0.014, sole=0.012), hair2=('braids',), ethnic='black'),
  F('tasha', AF, SK['b1'], muscle='max',
    cols=dict(hair=0x0c0a09, top=0x101012, legs=0x5c5a3e, shoes=0xe8e8e4, cap=0x111111, belt=0x111111),
    look=dict(sleeves='short', hair='ponytail', baggy_legs=1, cargo=1), gear=('ponytail', 'cap'), ethnic='black'),
@@ -58,7 +114,7 @@ CAST = dict([
    look=dict(outer='jacket', hair='long', volume=0.006), gear=('long',), ethnic='white'),
  F('sophie', {'caucasian': 1.0}, SK['w3'], height='max', hw=0.3,
    cols=dict(hair=0x4a2e1c, top=0xb8bac2, legs=0x111114, shoes=0x111111, lips=0x9a4040),
-   look=dict(sleeves='none', hair='bob', volume=0.008), gear=('bob',), ethnic='white'),
+   look=dict(sleeves='none', hair='long', volume=0.008), gear=('long', 'ponytail'), ethnic='white'),
  F('mei', {'asian': 1.0}, SK['a1'],
    cols=dict(hair=0x0c0b0b, top=0xeeeeea, legs=0x111113, skirt=0x111113, shoes=0x0f0f0f, lips=0xa83a48),
    look=dict(sleeves='long', skirt='mini', bare='all', hair='long', sole=0.02), gear=('long',), ethnic='asian'),
@@ -84,6 +140,33 @@ CAST = dict([
  M('karim', {'caucasian': 0.7, 'asian': 0.3}, SK['m2'],
    cols=dict(hair=0x110e0c, top=0x101012, legs=0x18181c, shoes=0x0e0e0e, stubble=0x1a1410),
    look=dict(sleeves='long', hair='short', volume=0.006, baggy_legs=1), ethnic='mixed'),
+ # ---- second wave (27 Dec): more hair and outfit variety, an Asian man, more mixed-heritage clubbers
+ F('nia', AF, SK['b3'], cols=dict(hair=0x110c0a, top=0xd8c3a0, legs=0x2a2a20, shoes=0x111111, lips=0x6a2a2a),
+   look=dict(sleeves='none', hair='short', cargo=1, baggy_legs=1), hair2=('afro',), ethnic='black'),
+ F('adaeze', AF, SK['b2'], height='max', hw=0.3, cols=dict(hair=0x1a120c, top=0x6a1420, legs=0x6a1420, skirt=0x6a1420, shoes=0x0e0e0e, lips=0x5a2028),
+   look=dict(sleeves='none', skirt='midi', bare='calf', hair='short', sole=0.03), hair2=('locs',), ethnic='black'),
+ F('tolu', AF, SK['b4'], cols=dict(hair=0x0e0b0a, top=0x101012, legs=0x101012, skirt=0x101012, shoes=0x0e0e0e, lips=0x7a3030),
+   look=dict(sleeves='long', skirt='mini', bare='all', hair='short', sole=0.02), hair2=('braids',), ethnic='black'),
+ F('shanice', AF, SK['b5'], weight='average', cols=dict(hair=0x110c0a, top=0x0e5a5a, legs=0x0e5a5a, shoes=0xd8c090, wrap=0xc89a2a, lips=0x6a2a2a),
+   look=dict(sleeves='short', hair='short', baggy_legs=1), hair2=('headwrap',), ethnic='black'),
+ F('ama', AF, SK['b1'], cols=dict(hair=0x0c0a09, top=0xc0c4cc, legs=0xc0c4cc, skirt=0xc0c4cc, shoes=0x111111, lips=0x5a2a2a),
+   look=dict(sleeves='none', skirt='mini', bare='all', hair='short', sole=0.02), hair2=('puffs',), ethnic='black'),
+ F('chloe', {'caucasian': 1.0}, SK['w2'], cols=dict(hair=0x7a5a34, top=0x1a1a40, legs=0x111114, shoes=0x111111, lips=0xa04048),
+   look=dict(sleeves='none', hair='ponytail', baggy_legs=1), gear=('ponytail',), ethnic='white'),
+ F('priya', {'asian': 0.6, 'caucasian': 0.4}, SK['m2'], cols=dict(hair=0x0c0a09, top=0xa8781c, legs=0x111113, shoes=0x111111, lips=0x8a3040),
+   look=dict(sleeves='none', hair='long', volume=0.006, baggy_legs=1), gear=('long',), ethnic='asian'),
+ F('yasmin', {'caucasian': 0.6, 'african': 0.4}, SK['m1'], height='max', hw=0.3, cols=dict(hair=0x1a120c, top=0x0e0e10, legs=0x0e0e10, skirt=0x0e0e10, shoes=0x0e0e0e, lips=0x8a3a3a),
+   look=dict(sleeves='long', skirt='midi', bare='calf', hair='short', sole=0.03), hair2=('afro',), ethnic='mixed'),
+ M('jun', {'asian': 1.0}, SK['a1'], cols=dict(hair=0x0c0b0b, top=0x2a2a2e, legs=0x111114, shoes=0xe8e8e4, outer=0x2a2a2e),
+   look=dict(outer='jacket', hair='short', volume=0.01, baggy_legs=1), ethnic='asian'),
+ M('kofi', AF, SK['b4'], muscle='max', cols=dict(hair=0x120d0a, top=0x2e3a22, legs=0x111114, shoes=0x111111, stubble=0x1a1210),
+   look=dict(sleeves='none', hair='short', baggy_legs=1), hair2=('locs',), ethnic='black'),
+ M('jerome', AF, SK['b2'], height='max', hw=0.5, cols=dict(hair=0x0c0a09, top=0x1e2a44, legs=0x1e2a44, shoes=0xeeeeec, stripe=0xeeeeec, outer=0x1e2a44, durag=0x101014, stubble=0x140e0c),
+   look=dict(outer='jacket', hair='buzz', baggy_legs=1), hair2=('durag',), ethnic='black'),
+ M('luis', {'caucasian': 0.7, 'african': 0.3}, SK['m2'], cols=dict(hair=0x1a120c, top=0x5a1a1e, legs=0x2a2a30, shoes=0x111111, cap=0x111113, belt=0x111111),
+   look=dict(sleeves='short', hair='short', baggy_legs=1), gear=('cap',), ethnic='mixed'),
+ M('tom', {'caucasian': 1.0}, SK['w1'], cols=dict(hair=0xa07a4a, top=0x3a4a5a, legs=0x2a2a30, shoes=0x4a3020, stubble=0x8a6a4a),
+   look=dict(sleeves='short', hair='short', volume=0.008, baggy_legs=1), ethnic='white'),
 ])
 
 # ------------------------------------------------------------------ dance clips (phase 0..1 over one bar)
@@ -171,7 +254,61 @@ def idle(st, k):
     ua, la = arm_pose('l', 6 + 4 * sway, 14, out=0.14); P.d('upperarm_l', ua); P.d('lowerarm_l', la); P.d('hand_l', la)
     return P
 
-CLIPS = [('idle', idle), ('groove', groove), ('bounce', bounce), ('hands', hands)]
+
+def sway(st, k):
+    """late-night sway: weight shifts over two beats, shoulders roll, arms loose, eyes half closed"""
+    ph = k / FR; b = ph * 4; bf = b % 1
+    P = Pose(); stand_base(P, st, ph)
+    a = st.get('amp', 1.0)
+    side = math.sin(ph * 2 * math.pi * 2); nod = 0.5 + 0.5 * math.cos(bf * 2 * math.pi)
+    P.hip = Vector((0.045 * side * a, 0, -0.015 - 0.012 * nod))
+    legs(P, 0.015 + 0.012 * nod, st, wL=0.5 + 0.6 * side)
+    P.turns.append(('spine_02', (0, 1, 0), 0.08 * side * a)); P.turns.append(('spine_03', (0, 0, 1), -0.1 * side * a))
+    P.d('head', D(0.06 * side, -0.1 - 0.1 * nod, 1))
+    for sd, sx in (('l', 1), ('r', -1)):
+        roll = 0.5 + 0.5 * math.sin(ph * 2 * math.pi * 2 + (0 if sd == 'l' else math.pi))
+        ua, la = arm_pose(sd, 10 + 12 * roll * a, 35 + 25 * roll, out=0.16)
+        P.d('upperarm_' + sd, ua); P.d('lowerarm_' + sd, la); P.d('hand_' + sd, la)
+        P.d('clavicle_' + sd, D(sx, 0.05, -0.12 + 0.1 * roll))
+    P.grip = {'l': 0.4, 'r': 0.4}
+    return P
+
+def shuffle(st, k):
+    """garage two-step shuffle: feet cross and kick on the off-beats, elbows driving, chest pops on 2 and 4"""
+    ph = k / FR; b = ph * 4; bf = b % 1
+    P = Pose(); stand_base(P, st, ph)
+    a = st.get('amp', 1.0)
+    side = math.sin(b * math.pi)                           # changes every beat
+    dip = 0.045 * a * (0.5 + 0.5 * math.cos(bf * 2 * math.pi))
+    P.hip = Vector((0.05 * side * a, 0.01, -dip))
+    legs(P, dip, st, wL=0.5 + 0.5 * side, stepL=max(0.0, -side) * 0.45 * a, stepR=max(0.0, side) * 0.45 * a, spread=0.05)
+    pop = max(0.0, math.cos((b - 1) * math.pi)) ** 3
+    P.turns.append(('spine_02', (0, 0, 1), 0.22 * side * a)); P.d('spine_03', D(0, 0.04 * pop, 1))
+    P.d('head', D(-0.04 * side, -0.06 - 0.18 * (1 - bf) * a, 1))
+    for sd, sx in (('l', 1), ('r', -1)):
+        drive = math.sin(b * math.pi + (0 if sd == 'l' else math.pi))
+        ua, la = arm_pose(sd, 12 + 18 * drive * a, 72, out=0.26)
+        P.d('upperarm_' + sd, ua); P.d('lowerarm_' + sd, la); P.d('hand_' + sd, la)
+    P.grip = {'l': 0.85, 'r': 0.85}
+    return P
+
+def point(st, k):
+    """one hand up in the air, pumping on the beat (garage 'gun fingers'), the other at the chest"""
+    ph = k / FR; b = ph * 4; bf = b % 1
+    P = Pose(); stand_base(P, st, ph)
+    a = st.get('amp', 1.0)
+    up = abs(math.sin(bf * math.pi)); dip = 0.045 * (1 - up)
+    side = math.sin(ph * 2 * math.pi * 2)
+    P.hip = Vector((0.03 * side, 0, -dip + 0.01 * up))
+    legs(P, dip, st, wL=0.5 + 0.4 * side)
+    pump = 0.5 + 0.5 * math.cos(bf * 2 * math.pi)
+    P.d('head', D(0.03 * side, -0.02 - 0.15 * pump, 1)); P.d('spine_03', D(-0.03, 0.04, 1))
+    P.d('clavicle_r', D(-1, 0.04, 0.3)); P.d('upperarm_r', D(-0.25, -0.35 + 0.1 * pump, 1.0)); P.d('lowerarm_r', D(-0.08, -0.4 - 0.25 * pump * a, 1.0)); P.d('hand_r', D(-0.05, -0.7, 0.7))
+    ua, la = arm_pose('l', 25, 95, out=0.25); P.d('upperarm_l', ua); P.d('lowerarm_l', la); P.d('hand_l', la)
+    P.grip = {'l': 0.8, 'r': 0.95}
+    return P
+
+CLIPS = [('idle', idle), ('groove', groove), ('bounce', bounce), ('hands', hands), ('sway', sway), ('shuffle', shuffle), ('point', point)]
 
 # ------------------------------------------------------------------ export helpers
 C = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))   # blender z-up -> three y-up

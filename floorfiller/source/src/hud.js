@@ -95,20 +95,28 @@ export class Hud {
     g.fillStyle = grd; g.fillRect(0, 0, W, bandH + 24);
     const infoW = geo.infoW, wx = geo.wx, ww = W - wx * 2, rowH = geo.rowH;
     decks.forEach((d, i) => {
-      const yy = pad + i * (rowH + pad);
-      drawWave(g, d, wx, yy, ww, rowH, 7, { step: W > 1400 ? 1 : 2, empty: i === 0 ? 'DECK 1 — open the crate to load a record' : 'DECK 2 — open the crate to load a record' });
+      const yy = geo.top + pad + i * (rowH + pad);
+      const ovH = Math.max(6, Math.round(rowH * 0.2));
+      drawWave(g, d, wx, yy, ww, rowH - ovH - 1, 7, { step: W > 1400 ? 1 : 2, empty: i === 0 ? 'DECK 1 — open the crate to load a record' : 'DECK 2 — open the crate to load a record' });
+      drawOverview(g, d, wx, yy + rowH - ovH, ww, ovH);
       g.strokeStyle = DECK_COL[i]; g.globalAlpha = 0.6; g.lineWidth = 1; g.strokeRect(wx + 0.5, yy + 0.5, ww - 1, rowH - 1); g.globalAlpha = 1;
       // deck info: left for deck 1, right for deck 2
-      const ix = i === 0 ? pad : W - pad - infoW;
+      const ix = i === 0 ? pad + geo.sf : W - pad - infoW - geo.sf;
       this.deckInfo(g, d, ix, yy, infoW, rowH, i, session);
     });
     // phase meter between the waveforms when both play
     if (session && session.phaseView != null) {
-      const sv = session.phaseView, ms = Math.abs(sv), mx = W / 2, my = pad + rowH + pad / 2;
-      g.fillStyle = 'rgba(0,0,0,0.85)'; g.fillRect(mx - 70, my - pad * 0.9, 140, pad * 1.8);
-      g.fillStyle = ms < 22 ? '#40ff80' : ms < 60 ? '#ffb020' : '#ff3040';
-      g.font = `600 ${Math.round(Math.max(10, pad * 1.6))}px ${MONO}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(ms < 8 ? 'BEATS LOCKED' : `${ms.toFixed(0)} ms ${sv > 0 ? 'AHEAD' : 'BEHIND'}`, mx, my);
+      // phase meter like a CDJ's: each segment is about 10 ms, centre green when the beats sit together
+      const sv = session.phaseView, mx = W / 2, my = geo.top + pad + rowH + pad / 2;
+      const n = 9, sw = Math.max(10, Math.round(W * 0.012)), sh = Math.max(4, pad * 0.9), gap = 3;
+      const off = Math.max(-4, Math.min(4, Math.round(sv / 10)));
+      g.fillStyle = 'rgba(0,0,0,0.85)'; g.fillRect(mx - (n * (sw + gap)) / 2 - 4, my - sh / 2 - 3, n * (sw + gap) + 8, sh + 6);
+      for (let k = 0; k < n; k++) {
+        const rel = k - 4, x = mx - (n * (sw + gap)) / 2 + k * (sw + gap) + gap / 2;
+        const on = off === 0 ? rel === 0 : (off > 0 ? rel > 0 && rel <= off : rel < 0 && rel >= off);
+        g.fillStyle = on ? (Math.abs(off) <= 1 ? '#40ff80' : Math.abs(off) <= 3 ? '#ffb020' : '#ff3040') : (rel === 0 ? '#1d3a26' : '#222');
+        g.fillRect(x, my - sh / 2, sw, sh);
+      }
     }
   }
   deckInfo(g, d, x, y, w, h, i, session) {
@@ -160,6 +168,8 @@ export function drawPlayerScreen(scr, deck, i, master) {
   if (master) { g.fillStyle = '#3aa8ff'; g.font = `700 30px ${FONT}`; g.textAlign = 'left'; g.fillText('MASTER', W * 0.62 - 120, 132); }
   drawWave(g, deck, 0, 184, W, H - 184 - 92, 5, { step: 3 });
   drawOverview(g, deck, 0, H - 86, W, 86);
+  // last 30 seconds: the screen edge and the time flash red, like the real thing
+  if (deck.playing && deck.secLeft() < 30 && (performance.now() % 1000) < 500) { g.strokeStyle = '#ff2030'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); }
   scr.tex.needsUpdate = true;
 }
 export function drawJog(c, tex, deck, angle) {
