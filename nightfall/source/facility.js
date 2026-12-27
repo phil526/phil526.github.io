@@ -33,13 +33,17 @@ const lit=(rooms,extra='',more='')=>`
  ${extra}
  return e*mix(.55,1.,smoothstep(0.,.9,low+abs(n.y)*2.))*dim+vec3(.75,.035,.02)*alarm*(.3+.3*pow(max(0.,sin(clock*4.6)),3.))*(.1+.35*exp(-abs(low-4.)*.5));
  }`
-function plot(f,rooms,{dim=.46,fog=0x20272a,density=.016,sky=0xeaf6ff,ground=0x5c6466,lights,extra,more,skins}){
+// Three lamps light the people. Where there are more places than that they go to the three nearest him.
+// lights: [x, y, z, colour, strength, reach]
+export function bulbs(root,lights){
+ const list=lights.slice(0,3).map(l=>{const b=new T.PointLight(l[3],l[4],l[5],1.7);b.position.set(l[0],l[1],l[2]);b.at=l;root.add(b);return b})
+ return (dt,p)=>{if(lights.length<4||!p)return;const near=lights.map(l=>[Math.hypot(l[0]-p.x,l[2]-p.z),l]).sort((a,b)=>a[0]-b[0]).slice(0,3).map(q=>q[1])
+  for(const b of list){const stay=near.includes(b.at);b.intensity+=((stay?b.at[4]:0)-b.intensity)*(1-Math.exp(-dt*(stay?5:9)));if(!stay&&b.intensity<1.5){const l=near.find(l=>!list.some(o=>o.at===l));if(l){b.at=l;b.position.set(l[0],l[1],l[2]);b.color.setHex(l[3]);b.distance=l[5];b.intensity=0}}}}
+}
+export function plot(f,rooms,{dim=.46,fog=0x20272a,density=.016,sky=0xeaf6ff,ground=0x5c6466,lights,extra,more,skins}){
  const world=new T.Scene(),root=new T.Group();world.add(root)
  world.background=new T.Color(fog);world.fog=new T.FogExp2(fog,density);world.add(new T.HemisphereLight(sky,ground,.6))
- // Three lamps light the people. Where there are more places than that they go to the three nearest him.
- const bulbs=lights.slice(0,3).map(l=>{const b=new T.PointLight(l[3],l[4],l[5],1.7);b.position.set(l[0],l[1],l[2]);b.at=l;root.add(b);return b})
- const shine=(dt,p)=>{if(lights.length<4||!p)return;const near=lights.map(l=>[Math.hypot(l[0]-p.x,l[2]-p.z),l]).sort((a,b)=>a[0]-b[0]).slice(0,3).map(q=>q[1])
-  for(const b of bulbs){const stay=near.includes(b.at);b.intensity+=((stay?b.at[4]:0)-b.intensity)*(1-Math.exp(-dt*(stay?5:9)));if(!stay&&b.intensity<1.5){const l=near.find(l=>!bulbs.some(o=>o.at===l));if(l){b.at=l;b.position.set(l[0],l[1],l[2]);b.color.setHex(l[3]);b.distance=l[5];b.intensity=0}}}}
+ const shine=bulbs(root,lights)
  const k=kit(root,{recipe:lit(rooms,extra,more),accent:f.color,dim,skins}),areas=[],doors=[],beacons=[]
  // Where he may stand: each room, and the gap in the wall at each door.
  const area=(x0,x1,z0,z1)=>areas.push([x0,x1,z1,z0])
@@ -49,7 +53,7 @@ const halfOpen=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 // One room's floor, roof and side walls, with the panels, ribs, pipes and vents that run along them.
 // x: its middle. gaps: openings in the side walls, {[-1 or 1]:[[z, width, height]]}. clinic: tiled to
 // shoulder height with a rail, sheet floor and lit panels; quilt: padded steel from floor to roof.
-function cell(s,o){
+export function cell(s,o){
  const {k,beacons}=s,{block,lamp,wall,sticker,grille,shade}=k,{z0,z1,w,h,x:cx=0,clinic,quilt}=o,L=z0-z1,m=(z0+z1)/2,S=w/2,c=o.paint||{},climb=o.climb?.[1]||0
  s.area(cx-S+.2,cx+S-.2,z0,z1)
  const up=z=>climb*(z0-z)/L,tilt=Math.atan2(climb,L),long=Math.hypot(L,climb),slope=climb?{rx:tilt}:{}
@@ -88,7 +92,7 @@ function cell(s,o){
 }
 // The frame round a doorway: jambs, lintel, lamps, stripes on the floor and the names over it. side: it is in
 // a wall that runs along the route. from: which side he comes to it from, 1 or -1.
-function portal(s,{x,z,w=3.2,h=3.1,y=0,side=false,from=1,label,back,tone,H=9,wide=4}){
+export function portal(s,{x,z,w=3.2,h=3.1,y=0,side=false,from=1,label,back,tone,H=9,wide=4}){
  const {k}=s,{block,lamp,sticker}=k,hue=tone||k.u.accent.value.getHex()
  const B=(u,yy,n,a,b,c,color,o)=>side?block(x+n,yy,z+u,c,b,a,color,o):block(x+u,yy,z+n,a,b,c,color,o),L=(u,yy,n,a,b,c,color)=>side?lamp(x+n,yy,z+u,c,b,a,color):lamp(x+u,yy,z+n,a,b,c,color)
  const face=f=>side?f*Math.PI/2:f>0?0:Math.PI,St=(name,u,yy,f,a,b)=>side?sticker(name,x+f*.21,yy,z+u,a,b,face(f)):sticker(name,x+u,yy,z+f*.21,a,b,face(f))
@@ -99,14 +103,14 @@ function portal(s,{x,z,w=3.2,h=3.1,y=0,side=false,from=1,label,back,tone,H=9,wid
  side?s.area(x-.7,x+.7,z+w/2-.1,z-w/2+.1):s.area(x-w/2+.1,x+w/2-.1,z+.7,z-.7)
 }
 // A wall across, from x a to x b, with doorways in it: [{x, w, h, label, back, tone}].
-function across(s,z,a,b,H,holes=[],{color=0xb9c0c0,rough,coat,clinic,tile=0xdfe9e6}={}){
+export function across(s,z,a,b,H,holes=[],{color=0xb9c0c0,rough,coat,clinic,tile=0xdfe9e6}={}){
  const {k}=s,{block,wall}=k,o={seam:!coat,coat:coat??(rough?RAW:PAINT)};let from=a
  const run=(p,q)=>{if(q-p<.05)return;const m=(p+q)/2;block(m,H/2,z,q-p,H,.4,color,o);wall(p,q,0,H+1,z-.2,z+.2);if(clinic)for(const f of [-1,1]){block(m,1.02,z+f*.215,q-p,2.04,.05,tile,{coat:TILE});block(m,2.07,z+f*.225,q-p,.06,.07,0x3f7f84,{coat:STEEL});block(m,.06,z+f*.235,q-p,.12,.10,0x59646b,{coat:STEEL})}}
  for(const g of holes.slice().sort((p,q)=>p.x-q.x)){const {x,w=3.2,h=3.1}=g;run(from,x-w/2);from=x+w/2;block(x,(h+H)/2,z,w,H-h,.4,color,o);wall(x-w/2,x+w/2,h,H+1,z-.2,z+.2);if(!g.bare)portal(s,{...g,z,H,wide:Math.min(x-a,b-x)})}
  run(from,b)
 }
 // The wall between two rooms, as wide and tall as the larger, with a framed opening for a door.
-function front(s,z,W,H,{x=0,w=3.2,h=3.1,color=0xb9c0c0,label,tone,back,rough}={}){
+export function front(s,z,W,H,{x=0,w=3.2,h=3.1,color=0xb9c0c0,label,tone,back,rough}={}){
  const {sticker,grille}=s.k;across(s,z,-W,W,H,[{x,w,h,label,back,tone}],{color,rough})
  if(W>w)for(const e of [-1,1])for(const f of [-1,1]){grille(W>6?'fan':'louvre',e*W*.68,H*.72,z+f*.212,Math.min(2.2,W*.3),.8,f>0?0:Math.PI);if(Math.abs(e*Math.min(W*.5,w/2+2.6)-x)>w/2+.8)sticker(e>0?'exit':'evac',e*Math.min(W*.5,w/2+2.6),1.9,z+f*.21,.8,.8,f>0?0:Math.PI)}
 }
@@ -144,7 +148,7 @@ const liquid=(color,deep)=>new T.ShaderMaterial({transparent:true,depthWrite:fal
  gl_FragColor=vec4(c*(.10+.22*wave*.5+glowUp*.55+rim*.85)+vec3(.5,.8,.7)*b*.35+vec3(.6,.8,.8)*rim*.12,deep+rim*.45+b*.3);}`})
 const tube=new T.CylinderGeometry(1,1,1,28,1,true)
 // Tanks of liquid with somebody in them. at: [x, z, turn, empty?]
-function tanks(s,at,{r=.82,h=3,color=0x59ffb0,deep=.40}={}){
+export function tanks(s,at,{r=.82,h=3,color=0x59ffb0,deep=.40}={}){
  const {k}=s,{block,lamp,wall,shade}=k,mat=liquid(color,deep),o=new T.Object3D(),n=at.length
  const glass=new T.InstancedMesh(tube.clone(),mat,n);glass.geometry.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(at.map((a,i)=>(i*.618)%1)),1));glass.frustumCulled=false;glass.renderOrder=2
  const who=at.map((a,i)=>[a,i]).filter(([a])=>!a[3]),people=[];figure().then(geos=>geos.forEach((geo,i)=>{const m=new T.InstancedMesh(geo,i?hoseMat:bodyMat,who.length);m.frustumCulled=false;k.root.add(m);people.push(m)}))
@@ -158,7 +162,7 @@ function tanks(s,at,{r=.82,h=3,color=0x59ffb0,deep=.40}={}){
  k.updates.push(t=>{mat.uniforms.t.value=t;who.forEach(([[x,z,ry=0],i],j)=>{o.position.set(x+.03*Math.sin(t*.4+i),.55+h*.46+.07*Math.sin(t*.55+i*1.7),z);o.rotation.set(.12+.05*Math.sin(t*.3+i),ry+.25*Math.sin(t*.22+i*2.3),.04*Math.sin(t*.5+i));o.scale.setScalar(1.06);o.updateMatrix();for(const m of people)m.setMatrixAt(j,o.matrix)});for(const m of people)m.instanceMatrix.needsUpdate=true})
  return {glass,mat}
 }
-function bed(k,x,z,ry=0,made=true){
+export function bed(k,x,z,ry=0,made=true){
  const {block,lamp,wall,sticker,shade}=k,f=ry?1:-1,rail=0xc3cacd
  wall(x-.52,x+.52,0,.95,z-1.1,z+1.1);shade(x,z,1.3,2.5)
  // A frame on castors with a motor box under it, the mattress, a sheet turned down, and the boards at each end
@@ -171,7 +175,7 @@ function bed(k,x,z,ry=0,made=true){
  sticker('code',x,.82,z+f*1.085,.34,.24,ry?0:Math.PI)
 }
 // A cupboard with a glass front, and what is on its shelves.
-function cupboard(k,x,z,w,ry,tone=0x1f3f47,h=2.25){
+export function cupboard(k,x,z,w,ry,tone=0x1f3f47,h=2.25){
  const {block,lamp,wall}=k,c=Math.cos(ry),n=Math.sin(ry),B=(u,y,o,a,b,d,color,opt)=>block(x+u*c+o*n,y,z-u*n+o*c,a,b,d,color,{ry,...opt}),L=(u,y,o,a,b,d,color)=>lamp(x+u*c+o*n,y,z-u*n+o*c,a,b,d,color,{ry})
  const X=Math.abs(c)*w/2+Math.abs(n)*.3,Z=Math.abs(n)*w/2+Math.abs(c)*.3;wall(x-X,x+X,0,h,z-Z,z+Z)
  B(0,h/2,-.24,w,h,.06,0xdfe5e4,{coat:PAINT});for(const e of [-1,1])B(e*(w/2-.03),h/2,0,.06,h,.54,0xdfe5e4,{coat:PAINT});B(0,h-.04,0,w,.08,.54,0xdfe5e4,{coat:PAINT});B(0,.38,0,w,.76,.54,0xdfe5e4,{coat:PAINT});for(const e of [-1,1]){B(e*w/4,.38,.28,w/2-.05,.68,.02,0xc6d0d0,{coat:STEEL});B(e*.10,.38,.30,.02,.2,.02,steel)}
@@ -179,16 +183,16 @@ function cupboard(k,x,z,w,ry,tone=0x1f3f47,h=2.25){
  const colors=[0xe3e9e9,0x2f6f78,0xc79a30,0x8fb7bd,0x9a3324,0xd9dfe0,0x3f5f8a]
  for(let j=0;j<3;j++){const y=.80+j*(h-.95)/3;B(0,y,0,w-.12,.025,.46,0xaebabd,{coat:STEEL});for(let i=0,m=Math.round(w*3.4);i<m;i++){const r=Math.sin(i*12.9+j*78.2+x*3.1+z)*43758.5,q=r-Math.floor(r);if(q<.16)continue;const t=.10+.17*q;B(-w/2+.2+i*(w-.4)/(m-1),y+t/2+.012,.02+.1*(q-.5),.09+.08*((q*7)%1),t,.12,colors[Math.floor(q*70)%7],{coat:PAINT})}}
 }
-function bench(k,x,z,w,d,ry=0){
+export function bench(k,x,z,w,d,ry=0){
  const {block,lamp,cover,screen}=k;cover(x,z,w,d,.96,0xb9c0c0);block(x,.98,z,w+.06,.05,d+.06,0x2b3338,{coat:STEEL});lamp(x,.1,z,w+.02,.03,d+.02)
  const long=w>d;for(let i=0;i<3;i++){const u=(i-1)*(long?w:d)*.3,a=x+(long?u:0),b=z+(long?0:u);if(i===1){screen(a,1.42,b,.8,.46,ry,1);block(a,1.12,b,.08,.24,.08,steel)}else{block(a,1.12,b,.34,.24,.3,i?0xdfe3e2:0x59646b,{coat:STEEL});lamp(a,1.27,b,.2,.02,.14,i?0x7fefff:0xffc060)}}
 }
-function crate(k,x,z,w,d,h,c=0x4f6656){const {block,cover,sticker}=k;cover(x,z,w,d,h,c,{coat:RAW});for(const a of [-1,1]){block(x+a*(w/2-.06),h/2,z,.1,h+.02,d+.03,ink,{coat:STEEL});block(x,h/2+a*(h/2-.06),z,w+.03,.1,d+.03,ink,{coat:STEEL})}for(const f of [-1,1]){sticker('code',x-.1,h*.6,z+f*(d/2+.02),.5,.34,f>0?0:Math.PI);sticker('hazard',x+w*.28,h*.4,z+f*(d/2+.02),.3,.3,f>0?0:Math.PI)}}
+export function crate(k,x,z,w,d,h,c=0x4f6656){const {block,cover,sticker}=k;cover(x,z,w,d,h,c,{coat:RAW});for(const a of [-1,1]){block(x+a*(w/2-.06),h/2,z,.1,h+.02,d+.03,ink,{coat:STEEL});block(x,h/2+a*(h/2-.06),z,w+.03,.1,d+.03,ink,{coat:STEEL})}for(const f of [-1,1]){sticker('code',x-.1,h*.6,z+f*(d/2+.02),.5,.34,f>0?0:Math.PI);sticker('hazard',x+w*.28,h*.4,z+f*(d/2+.02),.3,.3,f>0?0:Math.PI)}}
 // Stairs drawn over a floor that rises evenly.
-function steps(k,z0,z1,w,rise,n,x=0){for(let i=0;i<n;i++){const z=z0-(i+.5)*(z0-z1)/n,y=rise*(i+1)/n;k.block(x,y-.16,z,w,.30,(z0-z1)/n+.05,0x7d878b,{coat:STEEL});k.block(x,y+.004,z+(z0-z1)/n/2-.03,w,.02,.07,0xd9a21c);if(i%2)k.lamp(x,y-.06,z+(z0-z1)/n/2+.03,w-.4,.02,.02)}}
+export function steps(k,z0,z1,w,rise,n,x=0){for(let i=0;i<n;i++){const z=z0-(i+.5)*(z0-z1)/n,y=rise*(i+1)/n;k.block(x,y-.16,z,w,.30,(z0-z1)/n+.05,0x7d878b,{coat:STEEL});k.block(x,y+.004,z+(z0-z1)/n/2-.03,w,.02,.07,0xd9a21c);if(i%2)k.lamp(x,y-.06,z+(z0-z1)/n/2+.03,w-.4,.02,.02)}}
 const within=(areas,x,z,pad=0)=>areas.some(a=>x>a[0]+pad&&x<a[1]-pad&&z>a[2]-(pad?.0:0)&&z<a[3])
 // Ties the rooms up for the game. climb: [z0, z1, rise, half width] of the way up at the end.
-function finish(s,f,n,{ceiling,hall,climb,fight,start,leave,to,shine,rainTime,sight=60,extra={}}){
+export function finish(s,f,n,{ceiling,hall,climb,fight,start,leave,to,shine,rainTime,sight=60,extra={}}){
  const {world,root,k,glass,areas,doors,fog,beacons}=s
  s.things.finish();s.stock.finish();if(s.films)scans(root,k.updates,s.films);k.finish({n:3,color:f.color});glass.finish();if(shine)polish(root,...shine)
  const [z0,z1,rise]=climb||[0,0,0],far=Math.min(...areas.map(a=>a[2])),wide=Math.max(...areas.map(a=>a[1])),left=Math.min(...areas.map(a=>a[0]))
@@ -200,13 +204,13 @@ function finish(s,f,n,{ceiling,hall,climb,fight,start,leave,to,shine,rainTime,si
  update(t,dt,at){if(rainTime)rainTime.value=t;fog.time.value=t;s.shine(dt,at);this.tick(t,dt,at)},...extra})
 }
 // A partition of glass over a low sill, that somebody without time to go round it can go through.
-function glazed(s,z,x0,x1,top=3){
+export function glazed(s,z,x0,x1,top=3){
  const {block,lamp,wall,sticker}=s.k,n=Math.max(1,Math.round((x1-x0)/3.6)),w=(x1-x0)/n
  for(let i=0;i<=n;i++)block(x0+i*w,top/2,z,.14,top,.2,steel);block((x0+x1)/2,top,z,x1-x0+.14,.14,.24,0x59646b,{coat:STEEL});block((x0+x1)/2,.35,z,x1-x0,.7,.16,0x8b969c,{coat:STEEL});wall(x0,x1,0,.7,z-.08,z+.08);for(const e of [-1,1])lamp((x0+x1)/2,.73,z+e*.1,x1-x0-.1,.03,.02)
  for(let i=0;i<n;i++){s.glass.pane(x0+(i+.5)*w,.72+(top-.8)/2,z,w-.16,top-.8,false);for(const e of [-1,1])sticker(['laser','bio','notice','goggles'][(i+(e>0))%4],x0+(i+.5)*w+w*.36,.4,z+e*.09,.4,.4,e>0?0:Math.PI)}
 }
 // Cabinets of machines with their lights blinking, from z0 to z1.
-function racks(s,x,z0,z1,h=2.5){
+export function racks(s,x,z0,z1,h=2.5){
  const {block,lamp,wall,shade}=s.k,n=Math.round((z0-z1)/.8),d=(z0-z1)/n;wall(x-.5,x+.5,0,h,z1,z0);shade(x,(z0+z1)/2,1.3,z0-z1+.3);block(x,.06,(z0+z1)/2,.94,.12,z0-z1,ink,{coat:STEEL})
  for(let i=0;i<n;i++){const z=z0-(i+.5)*d;block(x,h/2+.06,z,1,h-.12,d-.05,0x2b3338,{coat:STEEL})
  for(const e of [-1,1]){block(x+e*.505,h/2+.06,z,.02,h-.34,d-.16,0x11171b,{coat:RAW});for(let j=0;j<7;j++){const q=Math.abs(Math.sin(i*7.1+j*3.7+x+e)*917.3)%1,y=.34+j*(h-.5)/7;block(x+e*.52,y,z,.02,.20,d-.2,j%3===(i%3)?0x3b454c:0x232a30,{coat:STEEL});lamp(x+e*.535,y+.03,z-.2+.24*q,.01,.03,.05+.16*q,[0x59ffb0,0x7fefff,0x59ffb0,0xffb85a,0x7fefff,0xff5a3a][Math.floor(q*60)%6])}}}
@@ -463,6 +467,8 @@ export function buildSource(n,f,helpers){
 }
 // ---------------------------------------------------------------- 10: the hangar, and the city he left
 export const NAME='MIKAGE',KANJI='御影'
+// The hatch in the apron, and the shaft under it that goes down to the old city
+export const HATCH=[5.4,-44.6]
 export function buildHangar(n,f,helpers){
  const s=plot(f,[{z0:0,z1:-36,w:42,h:13.6,tubes:[-13,0,13],tone:[1,.92,.8],k:.46}],{dim:.46,more:`float wetAt(vec3 p){float w_=smoothstep(.50,.66,texture2D(cloud,p.xz*.031+.3).r);return w_*.7+smoothstep(-26.,-37.,p.z)*.7;}`,lights:[[-10,11,-10,0xffe2b8,60,38],[10,11,-26,0xffe2b8,60,38],[0,8,-44,0x7fb8ff,70,40]],fog:0x1d2126,density:.009,sky:0xffeedd,ground:0x4b4a48,skins:true});s.sign=helpers.sign
  const {k,root}=s,{block,lamp,wall,cover,shade,screen,sticker,grille}=k
@@ -494,6 +500,7 @@ export function buildHangar(n,f,helpers){
  const bulbs=root.children.filter(o=>o.isPointLight).map(o=>[o,o.intensity]),sky_=s.world.children.find(o=>o.isHemisphereLight),power=v=>{k.u.dim.value=.46*v;k.lit?.color.setScalar(.03+.97*v);for(const [o,n] of bulbs)o.intensity=n*v;sky_.intensity=.6*(.16+.84*v)}
  // Outside: an apron, a rail, and Neo Tokyo fifty years on
  s.area(-6.9,6.9,-35,-37.4);s.area(-11,11,-37,-48);block(0,-.12,-42.5,24,.24,12,0xb0b2b2,{coat:SLAB});for(const e of [-1,1])wall(e*11,e*12,0,3,-49,-36.4);wall(-12,12,0,1.1,-48.3,-48);block(0,1.05,-48.1,24,.1,.12,0xc9a227);for(let i=0;i<13;i++)block(-12+i*2,.5,-48.1,.08,1,.08,steel);lamp(0,.1,-48,24,.04,.04,0xff5a30)
+ {const [x,z]=HATCH;block(x,.02,z,2.3,.06,2.3,ink,{coat:RAW});for(const e of [-1,1]){block(x+e*1.15,.1,z,.14,.2,2.5,0xe8be3c,{coat:PLATE});block(x,.1,z+e*1.15,2.5,.2,.14,0xe8be3c,{coat:PLATE});block(x+e*.32,.55,z-1.02,.05,1.1,.05,steel);lamp(x+e*1.24,.12,z,.03,.05,2.2,0xffa030)}for(let i=0;i<3;i++)block(x,.28+i*.3,z-1.02,.64,.04,.04,steel);block(x,.72,z+1.75,2.3,1.5,.1,0xb4bcc2,{coat:PLATE,rx:.35});sticker('stripes',x,.036,z+2.6,2.4,.4,0,true);s.sign(x,1.75,z+1.5,1.9,.4,'縦坑  SHAFT −40 M',0xffc870,Math.PI);glow(root,x,.4,z,3,1.6,0x7fc4ff).material.opacity=.35}
  const sky=city(root);k.updates.push(sky)
  const l=finish(s,f,n,{ceiling:13.6,hall:15,start:{'':[0,-3,0]},leave:-1e3,to:0,shine:[42,36,.55,0,-18],rainTime:helpers.rainTime,extra:{gates:{},blast,power,shut:false}})
  const reset=l.reset;l.reset=function(){reset.call(l);blast.reset();l.shut=false;power(1)}

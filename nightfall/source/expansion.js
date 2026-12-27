@@ -115,7 +115,7 @@ export function expand(block,solid,sign){
  b(-1.55,-.1,0,.25,.151,1.59,red,0,true)
  b(1.6,-.03,0,.11,.18,1.38,cyan,0,true)
  })
- glow(cab,-1.74,-.08,0,2.4,.86,red);scene.add(cab);traffic.push(cab)
+ glow(cab,-1.74,-.08,0,2.4,.86,red);cab.userData.passing=true;scene.add(cab);traffic.push(cab)
  }
  return (t,p)=>{
  sky.position.set(p.x,23,p.z)
