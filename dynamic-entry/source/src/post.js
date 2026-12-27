@@ -161,6 +161,7 @@ void main(){
   c=mix(vec3(l),c,sat*(1.-dead*.85));
   c=mix(c*vec3(.88,.99,1.05),c*vec3(1.02,1.0,.96),smoothstep(.15,.7,l))*tint;
   c=pow(c,vec3(1.04));
+  c=max(c-.0035,0.)/(1.-.0035);   // a toe: the darkest tones go to black instead of a milky grey
   // night vision: the image intensifier lifts the dark, all in phosphor green, with scintillation and a hint
   // of the fibre-optic honeycomb; bright lights bloom out
   if(nv>.001){

@@ -193,7 +193,7 @@ export class Weapons {
     this.casingGeo = new T.CylinderGeometry(.0045, .0045, .022, 8); this.casingGeo.rotateZ(Math.PI / 2)
     this.torchOn = false
     // where the weapon sits: at the hip and aimed (z of the aimed eyepiece), tilt at the hip
-    this.pose = { cHip: V(.15, -.175, -.35), cAimZ: -.12, sHip: V(.13, -.158, -.315), sAimZ: -.115, cTilt: V(-.08, -.06, -.06), lHip: V(0, 0, 0), sTilt: V(-.07, -.05, -.07), sHand: V(0, -.016, 0) }
+    this.pose = { cHip: V(.15, -.16, -.35), cAimZ: -.045, sHip: V(.13, -.158, -.315), sAimZ: -.115, cTilt: V(-.17, -.04, -.05), lHip: V(0, 0, 0), sTilt: V(-.07, -.05, -.07), sHand: V(0, -.016, 0) }
     this.loadModels()
   }
   loadModels() {

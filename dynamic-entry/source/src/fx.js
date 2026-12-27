@@ -134,10 +134,10 @@ function makeMotes() {
     vertexShader: `uniform float t,lit;uniform vec3 cam,fwd;varying float vA;void main(){vec3 p=position;p.x+=sin(t*.2+p.y*1.3)*.3;p.y+=sin(t*.13+p.x)*.2-t*.03;p.z+=cos(t*.17+p.y)*.3;
       // wrap the field round the camera
       vec3 w=mod(p-cam+vec3(6.,3.,6.),vec3(12.,6.,12.))-vec3(6.,3.,6.);vec4 mv=viewMatrix*vec4(w+cam,1.);
-      gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=clamp(16./d,1.5,4.);
+      gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=clamp(10./d,1.,2.5);
       // dust shows where light catches it: mostly inside the torch beam, faintly elsewhere
       float beam=smoothstep(.90,.985,dot(normalize(w),fwd))*lit;
-      vA=smoothstep(6.,1.,d)*smoothstep(.2,.8,d)*(.008+beam*.8);}`,
+      vA=smoothstep(6.,1.,d)*smoothstep(.2,.8,d)*(.0+beam*.55);}`,
     fragmentShader: 'uniform vec3 c;uniform float k;varying float vA;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(c*k*vA*smoothstep(.5,.0,r),1.);}',
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
   })

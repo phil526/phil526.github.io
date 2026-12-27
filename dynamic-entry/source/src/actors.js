@@ -38,6 +38,7 @@ function staffSkin(look) {
 const mats = {}
 // faction: 'brigade' (the Vrana Brigade militia, desert camo), 'halberd' (Halberd Group's contractors, grey and
 // ranger green), 'doctor' (scrubs), or none (your own squad in black)
+const fixedGeo = {}
 function skin(look, team, faction) {
   const k = look + team + (faction || '')
   if (mats[k]) return mats[k]
@@ -51,24 +52,24 @@ function skin(look, team, faction) {
     : faction === 'doctor'
     ? 'vec3 cA=vec3(.10,.30,.30),cB=vec3(.085,.26,.26),cC=vec3(.11,.32,.31);vec3 hk=vec3(.05,.07,.07);'
     : faction === 'robber'
-    ? 'vec3 cA=vec3(.030,.030,.033),cB=vec3(.025,.025,.028),cC=vec3(.034,.033,.034);vec3 hk=vec3(.016,.016,.018);'
+    ? 'vec3 cA=vec3(.028,.028,.031),cB=vec3(.026,.026,.029),cC=vec3(.030,.029,.031);vec3 hk=vec3(.021,.021,.023);'
     : faction === 'civ'
     ? 'vec3 cA=vec3(.075,.07,.068),cB=vec3(.07,.066,.064),cC=vec3(.08,.075,.07);vec3 hk=vec3(.035,.04,.055);'
     : team === 'enemy'
     ? 'vec3 cA=vec3(.32,.25,.16),cB=vec3(.17,.125,.08),cC=vec3(.23,.215,.14);vec3 hk=vec3(.25,.19,.115);'
-    : 'vec3 cA=vec3(.046,.047,.050),cB=vec3(.020,.020,.022),cC=vec3(.080,.078,.070);vec3 hk=vec3(.026,.026,.029);'
+    : 'vec3 cA=vec3(.030,.031,.033),cB=vec3(.021,.021,.023),cC=vec3(.038,.038,.036);vec3 hk=vec3(.017,.017,.019);'
   m.customProgramCacheKey = () => 'tb-skin-' + team + (faction || '')   // the two teams' shaders differ only in constants: keep them apart
   m.onBeforeCompile = s => {
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float l=dot(c,vec3(.3,.59,.11));
        float skinK=smoothstep(.06,.14,mx-mn)*step(c.b,c.g)*step(c.g,c.r);
-       ${faction === 'robber' ? 'skinK*=smoothstep(.16,.24,mx-mn)*smoothstep(.12,.2,l);' : ''}
+       ${faction === 'robber' ? 'skinK=0.;' : ''}   // robbers: balaclava and gloves, no skin (warm camo blotches were read as skin and kept)
        ${camo}
        vec2 q=vMapUv*vec2(26.,26.);
        float n1=tbN(q)*.65+tbN(q*2.3+5.1)*.35, n2=tbN(q*1.7+11.3)*.6+tbN(q*4.1+2.)*.4;
        vec3 cl=mix(cA,cB,smoothstep(.56,.6,n1));cl=mix(cl,cC,smoothstep(.6,.64,n2));
        float hard=1.-smoothstep(.035,.07,l);
-       vec3 re=mix(cl,hk,hard)*${faction === 'robber' ? '(.85+clamp(l,0.,.6)*.45)' : '(.55+clamp(l,0.,.6)*1.6)'};   // robbers: plain dark clothes, the painted camo only as faint shading
+       vec3 re=mix(cl,hk,hard)*${faction === 'robber' ? '(.9+clamp(l,0.,.6)*.25)' : team === 'enemy' || faction ? '(.55+clamp(l,0.,.6)*1.6)' : '(.7+clamp(l,0.,.6)*.8)'};   // robbers: plain dark clothes, the painted camo only as faint shading; your squad: black kit that stays dark in the torch
        diffuseColor.rgb=mix(re,c,skinK);}`)
       .replace('void main() {', `float tbH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float tbN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(tbH(i),tbH(i+vec2(1,0)),f.x),mix(tbH(i+vec2(0,1)),tbH(i+vec2(1,1)),f.x),f.y);}
@@ -137,6 +138,9 @@ export class Soldier {
     root.traverse(m => { if (m.isMesh) { m.material = sm ? sm[m.material.name] || sm.p_body : mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.morphTargetInfluences) this.faces.push(m) } })
     // root hangs from a tilt group pivoting at his feet, which a death can topple (gore.js)
     this.root = root; this.tilt = new T.Group(); this.tilt.add(root); this.g.add(this.tilt); this.g.add(this.shadow = blob())
+    // the packed 8-bit normals in the soldier files came out scrambled, which the torch showed as white speckle
+    // ("snow camo"): rebuild them once per mesh as floats from the shape itself
+    if (!this.staff) root.traverse(m => { if (m.isSkinnedMesh) { const u = m.geometry.uuid; if (!fixedGeo[u]) { const g = m.geometry.clone(); g.deleteAttribute('normal'); g.computeVertexNormals(); fixedGeo[u] = g } m.geometry = fixedGeo[u] } })
     if (!this.staff) addGear(this, root, this.team, this.faction)
     this.talk = 0; this.blinkT = 2 + Math.random() * 3
     // a patrol torch: a soft beam and a hot spot ahead of the chest (the light itself is faked, it costs nothing)

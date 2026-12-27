@@ -46,7 +46,7 @@ export function bankMats() {
     leaf: new T.MeshStandardMaterial({ color: 0x24361c, roughness: .75, side: T.DoubleSide }),
     pot: prop(0x2a2a28, { base: 'wall.concrete', rough: .6, scale: .5, stain: .3 }),
     gravel: prop(0x5f5d58, { base: 'floor.concrete', rough: 1, scale: .5, stain: .8 }),
-    hvac: prop(0x8e9290, { base: 'wall.concrete', rough: .55, metal: .5, stain: .9 }),
+    hvac: prop(0x7e8284, { base: 'wall.concrete', rough: .55, metal: .5, stain: .9 }),
     tar: prop(0x26262a, { base: 'wall.concrete', rough: .9, scale: 1, stain: .9 }),
     carBody: new T.MeshStandardMaterial({ color: 0x0c0d10, roughness: .25, metalness: .6 }),
     carWhite: new T.MeshStandardMaterial({ color: 0xc8ccd0, roughness: .3, metalness: .4 }),
