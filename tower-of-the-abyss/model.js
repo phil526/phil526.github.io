@@ -1419,6 +1419,31 @@ const DB = (() => {
       if (g.enemies[slot - 4].hp > 0) actors.splice(afterHeroes, 0, slot);
     return actors;
   }
+  // Formation: slots 0-1 stand in the front row, 2-3 in the back row (like the
+  // reference clip's 2 + 2 line-up). The front hits harder with weapons and draws
+  // single attacks; the back is shielded while the front still stands, spells
+  // land a little harder there, but swung weapons lose reach (throwers excepted).
+  const ROW = {
+    frontWeapon: 1.1,
+    backWeapon: 0.75,
+    backSpell: 1.1,
+    backGuard: 0.75,
+    pull: true,
+  };
+  const physical = (type) => ['Slash', 'Blunt', 'Piercing'].includes(type);
+  const thrower = (h) => [3, 5].includes(h.id);
+  const rowOf = (g, h) => (g.heroes.indexOf(h) < 2 ? 'front' : 'back');
+  const frontStands = (g) => g.heroes.slice(0, 2).some((h) => h.hp > 0);
+  function rowDamage(g, h, type) {
+    const back = rowOf(g, h) === 'back';
+    if (physical(type)) return back ? (thrower(h) ? 1 : ROW.backWeapon) : ROW.frontWeapon;
+    return back ? ROW.backSpell : 1;
+  }
+  // Deterministic (so the intent preview matches the hit) but mixed, so every
+  // hero can be singled out even when group attacks fall on alternate rounds.
+  const turnPick = (k, slot) =>
+    ROW.pull ? (Math.imul(k + 11, 2654435761) ^ Math.imul(slot, 40503)) >>> 7 : k;
+  const rowGuard = (g, h) => (rowOf(g, h) === 'back' && frontStands(g) ? ROW.backGuard : 1);
   function areaAttack(g, slot) {
     const actor = g.enemies[slot - 4];
     if (actor.enraged && (actor.id === 'seraph' || bossTraits.get(actor.id)?.rage?.area)) return true;
@@ -1439,12 +1464,15 @@ const DB = (() => {
     const intercepted =
       taunt >= 0 && !aoe && [...g.order, ...g.next].find((id) => id >= 4 && !areaAttack(g, id)) === slot;
     const live = g.heroes.map((h, i) => i).filter((i) => g.heroes[i].hp);
+    // The front row soaks single strikes: each standing front-liner appears twice in the rotation.
+    const front = live.filter((i) => i < 2);
+    const pool = front.length && ROW.pull ? [...live, ...front] : live;
     const victim =
       marked >= 0
         ? marked
         : intercepted
           ? taunt
-          : live[(round + g.path.length - 2 + slot - 4) % live.length];
+          : pool[turnPick(round + g.path.length - 2 + slot - 4, slot) % pool.length];
     const damage = Math.ceil(
       e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (e.id === 'drake' && e.enraged ? 1.2 : 1) *
         (e.enraged ? bossTraits.get(e.id)?.rage?.dmg || 1 : 1),
@@ -1554,6 +1582,7 @@ const DB = (() => {
             (1 + boosted / 100) *
             (h.buffs.Hex ? 0.75 : 1) *
             (e.buffs.expose ? 1.25 : 1) *
+            rowDamage(g, h, type) *
             (1 + (h[type.toLowerCase()] || 0) / 100),
         )
       : 0;
@@ -1861,7 +1890,8 @@ const DB = (() => {
           Math.ceil(
             move.damage *
               (a.guard || (!move.aoe && (a.taunt || b.challenge)) ? 0.5 : 1) *
-              (a.Frail ? 1.25 : 1),
+              (a.Frail ? 1.25 : 1) *
+              rowGuard(g, h),
           ) -
             h.armor -
             trinketArmor(h, e, move) -
@@ -2203,6 +2233,10 @@ const DB = (() => {
     promote,
     nextFloor,
     start,
+    rowOf,
+    rowDamage,
+    rowGuard,
+    ROW,
     restore,
     target,
     enter,

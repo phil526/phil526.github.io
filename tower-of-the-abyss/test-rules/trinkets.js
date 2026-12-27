@@ -9,6 +9,8 @@ const { DB, Traders } = Function(
   'Math',
   source + '\n' + traders + '\nreturn { DB, Traders };',
 )(math);
+// These checks isolate perks and trinkets; formation rows are covered in formation.js.
+Object.assign(DB.ROW, { frontWeapon: 1, backWeapon: 1, backSpell: 1, backGuard: 1, pull: false });
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const slotNames = ['weapon', 'armor', 'spirit', 'relic'];
 const slots = slotNames.map((_, i) => Traders.catalog.filter((item) => item.slot === i));
