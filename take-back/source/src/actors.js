@@ -25,7 +25,20 @@ export const staffReady = () => staffP ??= Promise.all(STAFF.map(n => loader.loa
 // what an unarmed doctor does in place of a soldier's moves
 const STAFF_ALIAS = { march: 'patrol', crouchWalk: 'patrol', rest: 'idle', radio: 'tablet', crouchIdle: 'cower', aim: 'stand', hit: 'yield', die1: 'cower', die2: 'cower', die3: 'cower', run: 'jog' }
 const staffMats = {}
-function staffSkin(look) {
+function staffSkin(look, faction) {
+  if (faction === 'colonel') {
+    // Colonel Hale: the white coat dyed into a dark olive greatcoat (bright unsaturated cloth only; skin, hair and
+    // the dark clothes underneath stay as they are)
+    if (staffMats[look + faction]) return staffMats[look + faction]
+    const base = staffSkin(look), body = base.p_body.clone()
+    body.customProgramCacheKey = () => 'tb-colonel'
+    body.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float l=dot(c,vec3(.3,.59,.11));
+       float coat=(1.-smoothstep(.03,.07,mx-mn))*smoothstep(.18,.32,l);
+       diffuseColor.rgb=mix(c,vec3(.075,.085,.048)*(.55+l*.9),coat);
+       float blue=smoothstep(.04,.1,c.b-max(c.r,c.g*.9));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.026,.022),blue);}`) }
+    return (staffMats[look + faction] = { ...base, p_body: body })
+  }
   if (staffMats[look]) return staffMats[look]
   const load = (n, srgb) => { const t = tl.load(file(`${look}_${n}.webp`)); t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t }
   const orm = load('body_orm')
@@ -119,12 +132,12 @@ export class Soldier {
     this.headP = V(); this.faceP = V(); this.chestP = V(); this.pelvisP = V(); this.muzzleP = V()
     const root = skClone(src[this.look].scene.getObjectByName(this.look) || src[this.look].scene)
     this.staff = STAFF.includes(this.look)
-    const mat = this.staff ? null : skin(this.look, this.team, this.faction), sm = this.staff && staffSkin(this.look)
+    const mat = this.staff ? null : skin(this.look, this.team, this.faction), sm = this.staff && staffSkin(this.look, this.faction)
     this.faces = []
     root.traverse(m => { if (m.isMesh) { m.material = sm ? sm[m.material.name] || sm.p_body : mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.morphTargetInfluences) this.faces.push(m) } })
     // root hangs from a tilt group pivoting at his feet, which a death can topple (gore.js)
     this.root = root; this.tilt = new T.Group(); this.tilt.add(root); this.g.add(this.tilt); this.g.add(this.shadow = blob())
-    if (!this.staff) addGear(this, root, this.team, this.faction)
+    if (!this.staff || this.faction === 'colonel') addGear(this, root, this.team, this.faction)
     this.talk = 0; this.blinkT = 2 + Math.random() * 3
     // a patrol torch: a soft beam and a hot spot ahead of the chest (the light itself is faked, it costs nothing)
     if (o.torch) { this.torchFx = torchBeam(); this.g.add(this.torchFx) }

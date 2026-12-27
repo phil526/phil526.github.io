@@ -274,7 +274,7 @@ function reveal(ch) {
   const G = ch.G, S = ch.c5, cam = ch.h.camera, ui = ch.h.ui, W = ch.h.W, P = G.player
   G.state = 'scene'; ui.show('scene'); W.rig.visible = false
   if (document.pointerLockElement) document.exitPointerLock()
-  const hale = new Soldier(G, { p: V(5.9, CAB + 1.8, -123), yaw: Math.PI, team: 'ally', look: 'officer', faction: 'colonel' })
+  const hale = new Soldier(G, { p: V(5.9, CAB + 1.8, -123), yaw: Math.PI, team: 'ally', look: 'tanaka', faction: 'colonel' })
   hale.hp = 1e9; hale.damage = () => { }; G.allies.push(hale); S.hale = hale
   const start = cam.position.clone(), look0 = cam.position.clone().add(P.fwd)
   const stand = V(4.2, ROOF, -129.2), eye = V(2.75, ROOF + 1.6, -127.9), look = look0.clone()
