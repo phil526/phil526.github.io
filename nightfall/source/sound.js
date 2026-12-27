@@ -21,6 +21,7 @@ const FILES={
  smg:['smg1','smg2','smg3','smg4'],smgTailStreet:['smg-tail-street1','smg-tail-street2'],smgTailRoom:['smg-tail-room1','smg-tail-room2'],
  walkerStep:['walker-step1','walker-step2','walker-step3'],walkerHorn:['walker-horn'],walkerSpin:['walker-spin'],walkerVent:['walker-vent'],walkerRocket:['walker-rocket'],walkerDie:['walker-die'],walkerBeep:['walker-beep'],walkerSlam:['walker-slam'],walkerGroan:['walker-groan'],walkerClamp:['walker-clamp'],walkerSweep:['walker-sweep'],walkerArc:['walker-arc'],
  smgOut:['smg-mag-out'],smgIn:['smg-mag-in'],smgBolt:['smg-bolt'],
+ markHead:['mark-head'],markKill:['mark-kill'],takedown:['takedown'],ammo:['ammo'],unlock:['unlock'],rank:['rank'],hostile:['hostile'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
 }
 const buf={},turn={}
@@ -117,6 +118,10 @@ export function at(key,p,yaw,q,gain=.7,fall=.06,rate=1){
  return play(key,{gain:gain/(1+d*fall),pan,rate:rate*jitter(),tone:17000/(1+d*.04)})
 }
 export const cannon=()=>play('cannon',{gain:.95,rate:jitter()})
+// What he hit, told to him alone: a ring for a weak point, a low knock for a kill.
+export const markHead=()=>play('markHead',{gain:.42,rate:.98+Math.random()*.04})
+export const markKill=()=>play('markKill',{gain:.5,rate:jitter()})
+export const own=(key,gain=.6)=>play(key,{gain})
 export const dash=()=>play('dash',{gain:.42,rate:.92+Math.random()*.2})
 // His own arm: straight down the middle, never panned.
 export const arm=(key,gain)=>play(key,{gain,rate:jitter()})

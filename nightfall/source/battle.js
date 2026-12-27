@@ -4,6 +4,7 @@ import {roadX} from './route'
 import {fly} from './tower'
 import {dev} from './dev'
 import {trooper,combatAndroid,animateTroop as animate} from './troops'
+import {mode} from './mode'
 import {recruit,squad,alert,hear,notice,pairUp} from './squad'
 import {resetAndroid,think,turret,resetTurret,watch,trail} from './machines'
 
@@ -11,16 +12,18 @@ import {resetAndroid,think,turret,resetTurret,watch,trail} from './machines'
 const men=[],androids=[],turrets=[]
 const eye=new V(),was=new V(),a=new V(),b=new V(),out=new V()
 let flowIn=0,calmIn=0
+// Fewer of them on an easier setting, always the same ones. Whoever is held back for later still comes.
+const onDuty=(post,i,n)=>post[2]==='held'||n<5||Math.floor((i+1)*mode.men+.001)>Math.floor(i*mode.men+.001)
 const reuse=(pool,i,make)=>pool[i]??(pool[i]=make())
 export function muster(data,level,bots,enemies){
- flowIn=calmIn=0
+ flowIn=calmIn=0;Object.assign(camp,{t:0,next:6,arm:null})
  for(const e of [...men,...bots,...androids,...turrets])e.g.visible=false
  const join=e=>{level.root.add(e.g);e.g.visible=true;e.stun=0;e.zap=0;e.held=e.extra=false;e.ward?.(0);enemies.push(e)}
- data.guards.forEach((post,i)=>{
+ data.guards.filter((post,i)=>onDuty(post,i,data.guards.filter(g=>g[2]!=='held').length)).forEach((post,i)=>{
  const [x,z]=post
  const e=reuse(men,i,()=>Object.assign(trooper(i),{slot:i}))
  e.p.set(x,0,z);e.g.rotation.set(0,0,0);e.body.rotation.set(0,0,0);e.head.visible=e.aura.visible=true;e.pulse.visible=false
- Object.assign(e,{down:0,weight:0,lean:0,duck:0,burst:0,seed:i*2.17,alert:false,phase:i,hp:3,max:3,timer:1,flinch:0,strike:0,power:5,gaze:0})
+ Object.assign(e,{down:0,weight:0,lean:0,duck:0,burst:0,seed:i*2.17,alert:false,phase:i,hp:3*mode.hp,max:3*mode.hp,timer:1,flinch:0,strike:0,power:5,gaze:0})
  recruit(e,i,post);join(e)
  })
  pairUp(enemies.filter(e=>e.duty))
@@ -72,6 +75,25 @@ export function noiseAt(at,reach,ctx){
  for(const e of ctx.enemies)if(e.android&&!e.dormant&&e.p.distanceTo(at)<reach)e.memory=Math.max(e.memory,4)
 }
 const turn=x=>Math.atan2(Math.sin(x),Math.cos(x))
+// He cannot sit behind one box all day: stay in one spot too long and somebody lobs a grenade over it.
+const camp={t:0,next:6,x:0,z:0,arm:null},goes=new V(),lands=new V()
+function flush(dt,p,ctx){
+ if(!mode.frag||ctx.level.vault||ctx.level.boss)return
+ camp.next-=dt
+ if(Math.hypot(p.x-camp.x,p.z-camp.z)>2.6){camp.x=p.x;camp.z=p.z;camp.t=0}
+ const near=ctx.enemies.filter(e=>e.duty&&!e.extra&&!e.held&&!e.thrown&&e.hp&&e.g.visible&&e.memory>0&&!(e.stun>0)&&!(e.react>0)&&!e.guard)
+ if(near.length&&!ctx.hidden)camp.t+=dt;else camp.t=Math.max(0,camp.t-dt)
+ if(camp.arm){
+  const e=camp.arm.e;if(!e.hp||e.stun>0){camp.arm=null;return}
+  e.signal=Math.max(e.signal||0,.3);if((camp.arm.t-=dt)>0)return
+  camp.arm=null;goes.set(e.p.x,1.85+(e.p.y||0),e.p.z);lands.set(p.x+(Math.random()-.5)*1.5,ctx.floorAt(p.x,p.z),p.z+(Math.random()-.5)*1.5);ctx.lob(goes,lands);return
+ }
+ if(camp.t<3.6||camp.next>0)return
+ // Whoever has a way to get it over there: nothing between them above head height.
+ const e=near.filter(e=>{const d=Math.hypot(e.p.x-p.x,e.p.z-p.z);return d>6&&d<21&&ctx.clear(goes.set(e.p.x,2.25,e.p.z),lands.set(p.x,2.3,p.z))}).sort((a,b)=>a.p.distanceTo(p)-b.p.distanceTo(p))[0]
+ if(!e){camp.next=.5;return}
+ camp.arm={e,t:.75};camp.next=mode.frag*(.8+.5*Math.random());camp.t=0;ctx.warn(e)
+}
 export function battle(world,p,time,ctx){
  const {level,clear,move,enemies,hidden,floorAt}=ctx
  let dt=world
@@ -80,6 +102,7 @@ export function battle(world,p,time,ctx){
  if(level.alarmed()&&(calmIn-=dt)<=0)level.calm()
  const hooks={time,slam:ctx.slam,hunting:e=>!hidden&&e.memory>0}
  vaults(dt,p,time,ctx)
+ flush(world,p,ctx)
  ctx.fodder=enemies.filter(e=>e.android&&e.hp&&!e.dormant)
  for(const e of enemies){
  if(e.boss||e.extra||e.thrown||e.held)continue
@@ -162,7 +185,7 @@ export function battle(world,p,time,ctx){
  // Its rifle can be heard charging just before the first shot of a pair.
  if(e.timer>.42&&e.timer-dt<=.42)ctx.sound('droidCharge',e.p,.5)
  if((e.timer-=dt)>0)continue
- e.salvo=(e.salvo||0)+1;e.timer=e.salvo%2?.16:1.7+Math.random()*.6;ctx.fire(e,.5);e.blink=.1
+ e.salvo=(e.salvo||0)+1;e.timer=e.salvo%2?.16:(1.7+Math.random()*.6)/mode.tempo;ctx.fire(e,.5);e.blink=.1
  }
  continue
  }
@@ -170,7 +193,7 @@ export function battle(world,p,time,ctx){
  e.alert=visible&&!e.want
  if(!(e.stun>0))e.duck=T.MathUtils.damp(e.duck,e.want,6.5,dt)
  animate(e,dt,e.travel,time)
- if(shot&&d>1){ctx.fire(e,.55);e.blink=.1}
+ if(shot&&d>1){ctx.fire(e,.5*e.wild);e.blink=.1}
  }
 }
 function face(e,look,dt,rate){e.g.rotation.y+=turn(look-e.g.rotation.y)*(1-Math.exp(-dt*rate))}

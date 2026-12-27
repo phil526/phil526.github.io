@@ -49,7 +49,7 @@ export function poll(now,active,pause,resume,reload,pulse,slow,punch){
  previous=down
  Object.assign(pad,{x,z,turn,tilt,take:select,view,fire:!!down[7],focus:!!down[6],jump:active&&select,dash:active&&pressed4,sprint:running})
  if(!g)return
- index=g.index
+ index=pad.index=g.index
  if(!document.hasFocus())return
  if(input)mode(true)
  if(active){

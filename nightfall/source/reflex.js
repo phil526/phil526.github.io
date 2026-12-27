@@ -3,6 +3,7 @@ import {glow,V} from './city'
 import {tag} from './keybinds'
 import {tile} from './hud'
 import {dev} from './dev'
+import {mode} from './mode'
 
 export const reflex={left:0,cool:0,clock:0,mix:0}
 const bolts=[],axis=new V(0,0,1),ray=new T.Ray(),point=new V()
@@ -36,14 +37,15 @@ function bolt(){
 }
 // spread is in metres at the target.
 export function launch(root,e,p,spread=0){
- spread/=dev.foeAim
+ launch.n=(launch.n||0)+1
+ spread/=dev.foeAim*(e.boss?1:mode.aim)
  const b=bolts.find(o=>!o.visible)||bolt()
  root.add(b);b.visible=true
  b.position.copy((e.drone&&!e.turret?e.aura:e.pulse).getWorldPosition(point))
  root.worldToLocal(b.position)
  b.dir=new V((Math.random()-.5)*spread,(Math.random()-.5)*spread*.6,(Math.random()-.5)*spread).add(p).sub(b.position).normalize()
  b.quaternion.setFromUnitVectors(axis,b.dir)
- b.damage=e.power||(e.drone?6:9);b.life=1.25/dev.bolt
+ b.damage=(e.power||(e.drone?6:9))*(e.boss?mode.boss:mode.bite);b.life=1.25/dev.bolt
 }
 // Resolve the entire segment each tick, including shots that cross the target in one frame.
 export function incoming(dt,p,walls,glass){

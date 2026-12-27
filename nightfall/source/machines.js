@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mode} from './mode'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {glow,V} from './city'
@@ -36,7 +37,7 @@ export function sculpt(parent,draw){
 }
 const group=(parent,name,x,y,z)=>{const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);return g}
 export function resetAndroid(e,i,cabinet){
- Object.assign(e,{cabinet,dormant:true,hp:3,max:3,down:0,weight:0,lean:0,duck:0,burst:0,seed:i*1.7,alert:false,timer:1.2+i*.3,flinch:0,wake:0,strike:0,recoil:0,stun:0,phase:i,rusher:i%3!==2,weave:i,called:false,stride:0})
+ Object.assign(e,{cabinet,dormant:true,hp:3*mode.hp,max:3*mode.hp,down:0,weight:0,lean:0,duck:0,burst:0,seed:i*1.7,alert:false,timer:1.2+i*.3,flinch:0,wake:0,strike:0,recoil:0,stun:0,phase:i,rusher:i%3!==2,weave:i,called:false,stride:0})
  e.g.rotation.set(0,0,0);e.body.rotation.set(0,0,0);e.p.set(cabinet.x,-3,cabinet.z)
  e.aura.visible=true;e.pulse.visible=false;e.g.visible=false
 }
