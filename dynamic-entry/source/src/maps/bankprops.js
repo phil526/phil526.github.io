@@ -3,7 +3,7 @@
 // door, the robbers' thermal drill and cash bags, ceiling grid and light panels, emergency bulkheads, exit signs,
 // CCTV domes, rooftop plant (air handlers, vents, ducts, water tank), police cars for the street outside.
 import * as T from 'three'
-import { prop, emissive } from '../mats.js'
+import { prop, emissive, surface } from '../mats.js'
 import { sr, srMat, srSize, srMesh } from './srprops.js'
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -50,7 +50,7 @@ export function bankMats() {
     leather: prop(0x1a1412, { base: 'wall.plaster-white', rough: .5, scale: .35, stain: .3 }),
     belt: new T.MeshStandardMaterial({ color: 0x5a0d12, roughness: .55 }),
     screen: emissive(0x3b6db0, 1.6), screenOff: new T.MeshStandardMaterial({ color: 0x050607, roughness: .12, metalness: .3 }),
-    atmScreen: emissive(0x2ea0d8, 2.4), exitSign: emissive(0x18ff6a, 6), bulkhead: emissive(0xe8f2ff, 4.5), panel: emissive(0xeef3ff, 5), panelDead: new T.MeshStandardMaterial({ color: 0x6e7274, roughness: .7 }),
+    atmScreen: emissive(0x2ea0d8, 2.4), exitSign: emissive(0x18ff6a, 6), bulkhead: emissive(0xe8f2ff, 4.5), panel: emissive(0xeef3ff, 5), panelDead: new T.MeshStandardMaterial({ color: 0x8e9294, roughness: .5 }),   // a dead diffuser is still pale plastic
     black: prop(0x161718, { base: 'wall.concrete', rough: .6, metal: .3, stain: .3 }), amberCase: prop(0x9a6a12, { base: 'wall.concrete', rough: .5, scale: .3, stain: .5 }),
     book0: prop(0x2b3a4f, { rough: .7 }), book1: prop(0x5a2a24, { rough: .7 }), book2: prop(0x3d4a35, { rough: .7 }), book3: prop(0x8a7a5a, { rough: .7 }), book4: prop(0x1d1f22, { rough: .6 }), book5: prop(0x6b6e70, { rough: .6 }), book6: prop(0x4a3a5a, { rough: .7 }),
     redLed: emissive(0xff2010, 10), blueLed: emissive(0x1a3cff, 10), amber: emissive(0xffa020, 8),
@@ -303,12 +303,12 @@ export function drillRig(w, x, y, z, rot = 0) {
   put(w, M.steel, cyl(.03, .03, .4, 8, 0, .8, -.25), x + dx, y, z + dz, rot)
 }
 // suspended ceiling grid with 600 x 1200 tiles and light panels (dead or lit)
+let ceilTile
 export function ceilingGrid(w, x0, z0, x1, z1, y, lit = () => false) {
   const M = bankMats()
-  const tile = prop(0xc9c8c2, { base: 'wall.plaster-white', rough: .9, scale: .5, stain: .6 })
-  w.box(tile, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.abs(x1 - x0), .02, Math.abs(z1 - z0), { collide: false })
-  for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x += .6) w.box(M.steel, x, y - .012, (z0 + z1) / 2, .02, .012, Math.abs(z1 - z0), { collide: false })
-  for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z += 1.2) w.box(M.steel, (x0 + x1) / 2, y - .012, z, Math.abs(x1 - x0), .012, .02, { collide: false })
+  // photographed suspended-ceiling tiles (ambientCG OfficeCeiling001, CC0): the grid is in the photo
+  ceilTile ||= surface({ kind: 7, base: 'acg.ceiling', bump: 'acg.ceiling', tileA: 0xd2cec4, scale: 3.6, rough: .95, dirt: 0, det: 0 })
+  w.box(ceilTile, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.abs(x1 - x0), .02, Math.abs(z1 - z0), { collide: false })
   const out = []
   for (let x = Math.min(x0, x1) + 1.5; x < Math.max(x0, x1) - .5; x += 3) for (let z = Math.min(z0, z1) + 1.8; z < Math.max(z0, z1) - .5; z += 3.6) {
     const on = lit(x, z)

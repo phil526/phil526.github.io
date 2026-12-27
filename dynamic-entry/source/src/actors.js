@@ -59,17 +59,28 @@ function skin(look, team, faction) {
     ? 'vec3 cA=vec3(.32,.25,.16),cB=vec3(.17,.125,.08),cC=vec3(.23,.215,.14);vec3 hk=vec3(.25,.19,.115);'
     : 'vec3 cA=vec3(.030,.031,.033),cB=vec3(.021,.021,.023),cC=vec3(.038,.038,.036);vec3 hk=vec3(.017,.017,.019);'
   m.customProgramCacheKey = () => 'tb-skin-' + team + (faction || '')   // the two teams' shaders differ only in constants: keep them apart
+  // robbers: which bones carry the face (seen through the balaclava's eye slot) and the legs (dark jeans, not combat trousers)
+  const ru = m.userData.ru = { uHeadB: { value: -1 }, uLegB: { value: [-1, -1, -1, -1, -1, -1, -1, -1] } }
   m.onBeforeCompile = s => {
+    if (faction === 'robber') {
+      Object.assign(s.uniforms, ru)
+      s.vertexShader = 'uniform float uHeadB;uniform float uLegB[8];varying float vHeadW,vLegW;\n' + s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        vHeadW=0.;vLegW=0.;
+        for(int k=0;k<4;k++){float bi=skinIndex[k],bw=skinWeight[k];if(abs(bi-uHeadB)<.5)vHeadW+=bw;
+          for(int j=0;j<8;j++)if(abs(bi-uLegB[j])<.5)vLegW+=bw;}`)
+      s.fragmentShader = 'varying float vHeadW,vLegW;\n' + s.fragmentShader
+    }
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float l=dot(c,vec3(.3,.59,.11));
        float skinK=smoothstep(.06,.14,mx-mn)*step(c.b,c.g)*step(c.g,c.r);
-       ${faction === 'robber' ? 'skinK=0.;' : ''}   // robbers: balaclava and gloves, no skin (warm camo blotches were read as skin and kept)
+       ${faction === 'robber' ? 'skinK=0.;' : ''}   // robbers: balaclava and gloves, no skin (the eyes are their own little mesh in the eye slot)
        ${camo}
        vec2 q=vMapUv*vec2(26.,26.);
        float n1=tbN(q)*.65+tbN(q*2.3+5.1)*.35, n2=tbN(q*1.7+11.3)*.6+tbN(q*4.1+2.)*.4;
        vec3 cl=mix(cA,cB,smoothstep(.56,.6,n1));cl=mix(cl,cC,smoothstep(.6,.64,n2));
        float hard=1.-smoothstep(.035,.07,l);
        vec3 re=mix(cl,hk,hard)*${faction === 'robber' ? '(.9+clamp(l,0.,.6)*.25)' : team === 'enemy' || faction ? '(.55+clamp(l,0.,.6)*1.6)' : '(.7+clamp(l,0.,.6)*.8)'};   // robbers: plain dark clothes, the painted camo only as faint shading; your squad: black kit that stays dark in the torch
+       ${faction === 'robber' ? 're=mix(re,vec3(.022,.03,.05)*(.8+clamp(l,0.,.6)*.6),smoothstep(.5,.9,vLegW)*(1.-hard*.7));' : ''}   // worn dark denim
        diffuseColor.rgb=mix(re,c,skinK);}`)
       .replace('void main() {', `float tbH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float tbN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(tbH(i),tbH(i+vec2(1,0)),f.x),mix(tbH(i+vec2(0,1)),tbH(i+vec2(1,1)),f.x),f.y);}

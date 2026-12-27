@@ -44,3 +44,7 @@ shell-by-shell reloads), actors.js (soldier rig for robbers and your team, hosta
 - Cash holdall, rooftop condenser units, teller counter and vault door: our own models, concept sheets made in ChatGPT, turned into 3D with
   the free Tripo (local TripoSG, MIT licence) on Philip's PC, textures re-saved as JPEG and packed with gltfpack
   (models/tp_*.glb). Everything else is modelled in code.
+- Photo surfaces: ambientCG.com (CC0) — PaintedPlaster017, Carpet016, Tiles074, Tiles078, OfficeCeiling001,
+  Concrete031, Concrete034, Facade021A, Facade024A (textures/acg.*.webp). Drawn by surface kind 7 in src/mats.js
+  (clean photo finish, tinted paint/carpet, two-tone walls split at the dado). The skyline's night windows are
+  made from the facade photos' glass masks (Roughness map) with a random lit-floor pattern.
