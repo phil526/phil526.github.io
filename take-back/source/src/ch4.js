@@ -169,7 +169,7 @@ function screens(ch, w) {
     for (let i = 0; i < 1200; i++) { g.fillStyle = `rgba(160,200,255,${Math.random() * .05})`; g.fillRect(Math.random() * W, Math.random() * H, 2, 2) }
   })
   files.open = () => { const g = files.g, W = 640, H = 400
-    g.fillStyle = '#cfcabd'; g.fillRect(0, 0, W, H); g.fillStyle = '#9a1a12'; g.fillRect(0, 0, W, 48)
+    g.fillStyle = '#a9a598'; g.fillRect(0, 0, W, H); g.fillStyle = '#9a1a12'; g.fillRect(0, 0, W, 48)
     g.fillStyle = '#fff'; g.font = 'bold 24px monospace'; g.fillText('ORDERS  //  EYES ONLY', 18, 33)
     g.fillStyle = '#1a1a1a'; g.font = 'bold 19px monospace'
     const L = ['OP VAREK  //  PHASE 2', '', 'SITE:   VAREK AIRFIELD', 'TIME:   T + 48H', 'TEAM:   TB-07 (DUPLICATE)', 'KIT:    UNIT PATCHES, BODYCAMS', 'STORY:  ROGUE OFFICER MATTHEWS', '', 'AUTH:   SHEPHERD']
@@ -233,16 +233,20 @@ function alarm(ch, talk) {
   // the corridor lights go red and turn
   // the corridor's own lights drop to a glow and rotating beacons take over: red sweeps and black gaps
   const dimBulb = new T.MeshBasicMaterial({ color: 0x3a2018 })
-  for (const l of w.lamps) if (Math.abs(l.p.x) < 1.6 && l.p.z < CZ0 && l.p.z > CZ1 && l.p.y > 2 && !l.spot) { l.on = .12; if (l.mesh) l.mesh.material = dimBulb }
-  const reds = [-136, -150, -164, -174].map(z => w.lamp(V(0, 2.9, z), 0xff1808, 0, 8))
+  // and their haze cones go with them (they glow on their own and would hang there like white party hats)
+  G.scene.traverse(o => { const u = o.material?.uniforms; if (u?.k && u.L && Math.abs(o.position.x) < 1.6 && o.position.z < CZ0 && o.position.z > CZ1 && o.position.y > 2) o.visible = false })
+  for (const l of w.lamps) if (Math.abs(l.p.x) < 1.6 && l.p.z < CZ0 && l.p.z > CZ1 && l.p.y > 2 && !l.spot) { l.on = 0; if (l.mesh) l.mesh.material = dimBulb }
+  const reds = [-136, -150, -164, -174].map(z => w.lamp(V(0, 2.9, z), 0xff1808, 0, 6))
   const domeM = new T.MeshBasicMaterial({ color: new T.Color(4, .25, .1) }), capM = new T.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .5 })
   const beacons = [-142, -160].map((z, i) => {
     const d = new T.Mesh(new T.SphereGeometry(.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), domeM); d.position.set(1.42, 2.62, z); const gs = new T.Sprite(new T.SpriteMaterial({ map: G.nades.glowMat.map, color: 0xff2010, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); gs.position.set(1.3, 2.62, z); gs.scale.setScalar(.9); w.add(gs); d.rotation.z = Math.PI / 2; w.add(d)
     const c = new T.Mesh(new T.CylinderGeometry(.16, .16, .06, 12), capM); c.position.set(1.46, 2.62, z); c.rotation.z = Math.PI / 2; w.add(c)
-    const L = w.lamp(V(1.3, 2.62, z), 0xff2010, 0, 14, { spot: true, shadow: i === 0 }); L.angle = .32; L.target = V(); return { L, z, d, gs, ph: i * 1.7 } })
+    const L = w.lamp(V(1.3, 2.62, z), 0xff2010, 0, 14, { spot: true, shadow: i === 0 }); L.angle = .32; L.target = V()
+    const bm = new T.Mesh(new T.ConeGeometry(.9, 3, 16, 1, true).translate(0, -1.5, 0), new T.MeshBasicMaterial({ color: 0xff2010, transparent: true, opacity: .1, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); bm.position.set(1.3, 2.62, z); w.add(bm)
+    return { L, z, d, gs, bm, ph: i * 1.7 } })
   let t = 0
-  w.update.push(dt => { if (S.dead) return; t += dt; const k = (Math.sin(t * 5) * .5 + .5) ** 2; for (const l of reds) l.power = 1 + k * 7
-    for (const b of beacons) { const a = t * 4.2 + b.ph; b.L.power = 60; b.L.target.set(1.3 - Math.abs(Math.cos(a)) * 3, 1.2, b.z + Math.sin(a) * 6); b.d.material.color.setRGB(2 + 3 * (Math.cos(a) * .5 + .5), .2, .08); b.gs.material.opacity = .25 + .75 * Math.max(0, Math.cos(a)) } })
+  w.update.push(dt => { if (S.dead) return; t += dt; const k = (Math.sin(t * 5) * .5 + .5) ** 2; for (const l of reds) l.power = .9 + k * 4
+    for (const b of beacons) { const a = t * 4.2 + b.ph; b.L.power = 60; b.L.target.set(1.3 - Math.abs(Math.cos(a)) * 3, 1.2, b.z + Math.sin(a) * 6); b.d.material.color.setRGB(2 + 3 * (Math.cos(a) * .5 + .5), .2, .08); b.gs.material.opacity = .25 + .75 * Math.max(0, Math.cos(a)); b.bm.quaternion.setFromUnitVectors(V(0, -1, 0), b.L.target.clone().sub(b.bm.position).normalize()) } })
   if (talk) {
     later(G, 1, () => ch.line('NADIA KERR (RADIO): Upload\'s out. It\'s safe. Get out of there, now.', null, 3))
     later(G, 4.6, () => ch.line('OVERWATCH: You should have stayed dead, Matthews. It would have been kinder to everyone.', null, 4.8, { vol: 1.1 }))
@@ -266,10 +270,18 @@ function tags(ch) {
   }
   plate('RICHARDS', -162.8); plate('OWENS', -164)
   // a photo taped inside each door frame: the three of them, sunburnt, somewhere hot
-  const photo = (z, k) => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d')
-    g.fillStyle = '#e8e0cc'; g.fillRect(0, 0, 128, 96); const sk = g.createLinearGradient(0, 6, 0, 60); sk.addColorStop(0, '#8ab0d0'); sk.addColorStop(1, '#d8c8a0'); g.fillStyle = sk; g.fillRect(6, 6, 116, 60); g.fillStyle = '#b89a6a'; g.fillRect(6, 60, 116, 24)
-    for (let i = 0; i < 3; i++) { const x = 30 + i * 34 + (k ? 4 : 0); g.fillStyle = '#5a5238'; g.fillRect(x - 9, 40, 18, 32); g.fillStyle = '#c89a7a'; g.beginPath(); g.arc(x, 34, 7, 0, 7); g.fill(); g.fillStyle = '#4a4430'; g.fillRect(x - 8, 26, 16, 5) }
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(.13, .1), new T.MeshStandardMaterial({ map: t, roughness: .5 })); m.position.set(-11.685, 1.62, z + (k ? .06 : -.05)); m.rotation.set(0, Math.PI / 2, k ? .06 : -.05); w.add(m) }
+  const photo = (z, k) => { const c = document.createElement('canvas'); c.width = 256; c.height = 200; const g = c.getContext('2d')
+    g.fillStyle = '#efe8d8'; g.fillRect(0, 0, 256, 200); const sk = g.createLinearGradient(0, 10, 0, 120); sk.addColorStop(0, '#6f9cc8'); sk.addColorStop(1, '#e0d0a8'); g.fillStyle = sk; g.fillRect(12, 12, 232, 112)
+    g.fillStyle = '#c4a272'; g.fillRect(12, 120, 232, 44); g.fillStyle = '#8a7a5a'; g.fillRect(150, 70, 90, 56)   // sand, a sandbagged wall behind them
+    for (let i = 0; i < 3; i++) { const x = 64 + i * 64 + (k ? 6 : 0), lean = (i - 1) * 3
+      g.fillStyle = ['#6a6448', '#5e5a40', '#706a4c'][i]; g.beginPath(); g.moveTo(x - 22 + lean, 164); g.lineTo(x - 18 + lean, 92); g.lineTo(x + 18 + lean, 92); g.lineTo(x + 22 + lean, 164); g.fill()
+      g.fillStyle = '#c8926c'; g.beginPath(); g.ellipse(x + lean, 76, 12, 15, 0, 0, 7); g.fill(); g.fillStyle = '#2a2218'; g.fillRect(x - 6 + lean, 72, 4, 2); g.fillRect(x + 3 + lean, 72, 4, 2); g.fillRect(x - 4 + lean, 84, 9, 2)
+      g.fillStyle = ['#5a5038', '#3a3426', '#6a5a3a'][i]; g.fillRect(x - 13 + lean, 58, 26, 9)
+      if (i < 2) { g.fillStyle = '#6a6448'; g.save(); g.translate(x + 18 + lean, 100); g.rotate(-.6); g.fillRect(0, 0, 30, 9); g.restore() } }   // arms over shoulders
+    g.fillStyle = '#3a3428'; g.font = 'italic 15px Georgia'; g.fillText(k ? 'Rick, Carl, me. Helmand' : 'the three idiots, 09', 22, 188)
+    g.fillStyle = 'rgba(240,236,210,.75)'; g.save(); g.translate(128, 4); g.rotate(k ? .08 : -.06); g.fillRect(-26, -6, 52, 16); g.restore()
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(.2, .156), new T.MeshStandardMaterial({ map: t, roughness: .55 })); m.position.set(-11.665, 1.66, z + (k ? .03 : -.02)); m.rotation.set(0, Math.PI / 2, k ? .05 : -.04); w.add(m) }
+  w.lamp(V(-10.7, 2.05, -163.4), 0xffc890, 7, 3.5)
   photo(-162.8, 0); photo(-164, 1)
   // the tags on their chains, hanging off a hook under the shelf inside each open locker
   const steel = new T.MeshStandardMaterial({ color: 0xb8bab4, roughness: .3, metalness: .9 })
@@ -308,7 +320,7 @@ function launcher(ch) {
   // a reusable launcher: olive tube with grip bands, a pistol grip and trigger guard, a flip-up iron sight,
   // a flared venturi at the back and the warhead sitting in the muzzle at the front (nose along -z)
   const add = (geo, mat, x, y, z, rx = 0) => { const ms = new T.Mesh(geo, mat); ms.position.set(x, y, z); ms.rotation.x = rx; tube.add(ms); return ms }
-  const steel = new T.MeshStandardMaterial({ color: 0x2a2c2a, roughness: .45, metalness: .7 }), wood = new T.MeshStandardMaterial({ color: 0x4a3626, roughness: .7 })
+  const steel = new T.MeshStandardMaterial({ color: 0x2a2c2a, roughness: .45, metalness: .7 }), wood = new T.MeshStandardMaterial({ color: 0x1e1c1a, roughness: .9 })
   add(new T.CylinderGeometry(.042, .042, .95, 18), olive, 0, 0, 0, Math.PI / 2)
   for (const z of [-.28, .05, .3]) add(new T.CylinderGeometry(.047, .047, .06, 18), dark, 0, 0, z, Math.PI / 2)
   add(new T.CylinderGeometry(.065, .042, .16, 18, 1, true), dark, 0, 0, .55, Math.PI / 2)
@@ -348,7 +360,7 @@ function launcher(ch) {
     if (fireAt > 0) { fireAt -= dt; if (fireAt <= 0) { fireAt = -1; hold = 1.1; shoot() } }
   })
   G.launcher = {
-    get n() { return S.rockets },
+    get n() { return S.rockets }, get up() { return up },
     fire() { if (S.rockets <= 0 || fireAt > 0 || up > .05) { if (S.rockets <= 0) A.play('dry', { vol: .4 }); return false } S.rockets--; fireAt = .35; A.play('cock', { vol: .3, rate: .8 }); return true },
   }
   const shoot = () => {
@@ -429,7 +441,7 @@ function raven(ch) {
   let t = 0, fireT = 0, mode = 'circle', modeT = 0, ang = Math.PI * .5, smokeT = 0, fall = null, warned = false
   const pos = V(60, 30, -260)
   const SL = searchlight(G, {
-    src: () => H.lampWorld(), dist: 70, angle: .12, len: 28, r: 3.4, k: .014, flare: .12, power: 620,
+    src: () => H.lampWorld(), dist: 70, angle: .12, len: 34, r: 4, k: .12, flare: .12, power: 620,
     sweep: tt => V(P.pos.x + Math.sin(tt * .6) * 7, 0, P.pos.z + Math.cos(tt * .45) * 7),
     onLit: (s, dt) => {
       if (H.dead) return
@@ -514,8 +526,8 @@ function raven(ch) {
       if (S.crashed) return
       fall.t += dt; const k = Math.min(1, fall.t / 3.6)
       H.g.position.lerpVectors(fall.from, fall.to, ease(k)); H.g.position.y = fall.from.y + (fall.to.y - fall.from.y) * (k * k)
-      H.g.rotation.y += dt * (3 + k * 5); H.g.rotation.z = Math.sin(t * 3) * .3; H.spin(dt * (1 - k * .6), t)
-      smokeT -= dt; if (smokeT <= 0) { smokeT = .03; G.nades.sprite(G.nades.dustMat, H.g.localToWorld(V(0, 1.2, -2.4)), 1.4, 4, { v: V(0, 1.4, 0), grow: 5, fade: .7, drag: 1 }).material.color.set(0x4a403a) }
+      H.g.rotation.y += dt * (3 + k * 5); H.g.rotation.z = Math.sin(t * 3) * .3 + k * .3; H.g.rotation.x = .2 + k * .45; H.spin(dt * (1 - k * .6), t)
+      smokeT -= dt; if (smokeT <= 0) { smokeT = .025 + Math.random() * .03; const sz = .8 + Math.random() * 1.4, sp = G.nades.sprite(G.nades.dustMat, H.g.localToWorld(V((Math.random() - .5) * .8, 1.2 + Math.random() * .4, -2.4 + (Math.random() - .5) * 1.2)), sz, 3 + Math.random() * 2.5, { v: V((Math.random() - .5) * 1.6, .8 + Math.random() * 1.4, (Math.random() - .5) * 1.6), grow: 3 + Math.random() * 4, fade: .6 + Math.random() * .3, drag: 1 }); sp.material.color.setHSL(.07, .1, .04 + Math.random() * .05); sp.material.rotation = Math.random() * 6 }
       if (k >= 1) crash()
       return
     }

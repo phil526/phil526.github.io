@@ -28,7 +28,7 @@ function mats() {
     lamp: new T.MeshStandardMaterial({ color: 0x222222, emissive: 0xfff2d8, emissiveIntensity: .5 }),
     shemagh: new T.MeshStandardMaterial({ map: sh, roughness: 1, color: 0xffffff }),
     antenna: new T.MeshStandardMaterial({ color: 0x111111, roughness: .6 }),
-    beret: new T.MeshStandardMaterial({ color: 0x4a1418, roughness: 1 }), badge: new T.MeshStandardMaterial({ color: 0xc8a860, roughness: .3, metalness: .9 }),
+    beret: new T.MeshStandardMaterial({ color: 0x4a1418, roughness: 1 }), coat: (() => { const c = new T.MeshStandardMaterial({ color: 0x3e4530, roughness: .7 }); c.side = T.DoubleSide; return c })(), belt: new T.MeshStandardMaterial({ color: 0x1a1612, roughness: .4, metalness: .2 }), badge: new T.MeshStandardMaterial({ color: 0xc8a860, roughness: .3, metalness: .9 }),
   }
   return M
 }
@@ -67,6 +67,11 @@ export function addGear(soldier, root, team, faction) {
     br.scale(1.1, .42, 1.12); br.rotateZ(-.22); br.translate(-.012, top - .045, (f + b) / 2 - .005); add('head', 'beret', br)
     const band = new T.TorusGeometry(Math.max(hw, .09) + .012, .012, 6, 20); band.rotateX(Math.PI / 2); band.scale(1, 1.1, 1); band.translate(0, top - .06, (f + b) / 2); add('head', 'beret', band)
     add('head', 'badge', box(.03, .034, .008, .035, top - .045, f - .012))
+    // the greatcoat's skirts below the belt, flared to the knee, a Sam Browne belt and shoulder boards
+    const by = (s.belly || chest).y, bz = (s.belly || chest).z, sk = new T.CylinderGeometry(.19, .31, by - .1 - .52, 20, 1, true); sk.scale(1, 1, .78); sk.translate(0, (by - .1 + .52) / 2, bz - .01); add('pelvis', 'coat', sk)
+    const bt = new T.TorusGeometry(.185, .018, 6, 24); bt.rotateX(Math.PI / 2); bt.scale(1, .8, 1); bt.translate(0, by - .08, bz); add('pelvis', 'belt', bt)
+    add('pelvis', 'badge', box(.04, .03, .01, 0, by - .08, bz + .15))
+    for (const sd of [-1, 1]) add('spine_03', 'coat', box(.09, .015, .12, sd * s.cw * .85, chest.y + .13, chest.z))
   } else if (faction === 'doctor') {
     // scrub cap, surgical mask over the face, a head torch, a stethoscope round the neck
     const top = s.top, f = s.hf, b = s.hb, hw = s.hw, cap = new T.SphereGeometry(Math.max(hw, .09) + .012, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5); cap.scale(1, .75, 1.12); cap.translate(0, top - .07, (f + b) / 2)

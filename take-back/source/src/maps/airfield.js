@@ -10,6 +10,16 @@ import { prop, emissive } from '../mats.js'
 import { LOOK, sky, slab, stairs, rail, ground, mats } from './common.js'
 import { halberdCrate } from '../storykit.js'
 
+// wet ground catching a lamp: a soft broken sheen with ripples in it, laid flat on the surface (it's raining)
+let sheenTex
+function sheen(w, x, y, z, r, color, k = .2) {
+  if (!sheenTex) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256)
+    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${.2 + Math.random() * .6})`; g.beginPath(); g.ellipse(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 26, 2 + Math.random() * 9, Math.random() * 3, 0, 7); g.fill() }
+    sheenTex = new T.CanvasTexture(c) }
+  const ms = new T.Mesh(new T.PlaneGeometry(r * 2, r * 2), new T.MeshBasicMaterial({ map: sheenTex, color, transparent: true, opacity: k, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }))
+  ms.rotation.x = -Math.PI / 2; ms.rotation.z = Math.random() * 6; ms.position.set(x, y + .015, z); ms.renderOrder = 2; w.add(ms) }
+
 // the hangar, the tower shaft and its floors, the cab and the roof
 export const HZ0 = -44, HZ1 = -104, TOWER = { x0: -3, x1: 3, z0: -121, z1: -129 }, FLOOR = 3.2, CAB = 12.8, ROOF = 16.4
 
@@ -77,7 +87,7 @@ export function build(w, opts) {
     // the gable ends above the walls
     for (const z of [HZ0, HZ1]) { const sh = new T.Shape(); sh.moveTo(-26, Hh); for (let a = -.71; a <= .711; a += .071) sh.lineTo(40 * Math.sin(a), RC + 40 * Math.cos(a)); sh.lineTo(26, Hh); const g = new T.ShapeGeometry(sh); g.translate(0, 0, z); w.batch(roofM, g) } }
   for (let z = HZ0 - 6; z > HZ1; z -= 10) { const g = new T.TorusGeometry(39.8, .18, 4, 40, 1.42); g.rotateZ(Math.PI / 2 - .71); g.translate(0, RC, z); w.batch(m.metal, g) }
-  slab(w, mats.floor({ tint: 0x8a8880, scale: 3 }), -26, HZ0, 26, HZ1, .02, .02, { collide: false })
+  slab(w, mats.floor({ tint: 0x8a8880, scale: 3, dry: .8 }), -26, HZ0, 26, HZ1, .02, .02, { collide: false })
   for (let z = HZ0 - 4; z > HZ1; z -= 8) for (const x of [-12, 12]) pendant(w, m, x, 11.5, z, 0xf2f0e8, 2)
   // the high-bay lamps: big pools of cold light down onto the floor
   for (const [x, z] of [[-12, -52], [12, -56], [-12, -74], [12, -78], [-12, -96], [12, -96]]) { w.lamp(V(x, 10.5, z), 0xe8eef8, 130, 26); glow(w, V(x, 11.2, z), 0xe8eef8, 1.4) }
@@ -94,7 +104,9 @@ export function build(w, opts) {
     const fus = new T.CylinderGeometry(2.4, 2.4, 24, 28); fus.rotateX(Math.PI / 2); fus.translate(px, 4.2, pz); w.batch(white, fus)
     const nose = new T.SphereGeometry(2.4, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2); nose.scale(1, 1.25, 1); nose.rotateX(-Math.PI / 2); nose.translate(px, 4.2, pz - 12); w.batch(white2, nose)
     { const rd = new T.SphereGeometry(2.42, 20, 8, 0, Math.PI * 2, 0, .36); rd.scale(1, 1.25, 1); rd.rotateX(-Math.PI / 2); rd.translate(px, 4.2, pz - 12); w.batch(prop(0x8a8c8a, { metal: .3, rough: .6, stain: .5 }), rd) }
-    const tail = new T.ConeGeometry(2.4, 8, 28, 1, true); tail.rotateX(Math.PI / 2); tail.translate(0, 0, 4); tail.rotateX(-.16); tail.scale(1, .85, 1); tail.translate(px, 4.2, pz + 11.9); w.batch(white2, tail)
+    const tail = new T.ConeGeometry(2.4, 8, 28, 1, true); tail.rotateX(Math.PI / 2); tail.translate(0, 0, 4); tail.rotateX(-.16); tail.translate(px, 4.2, pz + 11.9); w.batch(white2, tail)
+    { const cap = new T.CircleGeometry(2.36, 28); cap.translate(px, 4.2, pz + 11.9); w.batch(prop(0x22241f, { rough: .8 }), cap); w.lamp(V(px, 3.2, pz + 10.6), 0xffd8a0, 6, 6) }
+    for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) w.box(new T.MeshStandardMaterial({ color: 0x0c1014, roughness: .08, metalness: .8 }), px + sd * (2.05 - k * .12), 5.35, pz - 12.4 - k * .55, .06, .45, .42, { rot: sd * (.25 + k * .2), collide: false })
     w.box(white, px, 5.3, pz + 17.4, .3, 5.6, 3.6); w.box(white, px, 5.25, pz + 18, 10, .22, 2.4, { collide: false })
     w.box(white, px, 5.8, pz - 1, 34, .4, 4.2, { collide: false })
     for (const sd of [-1, 1]) for (const k of [6.5, 11.5]) { const e = new T.CylinderGeometry(.95, .8, 4.4, 20); e.rotateX(Math.PI / 2); e.translate(px + sd * k, 5, pz - 1.8); w.batch(grey, e); const ex = new T.CylinderGeometry(.35, .45, .8, 12); ex.rotateX(Math.PI / 2); ex.translate(px + sd * k, 4.8, pz + .7); w.batch(m.black, ex) }
@@ -112,7 +124,7 @@ export function build(w, opts) {
       for (let j = 0; j < n; j++) for (const sx of [-.38, .38]) { const wz = pz + dz + (n > 1 ? (j - .5) * 1.1 : 0), wh = new T.CylinderGeometry(.46, .46, .3, 18); wh.rotateZ(Math.PI / 2); wh.translate(px + dx + sx, .46, wz); w.batch(m.rubber, wh); const hb = new T.CylinderGeometry(.2, .2, .32, 10); hb.rotateZ(Math.PI / 2); hb.translate(px + dx + sx, .46, wz); w.batch(m.metal, hb) } }
     w.solid(px - 2.3, 1.8, pz - 14, px + 2.3, 6.6, pz + 12)
     // the rear ramp is down, a pallet of crates half loaded
-    w.box(grey, px, .2, pz + 14, 3.6, .2, 4, { collide: false }); crate(w, m, px, .4, pz + 13, 1, .1)
+    { const rp = new T.Mesh(new T.BoxGeometry(3.4, .15, 4.6), grey); rp.position.set(px, 1.05, pz + 14.1); rp.rotation.x = Math.atan2(1.9, 4.2); w.add(rp) } crate(w, m, px + .6, 0, pz + 17.2, 1, .1)
     const lettering = (t, x, y, z, ry) => sign(w, t, x, y, z, ry, { w: 3.2, h: .6, size: 70, bg: '#d8d8d2', fg: '#2a3a5a' })
     lettering('VAREK CARGO', px - 2.42, 5.2, pz - 3, -Math.PI / 2); lettering('VAREK CARGO', px + 2.42, 5.2, pz - 3, Math.PI / 2)
     for (const sd of [-1, 1]) sign(w, 'VK-207', px + sd * .17, 8.4, pz + 17.6, sd * Math.PI / 2, { w: 2, h: .45, size: 60, bg: '#d8d8d2', fg: '#2a3a5a' })
@@ -140,7 +152,7 @@ export function build(w, opts) {
   w.box(m.darkwood, SX, 0, SZ_ - 4.1, 7, 4.4, .2)
   // a big softbox on a C-stand beside the set and a backlight behind it: from the hangar floor it reads as a shoot
   { const sx = SX - 3.6, sz = SZ_ + 1.2, ry = 1.1
-    const panel = new T.Mesh(new T.PlaneGeometry(1.6, 1.6), emissive(0xf6f2ea, 2.2)); panel.position.set(sx, 2.3, sz); panel.rotation.y = ry; w.add(panel)
+    const panel = new T.Mesh(new T.PlaneGeometry(1.6, 1.6), emissive(0xf6f2ea, 1.2)); panel.position.set(sx, 2.3, sz); panel.rotation.y = ry; w.add(panel)
     const back = new T.Mesh(new T.BoxGeometry(1.7, 1.7, .12), m.black); back.position.set(sx - Math.sin(ry) * .07, 2.3, sz - Math.cos(ry) * .07); back.rotation.y = ry; w.add(back)
     w.box(m.metal, sx, 0, sz, .05, 1.5, .05, { collide: false }); for (let i = 0; i < 3; i++) { const a = i * 2.09; w.box(m.metal, sx + Math.cos(a) * .35, 0, sz + Math.sin(a) * .35, .04, .04, .7, { rot: -a, collide: false }) }
     w.lamp(V(sx + Math.sin(ry) * .8, 2.2, sz + Math.cos(ry) * .8), 0xf6f2ea, 22, 8) }
@@ -172,6 +184,7 @@ export function build(w, opts) {
     w.box(m.metal, x, 0, z, .3, 12, .3); const hp = V(x, 12, z), dir = V(tx, 0, tz).sub(hp).normalize()
     const f = new T.Mesh(new T.PlaneGeometry(1, .4), emissive(0xffe8c8, 22)); f.position.copy(hp).addScaledVector(dir, .1); f.lookAt(hp.clone().addScaledVector(dir, 2)); w.add(f); glow(w, hp.clone().addScaledVector(dir, .2), 0xffe0b0, 2)
     w.lamp(hp.clone().addScaledVector(dir, .3), 0xffe0b8, 90, 40, { spot: true, target: V(tx, 0, tz), shadow: true })
+    sheen(w, tx + (x - tx) * .25, 0, tz + (z - tz) * .25, 7, 0xffd8a0, .16)
   }
   for (let x = -120; x < 120; x += rr(14, 24)) { const h = rr(5, 12); w.box(m.black, x, 0, -190 - rr(0, 20), rr(10, 20), h, 8, { collide: false }); for (let i = 0; i < 4; i++) if (rnd() < .5) glow(w, V(x + rr(-4, 4), rr(1, h - 1), -185.9 - rr(0, 2)), 0xffc070, .35) }
   for (let x = -100; x <= 100; x += 8) glow(w, V(x, .3, -168), 0xffe8c0, .3)
@@ -194,7 +207,7 @@ export function build(w, opts) {
     const pm = new T.PointsMaterial({ size: 2.6, map: glowTex(), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, sizeAttenuation: true })
     const pts = new T.Points(g, pm); pts.frustumCulled = false; pts.renderOrder = 5; w.add(pts) }
   // the tower: a concrete shaft with the stairwell inside, the glass cab on top, the roof above that
-  const T0 = TOWER, shaftM = mats.render({ color: 0xb8b4aa, peel: .15, brick: 0 }), stairM = mats.floor({ tint: 0x77736a })
+  const T0 = TOWER, shaftM = mats.render({ color: 0xb8b4aa, peel: .15, brick: 0 }), stairM = mats.floor({ tint: 0x77736a, dry: 1 })
   const H = CAB
   // shaft walls: the door on the north face at the bottom (west half, onto the first flight), slit windows
   w.wall(shaftM, 'x', T0.x0 - .3, T0.x1 + .3, T0.z0, 0, H, .3, [{ at: -1.7, w: 1.2, y0: 0, y1: 2.2 }])
@@ -211,7 +224,7 @@ export function build(w, opts) {
   sign(w, 'ATC · STAFF ONLY', .6, 1.7, T0.z0 + .17, 0, { w: 1.2, h: .3, size: 34, bg: '#d8d4c4' })
   // two floodlights in the grass at its foot wash the face up into the rain, so the tower stands out from the apron
   for (const x of [-4.2, 4.2]) { w.box(m.black, x, 0, T0.z0 + 3.2, .5, .35, .4, { collide: false }); glow(w, V(x, .4, T0.z0 + 3), 0xffe0b0, .5)
-    const L = w.lamp(V(x, .5, T0.z0 + 3), 0xffe2b8, 160, 22, { spot: true, shadow: false }); L.target = V(x * .3, 9, T0.z0); L.angle = .32 }
+    const L = w.lamp(V(x, .5, T0.z0 + 3), 0xffe2b8, 95, 22, { spot: true, shadow: false }); L.target = V(x * .3, 9, T0.z0); L.angle = .32 }
   // switchback stairs: up the west half towards the south landing, back up the east half to the north landing
   const LN = [T0.z0, -122.4], LS = [-127.6, T0.z1], XA = [T0.x0 + .1, -.15], XB = [.15, T0.x1 - .1]
   slab(w, stairM, T0.x0, LN[0], T0.x1, LN[1], .02, .02)
@@ -235,7 +248,7 @@ export function build(w, opts) {
   // red obstruction lights at the cab's corners, blinking
   { const reds = []; for (const [x, z] of [[CX0 - .2, CZ0 + .2], [CX1 + .2, CZ0 + .2], [CX0 - .2, CZ1 - .2], [CX1 + .2, CZ1 - .2]]) { const g = glow(w, V(x, ROOF + .6, z), 0xff2a1a, 1.1); reds.push(g); w.box(m.black, x, ROOF, z, .12, .5, .12, { collide: false }) }
     let bt = 0; w.update.push(dt => { bt += dt; const on = (bt % 1.6) < .9; for (const g of reds) g.visible = on }) }
-  const cabFloor = mats.floor({ tint: 0x5a5a58, scale: 1.4 })
+  const cabFloor = mats.floor({ tint: 0x5a5a58, scale: 1.4, dry: 1 })
   slab(w, cabFloor, CX0, CZ0, CX1, LN[1], CAB, .3); slab(w, cabFloor, CX0, LN[1], T0.x0, CZ1, CAB, .3); slab(w, cabFloor, T0.x1, LN[1], CX1, CZ1, CAB, .3); slab(w, cabFloor, T0.x0, T0.z1, T0.x1, CZ1, CAB, .3)
   w.box(conc, 0, CAB - 1.6, (CZ0 + CZ1) / 2, CX1 - CX0 + .4, 1.3, CZ0 - CZ1 + .4, { collide: false })
   // railing round the stair hole (open on the north landing side)
@@ -250,6 +263,10 @@ export function build(w, opts) {
     w.box(frame, cx, CAB, cz, lx || .12, .9, lz || .12, { collide: false }); w.box(frame, cx, CAB + 3.2, cz, (lx || .12) + .1, .2, (lz || .12) + .1, { collide: false })
     for (let k = 0; k <= 4; k++) w.box(frame, x0 + (x1 - x0) * k / 4, CAB, z0 + (z1 - z0) * k / 4, .1, 3.3, .1, { collide: false })
   }
+  // seen from outside the cab glows: one-sided warm planes just inside the glass, facing out (from inside they cull)
+  { const gm = new T.MeshBasicMaterial({ color: 0x8a6a44, transparent: true, opacity: .28, depthWrite: false, blending: T.AdditiveBlending })
+    for (const [cx, cz, ry, L] of [[0, CZ0 - .08, 0, CX1 - CX0], [0, CZ1 + .08, Math.PI, CX1 - CX0], [CX0 + .08, (CZ0 + CZ1) / 2, -Math.PI / 2, CZ0 - CZ1], [CX1 - .08, (CZ0 + CZ1) / 2, Math.PI / 2, CZ0 - CZ1]]) {
+      const pl = new T.Mesh(new T.PlaneGeometry(L - .2, 2.2), gm); pl.position.set(cx, CAB + 2.05, cz); pl.rotation.y = ry; w.add(pl) } }
   // rain running down the glass: faint streaks that catch the cab lights
   { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256)
     for (let i = 0; i < 46; i++) { const x = Math.random() * 256, y = Math.random() * 256, L = 10 + Math.random() * 50, a = .08 + Math.random() * .2
@@ -266,8 +283,8 @@ export function build(w, opts) {
     w.box(prop(0x3a3e40, { metal: .4, rough: .5 }), x, 0 + CAB, z, ry === Math.PI / 2 ? .9 : L, .9, ry === Math.PI / 2 ? L : .9)
     for (let k = -L / 2 + .8; k < L / 2; k += 1.6) consoles.push(ry === Math.PI / 2 ? [x + .1, z + k, ry] : [x + k, z + (ry ? .1 : -.1), ry])
   }
-  w.lamp(V(0, CAB + 3, -120), 0xd8e4ff, 22, 11); w.lamp(V(-3, CAB + 3, -131), 0xd8e4ff, 18, 10); w.lamp(V(4, CAB + 3, -127), 0xd8e4ff, 8, 8); w.lamp(V(0, CAB + 1.3, -118), 0x6a9ad8, 5, 5)
-  for (const z of [-119, -125, -131]) w.box(emissive(0xe8f0ff, 1.2), 0, CAB + 3.28, z, 3, .03, .2, { collide: false })
+  w.lamp(V(0, CAB + 2.1, -120), 0xd8e4ff, 18, 11); w.lamp(V(-3, CAB + 2.1, -131), 0xd8e4ff, 15, 10); w.lamp(V(4, CAB + 2.1, -127), 0xd8e4ff, 8, 8); w.lamp(V(0, CAB + 1.3, -118), 0x6a9ad8, 5, 5)
+  for (const z of [-119, -125, -131]) w.box(emissive(0xe8f0ff, .45), 0, CAB + 3.28, z, 3, .03, .2, { collide: false })
   for (const [x, z] of [[-3.4, CZ0 - .75], [3.4, CZ0 - .75], [CX0 + .75, -128]]) { const L = w.lamp(V(x, CAB + 1.75, z), 0xffc890, 30, 5, { spot: true, shadow: false }); L.target = V(x, CAB + .9, z + (z < -126 ? 0 : -.2)); L.angle = .7
     w.box(m.black, x, CAB + .9, z, .03, .85, .03, { collide: false }); const sh = new T.Mesh(new T.ConeGeometry(.1, .14, 12, 1, true), m.black); sh.position.set(x, CAB + 1.8, z); w.add(sh); glow(w, V(x, CAB + 1.72, z), 0xffc890, .35) }
   // the stair from the cab up through the roof hatch, along the east glass
@@ -284,7 +301,7 @@ export function build(w, opts) {
     glow(w, V(-4, ROOF + 9.1, -130), 0xff2010, .5) }
   for (const [x, z] of [[-3.5, -119.5], [2, -132], [-5, -125]]) { w.box(prop(0x8c8e88, { rough: .6 }), x, ROOF, z, 1.6, 1.1, 1.6); w.box(m.black, x, ROOF + 1.1, z, 1.2, .05, 1.2, { collide: false }) }
   w.box(m.metal, 3, ROOF, -118, 2.2, 1.2, 1.2); w.box(prop(0x7e807c, { metal: .5, rough: .5, stain: .7 }), 3.4, ROOF, -124.2, .8, .75, 4.4); w.box(prop(0x7e807c, { metal: .5, rough: .5, stain: .7 }), 3.4, ROOF + .75, -122.4, .5, .6, .5); w.lamp(V(0, ROOF + 4, -125), 0x9ab0d0, 16, 16); w.lamp(V(5.9, ROOF + 2.4, -126), 0xffd8a0, 8, 7)
-  { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.strokeStyle = '#d8d4c0'; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.stroke(); g.fillStyle = '#d8d4c0'; g.font = 'bold 150px Arial'; g.textAlign = 'center'; g.fillText('H', 128, 182)
+  { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.strokeStyle = '#8e8a7c'; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.stroke(); g.fillStyle = '#8e8a7c'; g.font = 'bold 150px Arial'; g.textAlign = 'center'; g.fillText('H', 128, 182)
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const hp = new T.Mesh(new T.PlaneGeometry(5, 5), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); hp.rotation.x = -Math.PI / 2; hp.position.set(-.5, ROOF + .012, -125.5); w.add(hp) }
   // a duct run from the air units across the roof on stubs, and a generator under a tarp: cover for the fight
   { const dm = prop(0x9a9c98, { metal: .6, rough: .45, stain: .6 })
@@ -297,7 +314,7 @@ export function build(w, opts) {
   for (const [x, z] of [[RX0 + .45, RZ0 - .45], [RX1 - .45, RZ1 + .45], [RX0 + .45, RZ1 + .45], [RX1 - .45, RZ0 - .45]]) {
     w.box(m.metal, x, ROOF, z, .08, 2.6, .08, { collide: false }); w.box(m.black, x, ROOF + 2.5, z, .34, .2, .22, { collide: false })
     w.box(emissive(0xffc890, 6), x, ROOF + 2.49, z, .28, .02, .16, { collide: false }); glow(w, V(x, ROOF + 2.42, z), 0xffc890, .35)
-    w.lamp(V(x, ROOF + 2.3, z), 0xffc890, 16, 11) }
+    w.lamp(V(x, ROOF + 2.3, z), 0xffc890, 16, 11); sheen(w, x + (x < 0 ? 1.6 : -1.6), ROOF, z + (z < -125 ? 1.6 : -1.6), 2.6, 0xffc890, .22) }
 
 
   const env = { ...LOOK.night, fog: 0x12141a, fogD: .018, hemi: [0x445068, 0x100e0c, .5], sun: [0x8ea4cc, .38, [-.35, 1, .25]], ex: 1.85, exIn: 1.6, wet: 1, bloom: .5, bloomT: 1.7, motes: [0xc8d0ff, .05], env: .22 }

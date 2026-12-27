@@ -50,7 +50,7 @@ export function surface(o = {}) {
     uDado: { value: p.dado }, uFloor: { value: p.floor }, uStorey: { value: p.storey },
     uPeel: { value: p.peel }, uBrick: { value: p.brick }, uStain: { value: p.stain }, uDirt: { value: p.dirt }, uRough: { value: p.rough },
     uTileA: { value: new T.Color(p.tileA) }, uTileB: { value: new T.Color(p.tileB) }, uTile: { value: p.tile },
-    uTime: shared.time, uWet: shared.wet,
+    uTime: shared.time, uWet: shared.wet, uDry: { value: p.dry ?? 0 },
   }
   m.userData.u = u
   m.customProgramCacheKey = () => 'surf' + p.kind
@@ -65,7 +65,7 @@ export function surface(o = {}) {
       vWp=(modelMatrix*wpp).xyz;
       vWn=normalize(mat3(modelMatrix)*wnn);`)
     s.fragmentShader = `varying vec3 vWp;varying vec3 vWn;
-uniform sampler2D tBase,tNorm,tOrm,tBrick,tBrickN,tConc,tGW,tGC;uniform float uDet;uniform int uKind;uniform float uScale,uDado,uFloor,uStorey,uPeel,uBrick,uStain,uDirt,uRough,uTile,uTime,uWet;
+uniform sampler2D tBase,tNorm,tOrm,tBrick,tBrickN,tConc,tGW,tGC;uniform float uDet;uniform int uKind;uniform float uScale,uDado,uFloor,uStorey,uPeel,uBrick,uStain,uDirt,uRough,uTile,uTime,uWet,uDry;
 uniform vec3 uLower,uUpper,uTileA,uTileB;
 ${NOISE}
 vec3 gN;float gR;float gAO;
@@ -173,8 +173,8 @@ vec3 grime(sampler2D t,vec2 p,vec2 sz,int ch){vec2 e=1./vec2(textureSize(t,0));v
     col=mix(col,col*vec3(.55,.48,.4),dirt*.7);
     col*=.85+.25*fine;
     // puddles where it is wet: dark mirrors
-    float pud=smoothstep(.58,.64,fbm(vWp*.35+7.))*uWet;
-    col*=1.-pud*.45;gR=mix(gR,.06,pud);gR=mix(gR,gR*.55,uWet*.6);
+    float wt=uWet*(1.-uDry),pud=smoothstep(.58,.64,fbm(vWp*.35+7.))*wt;
+    col*=1.-pud*.45;gR=mix(gR,.06,pud);gR=mix(gR,gR*.55,wt*.6);
     nm=mix(nm,vec3(0,0,1),pud);
   } else if(uKind==5){
     col*=.85+.25*mid;

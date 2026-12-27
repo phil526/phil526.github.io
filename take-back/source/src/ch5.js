@@ -7,7 +7,7 @@
 // Checkpoints: inside the hangar, the hangar doors, the tower cab, and the cab before the roof.
 import * as T from 'three'
 import * as A from './audio.js'
-import { Soldier } from './actors.js'
+import { Soldier, colonelFeet } from './actors.js'
 import { V, spawn, later, makeRain } from './storykit.js'
 import { HZ0, HZ1, TOWER, FLOOR, CAB, ROOF } from './maps/airfield.js'
 import { sign } from './kit.js'
@@ -54,7 +54,7 @@ export function onStart(ch, map, opts) {
   at('culvert', p => p.z < -4, () => ch.line('MATTHEWS: Fence is lit and wired. Then I go under.', null, 2.8))
   at('guards', p => p.z < -23, () => ch.line('NADIA KERR (RADIO): That\'s airport security, not Halberd. Don\'t hurt them if you can help it.', null, 4.4))
   at('hangar', p => p.z < -47 && p.z > HZ1, () => setPiece(ch))
-  at('stairs', p => p.y > FLOOR * .8 && p.z < -120, () => ch.line('RADIO, VOSS: He\'s in the tower. Lock the stairwell. Floors six to ten.', null, 3.6))
+  at('stairs', p => p.y > FLOOR * .8 && p.z < -120, () => ch.line('RADIO, VOSS: He\'s in the tower. Lock the stairwell. Hold the cab.', null, 3.6))
   at('car', p => p.y > FLOOR * 2.6 && p.z < -120, () => arrival(ch))
   if (!opts.cp) opening(ch)
   if (opts.cp === 'roof') S.aired = true
@@ -292,10 +292,17 @@ function reveal(ch) {
   const stand = V(4.2, ROOF, -129.2), eye = V(2.75, ROOF + 1.6, -127.9), look = look0.clone()
   // light him like the moment matters: a hard cold rim from the corner lamp behind him, a soft warm key from the hatch
   const w = G.world, rim = w.lamp(V(6.4, ROOF + 2.8, -131.6), 0xc8d8ff, 60, 9, { spot: true, shadow: false }); rim.target = V(4.2, ROOF + 1.4, -129.2); rim.angle = .35
-  const key = w.lamp(V(3, ROOF + 1.9, -127.4), 0xffd8b0, 4, 4)
+  const key = w.lamp(V(3, ROOF + 1.9, -127.4), 0xffd8b0, 9, 5)
+  const strike = w.lamp(V(-2, ROOF + 9, -135), 0xd8e4ff, 0, 30)   // the lightning itself, lighting the roof and him for a frame
+  // a fork of lightning far out over the airfield behind him, only there for the flash
+  const bolt = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 512; const g = c.getContext('2d')
+    const fork = (x, y, ang, len, wd) => { g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < len; i++) { x += Math.sin(ang) * 14 + (Math.random() - .5) * 22; y += 14 + Math.random() * 8; g.lineTo(x, y); if (Math.random() < .12 && wd > 1.2) { g.stroke(); fork(x, y, ang + (Math.random() - .5) * 1.4, len * .4 | 0, wd * .5); g.beginPath(); g.moveTo(x, y) } } g.stroke() }
+    g.strokeStyle = 'rgba(190,210,255,.35)'; g.shadowColor = '#c8d8ff'; g.shadowBlur = 16; fork(64, 0, 0, 24, 9); g.strokeStyle = '#ffffff'; g.shadowBlur = 6; fork(64, 0, 0, 24, 2.5)
+    const t = new T.CanvasTexture(c), sp = new T.Sprite(new T.SpriteMaterial({ map: t, color: new T.Color(3, 3, 3.4), blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false }))
+    const d = V(1.45, 0, -1.3).normalize(); sp.position.set(2.75 + d.x * 260, ROOF + 60, -127.9 + d.z * 260 - 60); sp.scale.set(50, 200, 1); sp.visible = false; G.scene.add(sp); S.objs.push(sp); return sp })()
   let t = 0, walkT = 0
   hale.script = (dt, s) => {
-    walkT += dt
+    walkT += dt; colonelFeet.value = s.g.position.y
     // up the last steps and out onto the roof, then he stops and faces you
     const p = s.g.position, path = walkT < 2.6 ? V(5.9, ROOF, -128.8) : stand, dir = path.clone().sub(p); dir.y = 0
     if (dir.length() > .15) { s.face(p.clone().add(dir), dt, 6); s.move(dir.normalize(), 1.1, dt); s.play('patrol', .3, false, .8); p.y = G.world.ground(p.x, p.z, p.y + .6, .8) }
@@ -304,12 +311,12 @@ function reveal(ch) {
   G.scn = {
     sat: .85, dark: 0, ko: 0, lid: 0, glare: .05,
     update: dt => {
-      t += dt
+      t += dt; G.scn.t = t
       cam.position.copy(start).lerp(eye, ease(t / 2.4)); const h = hale.g.position.clone().add(V(0, 1.55, 0))
       look.copy(look0).lerp(h, ease((t - .6) / 2.2)); cam.up.set(0, 1, 0); cam.lookAt(look)
       // lightning over the airfield as he turns: two quick flashes that show him whole, the thunder a beat later
-      if (G.hemi) { G.scn.h0 ??= G.hemi.intensity; const f = (t > 2.5 && t < 2.6) || (t > 2.72 && t < 2.8) || (t > 9.4 && t < 9.48) ? 7 : 1; G.hemi.intensity = G.scn.h0 * f
-        if (t > 3.3 && !G.scn.th) { G.scn.th = 1; A.play('frag', { vol: .5, rate: .35 }) } }
+      if (G.hemi) { G.scn.h0 ??= G.hemi.intensity; const f = (t > 4.6 && t < 4.8) || (t > 4.94 && t < 5.04) || (t > 9.4 && t < 9.5) ? 24 : 1; G.hemi.intensity = G.scn.h0 * f; if (f > 1 && G.pipe) G.pipe.u.flash.value = 6; strike.power = f > 1 ? 900 : 0; bolt.visible = f > 1 && t < 9; if (bolt.visible) { const c = ch.h.camera, fw = V(0, 0, -1).applyQuaternion(c.quaternion), rt = V(1, 0, 0).applyQuaternion(c.quaternion); fw.y = 0; fw.normalize(); bolt.position.copy(c.position).addScaledVector(fw, 300).addScaledVector(rt, -95); bolt.position.y = c.position.y + 85 }
+        if (t > 5.7 && !G.scn.th) { G.scn.th = 1; A.play('frag', { vol: .5, rate: .35 }) } }
       if (t > 1.2 && !G.scn.a) { G.scn.a = 1; ch.line('HALE: Hello, Matthews.', null, 2) }
       if (t > 3.6 && !G.scn.b) { G.scn.b = 1; ch.line('MATTHEWS: Colonel Hale. OVERWATCH. SHEPHERD. All of it, you.', null, 3.6) }
       if (t > 7.6 && !G.scn.c) { G.scn.c = 1; ch.line('HALE: Every war needs a reason, Matthews. A rogue officer, a massacre on camera... I gave them one. Three men was a small price.', null, 6.4, { vol: 1.1 }) }
@@ -352,6 +359,7 @@ function still(kind) {
     // from the stern rail of a night ferry: the deck light behind you, the wake running back to the coast's last lights
     const sk = g.createLinearGradient(0, 0, 0, H * .46); sk.addColorStop(0, '#04060b'); sk.addColorStop(1, '#1a2232'); g.fillStyle = sk; g.fillRect(0, 0, W, H)
     for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${R(.08, .55)})`; g.fillRect(R(0, W), R(0, H * .42), 1.4, 1.4) }
+    { const mg = g.createRadialGradient(640, 150, 4, 640, 150, 90); mg.addColorStop(0, 'rgba(240,240,230,.9)'); mg.addColorStop(.18, 'rgba(230,232,225,.6)'); mg.addColorStop(.22, 'rgba(180,190,210,.12)'); mg.addColorStop(1, 'rgba(160,170,200,0)'); g.fillStyle = mg; g.fillRect(540, 50, 200, 200); g.fillStyle = 'rgba(200,200,190,.35)'; g.beginPath(); g.arc(634, 146, 5, 0, 7); g.arc(646, 156, 3, 0, 7); g.fill() }   // the moon the path on the water comes from
     g.fillStyle = '#0a0e14'; g.beginPath(); g.moveTo(0, H * .46); for (let x = 0; x <= W; x += 30) g.lineTo(x, H * .46 - Math.max(0, Math.sin(x * .006 + 1) * 10) - R(0, 3)); g.lineTo(W, H * .47); g.lineTo(0, H * .47); g.fill()
     for (let i = 0; i < 70; i++) { const x = R(80, 700); g.fillStyle = `rgba(255,${R(170, 220) | 0},120,${R(.35, .9)})`; g.fillRect(x, H * .455 - R(0, 6), 2, 2) }   // the coast falling away
     g.fillStyle = 'rgba(255,240,200,.9)'; g.beginPath(); g.arc(1010, H * .44, 2.4, 0, 7); g.fill(); { const lb = g.createLinearGradient(1010, 0, 1280, 0); lb.addColorStop(0, 'rgba(255,240,200,.16)'); lb.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = lb; g.beginPath(); g.moveTo(1010, H * .44); g.lineTo(1280, H * .41); g.lineTo(1280, H * .465); g.fill() }   // a lighthouse
@@ -365,6 +373,7 @@ function still(kind) {
     for (let i = 0; i < 160; i++) { const k = Math.random(), y = H * .5 + k * H * .5, x = 640 + (Math.random() < .5 ? -1 : 1) * (30 + k * 330) * R(.85, 1.1); g.fillStyle = `rgba(240,248,252,${R(.15, .45)})`; g.fillRect(x, y, R(4, 16) * (.4 + k), 1 + k * 1.5) }
     // the stern rail and deck, lit from a lamp behind you
     const dk = g.createLinearGradient(0, 600, 0, H); dk.addColorStop(0, '#2a2620'); dk.addColorStop(1, '#100e0c'); g.fillStyle = dk; g.fillRect(0, 640, W, H)
+    for (let x = -600; x < W + 600; x += 46) { g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(640 + (x - 640) * .55, 640); g.lineTo(x, H); g.stroke() }   // deck planks running back
     g.fillStyle = '#c8b898'; g.fillRect(0, 560, W, 9); g.fillStyle = '#6a604e'; g.fillRect(0, 569, W, 4); for (let x = 20; x < W; x += 110) { g.fillStyle = '#8a7e66'; g.fillRect(x, 560, 9, 90) } g.fillStyle = '#7a705a'; g.fillRect(0, 606, W, 5)
     { const lg = g.createRadialGradient(260, 470, 10, 260, 560, 620); lg.addColorStop(0, 'rgba(255,200,130,.35)'); lg.addColorStop(1, 'rgba(255,200,130,0)'); g.fillStyle = lg; g.fillRect(0, 520, W, 200) }   // the deck lamp behind, over the left shoulder
     g.strokeStyle = '#8a8a86'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(752, 562); g.quadraticCurveTo(746, 610, 744, 650); g.stroke(); g.beginPath(); g.moveTo(768, 562); g.quadraticCurveTo(772, 606, 776, 640); g.stroke(); g.beginPath(); g.ellipse(760, 564, 10, 5, 0, Math.PI, 0); g.stroke()

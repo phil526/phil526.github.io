@@ -25,6 +25,7 @@ export const staffReady = () => staffP ??= Promise.all(STAFF.map(n => loader.loa
 // what an unarmed doctor does in place of a soldier's moves
 const STAFF_ALIAS = { march: 'patrol', crouchWalk: 'patrol', rest: 'idle', radio: 'tablet', crouchIdle: 'cower', aim: 'stand', hit: 'yield', die1: 'cower', die2: 'cower', die3: 'cower', run: 'jog' }
 const staffMats = {}
+export const colonelFeet = { value: -1e9 }   // world height of Hale's feet, for his trousers and boots
 function staffSkin(look, faction) {
   if (faction === 'colonel') {
     // Colonel Hale: the white coat dyed into a dark olive greatcoat (bright unsaturated cloth only; skin, hair and
@@ -32,12 +33,15 @@ function staffSkin(look, faction) {
     if (staffMats[look + faction]) return staffMats[look + faction]
     const base = staffSkin(look), body = base.p_body.clone()
     body.customProgramCacheKey = () => 'tb-colonel'
-    body.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    body.onBeforeCompile = s => { s.uniforms.uFeet = colonelFeet
+      s.vertexShader = 'varying float vTbY;\n' + s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n vTbY = (modelMatrix * vec4(transformed, 1.)).y;')
+      s.fragmentShader = 'uniform float uFeet;varying float vTbY;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float l=dot(c,vec3(.3,.59,.11));
        float coat=(1.-smoothstep(.03,.07,mx-mn))*smoothstep(.18,.32,l);
        diffuseColor.rgb=mix(c,vec3(.075,.085,.048)*(.55+l*.9),coat);
        float blue=smoothstep(.04,.1,c.b-max(c.r,c.g*.9));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.026,.022),blue);
-       float jeans=smoothstep(.0,.04,c.b-c.r)*(1.-coat)*(1.-blue);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.046,.032)*(.6+l),jeans);}`) }
+       float jeans=smoothstep(.0,.04,c.b-c.r)*(1.-coat)*(1.-blue);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.046,.032)*(.6+l),jeans);
+       float hy=vTbY-uFeet,low=(1.-smoothstep(.9,1.,hy))*max(1.-coat,1.-smoothstep(.5,.6,hy)),boot=1.-smoothstep(.26,.3,hy);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.04,.042,.03),vec3(.018,.016,.014),boot)*(.7+l*.6),low);}`) }
     return (staffMats[look + faction] = { ...base, p_body: body })
   }
   if (staffMats[look]) return staffMats[look]
