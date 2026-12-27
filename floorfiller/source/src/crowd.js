@@ -11,7 +11,7 @@ const WOMEN = 0.60;
 const VS = /* glsl */`
   precision highp float;
   precision highp sampler2D;
-  uniform sampler2D uBones; uniform float uFrames, uBeat, uTime, uClips;
+  uniform sampler2D uBones; uniform float uFrames, uBeat, uTime, uClips, uBounce;
   attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec3 color;
   attribute vec4 iPose;   // x, z, yaw, scale
   attribute float iLift;  // standing height (balcony), metres
@@ -48,7 +48,10 @@ const VS = /* glsl */`
     float c = cos(iPose.z), s = sin(iPose.z);
     p = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
     n = vec3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z);
-    vec3 w = p + vec3(iPose.x, iLift, iPose.y);
+    // knees give on every kick: a small dip on the beat, bigger when the room is going, never the same for two people
+    float bh = fract(sin(iPose.x * 12.9898 + iPose.y * 78.233) * 43758.5453);
+    float kb = fract(beats); float dip = -uBounce * (0.012 + 0.028 * bh) * exp(-kb * 6.0) * smoothstep(0.0, 0.04, kb) ;
+    vec3 w = p + vec3(iPose.x, iLift + dip * smoothstep(0.3, 1.2, position.y) * iPose.w, iPose.y);
     vW = w; vN = normalize(n); vH = position.y;
     // vertex colours are sRGB bytes -> linear, with a per-person tint so outfits never repeat exactly
     vec3 col = pow(color, vec3(2.2));
@@ -121,7 +124,7 @@ const FS = /* glsl */`
     vec3 H = normalize(Lk + V), Hr = normalize(Lr + V);
     float fres = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(N, V)), 5.0);
     vec3 sheen = (uKey * (0.5 + 1.4 * near) * pow(max(0.0, dot(N, H)), 28.0) * 1.6 + uRim * pow(max(0.0, dot(N, Hr)), 16.0) * 0.9 + uWash * 0.25 * fres) * vSkin;
-    vec3 c = (vCol * L * mix(vec3(1.0), vec3(1.12, 0.96, 0.9), vSkin) + sheen * 0.55 + S * (0.15 + 0.5 * vSkin)) * uExposure;
+    vec3 c = (vCol * L * mix(vec3(1.0), vec3(1.12, 0.96, 0.9), vSkin) + sheen * 0.8 + S * (0.15 + 0.5 * vSkin)) * uExposure;
     float fd = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
     c = mix(c, uFog, fd * 0.7);
     gl_FragColor = vec4(c, 1.0);
@@ -137,7 +140,7 @@ export class Crowd {
     this.man = man; this.F = man.frames;
     const view = (T, [off, n]) => new T(bin, off, n);
     this.uniforms = {
-      uBeat: { value: 0 }, uTime: { value: 0 }, uFrames: { value: man.frames },
+      uBeat: { value: 0 }, uTime: { value: 0 }, uBounce: { value: 0 }, uFrames: { value: man.frames },
       uWash: { value: new THREE.Color(0.05, 0.01, 0.01) }, uKey: { value: new THREE.Color(0.06, 0.05, 0.05) },
       uRim: { value: new THREE.Color(0.3, 0.05, 0.05) }, uRimDir: { value: new THREE.Vector3(0, 0.6, -1) },
       uFog: { value: new THREE.Color(0.02, 0.0, 0.0) }, uFogNear: { value: 4 }, uFogFar: { value: 30 },
@@ -232,10 +235,10 @@ export class Crowd {
       let body = this.pickBody(r);
       for (let t = 0; t < 6 && placed.some(q => q.body === body && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 5.0); t++) body = this.pickBody(r);
       placed.push({ body, x: p.x, z: p.z });
-      const face = Math.atan2(-p.x, -p.z) + (r() - 0.5) * (p.y ? 0.3 : 0.7);     // towards the booth, roughly
+      const face = Math.atan2(-p.x, -p.z) + (r() - 0.5) * (p.y ? 0.3 : 0.7);     // towards the booth, roughly (scale below: grown-ups only, short builds scaled up)
       const social = r() < 0.18;                                     // some turn to their mates
       const person = { i, body, x: p.x, z: p.z, y: p.y || 0, yaw: face + (social ? (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.8) : 0),
-        scale: 0.94 + r() * 0.1, phase: Math.floor(r() * 4) + (r() - 0.5) * 0.2, style: r(), delay: 0, hue: (r() - 0.5) * 0.8, bright: 0.8 + r() * 0.35,
+        scale: Math.max(0.94 + r() * 0.1, 1.64 / (body.info.height || 1.7)), phase: Math.floor(r() * 4) + (r() - 0.5) * 0.2, style: r(), delay: 0, hue: (r() - 0.5) * 0.8, bright: 0.8 + r() * 0.35,
         mirror: r() < 0.5 ? -1 : 1, clip: CLIP.idle, target: CLIP.idle, blend: 0, prev: CLIP.idle, fade: i < present ? 1 : 0, want: 0, lazy: r(), keen: r(), slot: -1 };
       this.people.push(person);
       if (!byBody.has(body)) byBody.set(body, []);
@@ -257,7 +260,7 @@ export class Crowd {
     // contact shadows: one soft dark disc under each person, hidden while they're not on the floor
     if (this.shadows) { this.group.remove(this.shadows); this.shadows.geometry.dispose(); }
     const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2);
-    const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: venue.crowd.max > 600 ? 0.5 : 0.62 } },
+    const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: venue.crowd.max > 600 ? 0.5 : 0.72 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform float uK; varying vec2 vUv; void main() { float r = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.0, 0.0, 0.0, uK * smoothstep(1.0, 0.15, r)); }' });
     this.shadows = new THREE.InstancedMesh(sg, sm, this.people.length); this.shadows.frustumCulled = false; this.shadows.renderOrder = -1;
@@ -267,7 +270,15 @@ export class Crowd {
   }
   updateShadows() {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    this.people.forEach((p, k) => { const s = p.fade > 0.5 ? 0.62 * p.scale : 0; m.compose(v.set(p.x, p.y + 0.004, p.z), q, sc.set(s, 1, s * 0.85)); this.shadows.setMatrixAt(k, m); });
+    // low sun behind the crowd (festival at sunset): the shadows stretch out towards the stage
+    const st = this.sunShadow || 0, up = new THREE.Vector3(0, 1, 0);
+    this.people.forEach((p, k) => {
+      const s = p.fade > 0.5 ? 0.62 * p.scale : 0, L = 1 + 3.2 * st;
+      const d = Math.hypot(p.x, p.z) || 1, dx = -p.x / d, dz = -p.z / d;
+      q.setFromAxisAngle(up, Math.atan2(dx, dz));
+      m.compose(v.set(p.x + dx * 0.55 * (L - 1) * s, p.y + 0.004, p.z + dz * 0.55 * (L - 1) * s), q, sc.set(s * (1 - 0.25 * st), 1, s * 0.85 * L));
+      this.shadows.setMatrixAt(k, m);
+    });
     this.shadows.instanceMatrix.needsUpdate = true;
   }
   writeAll() {
@@ -285,12 +296,12 @@ export class Crowd {
   // energy 0..1 drives what people do; present = how many of the list are on the floor
   update(dt, beat, energy, present, drop) {
     if (!this.ready) return;
-    this.uniforms.uBeat.value = beat; this.uniforms.uTime.value += dt;
+    this.uniforms.uBeat.value = beat; this.uniforms.uTime.value += dt; this.uniforms.uBounce.value += (Math.min(1, Math.max(0, (energy - 0.25) / 0.6)) - this.uniforms.uBounce.value) * Math.min(1, dt);
     const n = this.people.length;
     for (let k = 0; k < n; k++) {
       const p = this.people[k];
       p.want = k < present ? 1 : 0;
-      p.fade += Math.sign(p.want - p.fade) * Math.min(Math.abs(p.want - p.fade), dt * 3);
+      p.fade += Math.sign(p.want - p.fade) * Math.min(Math.abs(p.want - p.fade), dt * 5);
       // what this person feels like doing at this energy: everyone has a style (some shuffle, some sway, some point)
       const e = energy + (p.keen - 0.5) * 0.35, st = p.style;
       let t;

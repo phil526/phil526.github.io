@@ -123,3 +123,5 @@ body.xbox .meter .lab { font-size: 16px; } body.xbox #epct { font-size: 17px; } 
 body.xbox .tb { font-size: 19px; } body.xbox .tb kbd { font-size: 13px; } body.xbox #heads { font-size: 14px; }
 body.xbox #crate .sub, body.xbox #tracks li .a { font-size: 16px; } body.xbox #tracks li .t { font-size: 25px; } body.xbox #tracks li { font-size: 18px; }
 body.xbox .card p { font-size: 16px; } body.xbox nav button small { font-size: 17px; } body.xbox #panel { font-size: 18px; }
+.card .stars .off { color: #4a4c52; }
+#goals { transition: opacity 0.6s, transform 0.6s; transform-origin: top left; } #goals.quiet { opacity: 0.55; transform: scale(0.85); }

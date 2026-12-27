@@ -21,7 +21,7 @@ export const LEVELS = {
     start: ['congaline', 'thamestribe'], minEnergy: 6,
   },
   field: {
-    venue: 'field', title: 'Main stage, sunset to dark', when: 'Estuary Weekender, Saturday 8:20pm',
+    venue: 'field', title: 'Main stage, sunset to dark', when: 'Saturday 8:20pm, Thames Estuary',
     brief: 'Sunset on the main stage, thousands in front of you. Take them from golden hour into the night: four mixes, build it up, and land a perfect drop after dark for the fireworks.',
     goals: [{ id: 'mixes', n: 4, text: 'Mix in 4 records' }, { id: 'night', text: 'Land a drop after dark' }, { id: 'peak', p: 0.85, text: 'Hit 85% crowd energy' }],
     start: ['rooftop', 'twostep'], night: true,

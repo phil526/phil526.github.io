@@ -210,7 +210,7 @@ export class Room {
   placeFront() {
     const v = this.v, c = this.crop; if (!v || !c) return;
     // put the front's top edge at 93% down the view (a bit lower at the festival, where it's the stage edge)
-    const z = 1.1, want = c.y0 + c.ch * (this.key === 'field' ? 0.95 : 0.93);
+    const z = 1.1, want = c.y0 + c.ch * (this.key === 'field' ? 0.96 : 0.955);
     const y = v.h - (want - v.cy) * z / v.f;
     this.front.position.set(0, y, -z + 0.25);
     this.front.visible = true;
@@ -325,10 +325,13 @@ export class Room {
       const half = b.small ? 0.07 : b.tower ? 0.022 : this.key === 'field' ? 0.03 : 0.032;
       b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
       b.mesh.scale.set(len * Math.tan(half), len, len * Math.tan(half));
-      const col = (i % 2 ? c2 : c1);
+      // colour changes cross-fade over about 150 ms (moving heads' colour wheels aren't instant either)
+      if (!b.col) b.col = new THREE.Color().copy(i % 2 ? c2 : c1);
+      b.col.lerp(i % 2 ? c2 : c1, Math.min(1, dt * 7));
+      const col = b.col;
       b.mat.uniforms.uCol.value.copy(col);
       b.mat.uniforms.uI.value = b.hmat.uniforms.uI.value = b.I * (b.small ? 0.35 : b.tower ? 1.3 : this.key === 'field' ? 0.9 : 1.15);
-      b.hmat.uniforms.uCol.value.copy(i % 2 ? c2 : c1); b.hmat.uniforms.uTime.value = this.t;
+      b.hmat.uniforms.uCol.value.copy(col); b.hmat.uniforms.uTime.value = this.t;
       b.mat.uniforms.uTime.value = this.t;
       // the lens glows when it points our way
       const toCam = new THREE.Vector3(0, v.h, 0).sub(o).normalize();
@@ -360,14 +363,15 @@ export class Room {
       // sunset to night: the sky plate crossfades and the crowd loses the sun
       const n = this.look.night;
       U.uNightMix.value = n;
-      cu.uWash.value.setRGB(0.55, 0.38, 0.28).multiplyScalar(0.36 * (1 - n)).add(new THREE.Color(0.05, 0.06, 0.12).multiplyScalar(n));
-      cu.uKey.value.setRGB(0.14, 0.1, 0.07).multiplyScalar(1 - n * 0.8);
+      cu.uWash.value.setRGB(0.5, 0.4, 0.38).multiplyScalar(0.22 * (1 - n)).add(new THREE.Color(0.05, 0.06, 0.12).multiplyScalar(n));
+      cu.uKey.value.setRGB(0.08, 0.065, 0.06).multiplyScalar(1 - n * 0.7);   // sun is behind them: soft sky fill on faces, the sun as a hot rim
       cu.uRimDir.value.set(0, 0.25, -1);
-      cu.uRim.value.copy(c1).lerp(c2, 0.5).multiplyScalar((0.15 + 0.7 * e) * (0.3 + 0.7 * n)).add(new THREE.Color(1.0, 0.55, 0.3).multiplyScalar(0.9 * (1 - n)));
+      cu.uRim.value.copy(c1).lerp(c2, 0.5).multiplyScalar((0.15 + 0.7 * e) * (0.3 + 0.7 * n)).add(new THREE.Color(1.0, 0.55, 0.3).multiplyScalar(1.5 * (1 - n)));
       cu.uFog.value.setRGB(0.16, 0.1, 0.07).multiplyScalar(1 - n).add(new THREE.Color(0.015, 0.02, 0.04).multiplyScalar(n));
       U.uHazeCol.value.copy(c1).multiplyScalar(0.2 * n);
     }
     // crowd
+    this.crowd.sunShadow = this.key === 'field' ? Math.max(0, 1 - 1.6 * (this.look.night || 0)) * 0.8 : 0;
     this.crowd.update(dt, m.beat, e, this.present, m.dropHit);
   }
   render(r, x, y, w, h) {
