@@ -47,7 +47,7 @@ export function onStart(ch, map, opts) {
   nadia.damage = () => { }; nadia.hp = 1e9
   nadia.script = (dt, s) => { if (S.turn) { s.face(P.pos, dt, 3); s.play('idle', .4) } else { s.face(V(-16, 1.2, -320), dt, 3); s.play('rest', .5) } }
   // rain everywhere except underground and indoors
-  S.rain = makeRain(G.scene, 1500)
+  S.rain = makeRain(G.scene, G.fast ? 700 : 1500)
   w.update.push(dt => { if (!S.rain) return; const c = cam.position, inside = map.zone(c); S.rain.obj.visible = !inside; if (!inside) S.rain.update(dt, cam) })
   towerLights(ch)
   drone(ch)

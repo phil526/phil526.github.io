@@ -310,9 +310,29 @@ export function stumpParts() {
   for (let i = 0; i < rp.count; i++) { v.fromBufferAttribute(rp, i); if (v.y < 0) { v.y -= h(v.x * 5, 0, v.z * 5) * .7; v.x *= .92 + h(v.z, v.x, 1) * .2; v.z *= .92 + h(v.x, v.z, 2) * .2 } rp.setXYZ(i, v.x, v.y, v.z) }
   rg.computeVertexNormals()
   const cloth = new T.MeshStandardMaterial({ color: 0x3a1a10, roughness: .8, side: T.DoubleSide })
-  const bone = new T.CylinderGeometry(.22, .26, 1, 8); bone.translate(0, .5, 0)
-  const boneMat = new T.MeshStandardMaterial({ color: 0x9c8466, roughness: .45 })
-  _cap = { g, flesh, rg, cloth, bone, boneMat }
+  // the muscle face: fibres running across it, white sinew and darker clots (a canvas texture over the vertex colours)
+  { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')
+    x.fillStyle = '#b8b0b0'; x.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 900; i++) { const y = Math.random() * 256, l = 20 + Math.random() * 80, xx = Math.random() * 256, b = 120 + Math.random() * 135 | 0
+      x.strokeStyle = `rgba(${b},${b * .7 | 0},${b * .7 | 0},.5)`; x.lineWidth = .6 + Math.random() * 1.6; x.beginPath(); x.moveTo(xx, y); x.quadraticCurveTo(xx + l / 2, y + (Math.random() - .5) * 10, xx + l, y + (Math.random() - .5) * 6); x.stroke() }
+    for (let i = 0; i < 14; i++) { x.strokeStyle = 'rgba(255,245,230,.55)'; x.lineWidth = 1 + Math.random() * 2; x.beginPath(); const y = Math.random() * 256; x.moveTo(0, y); x.bezierCurveTo(80, y + (Math.random() - .5) * 60, 170, y + (Math.random() - .5) * 60, 256, y + (Math.random() - .5) * 30); x.stroke() }
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(30,0,0,${.3 + Math.random() * .5})`; x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 14, 2 + Math.random() * 8, Math.random() * 3, 0, 7); x.fill() }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; flesh.map = t }
+  // the bone: a jagged broken end, with the dark marrow showing in the break
+  const bone = new T.CylinderGeometry(.22, .26, 1, 10, 3); bone.translate(0, .5, 0)
+  { const bp = bone.attributes.position; for (let i = 0; i < bp.count; i++) { v.fromBufferAttribute(bp, i); if (v.y > .99) { v.y += (h(v.x * 9, v.z * 9, 3) - .5) * .5 } bp.setXYZ(i, v.x, v.y, v.z) } bone.computeVertexNormals() }
+  const boneMat = new T.MeshStandardMaterial({ color: 0xb8a68a, roughness: .55 })
+  const marrow = new T.CircleGeometry(.17, 10); marrow.rotateX(-Math.PI / 2)
+  const marrowMat = new T.MeshStandardMaterial({ color: 0x3a0806, roughness: .3 })
+  // the layer of skin and yellow fat round the edge of the cut, between the cloth and the muscle
+  const fat = new T.TorusGeometry(.93, .13, 6, 22); fat.rotateX(Math.PI / 2)
+  { const fp = fat.attributes.position; for (let i = 0; i < fp.count; i++) { v.fromBufferAttribute(fp, i); const k = 1 + (h(v.x * 6, v.z * 6, 5) - .5) * .18; v.x *= k; v.z *= k; v.y += (h(v.z * 7, v.x * 7, 6) - .5) * .12; fp.setXYZ(i, v.x, v.y, v.z) } fat.computeVertexNormals() }
+  const fatMat = new T.MeshStandardMaterial({ color: 0xc89a6a, roughness: .5 })
+  // torn shreds of skin and muscle hanging off the rim
+  const shred = new T.PlaneGeometry(.22, 1, 1, 4); shred.translate(0, .5, 0)
+  { const sp = shred.attributes.position; for (let i = 0; i < sp.count; i++) { v.fromBufferAttribute(sp, i); const t = v.y; v.x *= 1 - t * .75; v.z = t * t * .45; sp.setXYZ(i, v.x, v.y, v.z) } shred.computeVertexNormals() }
+  const shredMat = new T.MeshStandardMaterial({ color: 0x5a0a06, roughness: .35, side: T.DoubleSide })
+  _cap = { g, flesh, rg, cloth, bone, boneMat, marrow, marrowMat, fat, fatMat, shred, shredMat }
   return _cap
 }
 // a stump mesh group sized for the limb (r = limb radius in metres), cap facing +y
@@ -321,6 +341,11 @@ export function makeStump(r) {
   const cap = new T.Mesh(S.g, S.flesh); cap.scale.setScalar(r); grp.add(cap)
   const ring = new T.Mesh(S.rg, S.cloth); ring.scale.set(r, r, r); ring.position.y = -r * .25; grp.add(ring)
   const bn = new T.Mesh(S.bone, S.boneMat); bn.scale.set(r * .42, r * .55, r * .42); bn.position.y = -r * .05; grp.add(bn)
+  const mw = new T.Mesh(S.marrow, S.marrowMat); mw.scale.set(r * .42, 1, r * .42); mw.position.y = r * .5; grp.add(mw)
+  const ft = new T.Mesh(S.fat, S.fatMat); ft.scale.setScalar(r); ft.position.y = r * .08; grp.add(ft)
+  for (let i = 0, n = 3 + (Math.random() * 3 | 0); i < n; i++) {
+    const a = Math.random() * 6.283, sh = new T.Mesh(S.shred, S.shredMat); sh.scale.set(r * (.8 + Math.random() * .8), r * (.35 + Math.random() * .6), r)
+    sh.position.set(Math.cos(a) * r * .9, -r * .1, Math.sin(a) * r * .9); sh.rotation.set(0, -a + Math.PI / 2, 0); sh.rotateX(.15 + Math.random() * .5); grp.add(sh) }   // flared out past the cut
   grp.traverse(o => { if (o.isMesh) o.castShadow = true })
   return grp
 }

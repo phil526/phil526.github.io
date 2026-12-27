@@ -10,6 +10,23 @@ import * as A from './audio.js'
 import { V, spawn, later, searchlight } from './storykit.js'
 import { makeHeli } from './chapter.js'
 import { CZ0, CZ1, SZ } from './maps/hollow.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+// the launcher is a Blender model (tools/make_launcher.py); parts are named by the material they get
+const LAUNCHER_URL = Object.values(import.meta.glob('../models/launcher.glb', { query: '?url', import: 'default', eager: true }))[0]
+let launcherP = null
+const launcherModel = () => launcherP ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(LAUNCHER_URL).then(g => g.scene)
+function dressLauncher(root, oliveMap) {
+  const M = {
+    olive: new T.MeshStandardMaterial({ map: oliveMap || null, color: oliveMap ? 0xffffff : 0x4a503c, roughness: .72, metalness: .15 }),
+    dark: new T.MeshStandardMaterial({ color: 0x17181a, roughness: .55, metalness: .45 }), steel: new T.MeshStandardMaterial({ color: 0x2e302e, roughness: .38, metalness: .8 }),
+    rubber: new T.MeshStandardMaterial({ color: 0x141413, roughness: .92 }), black: new T.MeshStandardMaterial({ color: 0x050505, roughness: 1, side: T.DoubleSide }),
+    glass: new T.MeshStandardMaterial({ color: 0x0a1820, roughness: .05, metalness: .9 }), red: new T.MeshBasicMaterial({ color: new T.Color(6, .3, .2) }),
+    warhead: new T.MeshStandardMaterial({ color: 0x4a5034, roughness: .55, metalness: .3 }) }
+  const war = []
+  root.traverse(o => { if (!o.isMesh) return; const n = (o.name.startsWith('mesh_') ? o.parent.name : o.name).split('_')[0]; o.material = M[n] || M.dark; o.frustumCulled = false; if (n === 'warhead') war.push(o) })
+  return war
+}
 
 const $ = id => document.getElementById(id)
 const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k) }
@@ -41,10 +58,11 @@ export function prep(ch, w, map, opts) {
   }
   screens(ch, w)
   // the launcher on the armoury table, with two spare rockets in an open case
-  { const g = new T.Group(), ol = new T.MeshStandardMaterial({ color: 0x3e4432, roughness: .7, metalness: .2 }), dk = new T.MeshStandardMaterial({ color: 0x121312, roughness: .6, metalness: .4 })
-    const t = new T.Mesh(new T.CylinderGeometry(.042, .042, .95, 16), ol); t.rotation.z = Math.PI / 2; g.add(t)
-    const v = new T.Mesh(new T.CylinderGeometry(.065, .042, .16, 16, 1, true), dk); v.rotation.z = Math.PI / 2; v.position.x = .55; g.add(v)
-    for (const z of [-.25, .25]) { const r = new T.Mesh(new T.ConeGeometry(.05, .26, 14), ol); r.rotation.z = -Math.PI / 2; r.position.set(-.1, -.02, z); g.add(r); const rb = new T.Mesh(new T.CylinderGeometry(.045, .045, .4, 14), dk); rb.rotation.z = Math.PI / 2; rb.position.set(.22, -.02, z); g.add(rb) }
+  { const g = new T.Group()
+    launcherModel().then(m => { const c = m.clone(true); dressLauncher(c); c.rotation.y = Math.PI / 2; c.position.y = .04; g.add(c) })
+    // two spare rounds in an open case beside it
+    const cs = new T.Mesh(new T.BoxGeometry(.9, .14, .34), new T.MeshStandardMaterial({ color: 0x3e4432, roughness: .7 })); cs.position.set(.1, .07, -.42); g.add(cs)
+    for (const z of [-.5, -.34]) { const r = new T.Mesh(new T.CylinderGeometry(.042, .042, .7, 16), new T.MeshStandardMaterial({ color: 0x4a5034, roughness: .55, metalness: .3 })); r.rotation.z = Math.PI / 2; r.position.set(.1, .16, z); g.add(r) }
     g.position.set(7, .95, -153); g.rotation.y = .3; w.add(g); ch.c4.prop = g }
 }
 
@@ -62,6 +80,8 @@ export function onStart(ch, map, opts) {
   at('trucks', p => p.z < -64 && p.z > -100, () => ch.line('MATTHEWS: Same crow as the hospital. Same people.', null, 3))
   at('phone', p => p.z < -114, () => ch.line('RADIO, HALBERD: ...forty-eight hours, then we\'re gone. Nobody comes back here after.', null, 4))
   at('door', p => p.z < -127, () => ch.line('NADIA KERR (RADIO): Server room is the second door on the left. Plug me in.', null, 3.4))
+  // the sky greys towards dawn as the night goes on: a little more with every objective, then the fight brings the sun up
+  { const n = map.objectives.length; w.update.push(() => { const su = G.map.sky?.material.uniforms; if (su?.dawn) su.dawn.value = Math.max(su.dawn.value, .04 + .26 * Math.min(1, G.obj / Math.max(1, n - 2))) }) }
   if (opts.cp === 'strip') giveLauncher(ch, true)
   if (opts.cp === 'burn') alarm(ch)
   if (!opts.cp) opening(ch)
@@ -321,32 +341,19 @@ function launcher(ch) {
   // a flared venturi at the back and the warhead sitting in the muzzle at the front (nose along -z)
   const add = (geo, mat, x, y, z, rx = 0) => { const ms = new T.Mesh(geo, mat); ms.position.set(x, y, z); ms.rotation.x = rx; tube.add(ms); return ms }
   const steel = new T.MeshStandardMaterial({ color: 0x2a2c2a, roughness: .45, metalness: .7 }), wood = new T.MeshStandardMaterial({ color: 0x1e1c1a, roughness: .9 })
-  add(new T.CylinderGeometry(.042, .042, .95, 18), olive, 0, 0, 0, Math.PI / 2)
-  for (const z of [-.28, .05, .3]) add(new T.CylinderGeometry(.047, .047, .06, 18), dark, 0, 0, z, Math.PI / 2)
-  add(new T.CylinderGeometry(.065, .042, .16, 18, 1, true), dark, 0, 0, .55, Math.PI / 2)
-  add(new T.CylinderGeometry(.046, .046, .08, 16), wood, 0, 0, -.12, Math.PI / 2)
-  add(new T.BoxGeometry(.026, .11, .04), dark, 0, -.085, -.02).rotation.x = .25
-  add(new T.TorusGeometry(.03, .005, 6, 12, Math.PI), steel, 0, -.06, -.06).rotation.y = Math.PI / 2
-  add(new T.BoxGeometry(.008, .05, .01), steel, 0, .065, -.36); add(new T.BoxGeometry(.03, .04, .01), steel, 0, .06, .02)
   // a worn finish: scuffed paint over the olive, stencilled lot number
   { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#4a503c'; g.fillRect(0, 0, 256, 64)
     for (let i = 0; i < 900; i++) { const k = Math.random(); g.fillStyle = k < .5 ? `rgba(20,22,16,${Math.random() * .25})` : `rgba(140,140,110,${Math.random() * .12})`; g.fillRect(Math.random() * 256, Math.random() * 64, 1 + Math.random() * 5, 1 + Math.random() * 2) }
     g.fillStyle = 'rgba(220,210,150,.7)'; g.font = 'bold 9px monospace'; g.fillText('RKT 84MM HEAT  LOT 4471', 40, 30)
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; olive.map = t; olive.color.set(0xffffff) }
-  // the reflex sight on its bracket, a red dot glowing in the glass
-  add(new T.BoxGeometry(.012, .028, .05), dark, -.03, .04, -.2)
-  { const ring = add(new T.TorusGeometry(.016, .003, 6, 16), dark, -.045, .068, -.21); ring.rotation.x = 0 }
-  add(new T.SphereGeometry(.0025, 6, 4), new T.MeshBasicMaterial({ color: new T.Color(6, .3, .2) }), -.045, .068, -.21)
   // gloved hands: one round the pistol grip, one steadying the front band
   { const glove = new T.MeshStandardMaterial({ color: 0x23211d, roughness: .85 })
     const fist = (x, y, z, s) => { const g = new T.SphereGeometry(.04, 12, 8); g.scale(s[0], s[1], s[2]); add(g, glove, x, y, z) }
     fist(0, -.1, -.03, [.9, 1.3, 1.1]); fist(.01, -.15, .02, [1, .9, 1.5])
     fist(-.01, -.035, -.3, [1.1, .8, 1.4]); fist(-.03, -.01, -.27, [.7, .6, 1]) }
-  // the warhead: a long olive cone with a fuse cap, sitting in the front of the tube
-  add(new T.CylinderGeometry(.05, .042, .06, 18), olive, 0, 0, -.5, Math.PI / 2)
-  add(new T.ConeGeometry(.05, .22, 18), new T.MeshStandardMaterial({ color: 0x4a5034, roughness: .55, metalness: .3 }), 0, 0, -.64, -Math.PI / 2)
-  add(new T.CylinderGeometry(.008, .012, .03, 8), steel, 0, 0, -.76, Math.PI / 2)
-  const warhead = tube.children.slice(-3)
+  // the tube itself, once the model is in (it is loaded when the chapter starts, long before you reach the armoury)
+  const warhead = []
+  launcherModel().then(m => { const c = m.clone(true); warhead.push(...dressLauncher(c, olive.map)); c.traverse(o => { o.renderOrder = 1 }); tube.add(c) })
   tube.visible = false; W.vm.add(tube); S.tube = tube
   let up = 0, fireAt = -1, hold = 0
   G.world.update.push(dt => {
@@ -436,10 +443,15 @@ function raven(ch) {
     let bt = 0; w.update.push(dt => { if (S.dead) return; bt += dt; st.visible = !H.dead && (bt % 1.1) < .08 }) }
   // the dawn comes up over the fight: the sky's warmth creeps into the fill light so the hangars and the truck read
   { const hm = G.hemi, h0 = hm?.intensity ?? 0, c0 = hm?.color.clone(), warm = new T.Color(0xb08a70); let dk = 0
-    w.update.push(dt => { if (!hm) return; if (S.dead) { hm.intensity = h0; hm.color.copy(c0); return } dk = Math.min(1, dk + dt / 40); hm.intensity = h0 * (1 + dk * 1.6); hm.color.copy(c0).lerp(warm, dk * .6) }) }
-  const C = V(0, 12.5, -236)
-  let t = 0, fireT = 0, mode = 'circle', modeT = 0, ang = Math.PI * .5, smokeT = 0, fall = null, warned = false
+    w.update.push(dt => { if (!hm) return; if (S.dead) { hm.intensity = h0; hm.color.copy(c0); return } dk = Math.min(1, dk + dt / 40); hm.intensity = h0 * (1 + dk * 1.6); hm.color.copy(c0).lerp(warm, dk * .6); const su = G.map.sky?.material.uniforms; if (su?.dawn) su.dawn.value = Math.max(su.dawn.value, .3 + .7 * dk) }) }
+  const C = V(0, 11, -236)
+  let t = 0, fireT = 0, mode = 'pass', modeT = 0, ang = Math.PI * .5, smokeT = 0, fall = null, warned = false, turns = 0
   const pos = V(60, 30, -260)
+  // a low pass: in from where it is, right over his head at rooftop height, out the far side and up into the circle
+  let run = null
+  const startRun = () => { const a = pos.clone(), over = P.pos.clone(), dir = over.clone().sub(a); dir.y = 0; dir.normalize()
+    run = { a, over, b: over.clone().addScaledVector(dir, 55), k: 0, len: a.distanceTo(over) + 55 }; run.b.y = 22; ch.sub('It\'s coming in low!', 1.6) }
+  startRun()
   const SL = searchlight(G, {
     src: () => H.lampWorld(), dist: 70, angle: .12, len: 34, r: 4, k: .12, flare: .12, power: 620,
     sweep: tt => V(P.pos.x + Math.sin(tt * .6) * 7, 0, P.pos.z + Math.cos(tt * .45) * 7),
@@ -456,7 +468,7 @@ function raven(ch) {
     const m = H.muzzleWorld()
     for (let i = 0; i < 4; i++) setTimeout(() => {
       if (G.state !== 'play' || S.dead || H.dead) return
-      const hit = Math.random() < .38 * (G.diff.acc / .3)
+      const hit = Math.random() < Math.min(.55, .38 * (G.diff.acc / .3))   // capped: on Veteran it hit 7 rounds in 10, too many to read the cover
       const aim = P.eye.clone().add(V((Math.random() - .5) * (hit ? .4 : 3), -.4 + (Math.random() - .5) * (hit ? .3 : 1.4), (Math.random() - .5) * (hit ? .4 : 3)))
       G.fx.tracer(m, aim, true)
       const dir = aim.clone().sub(m).normalize(), h = w.ray(m, dir, 90)
@@ -498,6 +510,12 @@ function raven(ch) {
     // the wreck burns: tilted on its side on the bowser, fire and black smoke
     H.g.position.copy(p).add(V(0, .6, 0)); H.g.rotation.set(.3, H.g.rotation.y, 1.2)
     const fire = w.lamp(p.clone().add(V(0, 2.5, 0)), 0xff7a28, 220, 48, { flicker: .4 })
+    { const N = G.nades, flash = w.lamp(p.clone().add(V(0, 4, 0)), 0xffc070, 4000, 90); let ft = 0
+      w.update.push(dt => { if (ft > 2) return; ft += dt; flash.power = 4000 * Math.max(0, 1 - ft / 1.6) ** 2 })
+      N.sprite(N.glowMat, p.clone().add(V(0, 3, 0)), 16, .5, { grow: 2, fade: 1 })
+      for (let i = 0; i < 26; i++) N.sprite(N.fireMat, p.clone().add(V((Math.random() - .5) * 3, 1 + Math.random() * 2, (Math.random() - .5) * 3)), 3 + Math.random() * 3, 1 + Math.random() * .9, { v: V((Math.random() - .5) * 9, 3 + Math.random() * 7, (Math.random() - .5) * 9), grow: 2.4, fade: 1, drag: 1.6, cool: true })
+      for (let i = 0; i < 40; i++) N.sprite(G.fx.sparkMat, p.clone().add(V(0, 1.5, 0)), .12, 1 + Math.random(), { v: V((Math.random() - .5) * 30, 6 + Math.random() * 16, (Math.random() - .5) * 30), g: 12, drag: .4 })
+      if (P.pos.distanceTo(p) < 60) P.jolt = Math.max(P.jolt || 0, 1.2) }
     G.nades.cloud(p.clone().add(V(0, 1, 0)), { emit: 30, life: 200, tail: 10, rMax: 4, max: 30, color: 0x2a2622, emissive: 0x3a1608, o: .9, size: [2, 6], rise: .8 })
     const flames = []
     for (let i = 0; i < 16; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: G.nades.fireMat.map, color: new T.Color(6, 2.4, .6), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.userData.t = i / 16; s.userData.o = V((Math.random() - .5) * 4, 0, (Math.random() - .5) * 6); G.scene.add(s); S.objs.push(s); flames.push(s) }
@@ -508,7 +526,7 @@ function raven(ch) {
     w.update.push(dt => { if (S.dead) return; for (const s of col) { s.userData.t = (s.userData.t + dt * .05) % 1; const k = s.userData.t; s.position.copy(p).add(V(Math.sin(s.userData.r + k * 3) * (1 + k * 3) + k * 9, 3 + k * 34, Math.cos(s.userData.r) * k * 3)); s.scale.setScalar(4 + k * 16); s.material.rotation = s.userData.r + k; s.material.opacity = Math.min(1, k * 8) * (1 - k) * .85; s.material.color.setRGB(.16 + (1 - k) * .35 * Math.max(0, 1 - k * 3), .14 + (1 - k) * .12 * Math.max(0, 1 - k * 3), .13) } })
     rotor.stop(1.5); wash.stop(1.5)
     later(G, 2.4, () => ch.line('MATTHEWS: That was for Carl and Rick.', null, 2.6))
-    later(G, 6, () => varga(ch))
+    later(G, 4, () => varga(ch))
   }
   // spare rockets in a case at the hangar mouth, for when all four miss
   const SPARE = V(24, 0, -196)
@@ -533,15 +551,25 @@ function raven(ch) {
     }
     // circle the apron; every so often hang still and turn the door gun on him
     modeT += dt
-    if (mode === 'circle' && modeT > 13) { mode = 'hover'; modeT = 0; ch.sub('It\'s turning to fire.', 1.6) }
+    if (mode === 'circle' && modeT > 13) { modeT = 0; turns++; if (turns % 2 === 0) { mode = 'pass'; startRun() } else { mode = 'hover'; ch.sub('It\'s turning to fire.', 1.6) } }
     if (mode === 'hover' && modeT > 5) { mode = 'circle'; modeT = 0 }
     let want
+    if (mode === 'pass') {
+      run.k += dt * 20 / run.len; const k = Math.min(1, run.k), da = run.a.distanceTo(run.over) / run.len
+      if (k < da) { want = run.a.clone().lerp(run.over, k / da); want.y = 9 + (run.a.y - 9) * (1 - k / da) ** 2 } else { const u = (k - da) / (1 - da); want = run.over.clone().lerp(run.b, u); want.y = 9 + (run.b.y - 9) * u * u }
+      pos.lerp(want, Math.min(1, dt * 2.2)); H.g.position.copy(pos)
+      const v = run.b.clone().sub(run.a); H.g.rotation.y += Math.atan2(Math.sin(Math.atan2(v.x, v.z) - H.g.rotation.y), Math.cos(Math.atan2(v.x, v.z) - H.g.rotation.y)) * Math.min(1, dt * 2)
+      H.g.rotation.x = .22; H.g.rotation.z = Math.sin(t * .8) * .08; H.spin(dt, t); H.aim(P.eye); H.firing = fireT > 0
+      const d = pos.distanceTo(P.pos); rotor.set(Math.min(1, 30 / d)); wash.set(Math.max(0, Math.min(1, (45 - d) / 30)))
+      if (d < 16) P.jolt = Math.max(P.jolt || 0, (16 - d) / 16 * .7)   // the downwash shakes the camera as it goes over
+      if (k >= 1) { mode = 'circle'; modeT = 0; ang = Math.atan2(pos.z - C.z, pos.x - C.x) }
+      return
+    }
     // the circle drifts after him across the airstrip, close enough to fill the sky (kept over the strip)
     C.x += (Math.max(-40, Math.min(40, P.pos.x)) - C.x) * Math.min(1, dt * .25); C.z += (Math.max(-280, Math.min(-200, P.pos.z)) - C.z) * Math.min(1, dt * .25)
-    if (mode === 'circle') { ang += dt * .17; want = V(C.x + Math.cos(ang) * 24, C.y + Math.sin(t * .7) * 1.2, C.z + Math.sin(ang) * 20) }
+    if (mode === 'circle') { ang += dt * .19; want = V(C.x + Math.cos(ang) * 19, C.y + Math.sin(t * .7) * 1.2, C.z + Math.sin(ang) * 16) }
     else want = pos.clone()
     pos.lerp(want, Math.min(1, dt * (mode === 'circle' ? .8 : .2)))
-    if (t < 6) pos.y = 30 - ease(t / 6) * 16
     H.g.position.copy(pos)
     // nose along its path when circling; side door to you when hovering
     const to = P.pos.clone().sub(pos), face = mode === 'hover' ? Math.atan2(to.x, to.z) - Math.PI / 2 : ang + Math.PI
@@ -570,14 +598,15 @@ function varga(ch) {
   G.scene.add(car); S.objs.push(car)
   const head = w.lamp(V(), 0xfff0d8, 160, 40, { spot: true, shadow: false }); head.angle = .5; head.target = V()
   let t = 0
-  const from = V(0, 0, SZ - 30), to = V(0, 0, SZ + 9)
+  const P = G.player, from = V(0, 0, SZ - 30), gate = V(0, 0, SZ + 9), stopZ = Math.max(SZ + 9, Math.min(-200, P.pos.z - 9)), to = V(Math.max(-14, Math.min(14, P.pos.x * .6)), 0, stopZ)
+  const L1 = from.distanceTo(gate), L2 = gate.distanceTo(to), dur = 3 + L2 / 18
   w.update.push(dt => {
     if (S.dead) return
-    t += dt; const k = ease(t / 5)
-    car.position.lerpVectors(from, to, k); car.rotation.y = k > .85 ? (k - .85) / .15 * -.9 : 0
+    t += dt; const k = ease(Math.min(1, t / dur)), d = k * (L1 + L2)
+    if (d < L1) { car.position.lerpVectors(from, gate, d / L1); car.rotation.y = 0 } else { car.position.lerpVectors(gate, to, (d - L1) / L2); const v = to.clone().sub(gate); car.rotation.y = Math.atan2(v.x, v.z) + (k > .9 ? (k - .9) / .1 * .6 : 0) }
     head.p.copy(car.position).add(V(0, .9, 2.4).applyAxisAngle(V(0, 1, 0), car.rotation.y)); head.target.copy(car.position).add(V(0, 0, 20).applyAxisAngle(V(0, 1, 0), car.rotation.y))
   })
-  const ob = G.map.objectives.find(o => o.id === 'car'); if (ob) ob.reach = [-2.6, SZ + 9.5, 2.6, SZ + 13]
+  const ob = G.map.objectives.find(o => o.id === 'car'); if (ob) { ob.reach = [to.x - 2.6, to.z - 2.5, to.x + 2.6, to.z + 2.5]; ob.text = 'Get in Varga\'s car'; G.rtReset?.() } S.carAt = to
 }
 // in the car: the dawn going by, then the radio beat in the dark
 function finale(ch) {

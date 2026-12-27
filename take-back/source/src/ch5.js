@@ -9,6 +9,7 @@ import * as T from 'three'
 import * as A from './audio.js'
 import { Soldier, colonelFeet } from './actors.js'
 import { V, spawn, later, makeRain } from './storykit.js'
+import { wetWorld } from './wet.js'
 import { HZ0, HZ1, TOWER, FLOOR, CAB, ROOF } from './maps/airfield.js'
 import { sign } from './kit.js'
 
@@ -47,7 +48,18 @@ export function prep(ch, w, map, opts) {
 export function onStart(ch, map, opts) {
   const G = ch.G, S = ch.c5, P = G.player, cam = ch.h.camera, w = G.world
   P.torch = false; ch.h.W.torchOn = false
-  S.rain = makeRain(G.scene, 1600)
+  S.rain = makeRain(G.scene, G.fast ? 750 : 1600)
+  // the storm: every so often lightning lights the cloud deck from inside, and the thunder rolls in a few seconds later
+  { let next = 9 + Math.random() * 10, fl = 0, boom = -1
+    w.update.push(dt => { const su = G.map.sky?.material.uniforms; if (!su || G.state !== 'play') return
+      next -= dt; boom -= dt
+      if (next <= 0) { next = 18 + Math.random() * 22; fl = Math.random() < .5 ? .5 : .32; boom = 1.4 + Math.random() * 2.4 }
+      if (fl > 0) { fl -= dt; su.flash.value = (fl > .22 && fl < .3) || fl < .12 ? .8 : .15 } else su.flash.value *= Math.exp(-dt * 14)
+      if (boom < 0 && boom > -dt * 1.5) A.play('frag', { vol: .22 + Math.random() * .12, rate: .3 + Math.random() * .08 }) }) }
+  // wet ground: lamp light smeared across the puddles towards you, rings where the drops land
+  { const gr = (x, z, y) => { const v = w.ground(x, z, y + .3, 0); return v < -1e8 ? 0 : v }
+    S.wet = wetWorld(G.scene, w.lamps, { keep: l => !map.zone(l.p) && l.p.y < ROOF + 6, ground: gr, dry: (x, z) => map.zone(V(x, cam.position.y, z)) })
+    S.objs.push(S.wet.obj); w.update.push(dt => S.wet?.update(dt, cam)) }
   w.update.push(dt => { if (!S.rain) return; const c = cam.position, inside = map.zone(c); S.rain.obj.visible = !inside; if (!inside) S.rain.update(dt, cam) })
   for (const e of G.enemies) if (e.faction === 'guard') guard(ch, e)
   const once = {}, at = (k, test, fn) => w.update.push(() => { if (!once[k] && G.state === 'play' && test(P.pos)) { once[k] = 1; fn() } })
@@ -293,6 +305,7 @@ function reveal(ch) {
   // light him like the moment matters: a hard cold rim from the corner lamp behind him, a soft warm key from the hatch
   const w = G.world, rim = w.lamp(V(6.4, ROOF + 2.8, -131.6), 0xc8d8ff, 60, 9, { spot: true, shadow: false }); rim.target = V(4.2, ROOF + 1.4, -129.2); rim.angle = .35
   const key = w.lamp(V(3, ROOF + 1.9, -127.4), 0xffd8b0, 9, 5)
+  w.lamp(V(5.1, ROOF + 1.9, -130.1), 0xff3a24, 5, 3)   // a red rim off the mast's obstruction light behind him, to cut him out of the dark
   const strike = w.lamp(V(-2, ROOF + 9, -135), 0xd8e4ff, 0, 30)   // the lightning itself, lighting the roof and him for a frame
   // a fork of lightning far out over the airfield behind him, only there for the flash
   const bolt = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 512; const g = c.getContext('2d')
@@ -315,13 +328,15 @@ function reveal(ch) {
       cam.position.copy(start).lerp(eye, ease(t / 2.4)); const h = hale.g.position.clone().add(V(0, 1.55, 0))
       look.copy(look0).lerp(h, ease((t - .6) / 2.2)); cam.up.set(0, 1, 0); cam.lookAt(look)
       // lightning over the airfield as he turns: two quick flashes that show him whole, the thunder a beat later
-      if (G.hemi) { G.scn.h0 ??= G.hemi.intensity; const f = (t > 4.6 && t < 4.8) || (t > 4.94 && t < 5.04) || (t > 9.4 && t < 9.5) ? 24 : 1; G.hemi.intensity = G.scn.h0 * f; if (f > 1 && G.pipe) G.pipe.u.flash.value = 6; strike.power = f > 1 ? 900 : 0; bolt.visible = f > 1 && t < 9; if (bolt.visible) { const c = ch.h.camera, fw = V(0, 0, -1).applyQuaternion(c.quaternion), rt = V(1, 0, 0).applyQuaternion(c.quaternion); fw.y = 0; fw.normalize(); bolt.position.copy(c.position).addScaledVector(fw, 300).addScaledVector(rt, -95); bolt.position.y = c.position.y + 85 }
+      if (G.hemi) { G.scn.h0 ??= G.hemi.intensity; const f = (t > 4.6 && t < 4.8) || (t > 4.94 && t < 5.04) || (t > 9.4 && t < 9.5) ? 24 : 1; G.hemi.intensity = G.scn.h0 * f; if (f > 1 && G.pipe) G.pipe.u.flash.value = 6; if (G.map.sky) { const fu = G.map.sky.material.uniforms.flash; fu.value = f > 1 ? 1 : fu.value * Math.exp(-dt * 14) } strike.power = f > 1 ? 900 : 0; bolt.visible = f > 1 && t < 9; if (bolt.visible) { const c = ch.h.camera, fw = V(0, 0, -1).applyQuaternion(c.quaternion), rt = V(1, 0, 0).applyQuaternion(c.quaternion); fw.y = 0; fw.normalize(); bolt.position.copy(c.position).addScaledVector(fw, 300).addScaledVector(rt, -95); bolt.position.y = c.position.y + 85 }
         if (t > 5.7 && !G.scn.th) { G.scn.th = 1; A.play('frag', { vol: .5, rate: .35 }) } }
-      if (t > 1.2 && !G.scn.a) { G.scn.a = 1; ch.line('HALE: Hello, Matthews.', null, 2) }
+      if (t > 1.2 && !G.scn.a) { G.scn.a = 1; ch.line('HALE: Hello, Matthews.', null, 2); hale.talk = 1.4 }
       if (t > 3.6 && !G.scn.b) { G.scn.b = 1; ch.line('MATTHEWS: Colonel Hale. OVERWATCH. SHEPHERD. All of it, you.', null, 3.6) }
-      if (t > 7.6 && !G.scn.c) { G.scn.c = 1; ch.line('HALE: Every war needs a reason, Matthews. A rogue officer, a massacre on camera... I gave them one. Three men was a small price.', null, 6.4, { vol: 1.1 }) }
+      if (t > 7.6 && !G.scn.c) { G.scn.c = 1; ch.line('HALE: Every war needs a reason, Matthews. A rogue officer, a massacre on camera... I gave them one. Three men was a small price.', null, 6.4, { vol: 1.1 }); hale.talk = 6; hale.gestT = { point: 1 } }
+      if (t > 12.2 && G.scn.c === 1) { G.scn.c = 2; hale.gestT = { point: 0 } }
       if (t > 14.4 && !G.scn.d) { G.scn.d = 1; ch.line('MATTHEWS: They were my men. You sent them to die and wrote my name on it.', null, 4.4) }
-      if (t > 19.2 && !G.scn.e) { G.scn.e = 1; ch.line('HALE: It\'s on every screen now. So go on. Shoot me, and you really are the man on the news.', null, 5.4, { vol: 1.1 }) }
+      if (t > 19.2 && !G.scn.e) { G.scn.e = 1; ch.line('HALE: It\'s on every screen now. So go on. Shoot me, and you really are the man on the news.', null, 5.4, { vol: 1.1 }); hale.talk = 5; hale.gestT = { open: 0 } }
+      if (t > 21.4 && G.scn.e === 1) { G.scn.e = 2; hale.gestT = { open: 1 } }
       if (t > 25 && !G.scn.f) { G.scn.f = 1; choice(ch) }
     },
   }
@@ -424,6 +439,6 @@ function credits(ch, kind) {
   ch.card('THE END', kind === 'arrest' ? 'Take Back the Line' : 'Off the Map',
     `${kind === 'arrest'
       ? 'Colonel Simon Hale was taken off the tower roof in handcuffs, live on the same channels that had called Matthews a traitor. Operation Varek never happened. Halberd Group\'s contracts were frozen within the week.'
-      : 'Colonel Simon Hale died on the roof of the Varek tower. The footage went out anyway, both tapes, side by side. The man on the news is still the man on the news: only now nobody is sure which way to tell it.'}<br><br>The bodycam ran until the end. Timecode 04:19:22, the night it all started, to the last frame.<br><br>Security guards knocked out: ${ko}. Killed: ${killed}.<br><br><small>TAKE BACK · story, levels and code made with Claude for Philip · voices by ElevenLabs · Chapters 4 and 5 subtitled. In memory of Carl Richards and Rick Owens, TB-07.</small>`,
+      : 'Colonel Simon Hale died on the roof of the Varek tower. The footage went out anyway, both tapes, side by side. The man on the news is still the man on the news: only now nobody is sure which way to tell it.'}<br><br>The bodycam ran until the end. Timecode 04:19:22, the night it all started, to the last frame.<br><br>Security guards knocked out: ${ko}. Killed: ${killed}.<br><br><small>TAKE BACK · story, levels and code made with Claude for Philip · voices by ElevenLabs · Chapters 4 and 5 subtitled · props: NVIDIA SimReady Assets (huggingface.co/datasets/nvidia/simready-assets), CC BY 4.0, simplified and re-textured for TAKE BACK. In memory of Carl Richards and Rick Owens, TB-07.</small>`,
     'Back to menu', () => { ch.active = false; ch.h.toMenu() })
 }

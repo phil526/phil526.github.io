@@ -63,8 +63,8 @@ export function addGear(soldier, root, team, faction) {
   const { head, chest, neck } = s
   if (faction === 'colonel') {
     // the CO's maroon beret pulled to the right, a brass badge over the left eye; his own service green, no plates
-    const top = s.top, f = s.hf, b = s.hb, hw = s.hw, br = new T.SphereGeometry(Math.max(hw, .09) + .03, 16, 8, 0, Math.PI * 2, 0, Math.PI * .5)
-    br.scale(1.1, .42, 1.12); br.rotateZ(-.22); br.translate(-.012, top - .045, (f + b) / 2 - .005); add('head', 'beret', br)
+    const top = s.top, f = s.hf, b = s.hb, hw = s.hw, br = new T.SphereGeometry(Math.max(hw, .09) + .045, 20, 8, 0, Math.PI * 2, 0, Math.PI * .5)
+    br.scale(1.12, .34, 1.1); br.rotateZ(-.3); br.translate(-.022, top - .04, (f + b) / 2 - .008); add('head', 'beret', br)
     const band = new T.TorusGeometry(Math.max(hw, .09) + .012, .012, 6, 20); band.rotateX(Math.PI / 2); band.scale(1, 1.1, 1); band.translate(0, top - .06, (f + b) / 2); add('head', 'beret', band)
     add('head', 'badge', box(.03, .034, .008, .035, top - .045, f - .012))
     // the greatcoat's skirts below the belt, flared to the knee, a Sam Browne belt and shoulder boards

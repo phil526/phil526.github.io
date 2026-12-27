@@ -42,7 +42,8 @@ function staffSkin(look, faction) {
        float blue=smoothstep(.04,.1,c.b-max(c.r,c.g*.9));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.026,.022),blue);
        float jeans=smoothstep(.0,.04,c.b-c.r)*(1.-coat)*(1.-blue);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.046,.032)*(.6+l),jeans);
        float hy=vTbY-uFeet,low=(1.-smoothstep(.9,1.,hy))*max(1.-coat,1.-smoothstep(.5,.6,hy)),boot=1.-smoothstep(.26,.3,hy);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.04,.042,.03),vec3(.018,.016,.014),boot)*(.7+l*.6),low);}`) }
-    return (staffMats[look + faction] = { ...base, p_body: body })
+    const hair = base.p_hair.clone(); hair.color.set(0x8c8a86)   // an older man: his hair gone iron grey
+    return (staffMats[look + faction] = { ...base, p_body: body, p_hair: hair })
   }
   if (staffMats[look]) return staffMats[look]
   const load = (n, srgb) => { const t = tl.load(file(`${look}_${n}.webp`)); t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t }
@@ -122,6 +123,88 @@ let shadowTex
 function blob() {
   if (!shadowTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); shadowTex = new T.CanvasTexture(c) }
   const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .015; return m
+}
+
+// ---- the rifle falls out of a dead man's hands. The rifle is part of the soldier's skinned mesh (weighted to the
+// right hand), so: find its triangles once per model (islands of the mesh that only the right hand moves), give the
+// dead man a copy of the mesh without them (the vertex buffers are shared, only the index differs), and drop a
+// loose rifle built from those triangles, posed exactly where his hand held it.
+const gunSplit = new WeakMap()
+function splitGun(mesh) {
+  const g = mesh.geometry
+  if (gunSplit.has(g)) return gunSplit.get(g)
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, idx = g.index, bones = mesh.skeleton.bones
+  const hand = bones.findIndex(b => /^hand_r(_\d+)?$/.test(b.name)); let out = null
+  if (hand >= 0 && idx) {
+    const n = si.count, par = new Int32Array(n).map((_, i) => i), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i }
+    for (let t = 0; t < idx.count; t += 3) { const a = find(idx.getX(t)), b = find(idx.getX(t + 1)), c = find(idx.getX(t + 2)); par[b] = a; par[find(c)] = a }
+    // an island is the gun if every vertex in it is moved by the right hand alone
+    const handOnly = new Uint8Array(n).fill(1), isl = new Int32Array(n)
+    for (let i = 0; i < n; i++) { isl[i] = find(i); let ok = false; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === hand && sw.getComponent(i, k) > .98) ok = true; if (!ok) handOnly[isl[i]] = 0 }
+    const size = new Int32Array(n); for (let i = 0; i < n; i++) size[isl[i]]++   // (the mesh is cut into many small flat-shaded islands)
+    const gun = new Uint8Array(n); let gv = 0; for (let i = 0; i < n; i++) if (handOnly[isl[i]] && size[isl[i]] > 2) { gun[i] = 1; gv++ }
+    if (gv > 200) {
+      const keep = [], tris = []
+      for (let t = 0; t < idx.count; t += 3) { const a = idx.getX(t); (gun[a] ? tris : keep).push(a, idx.getX(t + 1), idx.getX(t + 2)) }
+      const body = new T.BufferGeometry(); for (const k in g.attributes) body.setAttribute(k, g.attributes[k]); body.morphAttributes = g.morphAttributes; body.morphTargetsRelative = g.morphTargetsRelative
+      body.setIndex(keep); body.boundingSphere = g.boundingSphere; body.boundingBox = g.boundingBox
+      out = { body, tris, hand }
+    }
+  }
+  gunSplit.set(g, out); return out
+}
+const _m4 = new T.Matrix4(), _m3 = new T.Matrix3(), _v = new T.Vector3()
+function dropGun(s, from) {
+  let mesh = null; s.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry.attributes.position.count > (mesh?.geometry.attributes.position.count || 0)) mesh = o })
+  const G = s.game, w = G.world; if (!mesh || !w) return
+  const sp = splitGun(mesh); if (G.dev) G.gunDbg = { mesh: mesh.name, n: mesh.geometry.attributes.position.count, sp: !!sp }; if (!sp) return
+  mesh.updateMatrixWorld(true); const bone = mesh.skeleton.bones[sp.hand]; bone.updateMatrixWorld(true)
+  // where his hand holds it now: mesh world * bind inverse * bone world * bone inverse * bind
+  _m4.copy(mesh.matrixWorld).multiply(mesh.bindMatrixInverse).multiply(bone.matrixWorld).multiply(mesh.skeleton.boneInverses[sp.hand]).multiply(mesh.bindMatrix)
+  _m3.getNormalMatrix(_m4)
+  const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, map = new Map(), pos = [], nor = [], uv = [], uv1 = [], ind = []
+  const U = g.attributes.uv, U1 = g.attributes.uv1
+  for (const i of sp.tris) {
+    let j = map.get(i)
+    if (j === undefined) { j = map.size; map.set(i, j); _v.fromBufferAttribute(P, i).applyMatrix4(_m4); pos.push(_v.x, _v.y, _v.z)
+      if (N) { _v.fromBufferAttribute(N, i).applyMatrix3(_m3).normalize(); nor.push(_v.x, _v.y, _v.z) }
+      if (U) uv.push(U.getX(i), U.getY(i)); if (U1) uv1.push(U1.getX(i), U1.getY(i)) }
+    ind.push(j)
+  }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); if (nor.length) geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3))
+  if (uv.length) geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); if (uv1.length) geo.setAttribute('uv1', new T.Float32BufferAttribute(uv1, 2)); geo.setIndex(ind)
+  geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new T.Vector3()); geo.translate(-c.x, -c.y, -c.z); geo.computeBoundingSphere()
+  // its axes (principal components): long = barrel to stock, short = across the receiver. On the ground it lies on its
+  // side: long axis level, short axis straight up.
+  const C = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < pos.length; i += 3) { const x = pos[i] - c.x, y = pos[i + 1] - c.y, z = pos[i + 2] - c.z; C[0] += x * x; C[1] += y * y; C[2] += z * z; C[3] += x * y; C[4] += x * z; C[5] += y * z }
+  const mul = v => new T.Vector3(C[0] * v.x + C[3] * v.y + C[4] * v.z, C[3] * v.x + C[1] * v.y + C[5] * v.z, C[4] * v.x + C[5] * v.y + C[2] * v.z)
+  const e1 = new T.Vector3(1, .3, .2); for (let k = 0; k < 40; k++) e1.copy(mul(e1)).normalize()
+  const e2 = new T.Vector3(.2, 1, .3); for (let k = 0; k < 40; k++) { e2.copy(mul(e2)); e2.addScaledVector(e1, -e2.dot(e1)).normalize() }
+  const e3 = e1.clone().cross(e2)
+  const ax = e1
+  mesh.geometry = sp.body   // he's empty-handed now
+  const gun = new T.Mesh(geo, skin(s.look, s.team, s.faction)); gun.castShadow = true; gun.position.copy(c); w.add(gun); if (G.dev) G.gunObj = gun
+  // knocked out of his hands away from the shot, turning over as it drops, then it lies on its side
+  const away = s.g.position.clone().sub(from).setY(0).normalize()
+  const side = V(-away.z, 0, away.x).multiplyScalar((Math.random() < .5 ? 1 : -1) * (.9 + Math.random() * .8))   // flung to one side, so it lands clear of him
+  const vel = away.multiplyScalar(.5 + Math.random() * .6).add(side).add(V(0, .9 + Math.random() * .7, 0))
+  const f1 = e1.clone().setY(0); if (f1.lengthSq() < 1e-4) f1.set(1, 0, 0); f1.normalize()
+  const sd = Math.random() < .5 ? 1 : -1, up = V(0, sd, 0), f2 = up.clone().cross(f1)
+  const R = new T.Matrix4().makeBasis(f1, f2, up).multiply(new T.Matrix4().makeBasis(e1, e2, e3).transpose())
+  const rest = new T.Quaternion().setFromRotationMatrix(R)
+  const q0 = gun.quaternion.clone(); let t = 0, bounced = 0, done = false, settle = 0
+  w.update.push(dt => {
+    if (done) return
+    t += dt; vel.y -= 9.8 * dt; gun.position.addScaledVector(vel, dt)
+    gun.quaternion.copy(q0).slerp(rest, Math.min(1, t / .55))
+    const gy = w.ground(gun.position.x, gun.position.z, gun.position.y + .3), lift = .05
+    if (gun.position.y < gy + lift) {
+      gun.position.y = gy + lift
+      if (!bounced && vel.y < -1.5) { bounced = 1; vel.y *= -.22; vel.x *= .4; vel.z *= .4; G.audio.play?.('bounce', { pos: gun.position.clone(), vol: .45, rate: .7 }) }
+      else { vel.set(0, 0, 0); if ((settle += dt) > .3 && t > .55) { done = true; gun.quaternion.copy(rest)
+        gun.updateMatrixWorld(); const b = new T.Box3().setFromObject(gun, true); gun.position.y += gy + .008 - b.min.y } }
+    }
+  })
 }
 
 export class Soldier {
@@ -224,6 +307,7 @@ export class Soldier {
   die(head, from, info) {
     this.dead = true; this.hp = 0; if (this.cover) this.cover.taken = null
     if (this.team === 'enemy') { const G = this.game; G.bark?.(this, 'mandown'); for (const e of G.enemies) if (!e.dead && e !== this && e.team === 'enemy' && e.faction === this.faction && e.g.position.distanceTo(this.g.position) < 12) { e.suppress = Math.min(3, (e.suppress || 0) + 1.2); if (!e.alert) { e.alert = 1; e.react = .5 + Math.random() * .5; e.lastSeen = (from || G.player.pos).clone() } } }
+    if (!this.staff) dropGun(this, from || this.game.player.pos)   // the rifle leaves his hands and clatters down on its own
     if (this.game.gore) this.game.gore.kill(this, { ...(info || {}), head, from: from || this.game.player.pos })
     else this.play(['die1', 'die2', 'die3'][Math.random() * 3 | 0], .12, true)
     if (!head || Math.random() < .3) this.game.audio.voice('die', this.g.position)
@@ -246,6 +330,27 @@ export class Soldier {
     p.addScaledVector(dir, speed * (this.limp > 0 ? .55 : 1) * dt); w.collide(p, .32, 1.7, .45)   // a leg wound slows him
     const gy = w.ground(p.x, p.z, p.y + .1, .5); p.y += (gy - p.y) * Math.min(1, dt * 12)
   }
+  // Talking with his hands, laid over whatever clip is playing: gestT = { point, open } targets 0..1, eased in.
+  // point: the right hand comes up, explaining; open: both hands out from the sides, palms open ("go on, then").
+  // The turns are made in the body's own frame (forward, right, up) and pushed down into each bone, so they don't
+  // depend on how the rig's bones happen to be rolled.
+  gesture(dt) {
+    const g = this.gest ||= { point: 0, open: 0 }, T_ = this.gestT
+    for (const k in g) g[k] += ((T_[k] || 0) - g[k]) * Math.min(1, dt * 3.5)
+    if (!this.gb) { this.gb = {}; for (const n of ['upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r', 'hand_l', 'hand_r', 'head']) this.gb[n] = this.root.getObjectByName(n) }
+    const B = this.gb; if (!B.upperarm_r) return
+    this.root.updateMatrixWorld(true)
+    const q = new T.Quaternion(), yaw = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), this.g.rotation.y)
+    const F = new T.Vector3(0, 0, 1).applyQuaternion(yaw), R = new T.Vector3(-1, 0, 0).applyQuaternion(yaw), U = new T.Vector3(0, 1, 0)
+    const turn = (bone, axis, ang) => { if (!bone || Math.abs(ang) < 1e-3) return; const pq = bone.parent.getWorldQuaternion(new T.Quaternion()); q.setFromAxisAngle(axis, ang); bone.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq)); bone.updateMatrixWorld(true) }
+    const p = g.point, o = g.open
+    // right arm: forward and a little out, elbow bent, for the explaining hand; out to the side for the open hands
+    turn(B.upperarm_r, R, p * .6 + o * .3); turn(B.upperarm_r, F, -(p * .2 + o * .45))
+    turn(B.lowerarm_r, R, p * .5 + o * .6); turn(B.hand_r, F, -o * .6)
+    turn(B.upperarm_l, R, o * .3); turn(B.upperarm_l, F, o * .45)
+    turn(B.lowerarm_l, R, o * .6); turn(B.hand_l, F, o * .6)
+    turn(B.head, F, (o - p) * .06)
+  }
   update(dt, G) {
     if (!this.fall?.rag) this.mixer.update(dt)   // a ragdoll drives the bones once he is down
     // the doctors' faces: the mouth moves while they talk (this.talk > 0), and they blink
@@ -259,7 +364,7 @@ export class Soldier {
     this.flash.visible = this.flashT > 0; this.flashT -= dt
     if (this.dead) { if (this.torchFx) this.torchFx.visible = false; this.game.gore?.updateFall(this, dt); this.updateBones(); return }
     this.flinch = Math.max(0, this.flinch - dt); this.limp = Math.max(0, (this.limp || 0) - dt); this.armHit = Math.max(0, (this.armHit || 0) - dt)
-    if (this.script) this.script(dt, this)   // a story scene drives this soldier
+    if (this.script) { this.script(dt, this); if (this.gestT) this.gesture(dt) }   // a story scene drives this soldier
     else if (this.team === 'enemy') this.enemyMind(dt, G); else this.allyMind(dt, G)
     this.updateBones()
     if (this.flash.visible) this.flash.position.copy(this.muzzleP)

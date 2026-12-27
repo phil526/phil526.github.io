@@ -795,7 +795,7 @@ function docksStart(ch, map) {
   // the ambulance, slewed into a bollard, its back doors burst open and its lights still going
   const amb = ambulance(), wr = map.wreck; amb.g.position.set(wr.x, .05, wr.z); amb.g.rotation.set(.03, wr.r, .07); G.scene.add(amb.g); S.objs.push(amb.g)
   let at = 0; w.update.push(dt => { if (S.dead) return; at += dt; amb.update(dt, at) })
-  S.rain = makeRain(G.scene, 1400); S.objs.push(S.rain.obj)
+  S.rain = makeRain(G.scene, G.fast ? 650 : 1400); S.objs.push(S.rain.obj)
   w.update.push(dt => { if (!S.rain || S.dead) return; const cam = ch.h.camera, inside = map.zone(cam.position); S.rain.obj.visible = !inside; if (!inside) S.rain.update(dt, cam) })
   ch.fade(1); let ft = 0; w.update.push(dt => { if (ft < 2) { ft += dt; ch.fade(Math.max(0, 1 - ft / 1.6)) } })
   later(G, 1.4, () => ch.line('MATTHEWS: Varga... Varga, are you hurt?', null, 2.4))
