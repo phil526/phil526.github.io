@@ -91,7 +91,7 @@ const FS = /* glsl */`
     // booth spill: only the first rows catch it
     vec3 Lk = normalize(uCam - vW + vec3(0.0, 1.2, 0.0));
     float near = 1.0 / (1.0 + 0.05 * dist * dist);
-    L += uKey * max(0.0, dot(N, Lk)) * (0.4 + 2.2 * near);
+    float kd = max(0.0, dot(N, Lk)); L += uKey * kd * kd * (0.5 + 1.4 * near);   // squared: shape on faces, not a flat flash
     // rim light from the rig behind and above: the classic club silhouette
     vec3 Lr = normalize(uRimDir);
     float rim = pow(1.0 - max(0.0, dot(N, V)), 2.4);
@@ -111,7 +111,8 @@ const FS = /* glsl */`
       vec2 g = vec2(az * 26.0 * max(0.2, cos(el)), el * 26.0);
       vec2 cell = floor(g), f = fract(g) - 0.5;
       float h = hash(cell);
-      float dot1 = smoothstep(0.26, 0.1, length(f + (vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5) * 0.3));
+      float sz = 0.08 + 0.12 * hash(cell + 1.7);
+      float dot1 = smoothstep(sz + 0.06, sz * 0.5, length(f + (vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5) * 0.75));
       L += vec3(1.0, 0.95, 0.9) * dot1 * step(0.25, h) * (0.5 + h) * uBall.w * max(0.0, dot(N, -v)) * 6.0 / (db * db + 2.0);
     }
     // strobe from the rig: tops of heads and shoulders
@@ -119,8 +120,8 @@ const FS = /* glsl */`
     // skin sheen: dark skin reads by its highlights, not by being lifted to grey
     vec3 H = normalize(Lk + V), Hr = normalize(Lr + V);
     float fres = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(N, V)), 5.0);
-    vec3 sheen = (uKey * (0.4 + 2.2 * near) * pow(max(0.0, dot(N, H)), 28.0) * 1.6 + uRim * pow(max(0.0, dot(N, Hr)), 16.0) * 0.9 + uWash * 0.25 * fres) * vSkin;
-    vec3 c = (vCol * L + sheen * 0.55 + S * (0.15 + 0.5 * vSkin)) * uExposure;
+    vec3 sheen = (uKey * (0.5 + 1.4 * near) * pow(max(0.0, dot(N, H)), 28.0) * 1.6 + uRim * pow(max(0.0, dot(N, Hr)), 16.0) * 0.9 + uWash * 0.25 * fres) * vSkin;
+    vec3 c = (vCol * L * mix(vec3(1.0), vec3(1.12, 0.96, 0.9), vSkin) + sheen * 0.55 + S * (0.15 + 0.5 * vSkin)) * uExposure;
     float fd = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
     c = mix(c, uFog, fd * 0.7);
     gl_FragColor = vec4(c, 1.0);
@@ -225,8 +226,12 @@ export class Crowd {
     }
     pts.sort((a, b) => a.k - b.k);
     const byBody = new Map();
+    const placed = [];
     pts.forEach((p, i) => {
-      const body = this.pickBody(r);
+      // no twins: re-pick if the same body already stands within a couple of metres
+      let body = this.pickBody(r);
+      for (let t = 0; t < 6 && placed.some(q => q.body === body && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 5.0); t++) body = this.pickBody(r);
+      placed.push({ body, x: p.x, z: p.z });
       const face = Math.atan2(-p.x, -p.z) + (r() - 0.5) * (p.y ? 0.3 : 0.7);     // towards the booth, roughly
       const social = r() < 0.18;                                     // some turn to their mates
       const person = { i, body, x: p.x, z: p.z, y: p.y || 0, yaw: face + (social ? (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.8) : 0),

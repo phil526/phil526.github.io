@@ -106,3 +106,20 @@ body.xbox { --safe: 3.5vw; }
 .res-grade { font: 700 120px/1 var(--font); color: var(--red); float: right; margin-left: 20px; }
 .res-row { display: flex; justify-content: space-between; font: 500 16px var(--mono); padding: 4px 0; border-bottom: 1px solid #1b1b20; }
 .res-row.done span:last-child { color: #6dff9a; }
+
+/* touch: zoom the booth onto one deck + the mixer */
+#zoomTabs { position: absolute; left: 50%; transform: translateX(-50%); display: none; gap: 0; pointer-events: auto; z-index: 5; border: 1px solid #3a2a2e; background: rgba(8, 6, 8, 0.82); }
+body.touch.playing #zoomTabs { display: flex; }
+#zoomTabs button { font: 600 15px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.08em; color: #b9b2b4; background: none; border: 0; padding: 10px 18px; min-width: 96px; min-height: 40px; }
+#zoomTabs button + button { border-left: 1px solid #3a2a2e; }
+#zoomTabs button.on { color: #fff; background: #e8202a; }
+/* narrow screens (iPad): the headcount needs the room, the bar already says what it is */
+@media (max-width: 1400px) { .meter .lab { display: none; } #epct { justify-self: start; } }
+/* Xbox: read from the sofa, so the overlays get bigger type */
+body.xbox #goals { font-size: 18px; padding: 10px 16px; }
+body.xbox #coach { font-size: 17px; max-width: min(560px, 46vw); } body.xbox #coach b { font-size: 20px; } body.xbox #coach b:first-child { font-size: 24px; }
+body.xbox #padhint { font-size: 16px; }
+body.xbox .meter .lab { font-size: 16px; } body.xbox #epct { font-size: 17px; } body.xbox #score { font-size: 26px; } body.xbox #score::before { font-size: 13px; }
+body.xbox .tb { font-size: 19px; } body.xbox .tb kbd { font-size: 13px; } body.xbox #heads { font-size: 14px; }
+body.xbox #crate .sub, body.xbox #tracks li .a { font-size: 16px; } body.xbox #tracks li .t { font-size: 25px; } body.xbox #tracks li { font-size: 18px; }
+body.xbox .card p { font-size: 16px; } body.xbox nav button small { font-size: 17px; } body.xbox #panel { font-size: 18px; }

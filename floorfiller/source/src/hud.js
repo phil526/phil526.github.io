@@ -60,7 +60,7 @@ export function drawWave(g, deck, x, y, w, h, secs = 6, opts = {}) {
     if (bar && !phrase) g.fillRect(gx - 0.5, y + h * 0.82, 1, h * 0.18);
   }
   // hot cues and cue point
-  deck.hot.forEach((hc, i) => { if (hc == null) return; const hx = cx + (hc - pos) / spp; g.fillStyle = ['#ff2a5a', '#2ad1ff', '#7dff3a', '#ffa21a'][i]; g.fillRect(hx - 1, y, 2, h); g.font = `700 ${Math.round(h * 0.22)}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('ABCD'[i], hx + 3, y + 2); });
+  deck.hot.forEach((hc, i) => { if (hc == null) return; const hx = cx + (hc - pos) / spp; g.fillStyle = ['#ff2a5a', '#2ad1ff', '#7dff3a', '#ffa21a', '#b05cff', '#ff5fd2', '#21f0b8', '#ffe03a']; g.fillRect(hx - 1, y, 2, h); g.font = `700 ${Math.round(h * 0.22)}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('ABCDEFGH'[i], hx + 3, y + 2); });
   const cxp = cx + (deck.cue - pos) / spp; g.fillStyle = '#ff8a00'; g.beginPath(); g.moveTo(cxp - 5, y); g.lineTo(cxp + 5, y); g.lineTo(cxp, y + 7); g.fill();
   // playhead
   g.fillStyle = '#ffffff'; g.fillRect(cx - 1, y, 2, h);
@@ -77,7 +77,7 @@ export function drawOverview(g, deck, x, y, w, h) {
   const p = deck.heardPos() / d.length;
   g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(x, y, w * p, h - 4);
   g.fillStyle = '#fff'; g.fillRect(x + w * p - 1, y, 2, h);
-  deck.hot.forEach((hc, i) => { if (hc == null) return; g.fillStyle = ['#ff2a5a', '#2ad1ff', '#7dff3a', '#ffa21a'][i]; g.fillRect(x + hc / d.length * w - 1, y, 2, h); });
+  deck.hot.forEach((hc, i) => { if (hc == null) return; g.fillStyle = ['#ff2a5a', '#2ad1ff', '#7dff3a', '#ffa21a', '#b05cff', '#ff5fd2', '#21f0b8', '#ffe03a']; g.fillRect(x + hc / d.length * w - 1, y, 2, h); });
 }
 
 // ---------------------------------------------------------------- top-of-screen HUD
