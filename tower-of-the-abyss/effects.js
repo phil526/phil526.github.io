@@ -13,7 +13,7 @@
   const ray = (p, a, r) => add(p, cos(a) * r, sin(a) * r);
   const between = (a, b, t) => add(a, (b.x - a.x) * t, (b.y - a.y) * t);
   const fire = ['#d5184b', '#ff5223', '#ffbb29', '#fff994'];
-  const sun = ['#d87826', '#ffb431', '#ffec7a', '#fffef0'];
+  const sun = ['#d87826', '#ffb431', '#ffdf6e', '#ffe9a6'];
   const ice = ['#324ef2', '#219aff', '#63fbff', '#f3ffff'];
   const ether = ['#5322b5', '#a23cff', '#ef86ff', '#ffdfff'];
   const shadow = ['#23174c', '#6727c6', '#bd4fff', '#ffbeff'];
@@ -399,12 +399,21 @@
   function overexpose(p, r, col, t) {
     const u = at(t, 0.47, 0.92);
     if (!u || u === 1) return;
-    const a = ease(at(t, 0.47, 0.53)) * (1 - at(t, 0.53, 0.92)) ** 1.4;
+    const a = ease(at(t, 0.47, 0.51)) * (1 - at(t, 0.51, 0.76)) ** 1.6;
     const room = min(p.x - edge.l, edge.r - p.x, p.y - edge.t, edge.b - p.y) / 3.2;
     r = min(r, max(room, r * 0.45));
-    halo(p, r * 3.2, col[1], a * 0.34);
-    halo(p, r * 1.9, col[2], a * 0.42);
-    halo(p, r * 0.95, col[3], a * 0.42);
+    // Hot core in pale gold, saturated falloff in the element's colour.
+    halo(p, r * 2.9, col[1], a * 0.45);
+    halo(p, r * 1.4, col[2], a * 0.5);
+    halo(p, r * 0.55, '#ffe6a0', a * 0.75);
+    // Texture instead of a smooth airbrushed blob: a ring of sparks flung out.
+    for (let i = 0; i < 26; i++) {
+      const k = at(t, 0.48 + rand(i + 7) * 0.04, 0.9),
+        ang = i * 2.39996,
+        d = r * (0.5 + 2.2 * (1 - (1 - k) ** 2) * (0.6 + 0.6 * rand(i + 3)));
+      const q = ray(p, ang, d);
+      if (k > 0 && k < 1) star(q, (1 - k) * (5 + 6 * rand(i)), i % 3 ? col[2] : gold[2], (1 - k) * a * 1.6, ang);
+    }
   }
   function fireOrb(p, radius, col, alpha) {
     halo(p, radius * 2.2, col[1], alpha * 0.6);
@@ -649,7 +658,7 @@
     // A soft shaft from the sky: warm edges, a gold core, no white slab.
     lit(() => {
       for (let i = 0; i < 3; i++) {
-        const w = radius * (1.7 - i * 0.62);
+        const w = radius * (1.25 - i * 0.42);
         const g = c.createLinearGradient(0, top.y - r, 0, landing.y);
         g.addColorStop(0, col[i] + '00');
         g.addColorStop(0.5, col[i] + '99');
@@ -1101,7 +1110,7 @@
       if (!p) continue;
       // Hero skills and big enemy moves fill far more of the frame (as in the
       // reference clip); plain attacks keep their tight hit.
-      const field = min(p.h * 0.56, 94) * (skill ? 1.7 : grand ? 1.5 : 1);
+      const field = min(p.h * 0.56, 94) * (skill ? 1.45 : grand ? 1.35 : 1);
       if ((skill || grand) && (kind === 'hurt' || kind === 'crit')) overexpose(p, field, col, t - i * 0.01);
       if (kind === 'dot') {
         impact(p, field * 0.67, venom, t);
@@ -1135,8 +1144,8 @@
       } else if (type === 'Light') {
         holy(p, field, col, t, name === 'Sunburst');
       } else if (['Dark', 'Ice', 'Fire'].includes(type) && cast) {
-        comet(cast, p, col, t, name, 0, skill ? 2.1 : grand ? 1.7 : 1);
-        if (type === 'Fire') erupt(p, field * (skill ? 1.35 : 1), col, t);
+        comet(cast, p, col, t, name, 0, skill ? 1.7 : grand ? 1.5 : 1);
+        if (type === 'Fire') erupt(p, field * (skill ? 1.1 : 1), col, t);
         if (type === 'Ice') {
           for (const j of [-1, 1]) comet(cast, p, col, t, name, 0.042 * j, 0.71);
           const q = at(t, 0.45, 0.93),

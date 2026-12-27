@@ -321,6 +321,15 @@ body[data-scene='combat'] #hud {
 }
 .spelllight {
   opacity: 0.62;
+  z-index: 10;
+}
+.battleview.animated .fighter.struck {
+  z-index: 9;
+}
+/* On the sprite only: a filter on the whole fighter box also caught the
+   damage number and flared a hard-edged block of spell light around it. */
+.battleview.animated .fighter.struck .bodyart {
+  filter: brightness(1.25) sepia(0.3) saturate(1.5);
 }
 .spellfloor {
   z-index: 0;
@@ -731,6 +740,7 @@ body[data-scene='combat'] #hud {
 .animated :is(.commands, .foepointer, .nameplate) {
   opacity: 0;
   pointer-events: none;
+  transition-duration: 0.05s;
 }
 .animated .vital {
   opacity: 0.78;
@@ -1031,5 +1041,5 @@ body[data-scene='combat'] #hud {
   transition: opacity 0.25s;
 }
 .battleview.animated .statuslist {
-  opacity: 0.55;
+  opacity: 1;
 }

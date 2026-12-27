@@ -2685,6 +2685,8 @@
         pose = 'defend';
         phase = clamp((p - 0.13) / 0.75);
       }
+      // The struck fighter stays solid in front of the spell's body, lit by it.
+      el.classList.toggle('struck', !!(hit && !hero && p > 0.44 && p < 0.86));
       if (hit && p > 0.5 && !blocking) {
         pose = 'hurt';
         phase = clamp((p - 0.5) / 0.42);
@@ -2740,7 +2742,15 @@
     // HD-2D camera (camera.js): push in on the caster, swing to the target, shake
     // on the blow, hard cut back to the wide shot. The interface stays anchored.
     lens.style.transform =
-      'translate(' + cam.tx.toFixed(2) + 'rem,' + cam.ty.toFixed(2) + 'rem) scale(' + cam.zoom.toFixed(4) + ')';
+      'translate(' +
+      cam.tx.toFixed(2) +
+      'rem,' +
+      cam.ty.toFixed(2) +
+      'rem) scale(' +
+      cam.zoom.toFixed(4) +
+      ') rotate(' +
+      (cam.roll || 0).toFixed(3) +
+      'deg)';
     const view = cam.world,
       remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1,
       vw = innerWidth / remPx,
@@ -2758,8 +2768,10 @@
       view.ty.toFixed(2) +
       'rem) rotateY(' +
       view.yaw.toFixed(3) +
+      'deg) rotate(' +
+      (view.roll || 0).toFixed(3) +
       'deg) scale(' +
-      cover.toFixed(4) +
+      (cover + Math.abs(view.roll || 0) * 0.012).toFixed(4) +
       ')';
     HD2D.play(t, cam, w, h);
   }
