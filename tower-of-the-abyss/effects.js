@@ -101,8 +101,14 @@
   // pixels that `size` maps to.
   const VER = (document.currentScript?.src.match(/\?v=[^&]+/) || [''])[0];
   const strips = {
-    thunder: { src: 'vfx/thunder.webp', w: 251, h: 307, cols: 8, n: 23, ax: 121, ay: 270, reach: 205 },
-    fireburst: { src: 'vfx/fireburst.webp', w: 245, h: 249, cols: 7, n: 14, ax: 79, ay: 150, reach: 120 },
+    thunder: { src: 'vfx/thunder.webp', w: 251, h: 307, cols: 8, n: 23, ax: 121, ay: 270, reach: 205, add: true },
+    fireburst: { src: 'vfx/fireburst.webp', w: 245, h: 249, cols: 7, n: 14, ax: 79, ay: 150, reach: 120, add: true },
+    // Second batch (Philip 27 Dec 23:17): ax/ay = the effect's ground point.
+    meteor: { src: 'vfx/meteor.webp', w: 403, h: 209, cols: 7, n: 13, ax: 202, ay: 149, reach: 209 },
+    lances: { src: 'vfx/lances.webp', w: 346, h: 194, cols: 8, n: 16, ax: 173, ay: 132, reach: 194 },
+    darkbolt: { src: 'vfx/darkbolt.webp', w: 371, h: 219, cols: 6, n: 17, ax: 182, ay: 170, reach: 219 },
+    hellfire: { src: 'vfx/hellfire.webp', w: 363, h: 243, cols: 7, n: 13, ax: 179, ay: 166, reach: 243 },
+    slash: { src: 'vfx/slash.webp', w: 308, h: 297, cols: 7, n: 13, ax: 154, ay: 229, reach: 297 },
   };
   for (const k in strips) {
     const img = new Image();
@@ -115,8 +121,13 @@
     if (!st || u <= 0 || u >= 1 || alpha <= 0 || !st.img.complete || !st.img.naturalWidth) return;
     const f = Math.min(st.n - 1, Math.floor(u * st.n));
     const s = size / st.reach;
-    lit(() => {
+    // On the full-resolution body layer, not the light layer: the light layer
+    // is dimmed and feeds the 1/8-size bloom, which smeared the crisp art.
+    on(body, () => {
       c.save();
+      // Painted over (not added): over a bright stage, adding blew the art out
+      // to a white blob. The strips are RGBA, so their glow edges still fade.
+      c.globalCompositeOperation = st.add ? 'lighter' : 'source-over';
       c.globalAlpha = clamp(alpha);
       c.translate(p.x, p.y);
       if (flip) c.scale(-1, 1);
@@ -126,6 +137,28 @@
   }
   // Every lightning move: our forked bolts plus the library's strike, which
   // lands on the target's feet and throws arcs across the ground.
+  // Which skills get which library layer, with the frame window (t from..to)
+  // and size (x field). Drawn over our own effect at the target's feet.
+  const layers = [
+    [['Meteor', 'Starfall', 'Starfall Rift'], 'meteor', 0.3, 0.8, 2.3],
+    [['Thunder Rune', 'Thunder God'], 'lances', 0.46, 1, 3.3, 0.9],
+    [['Talisman', 'Black Lotus', 'Shikigami', 'Soul Rend', 'Void Cry', 'Nightfall', 'Rift Pulse', 'Dusk Veil'], 'darkbolt', 0.42, 0.92, 3],
+    [['Inferno', 'Flare', 'Nine Flames', 'Inferno Blade'], 'hellfire', 0.42, 0.95, 3],
+    [['Blood Edge', 'Earthsplitter', 'Kagerou Flash', 'Cleave', 'Backstab'], 'slash', 0.5, 0.8, 2.2],
+  ];
+  const layered = (name) => layers.some(([names]) => names.includes(name));
+  function library(name, p, r, t, i, crit, physical) {
+    const foot = add(p, 0, (p.h || r * 1.6) * 0.47);
+    const tt = t - i * 0.025;
+    let slashed = false;
+    for (const [names, key, a, b, k, alpha = 1] of layers) {
+      if (!names.includes(name)) continue;
+      if (key === 'slash') slashed = true;
+      strip(key, key === 'slash' ? add(p, 0, r * 0.35) : foot, r * k, at(tt, a, b), alpha, i % 2 === 1);
+    }
+    // Any critical weapon hit gets the crimson slash too.
+    if (crit && physical && !slashed) strip('slash', add(p, 0, r * 0.35), r * 2, at(tt, 0.5, 0.8), 1, i % 2 === 1);
+  }
   const lightningMoves = new Set(['Thunderclap', 'Thunder', 'Thunder Rune', 'Storm Blades', 'Thunder God']);
   function forks(p, r, col, t) {
     for (let j = -1; j <= 1; j++) {
@@ -139,9 +172,10 @@
       path(bolt, col[3], sin(PI * v), 3);
     }
   }
-  function lightning(p, r, col, t, i = 0, own = true) {
+  function lightning(p, r, col, t, i = 0, own = true, strike = true) {
     const tt = t - i * 0.03;
     if (own) forks(p, r, col, tt);
+    if (!strike) return;
     const foot = add(p, 0, (p.h || r * 1.6) * 0.47);
     const main = at(tt, 0.33, 1);
     // Full strength for the strike, then the afterglow thins out so the
@@ -1194,10 +1228,12 @@
       // reference clip); plain attacks keep their tight hit.
       const field = min(p.h * 0.56, 94) * (skill ? 1.45 : grand ? 1.35 : 1);
       // Lightning keeps the glow down so the bolt itself reads.
-      const zap = lightningMoves.has(name);
+      const zap = lightningMoves.has(name) || layered(name);
       if ((skill || grand) && (kind === 'hurt' || kind === 'crit') && !zap) overexpose(p, field, col, t - i * 0.01);
       if ((skill || grand) && (kind === 'hurt' || kind === 'crit'))
         emberStorm(p, field, col, t - i * 0.01, zap ? 40 : max(90, round(320 / max(1, targets.length))));
+      if (kind === 'hurt' || kind === 'crit')
+        library(name, p, field, t, i, kind === 'crit', !magical && !['Dark', 'Fire', 'Ice', 'Light'].includes(type));
       if (kind === 'dot') {
         impact(p, field * 0.67, venom, t);
         continue;
@@ -1228,7 +1264,7 @@
         volley(cast, p, col, t, name, i);
         if (name === 'Acid Rain') physical(p, field, col, t, name);
       } else if (lightningMoves.has(name)) {
-        lightning(p, field, ice, t, i);
+        lightning(p, field, ice, t, i, true, !layered(name));
       } else if (type === 'Light') {
         holy(p, field, col, t, name === 'Sunburst');
       } else if (['Dark', 'Ice', 'Fire'].includes(type) && cast) {
@@ -1289,6 +1325,8 @@
   // added onto `ctx` directly.
   const layer = () => document.createElement('canvas').getContext('2d');
   window.spellIsLightning = (fx) => !!fx && lightningMoves.has(fx.name);
+  // Moves with a library layer keep the white-out and bloom down so it reads.
+  window.spellLayered = (fx) => !!fx && (lightningMoves.has(fx.name) || layered(fx.name));
   window.drawSpell = (ctx, fx, points, phase, glowCtx, floorCtx) => {
     if (!fx || !points || phase <= 0 || phase >= 1) return;
     const all = points.filter(Boolean);
