@@ -5,27 +5,31 @@ import {release,siren} from './battle'
 import {burst,fork} from './sparks'
 import {direct,present,utter} from './staff'
 import {IMPACT} from './bare'
+import {HATCH} from './facility'
 import {breathe,hush} from './sound'
+import * as journey from './journey'
 
 // The way out of the laboratory, room by room: who comes when, what opens which door, where to go next
 // and what the screen says. The rooms are in facility.js, who is in them in tower.js, and how the
 // soldiers with the stun prods fight in capture.js.
-export const FIRST=8,LAST=12
+export const FIRST=8
 const near=(p,x,z,r)=>Math.hypot(p.x-x,p.z-z)<r
 let level,floor=0,boss=null,did={},t=0,foes=[],hands='own',film=null,left=0
 // What he has on him: 'none', 'army' (what he took from the soldiers) or 'own'.
 export const gear=()=>hands
 // Every place he can carry on from: which floor, and which start on it.
-export const PLACES={wake:[8,'wake','The tank'],airlock:[8,'airlock','Airlock'],genes:[9,'','Gene lab'],store:[10,'','Evidence store'],source:[11,'','The Source'],hangar:[12,'','Hangar']}
-export const gifted=()=>floor===12
+export const PLACES={wake:[8,'wake','The tank'],airlock:[8,'airlock','Airlock'],genes:[9,'','Gene lab'],store:[10,'','Evidence store'],source:[11,'','The Source'],hangar:[12,'','Hangar'],...journey.PLACES}
+export const gifted=()=>floor>11
 const KEY='nightfall.lab'
 export const saved=()=>{try{const c=JSON.parse(saves.get(KEY));if(c?.v===1&&PLACES[c.at])return c}catch{}return null}
 export const forget=()=>saves.remove(KEY)
 let life=100
+// What journey.js may see and do of this
+const st={get level(){return level},get did(){return did},get foes(){return foes},get left(){return left},get t(){return t},keep:at=>keep(at),send:(...a)=>send(...a)}
 const keep=at=>saves.set(KEY,JSON.stringify({v:1,at,life}))
 // Called as he arrives. Returns where he stands: x, z and which way he looks.
 export function arrive(l,n,enemies,at){
- level=l;floor=n;did={};t=0;film=null;breathe(false);l.tank?.reset(!at||at==='wake');clearCaptors()
+ journey.clear(st);journey.torches(enemies,null);level=l;floor=n;did={};t=0;film=null;breathe(false);l.tank?.reset(!at||at==='wake');clearCaptors()
  hands=n>10?'own':n>8?'army':'none'
  foes=enemies.filter(e=>e.duty==='held');for(const e of foes){e.held=true;e.g.visible=false}
  for(const e of enemies)if(e.duty)disarm(e)
@@ -110,8 +114,8 @@ const names={8:p=>film?film.act==='under'&&film.t>READY?['Break the glass',0,-8.
  9:p=>p.z>-46.6?by(p,'Cold store',-12,-46.2,0,-1.1):p.x<-4.4?by(p,'Records',-4.8,-55,1.1,0):p.z>-62.6?by(p,'Stairs',9.4,-62.2,0,-1.1):['Evidence store',9,-74],
  10:p=>!did.gear?['Get your own gear back',0,-7]:p.z>-16.4?by(p,'Hall of tanks',0,-16,0,-1.1):p.x<15.6?by(p,'Dissection',15.2,-48.6,1.1,0):p.z>-54.4?by(p,'The Source',24,-54,0,-1.1):['The Source',24,-60],
  11:p=>{if(!level.gates.out.locked)return ['Freight ramp',0,p.z>-40?-43:-85];const r=level.grid.next;return r?['Cut the power '+(level.grid.on+1)+' / '+level.grid.total,r.x,r.z]:['Hold them off  //  '+left+' left',0,-43]},
- 12:p=>!level.blast.want?(boss?.awake?[boss.phase==='fight'||boss.phase==='roar'?boss.name:'Hangar',boss.e.p.x,boss.e.p.z]:['Blast door',0,-35]):p.z>-32?['Blast door',0,-35]:['The city',0,-46]}
-export const goal=p=>{const [label,x,z]=names[floor](p);return [x,z,label]}
+ 12:p=>!level.blast.want?(boss?.awake?[boss.phase==='fight'||boss.phase==='roar'?boss.name:'Hangar',boss.e.p.x,boss.e.p.z]:['Blast door',0,-35]):p.z>-32?['Blast door',0,-35]:did.outside?['Service shaft',...HATCH]:['The city',0,-46]}
+export const goal=p=>{const [label,x,z]=names[floor]?.(p)||journey.names[floor](p,st);return [x,z,label]}
 // What the use key would do from here: the words on the button and what follows.
 function offer(p){
  if(film)return film.act==='under'&&film.t>READY?['Punch the glass','glass']:null
@@ -119,8 +123,8 @@ function offer(p){
  if(floor===8&&did.drop&&hands==='none'&&near(p,did.drop.x,did.drop.z,2.2))return ['Take the rifle and pistol','arms']
  if(floor===10&&!did.gear&&near(p,0,-8.4,2.5))return ['Take your gear','gear']
  if(floor===11&&level.gates.out.locked&&level.grid.near(p))return ['Pull the lever','lever']
- if(floor===12&&did.outside&&t>4)return ['Finish','end']
- return null
+ if(floor===12&&did.outside&&near(p,...HATCH,2.4))return ['Drop into the shaft','shaft']
+ return journey.offers[floor]?.(p,st)||null
 }
 // The last of its power goes somewhere: into him.
 function taken(p,ctx){
@@ -137,14 +141,15 @@ export function tick(dt,p,ctx){
  tickCaptors(dt,p,ctx.time,{...ctx,level})
  left=ctx.enemies.filter(e=>e.hp&&!e.held&&!e.drone&&!e.turret&&!(e.android&&e.dormant)).length
  if(film){if(ctx.use)strike();waking(dt,p,ctx);return offer(p)?.[0]||''}
- rooms[floor](dt,p,ctx,gates)
+ if(rooms[floor])rooms[floor](dt,p,ctx,gates);else{t+=dt;journey.rooms[floor](dt,p,st,ctx)}journey.always(dt,p,st,ctx)
  const now=offer(p),deed=now?.[1]
  if(deed==='door'&&(ctx.use||ctx.hit)&&level.brace.hit(p)){level.changed();ctx.sound('punchHit',new V(18.5,1.5,-25),1);ctx.sound('blastDoor',new V(18.5,1.5,-25),.7);burst(new V(18.5,1.5,-24.7),new V(0,0,1),40,6,0xffb545);ctx.kick(1.9);ctx.say('RADIO  //  He is out. Take him alive.',3.4);siren(level,30);keep('airlock')}
  else if(now&&ctx.use){
  if(deed==='arms'){hands='army';ctx.arm('army');ctx.sound('reloadDone',p,.9);ctx.say('RIFLE AND PISTOL',2.6);gates.ward.locked=false}
  if(deed==='gear'){did.gear=true;hands='own';ctx.arm('own');ctx.sound('cloak',p,.8);ctx.say('YOUR GUN, YOUR GRENADES, YOUR CLOAK',3.2);gates.store.locked=false}
  if(deed==='lever'){const r=level.grid.near(p);level.grid.throw(r);ctx.sound('liftButton',new V(r.x,1.4,r.z),1);ctx.kick(.8);level.source.power=1-level.grid.on/level.grid.total;if(level.grid.on===level.grid.total)taken(p,ctx);else ctx.say('POWER CUT '+level.grid.on+' / '+level.grid.total,3)}
- if(deed==='end'){ctx.end();return ''}
+ if(deed==='shaft'){ctx.leave(13,'DESCENDING');return ''}
+ journey.deeds[deed]?.(p,st,ctx);if(!level)return ''
  }
  if(level.to&&p.z<level.leave){ctx.leave(level.to);return ''}
  return offer(p)?.[0]||''
@@ -194,6 +199,6 @@ const rooms={
  if(did.down&&!level.blast.want&&(t+=dt)>1.2){level.blast.want=1;level.shut=false;ctx.sound('blastDoor',new V(0,3,-36),1);ctx.say('LOCKDOWN LIFTED  //  BLAST DOOR OPENING',3)}
  if(level.blast.tick(dt))level.changed()
  if(did.outside)t+=dt
- if(!did.outside&&p.z<-42){did.outside=true;t=0;ctx.say('NEO TOKYO  //  2149',5)}
+ if(!did.outside&&p.z<-42){did.outside=true;t=0;ctx.say('NEO TOKYO  //  2149',4);journey.talk(st,['',4.4],['RADIO  //  He is on the apron. Hunters, bring him back.',3.6])}
  }
 }

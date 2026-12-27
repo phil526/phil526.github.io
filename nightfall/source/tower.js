@@ -6,8 +6,13 @@ import {signs} from './signage'
 import {buildSummit} from './summit'
 import {buildFoyer,buildService} from './halls'
 import {buildConfinement,buildGenes,buildTanks,buildSource,buildHangar} from './facility'
+import {buildDrowned} from './oldtown'
+import {buildMarket,buildStation} from './undertown'
+import {roadX} from './route'
 import panorama from '../assets/skyline-DIMqY45I.webp'
 
+// A place in the old street: so far from the middle of the road, wherever that bends to at z
+const on=(x,z,...rest)=>[roadX(z)+x,z,...rest]
 // Every floor shares local coordinates with the camera and its actors: in from
 // the lift at z 35, out by the lift or the stairs at z -35. 6 and 7 are the two
 // ways in from the street. Guards are posts, see squad.js; other spawns are [x,z];
@@ -46,7 +51,15 @@ export const floors=[
  guards:[[-1.4,-32.4,'walk',[[1.4,-32.4],[1,-40],[-1.4,-40]]],[1.2,-36,'radio',null,.3],[10,-26,'walk',[[10,-19.4],[5.4,-19.4],[5.4,-27]]],[6,-47.6,'stand',null,0],[24.6,-51.4,'stand',null,0]],bots:[[-5.4,-38.2],[-6,-45.4]],turrets:[],vaults:[]},
  {name:'The Source',jp:'源',tag:'−14 M',color:0xb47aff,build:buildSource,
  guards:[[-20,-8.4,'held'],[20,-8.4,'held'],[-20,-35.6,'held'],[20,-34.4,'held'],[-20,-34.4,'held']],bots:[[-3,-58],[3,-62],[0,-72]],turrets:[[-7,-16,5.05],[7,-16,5.05]],vaults:[[-11.5,-16.6],[11.5,-16.6],[-11.5,-27.6],[11.5,-27.6]]},
- {name:'Hangar',jp:'格納庫',tag:'STREET',color:0xffa94a,build:buildHangar,guards:[[-9,-27,'stand',null,.3],[9,-24,'radio',null,-.3]],bots:[],turrets:[],vaults:[]}
+ {name:'Hangar',jp:'格納庫',tag:'STREET',color:0xffa94a,build:buildHangar,guards:[[-9,-27,'stand',null,.3],[9,-24,'radio',null,-.3]],bots:[],turrets:[],vaults:[]},
+ // Down the shaft: what is left of the prelude's street, with the new city on top of it (oldtown.js, journey.js)
+ {name:'The old street',jp:'旧新宿',tag:'−40 M',color:0x7fe0ff,build:buildDrowned,
+ guards:[on(-1.2,93,'talk'),on(-.1,93.4,'talk'),on(5.4,87,'walk',[on(0,85),on(0,78),on(5.2,83)]),on(-1.4,69,'stand',null,.2),on(-5.6,66,'radio',null,.5),on(-4,52,'held'),on(3,50.6,'held'),on(-5,46,'held'),on(1.6,46,'held'),[-13.4,16,'walk',[[-15.4,16],[-15,9],[-13.4,9]]],[-14.6,3,'stand',null,0]],
+ bots:[on(1,88),on(-2,72),on(2,54),on(-3,40)],turrets:[],vaults:[on(-1,42.6),on(-.4,31.4)]},
+ {name:'The lower market',jp:'闇市',tag:'−41 M',color:0xffa050,build:buildMarket,
+ guards:[[-4.6,-20,'held'],[4.6,-21.4,'held'],[-3.4,-24.6,'held'],[3.4,-26,'held'],[-5,-41,'held'],[5,-43,'held'],[-3.4,-52,'held'],[3.8,-47,'held'],[0,-44.6,'held']],bots:[],turrets:[],vaults:[]},
+ {name:'Old Shinjuku station',jp:'旧新宿駅',tag:'−36 M',color:0xff6a48,build:buildStation,
+ guards:[[-2,-18.6,'talk'],[-1,-19,'talk'],[8,-9.6,'walk',[[8,-16],[14,-17],[14.6,-10]]],[-9,-22.6,'stand',null,0],[7,-37.6,'radio',null,.4],[1,-46,'walk',[[1,-53],[7,-53],[7.4,-46]]],[5,-60,'stand',null,0],[9,-70,'held'],[-1,-66,'held'],[8,-86,'held'],[1,-88,'held'],[-3,-90,'held']],bots:[[4,-52],[6,-76]],turrets:[],vaults:[[6,-90],[0,-83]]}
 ]
 // Every floor but the last is written on the plan its building is drawn from (see GROW in labs.js):
 // here every place moves out with the walls. Two who talk stay as near each other as they were.

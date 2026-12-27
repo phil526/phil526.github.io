@@ -439,3 +439,36 @@ function update(t,dt,cam){
 }
 // for ?debug checks
 export const crowdDebug={people,gait}
+// ---------------------------------------------------------------- the same people, elsewhere
+// Those who live under the new city (oldtown.js). list: {who, x, z, look, clip, hide: [x, z] he runs to when there
+// is shooting, y, pace, beat: [[x, z], ...] he walks round}. Returns {tick(t, dt, cam, fright), of(id)}.
+export function residents(root,list,level){
+ const all=list.map(o=>({...o,first:o.look,at:new V(o.x,o.y||0,o.z),mood:'home',wait:Math.random()*4,leg:0}))
+ peopleReady.then(()=>{if(!src)return;for(const o of all){const a=person(o.who);root.add(a.root);a.root.position.copy(o.at);a.root.rotation.y=o.look||0;o.a=a;play(a,o.clip||'idle',0,.92+Math.random()*.16);if(o.size)a.root.scale.setScalar(o.size)}})
+ const turnTo=(r,a,dt,k=6)=>{let d=a-r.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));r.rotation.y+=d*(1-Math.exp(-dt*k))}
+ const go=(o,to,clip,dt)=>{const r=o.a.root,dx=to[0]-r.position.x,dz=to[1]-r.position.z,d=Math.hypot(dx,dz);if(d<.15)return true
+  const v=(gait[o.who][clip]||(clip==='walk'?1.2:3.4))*(o.size||1);play(o.a,clip,.25,1);turnTo(r,Math.atan2(dx,dz),dt,8);const s=Math.min(d,v*dt);r.position.x+=dx/d*s;r.position.z+=dz/d*s;return false}
+ return {
+  of:id=>all.find(o=>o.id===id),all,
+  // Puts them back where they live
+  reset(){for(const o of all){o.mood='home';o.leg=0;o.gone=false;o.to=null;o.look=o.first;o.at.set(o.x,o.y||0,o.z);if(o.a){o.a.root.position.copy(o.at);o.a.root.rotation.y=o.look||0;play(o.a,o.clip||'idle',0,1)}}},
+  tick(t,dt,p,fright){
+   time.value=t
+   for(const o of all){const a=o.a;if(!a)continue;const r=a.root,d=Math.hypot(r.position.x-p.x,r.position.z-p.z);r.visible=!o.gone&&d<34;if(!r.visible)continue
+    if(fright&&o.mood==='home'&&!o.brave){o.mood='start';o.wait=Math.random()*.7}
+    if(o.mood==='start'){if((o.wait-=dt)<0)o.mood='run'}
+    else if(o.mood==='run'){if(!o.hide||go(o,o.hide,a.actions.run?'run':'walk',dt)){o.mood='down';play(a,'cower',.3,1)}}
+    else if(o.mood==='down'){if(!fright&&d>2){o.mood='back'}}
+    else if(o.mood==='back'){if(go(o,[o.x,o.z],'walk',dt)){o.mood='home';play(a,o.clip||'idle',.4,1)}}
+    else if(o.to){if(go(o,o.to[0],o.haste&&a.actions.run?'run':'walk',dt)){o.to.shift();if(!o.to.length){o.to=null;play(a,o.stay||'idle',.4,1);if(o.then!==undefined)o.look=o.then}}}
+    else if(o.beat){if(o.wait>0){o.wait-=dt;if(o.wait<=0)o.leg=(o.leg+1)%o.beat.length}else if(go(o,o.beat[o.leg],o.gait||'walk',dt)){o.wait=2+Math.random()*4;play(a,'idle',.4,1)}}
+    else if(o.look!==undefined)turnTo(r,o.look,dt,3)
+    a.mixer.update(dt)
+    if(a.morph){a.blinkT-=dt;let v=0;if(a.blinkT<0){const k=-a.blinkT/.17;v=k<1?Math.sin(k*Math.PI):0;if(k>=1)a.blinkT=2+Math.random()*4}a.morph.morphTargetInfluences[0]=v}
+    const q=Math.atan2(p.x-r.position.x,p.z-r.position.z)-r.rotation.y,w=Math.atan2(Math.sin(q),Math.cos(q)),want=o.mood==='home'&&d<7&&Math.abs(w)<1.75&&!/^(eat|cook|phone)/.test(a.clip)?1:0
+    a.lookW+=(want-a.lookW)*Math.min(1,dt*2.2);if(a.lookW>.01){const y=Math.max(-1.15,Math.min(1.15,w))*a.lookW;turnBone(a.neck,y*.4);turnBone(a.head,y*.6)}
+   }
+  },
+  say(id,clip){const o=all.find(o=>o.id===id);if(o?.a)play(o.a,clip,.4,1)}
+ }
+}

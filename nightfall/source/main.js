@@ -459,10 +459,10 @@ $('start').onclick=()=>{if(paused)deploy(pad.using);else if(onward)$('lab').clic
 $('again').onclick=()=>{if(fallen&&level.lab)deploy(pad.using,true,escapeFrom('wake'));else if(fallen){checkpoint.clear();deploy(pad.using,true)}else deploy(pad.using,true,checkpoint.load())}
 function offers(){
  const kept=breakout.saved(),lab=fallen&&level?.lab
- $('lab').hidden=paused||fallen;label('lab','Lab breakout',kept&&kept.at!=='wake'?breakout.PLACES[kept.at][2]:'')
+ $('lab').hidden=paused||fallen;label('lab',kept&&breakout.PLACES[kept.at][0]>12?'Continue, 2149':'Lab breakout',kept&&kept.at!=='wake'?breakout.PLACES[kept.at][2]:'')
  if(lab){
   label('start','Restart at checkpoint','','再起');$('again').hidden=false;label('again','Start from the tank','','再開')
-  brief('They have him again. Your last checkpoint is '+breakout.PLACES[kept?.at||'wake'][2].replace(/^The /,'the ')+'.');steps();return
+  brief((breakout.PLACES[kept?.at||'wake'][0]>12?'He is down.':'They have him again.')+' Your last checkpoint is '+breakout.PLACES[kept?.at||'wake'][2].replace(/^The /,'the ')+'.');steps();return
  }
  const c=checkpoint.load(),where=c?(c.floor?tag(c.floor)+'  '+floors[c.floor].name:'The fork in the road'):''
  label('start',...(paused?['Resume','','再開']:onward?['Wake up, 2149','','起動']:fallen&&c?['Restart at checkpoint','','再起']:fallen?['Start again','','再起']:['Deploy','','出撃']))
@@ -478,6 +478,7 @@ onChange(()=>{sharp=1;climbs=3;resize()})
 // Arcade builds get a way home; the Claude link does not.
 if(['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)){$('arcade').hidden=false;steps();$('arcade').onclick=()=>{beep(300,160,.2);setTimeout(()=>location.href='https://phil526.github.io/',200)}}
 if(/[?&]debug\b/.test(location.search))window.__nf={thud:(e,d)=>pulp(e,new V(e.p.x+d.x*.35,1.15,e.p.z+d.z*.35),d.clone().negate())||hurt(e,99,"punch"),get warm(){return warm},sees:e=>clear(new V(e.p.x,e.drone||e.turret?e.p.y:1.3,e.p.z),cam.position),get way(){return goal(cam.position,0,0)},get level(){return level},finer,cars:()=>cars,get staff(){return people()},get fight(){return fight},get iron(){return iron},listen:()=>listen(performance.now()),challenge(){fight.start();level.changed();level.wakeUp();level.vault.skip();challenged()},judge(){fight.start();judged()},get emp(){return emp},film(dt,n=1){for(let i=0;i<n&&story.playing();i++){blind=i<n-1;story.tick(dt)}blind=false},get enemies(){return enemies},get lift(){return lift},get surge(){return surge},boost,breach:n=>breach(n),punch,blast:armBlast,fist,checkpoint,build:n=>levels[n]??(levels[n]=buildFloor(n)),get opening(){return opening},get quad(){return quad},get story(){return story},teleport(x,z,y=0,pt=0){cam.position.x=x;cam.position.z=z;yaw=y;pitch=pt},get floor(){return floor},enter:(n,o)=>enter(n,o),get info(){return {...renderer.info.render,lights:(()=>{let n=0;scene.traverse(o=>{if(o.isLight)n++});return n})(),geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}},get flash(){return flashV},get sharp(){return sharp},get cam(){return cam},get state(){return {life,shield:shield.value,charge,gun,pouch,cloak:cloak.on,elapsed,active,drive:{...drive},level}},tick:(dt,n=1,draw=true)=>{for(let i=0;i<n;i++){blind=!draw||i<n-1;update(dt)}blind=false},freeze(v){frozen=v},set gunIn(v){gun=v;arms.show(v);charge=weapons[v].max},get rig(){return rig},sees:e=>clear(cam.position,new V(e.p.x,e.drone||e.turret?e.p.y:1.2-(e.duck||0),e.p.z)),do:{reload,shoot:()=>shoot(),heavy:()=>shoot(true),lob:k=>lob(k),swap:()=>swapGun(),cloak:toggleCloak,dash:doDash,jump:doJump,aim:v=>{zoom=v},fire:v=>{firing=v},hurt:(...a)=>hurt(...a),wound:n=>wound(n,new V(cam.position.x+3,1,cam.position.z)),rounds:n=>{charge=n},life:n=>{life=n},keys:k=>{keys=k}},get scene(){return scene}}
+let parting=''
 function stop(msg='Paused'){
  if(!active&&!paused)return
  releaseLean();active=false;paused=msg==='Paused';keys={};joy=[0,0];firing=zoom=false;$('sight').setAttribute('aria-pressed',false)
@@ -486,7 +487,7 @@ function stop(msg='Paused'){
  title(msg==='Aborted'?'Nightfall':msg)
  fallen=msg==='Signal lost';if(msg==='Prelude complete')checkpoint.clear()
  onward=msg==='Prelude complete'
- brief(onward?'The chip was bait. Fifty years later, in a military lab, he wakes.':msg==='You are out'?'He is out. Fifty years have gone by, and one name is on every tower in Neo Tokyo.':'')
+ brief(onward?'The chip was bait. Fifty years later, in a military lab, he wakes.':msg==='You are out'?parting:'')
  if(!paused)runOver()
  $('quit').hidden=!paused;offers()
  if(fallen&&pad.using)$('start').focus()
@@ -1036,7 +1037,8 @@ function zapped(e){
 }
 // The last picture: his hands are gone from it, he faces the city, and it stays behind the menu.
 function farewell(){
- cam.rotation.set(pitch=.16,yaw=.6,0);cam.updateMatrixWorld();rig.visible=false;quad.uniforms.damage.value=0
+ if(floor===15)cam.position.set(8.4,1.8,-57)
+ cam.rotation.set(pitch=floor===15?.03:.16,yaw=.6,0);cam.updateMatrixWorld();rig.visible=false;quad.uniforms.damage.value=0
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);renderer.setRenderTarget(null);renderer.render(post,cam);rig.visible=true
 }
 function escape(dt,p,use,time,low){
@@ -1044,7 +1046,7 @@ function escape(dt,p,use,time,low){
  numb=Math.max(0,numb-dt)
  labPrompt=breakout.tick(dt,p,{use,hit:fist.act==='jab'&&fist.t+frameTime>=.08,time,low,say,life,enemies,p,player:p,clear,move,hidden:cloak.on||dev.unseen,zap:zapped,drop:leaveGuns,hurt,arm:outfit,
  sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.03),yaw,kick:k=>{kick=Math.max(kick,k)},gift(){lent=false;gift()},going:[...joy,pad.x,pad.z].some(v=>Math.abs(v)>.4)||['forward','back','left','right'].some(k=>held(keys,k)),pip:(f,k)=>beep(f,f,.09+.05*k,'sine'),teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
- leave:to=>ascend(to),walker:iron,descend:descends,end:()=>{breakout.forget();farewell();stop('You are out')}})
+ moving:Math.hypot(drive.vx,drive.vz)>.6,leave:(to,way)=>ascend(to,way),walker:iron,descend:descends,next:!!floors[floor+1],end:(words,stay)=>{if(!stay)breakout.forget();parting=words;farewell();stop('You are out')}})
 }
 // Which way next, for the line at the top of the screen.
 function goal(p,ex,ez){

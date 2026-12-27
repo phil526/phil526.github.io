@@ -144,7 +144,7 @@ function neon(x,z,text,col){
  m.position.set(x,4.45,z+.13);scene.add(m)
  glow(scene,x,4.4,z+.2,2.8,7,col).material.opacity=.38
 }
-import marketURL from '../assets/market-DRZ64UfT.webp'
+import marketURL from './textures/market.webp'
 function boulevard(){
  const market=new T.TextureLoader().load(marketURL)
  market.colorSpace=T.SRGBColorSpace
@@ -321,6 +321,8 @@ function pictograms(){
  picto(s*7.45,6.6+(j%3)*1.4,z,list[i],cols[(i+j)%cols.length],-s*Math.PI/2,1.5+(j%2)*.4)
  }
 }
+// What of the street is still standing fifty years later, see oldtown.js.
+export const relics=[]
 export function build(){
  scene.background=new T.Color(0x1d2029);scene.fog=new T.FogExp2(0x262833,.017)
  scene.add(new T.HemisphereLight(0xc8d4ff,0x6a5048,.62))
@@ -338,5 +340,6 @@ export function build(){
  batch.forEach(([x,y,z,w,h,d],i)=>mesh.setMatrixAt(i,roadMatrix(x,y,z,w,h,d)))
  scene.add(mesh)
  }
+ relics.push(...scene.children)
  return surroundings
 }
