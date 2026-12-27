@@ -87,7 +87,11 @@ const BossFight = (() => {
     for (const text of said)
       beats.push({ kind: 'line', speaker: boss.name, text, len: 1.1 + text.length * 0.045 });
     beats.push({ kind: 'line', speaker: hero.name, text: replies[hero.id] || replies[0], len: 1.9, hero: true });
-    beats.push({ kind: 'aura', len: final ? 2.6 : 2 });
+    // Philip 27 Dec: the aura ran 2 s and then cut straight to the fight.
+    // It now runs a little longer and holds a wide 'settle' shot on the
+    // powered-up boss before control comes back.
+    beats.push({ kind: 'aura', len: final ? 3 : 2.4 });
+    beats.push({ kind: 'settle', len: final ? 1.6 : 1.3 });
     return { boss, who, final, beats, beat: 0, at: 0, last: null, done: false, rage: false };
   }
   function rage(boss) {
@@ -177,6 +181,21 @@ const BossFight = (() => {
     if (!root) return;
     const { beat, p } = state;
     root.dataset.beat = beat.kind;
+    // The bars and the vignette reach the screen edges, not just the battle
+    // box: the painted stage runs past it on most screens (iPad, portrait,
+    // wide TVs), which left bare strips beside and below the bars.
+    // The battle box can be scaled (portrait, square screens), so measure in
+    // its own units.
+    const host = root.parentElement;
+    const box = host?.getBoundingClientRect();
+    if (box && host.offsetWidth) {
+      const k = box.width / host.offsetWidth;
+      const set = (name, px) => root.style.setProperty(name, (Math.max(0, px) / k).toFixed(0) + 'px');
+      set('--bl', box.left);
+      set('--br', innerWidth - box.right);
+      set('--bt', box.top);
+      set('--bb', innerHeight - box.bottom);
+    }
     root.classList.toggle('carded', beat.kind === 'enter' || (show.beat <= 1 && !show.rage));
     const line = root.querySelector('.bossline');
     if (beat.kind === 'line') {

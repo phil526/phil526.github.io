@@ -9,34 +9,35 @@
 }
 .bossshow .bar {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 86rem;
+  left: calc(0px - var(--bl, 0px));
+  right: calc(0px - var(--br, 0px));
+  height: calc(var(--bt, 0px) + 96rem);
   background: #050407;
   box-shadow: 0 0 30rem #000;
   transition: translate 0.55s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 .bossshow .bar.top {
-  top: 0;
+  top: calc(0px - var(--bt, 0px));
   translate: 0 -100%;
 }
 .bossshow .bar.bottom {
-  bottom: 0;
+  bottom: calc(0px - var(--bb, 0px));
+  height: calc(var(--bb, 0px) + 96rem);
   translate: 0 100%;
 }
-.bossshow:not([data-beat='aura']) .bar,
+.bossshow:not([data-beat='aura']):not([data-beat='settle']) .bar,
 .bossshow[data-beat='aura'].early .bar {
   translate: 0 0;
 }
 .bossshow:before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: calc(0px - var(--bt, 0px)) calc(0px - var(--br, 0px)) calc(0px - var(--bb, 0px)) calc(0px - var(--bl, 0px));
   background: radial-gradient(ellipse at 30% 55%, transparent 20%, #05040ac9 80%);
   opacity: 0;
   transition: opacity 0.6s;
 }
-.bossshow:not([data-beat='aura']):before {
+.bossshow:not([data-beat='aura']):not([data-beat='settle']):before {
   opacity: 1;
 }
 .bosscard {
