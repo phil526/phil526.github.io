@@ -36,7 +36,8 @@ function staffSkin(look, faction) {
       {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float l=dot(c,vec3(.3,.59,.11));
        float coat=(1.-smoothstep(.03,.07,mx-mn))*smoothstep(.18,.32,l);
        diffuseColor.rgb=mix(c,vec3(.075,.085,.048)*(.55+l*.9),coat);
-       float blue=smoothstep(.04,.1,c.b-max(c.r,c.g*.9));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.026,.022),blue);}`) }
+       float blue=smoothstep(.04,.1,c.b-max(c.r,c.g*.9));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.026,.022),blue);
+       float jeans=smoothstep(.0,.04,c.b-c.r)*(1.-coat)*(1.-blue);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.046,.032)*(.6+l),jeans);}`) }
     return (staffMats[look + faction] = { ...base, p_body: body })
   }
   if (staffMats[look]) return staffMats[look]

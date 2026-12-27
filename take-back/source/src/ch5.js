@@ -10,6 +10,7 @@ import * as A from './audio.js'
 import { Soldier } from './actors.js'
 import { V, spawn, later, makeRain } from './storykit.js'
 import { HZ0, HZ1, TOWER, FLOOR, CAB, ROOF } from './maps/airfield.js'
+import { sign } from './kit.js'
 
 const $ = id => document.getElementById(id)
 const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k) }
@@ -202,7 +203,18 @@ function screens(ch, w, map) {
     const lap = screen(256, 160, () => { }); draw(lap, 'theirs', 3)
     w.box(arm, tx - .45, .78, tz - .1, .34, .02, .24, { rot: .3, collide: false })
     const lm = new T.Mesh(new T.PlaneGeometry(.32, .2), new T.MeshBasicMaterial({ map: lap.t, toneMapped: false })); lm.position.set(tx - .5, .91, tz - .21); lm.rotation.y = .3; lm.rotateX(-.2); w.add(lm)
-    led.scale.setScalar(1.6) }
+    led.scale.setScalar(1.6)
+    // the clutter of a shoot: a clapperboard, coffee, a script, a road case, cable run to the set, a director's chair
+    const blk = new T.MeshStandardMaterial({ color: 0x141414, roughness: .6 }), wht = new T.MeshStandardMaterial({ color: 0xd8d4c8, roughness: .7 })
+    w.box(blk, tx + .35, .78, tz + .12, .28, .015, .22, { rot: -.5, collide: false }); for (let k = 0; k < 4; k++) w.box(wht, tx + .35 + (k - 1.5) * .06, .797, tz + .02, .03, .004, .05, { rot: -.5, collide: false })
+    { const cup = new T.Mesh(new T.CylinderGeometry(.04, .033, .1, 12), wht); cup.position.set(tx + .1, .83, tz + .22); w.add(cup) }
+    w.box(new T.MeshStandardMaterial({ color: 0xe8e4d8, roughness: .9 }), tx - .15, .78, tz + .15, .21, .01, .3, { rot: .15, collide: false })
+    w.box(blk, tx + 1.3, 0, tz - .4, 1.1, .7, .6, { rot: .2 }); w.box(new T.MeshStandardMaterial({ color: 0x8a8a86, metalness: .7, roughness: .4 }), tx + 1.3, .69, tz - .4, 1.12, .03, .62, { rot: .2, collide: false })
+    for (let k = 0; k < 10; k++) w.box(blk, tx - .3 - k * .7, .005, tz + .4 + Math.sin(k * .9) * .3 + k * .45, .7, .012, .025, { rot: .6 + Math.sin(k) * .3, collide: false })
+    { const cx = tx - 1.25, cz = tz + .1, wd = new T.MeshStandardMaterial({ color: 0x5a4028, roughness: .7 }), cv = new T.MeshStandardMaterial({ color: 0x1e1e20, roughness: .9 })
+      for (const sx of [-.24, .24]) { w.box(wd, cx + sx, 0, cz, .04, .9, .04, { collide: false }); w.box(wd, cx + sx, 0, cz + .4, .04, 1.4, .04, { collide: false }) }
+      w.box(cv, cx, .5, cz + .2, .48, .02, .42, { collide: false }); w.box(cv, cx, 1.05, cz + .4, .48, .3, .02, { collide: false })
+      sign(w, 'DIRECTOR', cx, 1.2, cz + .425, Math.PI, { w: .4, h: .1, size: 40, bg: '#1e1e20', fg: '#e8e4d8' }) } }
 }
 
 // ------------------------------------------------------------------------------------------ the tower: a car
@@ -295,6 +307,9 @@ function reveal(ch) {
       t += dt
       cam.position.copy(start).lerp(eye, ease(t / 2.4)); const h = hale.g.position.clone().add(V(0, 1.55, 0))
       look.copy(look0).lerp(h, ease((t - .6) / 2.2)); cam.up.set(0, 1, 0); cam.lookAt(look)
+      // lightning over the airfield as he turns: two quick flashes that show him whole, the thunder a beat later
+      if (G.hemi) { G.scn.h0 ??= G.hemi.intensity; const f = (t > 2.5 && t < 2.6) || (t > 2.72 && t < 2.8) || (t > 9.4 && t < 9.48) ? 7 : 1; G.hemi.intensity = G.scn.h0 * f
+        if (t > 3.3 && !G.scn.th) { G.scn.th = 1; A.play('frag', { vol: .5, rate: .35 }) } }
       if (t > 1.2 && !G.scn.a) { G.scn.a = 1; ch.line('HALE: Hello, Matthews.', null, 2) }
       if (t > 3.6 && !G.scn.b) { G.scn.b = 1; ch.line('MATTHEWS: Colonel Hale. OVERWATCH. SHEPHERD. All of it, you.', null, 3.6) }
       if (t > 7.6 && !G.scn.c) { G.scn.c = 1; ch.line('HALE: Every war needs a reason, Matthews. A rogue officer, a massacre on camera... I gave them one. Three men was a small price.', null, 6.4, { vol: 1.1 }) }
@@ -306,6 +321,7 @@ function reveal(ch) {
 }
 function choice(ch) {
   const G = ch.G
+  if (G.hemi && G.scn?.h0) G.hemi.intensity = G.scn.h0
   G.scn = { sat: .85, dark: 0, ko: 0, lid: 0, glare: .05, update: () => { } }
   ch.card('THE ROOF', 'Arrest him, or end it',
     `Colonel Simon Hale stands at the parapet in the rain with his hands open. Behind him the city's screens are running your footage, and theirs, side by side. Down on the apron the first blue lights are coming through the east gate.<br><br>Carl Richards' and Rick Owens' tags are in your pocket.`,
@@ -338,15 +354,21 @@ function still(kind) {
     for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${R(.08, .55)})`; g.fillRect(R(0, W), R(0, H * .42), 1.4, 1.4) }
     g.fillStyle = '#0a0e14'; g.beginPath(); g.moveTo(0, H * .46); for (let x = 0; x <= W; x += 30) g.lineTo(x, H * .46 - Math.max(0, Math.sin(x * .006 + 1) * 10) - R(0, 3)); g.lineTo(W, H * .47); g.lineTo(0, H * .47); g.fill()
     for (let i = 0; i < 70; i++) { const x = R(80, 700); g.fillStyle = `rgba(255,${R(170, 220) | 0},120,${R(.35, .9)})`; g.fillRect(x, H * .455 - R(0, 6), 2, 2) }   // the coast falling away
-    g.fillStyle = 'rgba(255,240,200,.9)'; g.beginPath(); g.arc(1010, H * .44, 2.4, 0, 7); g.fill(); g.fillStyle = 'rgba(255,240,200,.12)'; g.beginPath(); g.moveTo(1010, H * .44); g.lineTo(1280, H * .40); g.lineTo(1280, H * .47); g.fill()   // a lighthouse
+    g.fillStyle = 'rgba(255,240,200,.9)'; g.beginPath(); g.arc(1010, H * .44, 2.4, 0, 7); g.fill(); { const lb = g.createLinearGradient(1010, 0, 1280, 0); lb.addColorStop(0, 'rgba(255,240,200,.16)'); lb.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = lb; g.beginPath(); g.moveTo(1010, H * .44); g.lineTo(1280, H * .41); g.lineTo(1280, H * .465); g.fill() }   // a lighthouse
     const sea = g.createLinearGradient(0, H * .47, 0, H); sea.addColorStop(0, '#0c141e'); sea.addColorStop(1, '#020306'); g.fillStyle = sea; g.fillRect(0, H * .47, W, H)
     for (let i = 0; i < 900; i++) { const y = R(H * .47, H), k = (y - H * .47) / (H * .53); g.fillStyle = `rgba(150,180,210,${R(.02, .09) * (1 - k * .4)})`; g.fillRect(R(0, W), y, R(6, 50) * (.3 + k * 2), 1 + k) }
-    // the wake: two foam lines spreading from under the stern, churned white water between
-    for (let i = 0; i < 2600; i++) { const k = Math.pow(Math.random(), .7), y = H * .48 + k * H * .52, half = 18 + k * 420, x = 640 + (Math.random() - .5) * 2 * half * (Math.random() < .5 ? 1 : Math.random())
-      g.fillStyle = `rgba(220,232,240,${R(.04, .22) * (.4 + k)})`; g.fillRect(x, y, R(2, 14) * (.4 + k), 1.5) }
+    // the wake: churned white water boiling out from under the stern, spreading and breaking up as it runs back
+    for (let i = 0; i < 5200; i++) { const k = Math.pow(Math.random(), 1.6), y = H * .47 + (1 - k) * H * .53, half = 10 + (1 - k) * 360
+      const u = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5, x = 640 + u * half * (1 + Math.sin(y * .05 + u * 3) * .08), a = (1 - Math.abs(u) * .7) * R(.05, .28) * (.5 + (1 - k) * .8)
+      g.fillStyle = `rgba(214,228,236,${a})`; g.beginPath(); g.ellipse(x, y, R(2, 9) * (.3 + (1 - k) * 1.6), .7 + (1 - k) * 1.8, 0, 0, 7); g.fill() }
+    // a dark trough either side of the foam and a few bright breaking crests
+    for (let i = 0; i < 160; i++) { const k = Math.random(), y = H * .5 + k * H * .5, x = 640 + (Math.random() < .5 ? -1 : 1) * (30 + k * 330) * R(.85, 1.1); g.fillStyle = `rgba(240,248,252,${R(.15, .45)})`; g.fillRect(x, y, R(4, 16) * (.4 + k), 1 + k * 1.5) }
     // the stern rail and deck, lit from a lamp behind you
     const dk = g.createLinearGradient(0, 600, 0, H); dk.addColorStop(0, '#2a2620'); dk.addColorStop(1, '#100e0c'); g.fillStyle = dk; g.fillRect(0, 640, W, H)
     g.fillStyle = '#c8b898'; g.fillRect(0, 560, W, 9); g.fillStyle = '#6a604e'; g.fillRect(0, 569, W, 4); for (let x = 20; x < W; x += 110) { g.fillStyle = '#8a7e66'; g.fillRect(x, 560, 9, 90) } g.fillStyle = '#7a705a'; g.fillRect(0, 606, W, 5)
+    { const lg = g.createRadialGradient(260, 470, 10, 260, 560, 620); lg.addColorStop(0, 'rgba(255,200,130,.35)'); lg.addColorStop(1, 'rgba(255,200,130,0)'); g.fillStyle = lg; g.fillRect(0, 520, W, 200) }   // the deck lamp behind, over the left shoulder
+    g.strokeStyle = '#8a8a86'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(752, 562); g.quadraticCurveTo(746, 610, 744, 650); g.stroke(); g.beginPath(); g.moveTo(768, 562); g.quadraticCurveTo(772, 606, 776, 640); g.stroke(); g.beginPath(); g.ellipse(760, 564, 10, 5, 0, Math.PI, 0); g.stroke()
+    for (const [x, y, r] of [[738, 650, -.3], [772, 642, .25]]) { g.save(); g.translate(x, y); g.rotate(r); g.fillStyle = '#b8bcc0'; g.fillRect(-9, 0, 18, 28); g.fillStyle = 'rgba(255,240,210,.6)'; g.fillRect(-9, 0, 4, 28); g.restore() }   // Richards's and Owens's tags
     g.strokeStyle = '#d84a2a'; g.lineWidth = 16; g.beginPath(); g.arc(1080, 600, 44, 0, 7); g.stroke(); g.strokeStyle = '#e8e0d0'; g.lineWidth = 16; for (let q = 0; q < 4; q++) { g.beginPath(); g.arc(1080, 600, 44, q * Math.PI / 2 + .2, q * Math.PI / 2 + .6); g.stroke() }   // a lifebuoy on the rail
   }
   for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * W, Math.random() * H, 2, 2) }
