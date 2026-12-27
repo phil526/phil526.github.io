@@ -304,21 +304,22 @@ body[data-scene='combat'] #hud {
   transform: translateX(-50%) scaleX(-1);
 }
 .spellplane {
-  width: 100%;
+  width: calc(100% + 640rem);
   height: 100%;
   position: absolute;
-  inset: 0;
+  inset: 0 auto auto -320rem;
   z-index: 8;
   pointer-events: none;
 }
 /* Additive light from spells: brightens the painted stage underneath. The
    floor layer sits behind the fighters (sigils, light columns, shock rings). */
+/* Both run 320rem past each stage edge (game.js SPELL_OX). */
 .spellfloor,
 .spelllight {
-  width: 100%;
+  width: calc(100% + 640rem);
   height: 100%;
   position: absolute;
-  inset: 0;
+  inset: 0 auto auto -320rem;
   z-index: 9;
   pointer-events: none;
   mix-blend-mode: screen;

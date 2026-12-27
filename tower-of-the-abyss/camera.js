@@ -135,6 +135,7 @@ const BattleCam = (() => {
       flash = 0,
       white = 0, // near-white impact sphere, 0..1
       whiteGrow = 0,
+      fg = 0,
       rays = 0, // light rays / speed lines from the caster, 0..1
       angle = 0; // 1 = the reverse-angle backdrop
     const cut = 0.8;
@@ -146,17 +147,20 @@ const BattleCam = (() => {
       const gather = span(p, 0.1, 0.3);
       const swing = inOut(span(p, 0.3, 0.48));
       const hold = span(p, 0.48, cut);
+      // A melee hero has already dashed most of the way in by the cut, so the
+      // swing starts from there, not from the empty spot they left.
+      const from = sh.melee && p > 0.3 ? 0.55 + 0.45 * swing : swing;
       focus = {
-        x: mix(sh.source.x, sh.target.x, swing),
-        y: mix(sh.source.y, sh.target.y, swing),
+        x: mix(sh.source.x, sh.target.x, from),
+        y: mix(sh.source.y, sh.target.y, from),
       };
-      zoom = 1 + 1.05 * push + 0.12 * gather - 0.2 * swing + 0.14 * hold;
+      zoom = 1 + 0.95 * push + 0.12 * gather - 0.12 * swing + 0.12 * hold;
       center = push;
       roll = sh.side * (2.6 * push + 0.8 * gather - 2.4 * swing + 0.7 * hold);
       orbit = sh.side * (0.25 * gather + 0.55 * swing + 0.12 * hold);
       // Zoom blur rides the camera's speed: the push and the whip.
       blur = 0.9 * sin(PI * span(p, 0, 0.13)) ** 0.7;
-      blur = max(blur, 0.95 * sin(PI * span(p, 0.3, 0.48)));
+      blur = max(blur, 0.5 * sin(PI * span(p, 0.3, 0.4)));
       grade = 0.8 * span(p, 0, 0.14);
       // Light rays and speed lines burst from the caster while it gathers power.
       rays = span(p, 0.08, 0.15) * (1 - span(p, 0.27, 0.33));
@@ -164,9 +168,12 @@ const BattleCam = (() => {
       // A hard cut at the end of the gather: the whole swing then plays from
       // the reverse side, so nobody changes sides mid-move.
       angle = p > 0.3 ? 1 : 0;
+      // Over-the-shoulder: the hero's own silhouette in the near foreground of
+      // the reverse shot, so it reads as the camera having turned round.
+      fg = sh.hero && !sh.melee ? span(p, 0.4, 0.46) : 0;
       // The clip's white-out: a near-white sphere for a beat, then a long glow.
       // A hard-rimmed sphere that grows fast, holds a beat, then goes (about 0.15 s).
-      white = p > sh.impact - 0.01 ? (1 - span(p, sh.impact + 0.035, sh.impact + 0.075)) ** 1.5 : 0;
+      white = p > sh.impact - 0.01 ? (1 - span(p, sh.impact + 0.05, sh.impact + 0.12)) ** 1.5 : 0;
       whiteGrow = span(p, sh.impact - 0.01, sh.impact + 0.03);
       flash = p > sh.impact && p < sh.impact + 0.24 ? (1 - span(p, sh.impact, sh.impact + 0.24)) ** 1.2 : 0;
     } else if (sh.tier === 'hit') {
@@ -203,6 +210,7 @@ const BattleCam = (() => {
       flash = 0;
       white = 0;
       rays = 0;
+      fg = 0;
       angle = e < 0.5 ? angle : 0;
       grade *= 1 - span(p, cut, 1);
     }
@@ -224,7 +232,9 @@ const BattleCam = (() => {
     const axis = mirror && sh.target ? sh.target.x : w / 2;
     if (mirror) focus = { x: 2 * axis - focus.x, y: focus.y };
     const aim = sh.target && mirror ? { x: 2 * axis - sh.target.x, y: sh.target.y } : sh.target;
-    const pc = { x: w * 0.42, y: h * 0.47 };
+    // On a big skill the subject sits a little lower, so the back row's heads
+    // stay clear of the top bar in the close-up.
+    const pc = { x: w * 0.42, y: h * (sh.tier === 'big' ? 0.53 : 0.47) };
     const sx = c.x + (focus.x - c.x) * (1 - center) + (pc.x - c.x) * center,
       sy = c.y + (focus.y - c.y) * (1 - center) + (pc.y - c.y) * center;
     let tx = sx - (c.x + (focus.x - c.x) * zoom),
@@ -241,8 +251,10 @@ const BattleCam = (() => {
     }
     // Never pan past the stage edge: the fighters' and spells' layers end there.
     // (Mirrored, the layers span 2·axis − w … 2·axis instead of 0 … w.)
+    // Mirrored, allow a little past the far edge so the target can sit in the
+    // open middle; the backdrop is overscanned and the effects fade before it.
     const L = mirror ? 2 * axis - w : 0,
-      R = L + w;
+      R = L + w + (mirror ? 220 : 0);
     tx = clamp(tx, w - c.x - (R - c.x) * zoom, -c.x - (L - c.x) * zoom);
     ty = clamp(ty, -(h - c.y) * (zoom - 1), c.y * (zoom - 1));
     return {
@@ -256,6 +268,7 @@ const BattleCam = (() => {
       flash,
       white,
       whiteGrow,
+      fg,
       rays,
       angle,
       mirror,

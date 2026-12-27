@@ -12,7 +12,7 @@ const HD2D = (() => {
   const images = new Map();
   let world, dof, dofCtx, soft, softCtx, zoom, zoomCtx, plate, plateCtx;
   let glow, glowCtx, spell, spellLight, grade, dim, tint, pool, flash, white, vig, lensEl;
-  let rays, raysCtx, revEl, reverseOn = false;
+  let rays, raysCtx, radial, radialCtx, fgEl, fgCtx, fgScratch, comp, compCtx, revEl, reverseOn = false;
   const revImages = new Map(); // base painting url -> Image of its reverse angle
   // How much each reverse painting is enlarged from its bottom edge so its
   // floor line lands where the forward painting's does (fighters keep their feet).
@@ -203,6 +203,28 @@ const HD2D = (() => {
       '<i class="dim"></i><i class="tint"></i><i class="pool"></i><i class="flash"></i><i class="white"></i><i class="vig"></i><canvas class="rays"></canvas>';
     lens.after(grade);
     [dim, tint, pool, flash, white, vig, rays] = grade.children;
+    // Whole-frame radial blur: a small copy of the set, the fighters and the
+    // spell, stacked outward from the focus while the camera rushes.
+    radial = document.createElement('canvas');
+    radial.className = 'radial';
+    radial.width = 480;
+    radial.height = 300;
+    radialCtx = radial.getContext('2d');
+    grade.prepend(radial);
+    fgEl = document.createElement('canvas');
+    fgEl.className = 'foreground';
+    fgEl.width = 480;
+    fgEl.height = 300;
+    fgCtx = fgEl.getContext('2d');
+    const scratch = document.createElement('canvas');
+    scratch.width = fgEl.width;
+    scratch.height = fgEl.height;
+    fgScratch = scratch.getContext('2d');
+    radial.after(fgEl);
+    comp = document.createElement('canvas');
+    comp.width = radial.width;
+    comp.height = radial.height;
+    compCtx = comp.getContext('2d');
     rays.width = 640;
     rays.height = 375;
     raysCtx = rays.getContext('2d');
@@ -220,6 +242,8 @@ const HD2D = (() => {
     flash.style.opacity = 0;
     white.style.opacity = 0;
     rays.style.opacity = 0;
+    if (radial) radial.style.opacity = 0;
+    if (fgEl) fgEl.style.opacity = 0;
     setReverse(false);
     if (zoom) zoom.style.opacity = 0;
     if (soft) soft.style.opacity = 0;
@@ -272,6 +296,109 @@ const HD2D = (() => {
     zoom.style.opacity = Math.min(1, k * 1.25).toFixed(3);
   }
 
+  // Draw an element's on-screen box into the composite (mirrored if the lens is).
+  function blit(el, box, sx, sy, flip, mode) {
+    if (!el || !el.width) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.right < box.left || r.left > box.right) return;
+    const x = (r.left - box.left) * sx,
+      y = (r.top - box.top) * sy,
+      w = r.width * sx,
+      h = r.height * sy;
+    compCtx.globalCompositeOperation = mode || 'source-over';
+    if (flip) {
+      compCtx.save();
+      compCtx.translate(x + w, y);
+      compCtx.scale(-1, 1);
+      compCtx.drawImage(el, 0, 0, w, h);
+      compCtx.restore();
+    } else compCtx.drawImage(el, x, y, w, h);
+  }
+  // The acting hero, huge, dark and out of focus at the left of the reverse shot.
+  function foreground(cam) {
+    const k = cam.fg || 0;
+    // Landscape only: on a portrait screen the field is the top half and the
+    // figure would land in the menu area.
+    const wide = grade.clientWidth > grade.clientHeight;
+    const art = k > 0.01 && wide && lensEl && lensEl.querySelector('.actinghero .bodyart');
+    if (!art) {
+      fgEl.style.opacity = 0;
+      return;
+    }
+    const W = fgEl.width,
+      H = fgEl.height;
+    fgCtx.clearRect(0, 0, W, H);
+    const h = H * 1.35,
+      w = (h * art.width) / art.height,
+      x = W * 0.06 - w / 2 - (1 - k) * W * 0.08,
+      y = H * 1.22 - h;
+    // Heroes face left; on the reverse side they face the target, to the right.
+    // A near-black figure with a thin warm rim where the spell light catches it.
+    const put = (ctx, dx, dy, colour, keep) => {
+      ctx.save();
+      ctx.translate(x + w + dx, y + dy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(art, 0, 0, w, h);
+      ctx.restore();
+      // keep: darken but leave a trace of the costume showing through.
+      ctx.globalCompositeOperation = keep ? 'source-atop' : 'source-in';
+      ctx.fillStyle = colour;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+    };
+    put(fgCtx, 1.5, -1.5, '#ffc27a');
+    put(fgScratch, 0, 0, 'rgba(22,10,20,0.8)', true);
+    fgCtx.drawImage(fgScratch.canvas, 0, 0);
+    fgScratch.clearRect(0, 0, W, H);
+    fgEl.style.opacity = k.toFixed(3);
+  }
+  function radialBlur(cam) {
+    const k = cam.blur || 0;
+    if (k < 0.08 || !lastURL) {
+      radial.style.opacity = 0;
+      return;
+    }
+    const box = radial.getBoundingClientRect();
+    const W = radial.width,
+      H = radial.height,
+      sx = W / box.width,
+      sy = H / box.height;
+    compCtx.globalCompositeOperation = 'source-over';
+    compCtx.fillStyle = '#000';
+    compCtx.fillRect(0, 0, W, H);
+    // The set: the depth-of-field canvas rides the world's transform.
+    blit(dof, box, sx, sy, false);
+    if (lensEl) {
+      const flip = !!cam.mirror;
+      for (const art of lensEl.querySelectorAll('.bodyart')) blit(art, box, sx, sy, flip);
+      blit(spell, box, sx, sy, flip);
+      blit(spellLight, box, sx, sy, flip, 'lighter');
+    }
+    compCtx.globalCompositeOperation = 'source-over';
+    const fx = (cam.screen.x - box.left) * sx,
+      fy = (cam.screen.y - box.top) * sy;
+    radialCtx.globalCompositeOperation = 'source-over';
+    radialCtx.globalAlpha = 1;
+    radialCtx.drawImage(comp, 0, 0);
+    const steps = 9;
+    for (let i = 1; i <= steps; i++) {
+      const sc = 1 + 0.16 * k * (i / steps);
+      radialCtx.globalAlpha = 1 / (i + 1);
+      radialCtx.drawImage(comp, fx - fx * sc, fy - fy * sc, W * sc, H * sc);
+    }
+    // Sharp in the middle, like the clip: punch a soft hole round the focus.
+    radialCtx.globalCompositeOperation = 'destination-out';
+    radialCtx.globalAlpha = 1;
+    const g = radialCtx.createRadialGradient(fx, fy, 0, fx, fy, H * 0.55);
+    g.addColorStop(0, '#000');
+    g.addColorStop(0.25, '#000');
+    g.addColorStop(1, '#0000');
+    radialCtx.fillStyle = g;
+    radialCtx.fillRect(0, 0, W, H);
+    radialCtx.globalCompositeOperation = 'source-over';
+    radial.style.opacity = Math.min(0.95, k * 1.15).toFixed(3);
+  }
+
   // Fighters away from the focus blur with the camera move too (the clip smears
   // the whole frame but keeps the subject sharp).
   function smear(cam) {
@@ -320,7 +447,8 @@ const HD2D = (() => {
     const k = (cam && cam.blur) || 0;
     if (k > 0.05) {
       // The glow canvas sits inside the lens, which is mirrored on the reverse angle.
-      const fx = ((cam.mirror ? 2 * cam.axis - cam.focus.x : cam.focus.x) / w) * glow.width,
+      const ox = +spell.dataset.ox || 0;
+      const fx = (((cam.mirror ? 2 * cam.axis - cam.focus.x : cam.focus.x) + ox) / (w + 2 * ox)) * glow.width,
         fy = (cam.focus.y / h) * glow.height;
       for (let i = 1; i <= 6; i++) {
         const sc = 1 + 0.09 * k * i;
@@ -348,7 +476,7 @@ const HD2D = (() => {
     // Crushed blacks and punch on the painted set only (fighters stay true).
     // A gentle S-curve all the time (the paintings are a little flat), more on a skill.
     world.style.filter =
-      'contrast(' + (1.1 + 0.2 * cam.grade).toFixed(3) + ') saturate(' + (0.84 + 0.36 * cam.grade).toFixed(3) + ') brightness(' + (1.2 + 0.05 * cam.grade).toFixed(3) + ')';
+      'contrast(' + (1.1 + 0.35 * cam.grade).toFixed(3) + ') saturate(' + (0.84 + 0.36 * cam.grade).toFixed(3) + ') brightness(' + (1.2 - 0.12 * cam.grade).toFixed(3) + ')';
     vig.style.opacity = Math.min(1, cam.grade * 1.25).toFixed(3);
     // The field darkens a touch so the spell carries the light (as in the clip).
     dim.style.opacity = (cam.grade * 0.45).toFixed(3);
@@ -365,7 +493,7 @@ const HD2D = (() => {
     white.style.setProperty('--px', fx);
     white.style.setProperty('--py', fy);
     white.style.opacity = (cam.white || 0).toFixed(3);
-    white.style.setProperty('--wr', (140 + 250 * (cam.whiteGrow || 0)).toFixed(0) + 'rem');
+    white.style.setProperty('--wr', (160 + 360 * (cam.whiteGrow || 0)).toFixed(0) + 'rem');
     const box = grade.getBoundingClientRect(),
       scale = box.width / w;
     cam.screen = {
@@ -373,6 +501,8 @@ const HD2D = (() => {
       y: box.top + (h / 2 + (cam.focus.y - h / 2) * cam.zoom + cam.ty) * scale,
     };
     smear(cam);
+    radialBlur(cam);
+    foreground(cam);
     drawRays(cam, t);
   }
 
