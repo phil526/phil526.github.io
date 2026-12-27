@@ -8,6 +8,7 @@ import {mode} from './mode'
 import {recruit,squad,alert,hear,pairUp} from './squad'
 import {notice,looks,bodies,torches} from './stealth'
 import {record} from './record'
+import {enlist,foe} from './foes'
 import {resetAndroid,think,turret,resetTurret,watch,trail} from './machines'
 
 // One research floor's fight: who is on it, what they can see and what they do.
@@ -38,6 +39,7 @@ export function muster(data,level,bots,enemies){
  arrived=0
  level.cabinets.forEach((c,i)=>{const e=reuse(androids,i,()=>Object.assign(combatAndroid(),{android:true,slot:i}));resetAndroid(e,i,c);e.wakeIn=0;e.power=5;e.memory=e.heat=0;e.found=false;c.unit=e;join(e)})
  ;(data.turrets||[]).forEach(([x,z,y],i)=>{const e=reuse(turrets,i,turret);resetTurret(e,i,x,z,y);e.power=4;join(e)})
+ enlist(data.foes,level,enemies)
 }
 // The vaults beside the lift stay shut until the hunter has his bearings.
 let arrived=0
@@ -118,7 +120,8 @@ export function battle(world,p,time,ctx){
  // Whoever is shut away behind a bulkhead waits, unseen and undrawn.
  if(level.split&&!e.dormant&&!(e.drone&&!e.hp)){const cut=level.split(e.p,p);e.g.visible=!cut;if(cut){if(e.drone)ctx.hum(e,dt,false);continue}}
  if(!e.hp){
- if(e.turret)watch(e,p,time,dt,true,clear,floorAt,ctx.reach)
+ if(e.foe)foe(e,p,false,dt,ctx,time,animate)
+ else if(e.turret)watch(e,p,time,dt,true,clear,floorAt,ctx.reach)
  else if(e.drone){
  ctx.hum(e,dt,false);if(!e.g.visible)continue
  e.p.y=Math.max(.16,e.p.y-dt*5);e.g.rotation.z+=dt*9
@@ -164,7 +167,7 @@ export function battle(world,p,time,ctx){
  eye.set(e.p.x,1.6-e.duck,e.p.z)
  const facing=Math.abs(turn(Math.atan2(p.x-e.p.x,p.z-e.p.z)-e.g.rotation.y-(e.twist||0)))
  const aware=e.memory>0
- let visible=!hidden&&!(e.stun>0)&&d<(level.sight||27)&&(aware||(e.duty?looks(e,p,d):facing<1.15||d<2.4))&&clear(eye,p)
+ let visible=!hidden&&!(e.stun>0)&&d<(level.sight||(e.foe==='sniper'&&aware?46:27))&&(aware||(e.duty?looks(e,p,d):facing<1.15||d<2.4))&&clear(eye,p)
  was.copy(e.p)
  if(level.sight){e.g.visible=d<46;if(!e.g.visible)continue}
  if(e.duty&&!aware){
@@ -173,6 +176,10 @@ export function battle(world,p,time,ctx){
  if(before<.02&&e.heat>.02)ctx.curious?.(e)
  if(visible)ctx.spotted?.(e)
  }else if(e.duty&&level.alarmed()&&visible)redLights(ctx)
+ if(e.foe){
+ if(visible&&!e.duty&&e.foe==='husk')e.memory=9
+ foe(e,p,visible,dt,ctx,time,animate);continue
+ }
  if(e.android){
  if(e.dormant){
  if(!e.cabinet.called){if(arrived>1.5&&(e.wakeIn>0&&(e.wakeIn-=dt)<=0||!hidden&&Math.hypot(p.x-e.cabinet.x,p.z-e.cabinet.z)<(ctx.loud?7.2:2.2)&&clear(eye.set(e.cabinet.x,1.6,e.cabinet.z),p)))release(e,ctx)}
@@ -201,6 +208,7 @@ export function battle(world,p,time,ctx){
  }
  continue
  }
+ if(e.flinch>0)e.flinch-=dt
  const shot=squad(e,p,visible,dt,ctx)
  e.alert=visible&&!e.want
  if(!(e.stun>0))e.duck=T.MathUtils.damp(e.duck,e.want,6.5,dt)

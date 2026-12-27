@@ -52,3 +52,11 @@ v2-varga1 (re-recorded), v2-varga15, v2-nurse1, v2-nurse2 (Chapter 2 opens in Th
 models/voss, ishii, okoro, tanaka (Varga and the theatre staff):
   Copied from Nightfall's doctor models (nightfall/source/models/troops, made there with tools/make_doctors.py
   from MakeHuman, CC0). No credits spent.
+
+v4-* and v5-* (the 56 Chapter 4 and 5 voice lines plus four ending lines v5-end-*; keys and words in tools/voice-lines-ch45.md):
+  ChatGPT speech (OpenAI, Philip's ChatGPT account), 27 Dec 2026, one chat per character, fictional voices
+  (Varga and Voss each a new saved voice in that account). Not the ElevenLabs cast of Chapters 1-3.
+  Each file checked against its line with faster-whisper; wrong takes re-made where ChatGPT allowed
+  (v5-matthe1, v5-matthe2 and v5-matthe5 keep slightly slurred first takes; v5-end-m1 had a spoken stage direction cut off the front). Trimmed, long pauses shortened,
+  loudness-matched (-16 LUFS, radio -17) and made mono with ffmpeg; radio, intercept and OVERWATCH lines got a
+  320-3300 Hz band and compression, the newsreader a 180-6500 Hz TV band.

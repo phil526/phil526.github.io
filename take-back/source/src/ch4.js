@@ -74,12 +74,12 @@ export function onStart(ch, map, opts) {
   towerLight(ch)
   tags(ch)
   const once = {}, at = (k, test, fn) => w.update.push(() => { if (!once[k] && G.state === 'play' && test(P.pos)) { once[k] = 1; fn() } })
-  at('bridge', p => p.z < -14, () => ch.line('NADIA KERR (RADIO): Hollow Ground went quiet the week after your team died. Halberd took it over the same day. Funny, that.', null, 6))
-  at('dogs', p => p.z < -32, () => { A.voice('shout', V(-20, 0, -60)); ch.line('NADIA KERR (RADIO): They\'ve got dogs on the wire. Keep low, keep moving.', null, 3.6) })
-  at('fence', p => p.z < -41, () => ch.line('MATTHEWS: We put this fence up. I know where it sags.', null, 3))
-  at('trucks', p => p.z < -64 && p.z > -100, () => ch.line('MATTHEWS: Same crow as the hospital. Same people.', null, 3))
-  at('phone', p => p.z < -114, () => ch.line('RADIO, HALBERD: ...forty-eight hours, then we\'re gone. Nobody comes back here after.', null, 4))
-  at('door', p => p.z < -127, () => ch.line('NADIA KERR (RADIO): Server room is the second door on the left. Plug me in.', null, 3.4))
+  at('bridge', p => p.z < -14, () => ch.line('NADIA KERR (RADIO): Hollow Ground went quiet the week after your team died. Halberd took it over the same day. Funny, that.', 'v4-kerr1', 6))
+  at('dogs', p => p.z < -32, () => { A.voice('shout', V(-20, 0, -60)); ch.line('NADIA KERR (RADIO): They\'ve got dogs on the wire. Keep low, keep moving.', 'v4-kerr2', 3.6) })
+  at('fence', p => p.z < -41, () => ch.line('MATTHEWS: We put this fence up. I know where it sags.', 'v4-matthe1', 3))
+  at('trucks', p => p.z < -64 && p.z > -100, () => ch.line('MATTHEWS: Same crow as the hospital. Same people.', 'v4-matthe2', 3))
+  at('phone', p => p.z < -114, () => ch.line('RADIO, HALBERD: ...forty-eight hours, then we\'re gone. Nobody comes back here after.', 'v4-halber1', 4))
+  at('door', p => p.z < -127, () => ch.line('NADIA KERR (RADIO): Server room is the second door on the left. Plug me in.', 'v4-kerr3', 3.4))
   // the sky greys towards dawn as the night goes on: a little more with every objective, then the fight brings the sun up
   { const n = map.objectives.length; w.update.push(() => { const su = G.map.sky?.material.uniforms; if (su?.dawn) su.dawn.value = Math.max(su.dawn.value, .04 + .26 * Math.min(1, G.obj / Math.max(1, n - 2))) }) }
   if (opts.cp === 'strip') giveLauncher(ch, true)
@@ -92,15 +92,15 @@ function opening(ch) {
   ch.fade(1)
   let t = 0
   G.world.update.push(dt => { if (t < 3) { t += dt; ch.fade(Math.max(0, 1 - t / 2.4)) } })
-  later(G, .8, () => ch.line('DR VARGA (RADIO): I\'ll wait one hour. After that I\'m a doctor who took a wrong turn.', null, 4.6))
-  later(G, 6, () => ch.line('MATTHEWS: One hour. Keep the engine warm.', null, 2.6))
+  later(G, .8, () => ch.line('DR VARGA (RADIO): I\'ll wait one hour. After that I\'m a doctor who took a wrong turn.', 'v4-varga1', 4.6))
+  later(G, 6.3, () => ch.line('MATTHEWS: One hour. Keep the engine warm.', 'v4-matthe3', 2.6))
 }
 
 // ---------------------------------------------------------------------------------------------- objectives
 export function objective(ch, key, i) {
   const G = ch.G, S = ch.c4, id = G.map.objectives[i]?.id
   if (id === 'wire') G.last.cp = 'pool'
-  if (id === 'pool') { G.last.cp = 'comms'; ch.line('MATTHEWS: Yard\'s clear. Comms block, straight ahead.', null, 2.6) }
+  if (id === 'pool') { G.last.cp = 'comms'; ch.line('MATTHEWS: Yard\'s clear. Comms block, straight ahead.', 'v4-matthe4', 2.6) }
   if (id === 'server') upload(ch)
   if (id === 'lockers') lockers(ch)
   if (id === 'armoury') giveLauncher(ch)
@@ -217,9 +217,9 @@ function screens(ch, w) {
 function upload(ch) {
   const G = ch.G, S = ch.c4, ui = ch.h.ui
   const ob = G.map.objectives.find(o => o.id === 'upload')
-  ch.line('NADIA KERR (RADIO): I see you. Plugging in... I\'m in their system. Ninety seconds to pull it all. Don\'t let them cut the line.', null, 5.6)
-  later(G, 6.5, () => ch.line('MATTHEWS: That\'s my camera. That\'s the room.', null, 2.6))
-  later(G, 10, () => ch.line('RADIO, HALBERD: Movement in the comms block. That\'s him. Seal it.', null, 3))
+  ch.line('NADIA KERR (RADIO): I see you. Plugging in... I\'m in their system. Ninety seconds to pull it all. Don\'t let them cut the line.', 'v4-kerr4', 5.6)
+  later(G, 7, () => ch.line('MATTHEWS: That\'s my camera. That\'s the room.', 'v4-matthe5', 2.6))
+  later(G, 10.2, () => ch.line('RADIO, HALBERD: Movement in the comms block. That\'s him. Seal it.', 'v4-halber2', 3))
   let t = -10, shown = ''
   const door = V(-1.8, 0, -147)
   const wave = (n, front) => {
@@ -231,10 +231,10 @@ function upload(ch) {
   const waves = [[2, 3, true], [22, 3, false], [44, 4, true], [64, 3, false]]
   ob.cond = (G, dt) => {
     t += dt
-    for (const wv of waves) if (!wv.done && t > wv[0]) { wv.done = true; wave(wv[1], wv[2]); if (wv === waves[1]) ch.line('NADIA KERR (RADIO): They\'re coming from the back as well!', null, 2.4) }
+    for (const wv of waves) if (!wv.done && t > wv[0]) { wv.done = true; wave(wv[1], wv[2]); if (wv === waves[1]) ch.line('NADIA KERR (RADIO): They\'re coming from the back as well!', 'v4-kerr5', 2.4) }
     if (t > 40 && !S.filesUp) {
       S.filesUp = true; S.files.open()
-      ch.line('NADIA KERR (RADIO): Oh God. Varek Airfield, forty-eight hours. A second attack, and it\'s a team in your unit\'s uniform doing it.', null, 6.2)
+      ch.line('NADIA KERR (RADIO): Oh God. Varek Airfield, forty-eight hours. A second attack, and it\'s a team in your unit\'s uniform doing it.', 'v4-kerr6', 6.2)
     }
     const k = Math.max(0, Math.min(1, t / 90)), alive = G.enemies.filter(e => e.group === 4 && !e.dead).length
     const text = t < 0 ? 'Hold the server room' : k < 1 ? `Hold the server room · uploading ${Math.floor(k * 100)}%` : `Upload done · finish them · ${alive} left`
@@ -268,9 +268,9 @@ function alarm(ch, talk) {
   w.update.push(dt => { if (S.dead) return; t += dt; const k = (Math.sin(t * 5) * .5 + .5) ** 2; for (const l of reds) l.power = .9 + k * 4
     for (const b of beacons) { const a = t * 4.2 + b.ph; b.L.power = 60; b.L.target.set(1.3 - Math.abs(Math.cos(a)) * 3, 1.2, b.z + Math.sin(a) * 6); b.d.material.color.setRGB(2 + 3 * (Math.cos(a) * .5 + .5), .2, .08); b.gs.material.opacity = .25 + .75 * Math.max(0, Math.cos(a)); b.bm.quaternion.setFromUnitVectors(V(0, -1, 0), b.L.target.clone().sub(b.bm.position).normalize()) } })
   if (talk) {
-    later(G, 1, () => ch.line('NADIA KERR (RADIO): Upload\'s out. It\'s safe. Get out of there, now.', null, 3))
-    later(G, 4.6, () => ch.line('OVERWATCH: You should have stayed dead, Matthews. It would have been kinder to everyone.', null, 4.8, { vol: 1.1 }))
-    later(G, 10, () => ch.line('MATTHEWS: Kinder to you.', null, 2))
+    later(G, 1, () => ch.line('NADIA KERR (RADIO): Upload\'s out. It\'s safe. Get out of there, now.', 'v4-kerr7', 3))
+    later(G, 4.6, () => ch.line('OVERWATCH: You should have stayed dead, Matthews. It would have been kinder to everyone.', 'v4-overwa1', 4.8, { vol: 1.1 }))
+    later(G, 11.5, () => ch.line('MATTHEWS: Kinder to you.', 'v4-matthe6', 2))
   }
   // more of them come in the front door behind you; two are waiting in the barracks
   later(G, talk ? 7 : 3, () => {
@@ -318,13 +318,13 @@ function lockers(ch) {
   for (const g of S.tags) g.visible = false
   G.items?.add('tags'); A.play('reload', { vol: .4 })
   ch.h.ui.toast('Dog tags: Carl Richards, Rick Owens')
-  ch.line('MATTHEWS: Carl. Rick. I\'m taking you home.', null, 3.4)
+  ch.line('MATTHEWS: Carl. Rick. I\'m taking you home.', 'v4-matthe7', 3.4)
 }
 // the launcher on the armoury table
 function giveLauncher(ch, quiet) {
   const G = ch.G, S = ch.c4, P = G.player
   S.rockets = 4; G.items?.add('launcher'); if (S.prop) S.prop.visible = false
-  if (!quiet) { A.play('cock', { vol: .6 }); ch.line('MATTHEWS: That\'ll do.', null, 1.6) }
+  if (!quiet) { A.play('cock', { vol: .6 }); ch.line('MATTHEWS: That\'ll do.', 'v4-matthe8', 1.6) }
   ch.h.ui.toast('Launcher, 4 rockets: your grenade button fires it')
   launcher(ch)
 }
@@ -423,8 +423,8 @@ function airstrip(ch) {
   const G = ch.G, S = ch.c4, P = G.player
   if (S.strip) return; S.strip = true
   S.alarmStop?.(); S.alarmStop = null
-  ch.line('MATTHEWS: Rotors. That\'s the one. That\'s the one that killed them.', null, 3.4)
-  later(G, 4, () => ch.line('NADIA KERR (RADIO): Call sign RAVEN. It\'s got a searchlight and a door gun. Break its line of sight, hit it as it turns.', null, 5.4))
+  ch.line('MATTHEWS: Rotors. That\'s the one. That\'s the one that killed them.', 'v4-matthe9', 3.4)
+  later(G, 4, () => ch.line('NADIA KERR (RADIO): Call sign RAVEN. It\'s got a searchlight and a door gun. Break its line of sight, hit it as it turns.', 'v4-kerr8', 5.4))
   // contractors come out of the hangar and from behind the containers
   for (const [x, z, look] of [[30, -205, 'rifleman'], [34, -214, 'scout'], [-22, -206, 'officer'], [-18, -232, 'rifleman'], [10, -250, 'scout']]) {
     const s = spawn(G, { p: V(x, 0, z), yaw: Math.atan2(P.pos.x - x, P.pos.z - z), faction: 'halberd', look, group: 6 }); s.alert = 1; s.react = 1.5 + Math.random() * 2; s.lastSeen = P.pos.clone()
@@ -478,7 +478,7 @@ function raven(ch) {
   const hurt = n => {
     if (H.dead) return
     H.hp -= n
-    if (H.hp <= 500 && !H.smoking) { H.smoking = true; ch.line('NADIA KERR (RADIO): It\'s smoking! Hit it again!', null, 2.2) }
+    if (H.hp <= 500 && !H.smoking) { H.smoking = true; ch.line('NADIA KERR (RADIO): It\'s smoking! Hit it again!', 'v4-kerr9', 2.2) }
     if (H.hp <= 0) die()
   }
   H.rocket = p => { airburst(G, p, 1.4); hurt(380) }
@@ -499,7 +499,7 @@ function raven(ch) {
     H.dead = true; SL.remove(); H.firing = false
     G.map.objectives.find(o => o.id === 'heli').cond = () => S.crashed
     A.play('crash', { pos: H.g.position.clone(), vol: 1.4 })
-    ch.line('MATTHEWS: It\'s going down!', null, 1.8)
+    ch.line('MATTHEWS: It\'s going down!', 'v4-matthe10', 1.8)
     fall = { t: 0, from: H.g.position.clone(), to: map.bowser.clone().add(V(0, 1.2, 0)) }
   }
   const crash = () => {
@@ -525,8 +525,8 @@ function raven(ch) {
     for (let i = 0; i < 22; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: G.nades.dustMat.map, color: 0x2a2420, transparent: true, depthWrite: false })); s.userData.t = i / 22; s.userData.r = Math.random() * 6; G.scene.add(s); S.objs.push(s); col.push(s) }
     w.update.push(dt => { if (S.dead) return; for (const s of col) { s.userData.t = (s.userData.t + dt * .05) % 1; const k = s.userData.t; s.position.copy(p).add(V(Math.sin(s.userData.r + k * 3) * (1 + k * 3) + k * 9, 3 + k * 34, Math.cos(s.userData.r) * k * 3)); s.scale.setScalar(4 + k * 16); s.material.rotation = s.userData.r + k; s.material.opacity = Math.min(1, k * 8) * (1 - k) * .85; s.material.color.setRGB(.16 + (1 - k) * .35 * Math.max(0, 1 - k * 3), .14 + (1 - k) * .12 * Math.max(0, 1 - k * 3), .13) } })
     rotor.stop(1.5); wash.stop(1.5)
-    later(G, 2.4, () => ch.line('MATTHEWS: That was for Carl and Rick.', null, 2.6))
-    later(G, 4, () => varga(ch))
+    later(G, 2.4, () => ch.line('MATTHEWS: That was for Carl and Rick.', 'v4-matthe11', 2.6))
+    later(G, 5, () => varga(ch))
   }
   // spare rockets in a case at the hangar mouth, for when all four miss
   const SPARE = V(24, 0, -196)
@@ -534,7 +534,7 @@ function raven(ch) {
   let spareMsg = false
   w.update.push(dt => {
     if (S.dead || H.dead || S.rockets > 0 || G.state !== 'play') return
-    if (!spareMsg) { spareMsg = true; ch.line('NADIA KERR (RADIO): Out of rockets? There\'s a case of them at the hangar door. Go!', null, 3.6) }
+    if (!spareMsg) { spareMsg = true; ch.line('NADIA KERR (RADIO): Out of rockets? There\'s a case of them at the hangar door. Go!', 'v4-kerr10', 3.6) }
     if (P.pos.distanceTo(SPARE) < 2.4) { S.rockets = 2; spareMsg = false; A.play('reload', { vol: .6 }); ch.h.ui.toast('Two more rockets') }
   })
   w.update.push(dt => {
@@ -584,7 +584,7 @@ function raven(ch) {
 // the gate swings in and Varga's car comes through it
 function varga(ch) {
   const G = ch.G, S = ch.c4, w = G.world
-  ch.line('DR VARGA (RADIO): I said one hour. Get in.', null, 2.6)
+  ch.line('DR VARGA (RADIO): I said one hour. Get in.', 'v4-varga2', 2.6)
   // open the gate: drop its collider
   const i = w.boxes.findIndex(b => Math.abs(b.min.z - (SZ - .3)) < .01 && Math.abs(b.min.x + 4) < .01); if (i >= 0) w.boxes.splice(i, 1)
   const car = new T.Group()
@@ -620,8 +620,8 @@ function finale(ch) {
     update: dt => {
       t += dt
       ch.fade(Math.min(1, t / 1.4))
-      if (t > 1.6 && !G.scn.a) { G.scn.a = 1; ch.line('VOSS (INTERCEPT): Hollow Ground is gone. He has the files. All of it.', null, 4.4) }
-      if (t > 6.4 && !G.scn.b) { G.scn.b = 1; ch.line('OVERWATCH (INTERCEPT): Then we move it forward. Tomorrow night. And Voss... this time you finish him yourself.', null, 6.2, { vol: 1.1 }) }
+      if (t > 1.6 && !G.scn.a) { G.scn.a = 1; ch.line('VOSS (INTERCEPT): Hollow Ground is gone. He has the files. All of it.', 'v4-interc1', 4.4) }
+      if (t > 5 && !G.scn.b) { G.scn.b = 1; ch.line('OVERWATCH (INTERCEPT): Then we move it forward. Tomorrow night. And Voss... this time you finish him yourself.', 'v4-interc2', 6.2, { vol: 1.1 }) }
       if (t > 13.4 && !G.scn.c) { G.scn.c = 1; end(ch) }
     },
   }

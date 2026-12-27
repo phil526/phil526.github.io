@@ -1,8 +1,11 @@
-# TAKE BACK: Chapter 4 and 5 lines to voice (after ElevenLabs resets on 11 Jan)
+# TAKE BACK: Chapter 4 and 5 voice lines (voiced with ChatGPT, 27 Dec 2026)
 
-Every line below is subtitle-only today. To voice one: make the mp3 in the cast voice (flow "Take Back Chapter 1 voices", eleven_v4,
-radio filter with ffmpeg for RADIO lines), save it as public/audio/<key>.mp3, add the key to the list in src/audio.js, and pass the
-key as the second argument of that ch.line(...) call (it is `null` today). Subtitle timing stays as it is.
+All 60 lines below are voiced: the 56 chapter lines plus four spoken lines of the two endings (added 27 Dec). Matthews' cemetery line "I brought you home. Both of you. We're home." stays subtitle-only (ChatGPT's take came out unclear). They were made in Philip's ChatGPT (OpenAI speech, one chat per character, fictional voices; Varga
+and Voss got their own saved voices there), checked word by word with a speech-to-text pass (faster-whisper), re-taken where
+the words came out wrong, then trimmed, loudness-matched and band-filtered with ffmpeg (see public/audio/CREDITS.txt).
+The ElevenLabs cast in the Voice column is what Chapters 1-3 use; the ChatGPT voices are different people, so the same
+characters sound different from Chapter 4 on. To re-take a line: make the mp3, save it as public/audio/<key>.mp3 (44.1 kHz
+mono, 64 kbps, radio band for RADIO/INTERCEPT/OVERWATCH lines). Subtitles stay up at least as long as the recording.
 
 | Key | Chapter | Speaker | Voice | Line |
 |---|---|---|---|---|
@@ -65,3 +68,7 @@ key as the second argument of that ch.line(...) call (it is `null` today). Subti
 
 56 lines. Rough cost at the Chapter 2-3 rate (about 1,900 credits for ~60 lines): roughly 1,800-2,000 credits.
 Mix notes for when they land: make them -16 LUFS like the Chapter 2-3 lines. Voiced lines now duck the ambience bed (rain, wind, room tone) to about half while they play (src/audio.js say()), so they will sit on top of the storm without more mixing code.
+| v5-end-m1 | 5 | MATTHEWS (ending: arrest) | Connery | Hands behind your head, Colonel. You're going to stand in front of everyone you lied to. |
+| v5-end-hale | 5 | HALE (ending: arrest) | — | ...You'll regret this. |
+| v5-end-kerr | 5 | NADIA KERR (PHONE) (ending: end it) | Yasmin Butera | The tapes are everywhere. They're calling you a whistleblower now, and a murderer. Where will you go? |
+| v5-end-m3 | 5 | MATTHEWS (ending: end it) | Connery | Somewhere they can't find on a map. |

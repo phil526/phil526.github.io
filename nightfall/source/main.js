@@ -54,6 +54,7 @@ import {entrance,verdict,lensEye} from './finale'
 import {drive,resetDrive,dash,slide,jump,advance,surge,pace,overdrive,jolt,tickSurge,resetSurge} from './drive'
 import {shield,resetShield,absorb,tickShield,shieldShader,uniforms as shieldUniforms} from './shield'
 import {labEnvironment} from './vault'
+import {ooze,summon,unseen} from './foes'
 import {bleeds,graze,resetGore,ruin,smash as pulp,setupGore,tickGore} from './gore'
 import {setupShots,resetShots,fireBolt,strikeAt,tickShots,chip as scrap} from './shots'
 import {burst,fail,fork} from './sparks'
@@ -332,7 +333,7 @@ function enter(n,{car,kind,z,at}={}){
  else cam.position.set(z?roadX(z):n?0:START[0],1.57,n?level.half-2.4:z??START[1])
  }
  hush(enemies,cam.position,clear,reflex.clock)
- arrival=0
+ arrival=0;for(const next of [n,n===6||n===7?1:n+1])summon(floors[next]?.foes)
  if(n){life=Math.min(100,life+30);stock=weapons.map(w=>w.max);charge=stock[gun];spares.top();if(!car&&!kind)arrive()}
  loading=damage=kick=cool=hit=0
  take=false;trap=0;handle=null;$('alarm').hidden=true
@@ -727,6 +728,7 @@ function hurt(e,amount,kind,where,dir,part=''){
  if(e.hp){
  mark(weak?'weak':'hit',part);if(weak)S.markHead()
  if(!loud)return
+ if(e.sap&&kind!=='shock')ooze(e,kind==='light'?5:10,where,dir?.clone().negate())
  if(kind!=='shock')graze(e,where,dir,/heavy|cannon|blast/.test(kind)?2:kind==='light'?.6:1)
  ;(flyer?S.droneHit:S.robotHit)(cam.position,yaw,e.p)
  if(e.hp<2)fail(middle,.5)
@@ -751,6 +753,7 @@ function tickSupplies(dt,p,none){
  if(all.reduce((s,n)=>s+n,0)<3&&weapons.every((w,i)=>!spares.spare(i))){if((trickle+=dt)>2.2){trickle=0;if(gun===1)charge++;else stock[1]++}}else trickle=0
 }
 // Everything the squads, robots and grenades need to know about the scene.
+const taught={} // how often each specialist has been explained
 function field(){
  return {level,enemies,clear,move,say,player:cam.position,hidden:cloak.on||dev.unseen,vault:()=>{if(elapsed>quietUntil-.5)for(let i=0;i<2;i++)setTimeout(()=>beep(560,300,.3,'sawtooth'),i*330)},sheltered:cars_(),
  // Half noticed, then made out. Machines growl and lock on, and a soldier's visor does it for him.
@@ -765,6 +768,8 @@ function field(){
  const rank=floor>7?3.5:floor,ahead=e.duty&&floor!==5?Math.min(.95,.42+.09*rank+.12*mode.level)*cam.position.distanceTo(e.p)/26/dev.bolt:0;launch(level.root,e,ahead?aimAt.set(cam.position.x+drive.vx*ahead,cam.position.y,cam.position.z+drive.vz*ahead):cam.position,spread);S.enemyShot(e.turret?'sentry':e.drone?'drone':e.android||e.boss?'droid':'soldier',cam.position,yaw,e.p,true)||beep(100,28,.3,'sawtooth')},
  // A grenade on its way: a shout from whoever has it, then the throw.
  warn:e=>{S.at('hostile',cam.position,yaw,e.p,1.5);say('GRENADE  //  MOVE',1.6)},lob:(from,to)=>{hurl(from,to);S.at('dash',cam.position,yaw,from,.5)},
+ // What the specialists do to him (foes.js). bare: strips the shield and keeps it down a while.
+ told:taught,strike:(n,at)=>wound(n*mode.bite/1.7,at),kick:k=>{kick=Math.max(kick,k)},knock:(x,z)=>{drive.vx+=x;drive.vz+=z},bare:at=>{if(dev.god)return;if(shield.value>0){shield.burst=1;S.shieldBreak()}shield.value=0;shield.wait=Math.max(shield.wait,4.5);say('SHIELD GONE',1.6)},
  slam:e=>{wound(22*mode.boss,e.p);S.at('robotHit',cam.position,yaw,e.p,.9);kick=Math.max(kick,1.2);noise(.3,700,.9,2)}}
 }
 // Damage from somewhere: the shield takes it first.
@@ -829,8 +834,8 @@ function shoot(heavy=false){
  const dist=center.clone().sub(cam.position).dot(dir)
  if(dist<=0||dist>=100)continue
  const point=dir.clone().multiplyScalar(dist).add(cam.position)
- if(!air)center.y=T.MathUtils.clamp(point.y,.25,1.72-e.duck)
- if(point.distanceTo(center)<wide+dist*.009&&clear(cam.position,center)&&clear(cam.position,point))found.push({e,dist,point:point.lerp(center,.4).addScaledVector(dir,-.16)})
+ if(!air)center.y=T.MathUtils.clamp(point.y,.25,(e.tall||1.72)-e.duck)
+ if(point.distanceTo(center)<wide+(e.girth||0)+dist*.009&&clear(cam.position,center)&&clear(cam.position,point))found.push({e,dist,point:point.lerp(center,.4).addScaledVector(dir,-.16)})
  }
  found.sort((a,b)=>a.dist-b.dist)
  const through=heavy||cannon
@@ -896,7 +901,7 @@ function update(dt){
  pitch=T.MathUtils.clamp(pitch-flip('stickInvert')*pad.tilt*Math.abs(pad.tilt)*sensitivity*.78,-1.25,1.25)
  const k=a=>held(keys,a),glance=c=>keys[c]&&!action(c)?1:0
  look((glance('ArrowRight')-glance('ArrowLeft'))*dt*800,(glance('ArrowDown')-glance('ArrowUp'))*dt*600)
- {const thumbs=pad.using?1:pointer==='touch'?.55:0,h=assist(dt,{how:thumbs*$('aimHelp').value/6*(bare()||fighting||cine||lift.busy||trap||emp?0:1),p:cam.position,yaw,pitch,enemies,root:level.root,clear,aiming,busy:Math.hypot(pad.turn,pad.tilt)>.02||Math.hypot(pad.x,pad.z)>.1||Math.hypot(...joy)>.1});yaw+=h.yaw;pitch=T.MathUtils.clamp(pitch+h.pitch,-1.25,1.25)}
+ {const thumbs=pad.using?1:pointer==='touch'?.55:0,h=assist(dt,{how:thumbs*$('aimHelp').value/6*(bare()||fighting||cine||lift.busy||trap||emp?0:1),p:cam.position,yaw,pitch,enemies,root:level.root,clear,aiming,hidden:unseen,busy:Math.hypot(pad.turn,pad.tilt)>.02||Math.hypot(pad.x,pad.z)>.1||Math.hypot(...joy)>.1});yaw+=h.yaw;pitch=T.MathUtils.clamp(pitch+h.pitch,-1.25,1.25)}
  const free=lift.busy||cine?0:numb?.35:fighting?(fist.target?0:.5):1,x=free*(k('right')-k('left')+joy[0]+pad.x),z=free*(k('back')-k('forward')+joy[1]+pad.z)
  if(pad.surge)boost()
  if(pad.stance!==undefined)crouch(pad.stance)
@@ -1179,7 +1184,7 @@ function watched(){
 }
 const roll=()=>{
  const left=k=>enemies.filter(e=>e.hp&&!e.dormant&&k(e)).length
- return [[left(e=>!e.drone&&!e.turret&&!e.android),'soldier'],[left(e=>e.android),'robot'],[left(e=>e.drone),'drone'],[left(e=>e.turret&&!e.boss),'turret']]
+ return [[left(e=>!e.drone&&!e.turret&&!e.android&&!e.foe),'soldier'],[left(e=>e.foe),'specialist'],[left(e=>e.android),'robot'],[left(e=>e.drone),'drone'],[left(e=>e.turret&&!e.boss),'turret']]
 }
 const listen=now=>{poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow,aimed=>aimed&&anyoneNear(brawl())?armBlast():(fist.near||fist.act)&&punch());if(pad.view&&dev.on)toolbox()}
 let last=performance.now(),frozen=false

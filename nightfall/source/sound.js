@@ -22,6 +22,7 @@ const FILES={
  walkerStep:['walker-step1','walker-step2','walker-step3'],walkerHorn:['walker-horn'],walkerSpin:['walker-spin'],walkerVent:['walker-vent'],walkerRocket:['walker-rocket'],walkerDie:['walker-die'],walkerBeep:['walker-beep'],walkerSlam:['walker-slam'],walkerGroan:['walker-groan'],walkerClamp:['walker-clamp'],walkerSweep:['walker-sweep'],walkerArc:['walker-arc'],
  smgOut:['smg-mag-out'],smgIn:['smg-mag-in'],smgBolt:['smg-bolt'],
  markHead:['mark-head'],markKill:['mark-kill'],takedown:['takedown'],ammo:['ammo'],unlock:['unlock'],rank:['rank'],hostile:['hostile'],
+ sniperShot:['sniper-shot'],huskCry:['husk-cry'],huskStep:['husk-step'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
 }
 const buf={},turn={}

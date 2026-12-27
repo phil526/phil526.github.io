@@ -37,6 +37,7 @@ try{
  await tap(13);assert.equal((await state()).cloak,true);await tap(13);assert.equal((await state()).cloak,false)
  await tap(4);assert((await state()).drive.charges<2);await go(30)
  await tap(0);assert((await state()).drive.air);await go(40)
+ await p.evaluate(()=>{for(const e of __nf.enemies){e.hp=0;e.g.visible=false}})
  await p.evaluate(()=>{__nf.teleport(2.4,31,0,0);g.axes=[0,-1,0,0]});await tick(10,true);await tick(10,false);await go(3)
  assert((await state()).drive.speed>7.5) // sprinting
  await tap(1);assert((await state()).drive.slide>0)
