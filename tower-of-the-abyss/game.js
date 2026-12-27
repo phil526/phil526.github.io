@@ -79,6 +79,7 @@
     music.sfx('pick');
     if (fresh) {
       store();
+      render();
       showIntro();
     } else render();
   }
@@ -102,10 +103,35 @@
     music.sfx('pick');
     render();
   }
-  function showIntro() {
+  // The anime films (cinema.js); the painted slideshow stays as the fallback.
+  function film(queue, party, done) {
+    hud.inert = stage.inert = true;
+    music.mute(true);
+    Cinema.play(queue, {
+      muted,
+      party,
+      pad: gamepad,
+      done(played) {
+        hud.inert = stage.inert = false;
+        music.mute(muted);
+        done(played);
+        updateFocus(defaultFocus());
+      },
+    });
+  }
+  function showSlides() {
     front = 'prologue';
     intro = Opening.begin(reduced.matches);
     render();
+  }
+  function showIntro() {
+    if (front === 'title' || front === 'slots') render();
+    film(['tower', 'inn'], [], (played) => {
+      if (!played) return showSlides();
+      // A new file lands on the innkeeper's ledger: the real hero select.
+      if (slot && !g) Cinema.voice('remember', muted);
+      render();
+    });
   }
   function storyControl(id) {
     if (id === 'skipintro' || (id === 'nextintro' && intro.scene === Opening.count - 1)) {
@@ -417,6 +443,7 @@
       return;
     }
     arranging = false;
+    const climb = !data.seenClimb && !(data.zone || 0);
     g = DB.start(formation, data);
     g.screen = 'provisions';
     if (data.heirloom && squad.includes(data.heirloom.id)) delete data.heirloom;
@@ -424,7 +451,10 @@
     data.runs++;
     music.sfx('start');
     defaultLane();
+    if (climb) data.seenClimb = true;
     render();
+    // The first climb: the party walks the garden and steps onto Ember Keep.
+    if (climb) film(['climb'], formation.slice(0, 4), () => render());
   }
   function tip(msg) {
     const t = $('#toast');
@@ -646,6 +676,17 @@
         d: 'right',
       }[key];
     music.unlock();
+    if (Cinema.active) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if ([' ', 'enter', 'escape', 'backspace'].includes(key)) Cinema.skip();
+      else if (key === 'm') {
+        muted = !muted;
+        Saves.mute(muted);
+        Cinema.mute(muted);
+      }
+      return;
+    }
     if (key === 'tab' && !dialog && !busy && screen() === 'combat' && DB.current(g)) {
       e.preventDefault();
       setMode(false);
@@ -736,6 +777,10 @@
       padStates[k] = t + (padStates[k] ? 155 : 380);
       setMode(true);
       music.unlock();
+      if (Cinema.active) {
+        if (['ok', 'back', 'start'].includes(k)) Cinema.skip();
+        continue;
+      }
       if (direction) navigate(k);
       else if (
         (k === 'target' || k === 'inn') &&
@@ -3198,6 +3243,7 @@
   function frame(t) {
     requestAnimationFrame(frame);
     pollPads(t);
+    if (Cinema.active) return;
     if (screen() === 'combat') playBattle(t);
     if (t - last < 45) return;
     last = t;
