@@ -81,7 +81,10 @@ const BossFight = (() => {
   function begin(boss, hero, final) {
     const who = info(boss.id);
     const beats = [{ kind: 'enter', len: final ? 1.9 : 1.5 }];
-    for (const text of final ? who.lines : who.lines.slice(0, 2))
+    const said = (final ? who.lines : who.lines.slice(0, 2)).slice();
+    const past = typeof Story !== 'undefined' && Story.past(boss.id);
+    if (past) said.splice(1, 0, past);
+    for (const text of said)
       beats.push({ kind: 'line', speaker: boss.name, text, len: 1.1 + text.length * 0.045 });
     beats.push({ kind: 'line', speaker: hero.name, text: replies[hero.id] || replies[0], len: 1.9, hero: true });
     beats.push({ kind: 'aura', len: final ? 2.6 : 2 });
