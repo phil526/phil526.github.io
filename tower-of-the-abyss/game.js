@@ -2693,7 +2693,11 @@
       shake = 0;
     if (beat.kind === 'enter') zoom = 1.55 - 0.15 * p;
     else if (beat.kind === 'line') zoom = beat.hero ? 1.32 : show.rage ? 1.22 : 1.4;
-    else if (beat.kind === 'form') {
+    else if (beat.kind === 'settle') {
+      // Hold wide on the powered-up boss, drifting in a touch, as the shake dies.
+      zoom = 1 + 0.05 * p * (2 - p);
+      shake = 3 * (1 - p);
+    } else if (beat.kind === 'form') {
       // Hold wide on the new form while its title card lands.
       zoom = 1.1 - 0.1 * p;
       shake = 5 * (1 - p);
