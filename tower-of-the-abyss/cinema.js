@@ -17,6 +17,11 @@ const Cinema = (() => {
       [50.2, 53.8, 'Innkeeper', 'Choose four. The tower remembers.'],
     ],
     climb: [[0.4, 4.9, 'Innkeeper', 'Four names. Let’s see how far yours goes.']],
+    ending: [
+      [0.8, 4.8, 'Innkeeper', 'The star’s light was never meant for one climber alone.'],
+      [8.0, 12.4, 'Innkeeper', 'They carried it down, into the morning.'],
+      [14.6, 18.6, 'Innkeeper', 'And every name in my ledger came home today.'],
+    ],
   };
   // Where the party walks in the climb film (seconds, then frame fractions).
   // Heroes face left on their sheets, so they enter from the right.
