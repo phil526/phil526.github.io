@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <script src="/arcade-pad.js?v=1" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#050506">
+  <link rel="icon" href="data:,">
+  <title>FLOORFILLER • a London club DJ simulator</title>
+  <script src="./fsb.js" defer></script>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <canvas id="hud"></canvas>
+  <div id="boot">FLOORFILLER<small>loading the club…</small><pre id="err"></pre></div>
+
+  <!-- in-game overlay -->
+  <div id="game" hidden>
+    <div id="topbar">
+      <div class="meter"><span class="lab">CROWD</span><span id="epct">0%</span><div class="bar"><i id="energy"></i><b id="emark"></b></div></div>
+      <div id="score"><span id="pts">0</span><small id="mult">×1</small></div>
+    </div>
+    <div id="tbtns"><button id="bCrate" class="tb">CRATE<kbd>C</kbd></button><button id="bCam" class="tb">CROWD<kbd>SPACE</kbd></button><button id="bPause" class="tb">❚❚<kbd>ESC</kbd></button></div>
+    <ul id="goals"></ul>
+    <div id="pops"></div>
+    <div id="coach" hidden></div>
+    <div id="padhint" hidden></div>
+  </div>
+
+  <!-- record crate -->
+  <div id="crate" hidden>
+    <div class="ch"><h2>RECORD BAG</h2><span class="sub">Tap a record, then load it to a deck. Green key = mixes in key with what's playing.</span><button class="x" id="crateX">✕</button></div>
+    <div class="cols"><span>TITLE / ARTIST</span><span>GENRE</span><span>BPM</span><span>KEY</span><span>ENERGY</span><span></span></div>
+    <ol id="tracks"></ol>
+  </div>
+
+  <!-- menus -->
+  <div id="menu" hidden>
+    <div class="brand"><h1>FLOOR<span>FILLER</span></h1><p>The Depot, SE1 · tribal house &amp; UK garage</p></div>
+    <nav id="mainNav"></nav>
+    <div id="levelCards" hidden></div>
+    <div id="panel" hidden></div>
+    <footer><span id="ver">v0.1</span> · Every record is made live in your browser · Crowd from MakeHuman (CC0) · Rooms made with ChatGPT</footer>
+  </div>
+  <div id="pause" hidden><div class="box"><h2>PAUSED</h2><nav id="pauseNav"></nav></div></div>
+  <div id="results" hidden><div class="box" id="resBox"></div></div>
+  <div id="soundcheck" hidden><div class="box"><h2 id="scTitle">SOUNDCHECK</h2><p id="scWhen"></p><p id="scBrief"></p><div class="prog"><i id="scBar"></i></div><p id="scMsg">Pressing the records…</p><button id="scGo" class="big" hidden>START THE SET</button></div></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
