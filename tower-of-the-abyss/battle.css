@@ -306,7 +306,25 @@ body[data-scene='combat'] #hud {
   inset: 0;
   z-index: 8;
   pointer-events: none;
-  image-rendering: pixelated;
+}
+/* Additive light from spells: brightens the painted stage underneath. The
+   floor layer sits behind the fighters (sigils, light columns, shock rings). */
+.spellfloor,
+.spelllight {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.spelllight {
+  opacity: 0.8;
+}
+.spellfloor {
+  z-index: 0;
+  opacity: 0.9;
 }
 .fighter {
   position: absolute;

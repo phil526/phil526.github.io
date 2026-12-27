@@ -10,7 +10,7 @@ const HD2D = (() => {
     PLATE_H = 135; // 1/4 of the 960 × 540 composition the paintings use
   const images = new Map();
   let world, dof, dofCtx, zoom, zoomCtx, plate, plateCtx;
-  let glow, glowCtx, spell, grade, tint, pool, flash;
+  let glow, glowCtx, spell, spellLight, grade, tint, pool, flash;
   let lastPlate = -1e9,
     lastURL = '';
 
@@ -75,9 +75,10 @@ const HD2D = (() => {
 
   // Called once per battle screen. Adds the bloom canvas next to the spell
   // layer and the light grade over the fighters (below the menus).
-  function attach(lens, spellplane) {
+  function attach(lens, spellplane, lightplane) {
     setup();
     spell = spellplane;
+    spellLight = lightplane || null;
     glow = document.createElement('canvas');
     glow.className = 'spellglow';
     glow.width = Math.max(1, Math.round(spellplane.width / 8));
@@ -150,6 +151,11 @@ const HD2D = (() => {
     glowCtx.clearRect(0, 0, glow.width, glow.height);
     glowCtx.globalCompositeOperation = 'source-over';
     glowCtx.drawImage(spell, 0, 0, glow.width, glow.height);
+    if (spellLight) {
+      glowCtx.globalCompositeOperation = 'lighter';
+      glowCtx.drawImage(spellLight, 0, 0, glow.width, glow.height);
+      glowCtx.globalCompositeOperation = 'source-over';
+    }
     glowCtx.globalCompositeOperation = 'lighter';
     glowCtx.globalAlpha = 0.55;
     glowCtx.drawImage(glow, 0, 0);

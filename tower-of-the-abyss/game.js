@@ -2302,6 +2302,14 @@
       w +
       '" height="' +
       h +
+      '"></canvas><canvas class="spellfloor" width="' +
+      w +
+      '" height="' +
+      h +
+      '"></canvas><canvas class="spelllight" width="' +
+      w +
+      '" height="' +
+      h +
       '"></canvas></div>';
     const hint =
       who && g.enemies.filter((e) => e.hp).length > 1
@@ -2334,8 +2342,10 @@
       '<div class="callout"></div></section>';
     currentBattle.lens = $('.lens');
     currentBattle.effect = $('.spellplane').getContext('2d');
+    currentBattle.light = $('.spelllight').getContext('2d');
+    currentBattle.floor = $('.spellfloor').getContext('2d');
     scenery.style.transform = '';
-    HD2D.attach(currentBattle.lens, $('.spellplane'));
+    HD2D.attach(currentBattle.lens, $('.spellplane'), $('.spelllight'));
     currentBattle.figures = $$('.fighter').map((el) => {
       const id = Number(el.dataset.combatant),
         hero = id < 4;
@@ -2627,9 +2637,11 @@
     }
     if (show && !staged) endShow();
     if (!motion) return;
-    const { w, h, lens, effect } = scene;
+    const { w, h, lens, effect, light, floor } = scene;
     effect.clearRect(0, 0, w, h);
-    drawSpell(effect, fx, points, p);
+    light.clearRect(0, 0, w, h);
+    floor.clearRect(0, 0, w, h);
+    drawSpell(effect, fx, points, p, light, floor);
     // HD-2D camera (camera.js): push in on the caster, swing to the target, shake
     // on the blow, hard cut back to the wide shot. The interface stays anchored.
     lens.style.transform =
