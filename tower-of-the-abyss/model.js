@@ -464,7 +464,7 @@ const DB = (() => {
     battle: ['Battle', 'Defeat the patrol for gold and a new passive ability.'],
     treasure: ['Treasure Room', 'Beat the guards for loot and a relic that lasts this run.'],
     event: ['Event', 'Take a chance on a mystery. You might find help, trouble or a fight.'],
-    fountain: ['Healing Fountain', 'Restore 60% HP and MP, even for fallen heroes. No fight or loot.'],
+    fountain: ['Campfire', 'Rest to restore 60% HP and MP, train for +1 attack, or forge your trinkets. Change formation here too.'],
     hard: ['Hard Battle', 'Face an elite squad for extra gold and a rare passive ability.'],
     shop: ['Evil shop', 'Buy supplies or trade power for a curse at the Blood Moon Bazaar.'],
     boss: ['Boss', 'Clear the floor to level up every hero and earn crystals.'],
@@ -1056,6 +1056,14 @@ const DB = (() => {
       ? [...new Set(data.recruits.filter((id) => classes[id]?.recruit))]
       : [];
     data.highest = Math.min(3, Math.max(natural(data.highest), g?.floor || 1));
+    // Older saves start their bestiary with the foes of every realm already cleared.
+    if (!record(data.bestiary)) {
+      data.bestiary = {};
+      zones.forEach((z, i) => {
+        if (natural(data.clears?.[i]) > 0)
+          for (const id of [...z.foes, z.boss]) data.bestiary[id] = [...(foes[id]?.[1] || [])];
+      });
+    }
     if (!record(data.lodge)) data.lodge = { gold: g ? 0 : data.wins ? 25 : 15 };
     const home = data.lodge;
     if (!Number.isSafeInteger(home.marketSeed)) home.marketSeed = Math.floor(Math.random() * 4294967296);
@@ -1310,8 +1318,44 @@ const DB = (() => {
     g.goldGain = foe ? 0 : 6;
     g.gold += g.goldGain;
     if (foe) fight(g, node.foes, type);
-    if (type === 'fountain') recover(g, 0.6);
+    if (type === 'fountain') g.camped = '';
     if (type === 'event') g.events.push(choose(availableStories(g)));
+  }
+  // Campfire: one choice per fire. Rest heals (and lifts the fallen), training
+  // adds attack for the rest of the climb, the forge levels every worn trinket.
+  function camp(g, choice) {
+    if (g.screen !== 'fountain' || g.camped) return false;
+    if (choice === 'rest') recover(g, 0.6);
+    else if (choice === 'train') g.heroes.forEach((h) => (h.power += 1));
+    else if (choice === 'forge') {
+      if (typeof Traders === 'undefined' || !Traders.forge(g)) return false;
+    } else return false;
+    g.camped = choice;
+    return true;
+  }
+  // Swap two heroes' places in the formation between fights (slots 0-1 front, 2-3 back).
+  function regroup(g, a, b) {
+    if (g.screen === 'combat' || !g.heroes[a] || !g.heroes[b] || a === b) return false;
+    [g.heroes[a], g.heroes[b]] = [g.heroes[b], g.heroes[a]];
+    return true;
+  }
+  // Bestiary: a foe's weaknesses stay hidden until a hit finds one, or Ren
+  // (the Thief) studies it with any skill.
+  function known(g, id) {
+    const book = saveFor.get(g)?.bestiary || g.bestiary || {};
+    return book[id] || [];
+  }
+  function learn(g, id, types) {
+    const meta = saveFor.get(g);
+    const book = meta ? (meta.bestiary ||= {}) : (g.bestiary ||= {});
+    const list = (book[id] ||= []);
+    let fresh = false;
+    for (const t of types)
+      if (!list.includes(t)) {
+        list.push(t);
+        fresh = true;
+      }
+    return fresh;
   }
   function resolveEvent(g, yes) {
     const id = stories[g.events.at(-1)][3];
@@ -1804,6 +1848,9 @@ const DB = (() => {
           victim.poisonTurns = 3;
         }
         const at = 4 + g.enemies.indexOf(victim);
+        if (hit.good) learn(g, victim.id, [s.type]);
+        if (classes[h.id]?.name === 'Thief' && learn(g, victim.id, [...weak(victim), ...foes[victim.id][1]]))
+          fx.hits.push([at, 'Scanned', 'note']);
         if (hit.combo === 'shatter') {
           delete victim.buffs.burn;
           delete victim.buffs.chill;
@@ -2344,6 +2391,10 @@ const DB = (() => {
     levelUp,
     promote,
     nextFloor,
+    camp,
+    regroup,
+    known,
+    learn,
     zoneOpen,
     lockReason,
     start,

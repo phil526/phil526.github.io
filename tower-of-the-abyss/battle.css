@@ -1118,3 +1118,7 @@ body[data-scene='combat'] #hud {
   color: #fff3d0;
   text-shadow: 0 0 8rem #ffb43c;
 }
+.weakline .sigil.unknown {
+  color: #e9dcc0;
+  font: 700 15rem Display, Georgia, serif;
+}

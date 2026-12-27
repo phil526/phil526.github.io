@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const source = fs.readFileSync(__dirname + '/../model.js', 'utf8');
 const traders = fs.readFileSync(__dirname + '/../traders.js', 'utf8');
 const math = Object.create(Math);
-const { DB } = Function('Math', source + '\n' + traders + '\nreturn { DB, Traders };')(math);
+const { DB, Traders } = Function('Math', source + '\n' + traders + '\nreturn { DB, Traders };')(math);
 let passed = 0;
 const errors = [];
 function check(label, test) {
@@ -149,6 +149,53 @@ check('Bosses from the third realm on take a second form at half HP', () => {
       assert(/Second form/.test(g.log));
     } else assert(!e.form);
   }
+});
+check('Campfire: one choice of rest, train or forge, and free formation swaps', () => {
+  math.random = () => 0.4;
+  const g = DB.start([0, 1, 4, 3], {});
+  g.grid[0] = [{ i: 0, j: 0, type: 'fountain', foe: false, foes: [] }];
+  for (const h of g.heroes) h.hp = 1;
+  DB.enter(g, 0);
+  assert.equal(g.screen, 'fountain');
+  assert(g.heroes.every((h) => h.hp === 1), 'no free heal on arrival');
+  assert(!DB.camp(g, 'forge'), 'nothing to forge without trinkets');
+  const power = g.heroes.map((h) => h.power);
+  assert(DB.camp(g, 'train'));
+  assert.deepEqual(g.heroes.map((h) => h.power), power.map((p) => p + 1));
+  assert(!DB.camp(g, 'rest'), 'one choice per fire');
+  const [a, b] = [g.heroes[0], g.heroes[3]];
+  assert(DB.regroup(g, 0, 3));
+  assert.equal(g.heroes[0], b);
+  assert.equal(g.heroes[3], a);
+});
+check('Trinket sets add a bonus at two and three pieces; the forge levels trinkets', () => {
+  const g = DB.start([0, 1, 4, 3], {});
+  const h = g.heroes[0];
+  const base = h.power;
+  h.charms = ['claw', 'rose', null, null];
+  DB.refresh(g);
+  // claw +2 power, Wildwood two-piece +1 power
+  assert.equal(h.power, base + 3);
+  assert.equal(Traders.setsOf(h)[0].count, 2);
+  h.charms = ['claw', 'rose', 'petal', null];
+  DB.refresh(g);
+  assert(h.leech >= 4, 'three-piece leech');
+  g.screen = 'fountain';
+  g.camped = '';
+  assert(DB.camp(g, 'forge'));
+  assert.deepEqual(h.forge, [1, 1, 1, 0]);
+  assert.equal(h.power, base + 3 + 1, 'claw +2 becomes +3 at level 1');
+});
+check('Weaknesses stay hidden until found; Ren scans them', () => {
+  const g = battle(['bat']);
+  // Cleared realms seed the book for older saves; empty this entry first.
+  DB.known(g, 'bat').length = 0;
+  assert.deepEqual(DB.known(g, 'bat'), []);
+  const ren = g.heroes.findIndex((h) => DB.classes[h.id].name === 'Thief');
+  g.order = [ren];
+  const fx = DB.act(g, 0, DB.styles(g.heroes[ren])[0]);
+  assert(fx.hits.some(([, t]) => t === 'Scanned'));
+  assert.deepEqual(DB.known(g, 'bat').slice().sort(), DB.foes.bat[1].slice().sort());
 });
 console.log(passed + ' passed, ' + errors.length + ' failed');
 if (errors.length) process.exit(1);

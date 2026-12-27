@@ -228,6 +228,49 @@ const Traders = (() => {
     return shelf;
   }
   const stored = (g) => charms.filter((c) => g.charmBag?.[c.id] > 0);
+  // Trinket sets: two or more pieces of one set worn by the same hero add a
+  // bonus, and a third piece adds more.
+  const sets = {
+    ember: { name: 'Ember', ids: ['ember', 'cinder', 'coal', 'kindle', 'pyre', 'hellfire'], two: { flame: 2 }, three: { scorch: 2 } },
+    frost: { name: 'Frost', ids: ['hide', 'rime', 'wyrm', 'glacier', 'emberskull'], two: { armor: 1, frost: 15 }, three: { ice: 20 } },
+    wild: { name: 'Wildwood', ids: ['claw', 'rose', 'petal', 'seed', 'moss'], two: { power: 1, healing: 2 }, three: { leech: 2 } },
+    dawn: { name: 'Dawn', ids: ['bastion', 'dawn', 'bell', 'lantern', 'lion'], two: { fortify: 3 }, three: { armor: 2 } },
+    serpent: { name: 'Serpent', ids: ['asp', 'adder', 'coil', 'sap', 'venom', 'wither'], two: { toxic: 2 }, three: { power: 2 } },
+    blood: { name: 'Blood Moon', ids: ['fury', 'fang', 'vile', 'bloodhorn', 'talon', 'ruin'], two: { leech: 3 }, three: { power: 3 } },
+  };
+  const setOf = (id) => Object.values(sets).find((s) => s.ids.includes(id));
+  function setsOf(h) {
+    const count = {};
+    for (let i = 0; i < slots.length; i++) {
+      const s = setOf(worn(h, i)?.id);
+      if (s) count[s.name] = (count[s.name] || 0) + 1;
+    }
+    return Object.values(sets)
+      .filter((s) => count[s.name] >= 2)
+      .map((s) => ({ set: s, count: count[s.name], text: s.name + ' set ' + count[s.name] + ': ' + concise({ stats: setStats(s, count[s.name]) }) }));
+  }
+  function setStats(s, n) {
+    const out = { ...s.two };
+    if (n >= 3) for (const [k, v] of Object.entries(s.three)) out[k] = (out[k] || 0) + v;
+    return out;
+  }
+  // The forge raises a worn trinket's level (max 2): each level adds half its
+  // good stats again. Switches (sunder, sap, goad) and curses stay as they are.
+  const switches = ['sunder', 'sap', 'goad', 'hexed', 'frail'];
+  const forged = (h, i) => Math.max(0, Math.min(2, h?.forge?.[i] || 0));
+  function forge(g) {
+    let raised = 0;
+    for (const h of g.heroes) {
+      h.forge ||= slots.map(() => 0);
+      for (let i = 0; i < slots.length; i++)
+        if (worn(h, i) && h.forge[i] < 2) {
+          h.forge[i]++;
+          raised++;
+        }
+    }
+    DB.refresh(g);
+    return raised;
+  }
   function bonuses(h) {
     const value = {
       armor: 0,
@@ -252,8 +295,12 @@ const Traders = (() => {
       frail: 0,
     };
     slots.forEach((_, i) => {
-      for (const [key, amount] of Object.entries(worn(h, i)?.stats || {})) value[key] += amount;
+      const level = forged(h, i);
+      for (const [key, amount] of Object.entries(worn(h, i)?.stats || {}))
+        value[key] += amount > 0 && level && !switches.includes(key) ? Math.round(amount * (1 + 0.5 * level)) : amount;
     });
+    for (const { set, count } of setsOf(h))
+      for (const [key, amount] of Object.entries(setStats(set, count))) value[key] += amount;
     return value;
   }
   // Effects that are a switch rather than a number read as plain words.
@@ -296,7 +343,9 @@ const Traders = (() => {
         name: item?.name || '',
         slot,
         item,
-        desc: item ? concise(item) : '',
+        desc: item
+          ? concise(item) + (forged(h, i) ? ' · Forged +' + forged(h, i) : '') + (setOf(item.id) ? ' · ' + setOf(item.id).name + ' set' : '')
+          : '',
         boon: boons[h.id]?.[i] || '',
       };
     });
@@ -405,6 +454,7 @@ const Traders = (() => {
       if (c !== item) return reply();
       bag[item.id] = (bag[item.id] || 0) + 1;
       h.charms[item.slot] = null;
+      if (h.forge) h.forge[item.slot] = 0;
       v.tab = 'pouch';
       v.inspect = false;
       DB.refresh(g);
@@ -416,6 +466,7 @@ const Traders = (() => {
     } else g.gold -= item.price;
     if (c) bag[c.id] = (bag[c.id] || 0) + 1;
     h.charms[item.slot] = item.id;
+    if (h.forge) h.forge[item.slot] = 0;
     DB.refresh(g);
     const outcome = DB.classes[h.id].name + ' equipped ' + item.name + '.';
     if (useBag && !bag[item.id]) {
@@ -680,6 +731,11 @@ const Traders = (() => {
     stock,
     catalog: charms,
     bonuses,
+    sets,
+    setOf,
+    setsOf,
+    forge,
+    forged,
     inventory,
     slotInfo,
     illustration,
