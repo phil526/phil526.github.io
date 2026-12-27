@@ -128,3 +128,7 @@ Gunshots are the recorded weapon takes from The Dons of London: the KIRI-09 uses
 
 Bodies: ChatGPT sheets (front, left, back, right) to Hunyuan 3D in Higgsfield, then `tools/make_foes.py` (rig, weights and clips in Blender) and `tools/pack_foes.sh` (packing). Their sounds are recipes in `tools/sounds/`.
 `mode.guns` is how many soldiers may be firing in the same half second. A soldier who was hit used to stay flinching for good and never fired again; that is mended, so floors were measured afresh (test player on Normal: 25 to 260 damage a floor).
+
+## Dressing
+`dressing.js` holds what makes the later halls look lived in, one draw call each: `pictures` (shop fronts, machines and posters cut out of `textures/market.webp`, see `CUT`), `cloths` (sagging tarpaulins), `rays` (light through a hole in the roof) and `koi` (the hologram over Hana's counter). The market and the station use them.
+The city beside the train is `rush` in `train.js`: one instanced draw, four ways of building, neon, adverts, roofs and two roads with cars. The people indoors are lit by `room` in `people.js`.

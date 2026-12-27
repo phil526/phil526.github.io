@@ -61,9 +61,9 @@ export function buildAtrium(n,f,helpers){
 }
 // ---------------------------------------------------------------- 20: the laboratories it has grown over
 export function buildGrown(n,f,helpers){
- const A={z0:0,z1:-13,w:6.4,h:3.6,tubes:[0],tone:[.86,1,.95],k:.5},B={z0:-13,z1:-40,w:22,h:5.4,tubes:[-6,6],tone:[.76,1,.90],k:.34},C={z0:-40,z1:-58,w:5.6,h:4.4,tubes:[0],tone:[.30,1,.62],k:.20},D={z0:-58,z1:-90,w:26,h:11,tubes:[-9,9],tone:[.44,1,.72],k:.20},E={z0:-90,z1:-106,w:6,h:4.6,tubes:[0],tone:[.8,1,.92],k:.46,climb:[1,5]}
+ const A={z0:0,z1:-13,w:6.4,h:3.6,tubes:[0],tone:[.80,1,.92],k:.34},B={z0:-13,z1:-40,w:22,h:5.4,tubes:[-6,6],tone:[.76,1,.90],k:.34},C={z0:-40,z1:-58,w:5.6,h:4.4,tubes:[0],tone:[.30,1,.62],k:.20},D={z0:-58,z1:-90,w:26,h:11,tubes:[-9,9],tone:[.44,1,.72],k:.20},E={z0:-90,z1:-106,w:6,h:4.6,tubes:[0],tone:[.8,1,.92],k:.46,climb:[1,5]}
  const s=plot(f,[A,B,C,D,E],{dim:.62,skins:true,fog:0x0a1512,density:.020,sky:0xc8ffe6,ground:0x1c2a26,
- lights:[[0,2.8,-6,0xdffff2,24,12],[-6,3.6,-22,0xc8ffe6,40,15],[6,3.6,-33,0x8fffc8,40,15],[0,3,-49,0x59ffb0,24,11],[-7,5,-68,0x59ffb0,60,18],[7,5,-80,0x59ffb0,60,18],[0,5,-74,0x9fffd8,90,20],[0,4,-98,0xcfffe8,24,12]],
+ lights:[[0,2.8,-6,0xdffff2,5,12],[-6,3.6,-22,0xc8ffe6,40,15],[6,3.6,-33,0x8fffc8,40,15],[0,3,-49,0x59ffb0,24,11],[-7,5,-68,0x59ffb0,60,18],[7,5,-80,0x59ffb0,60,18],[0,5,-74,0x9fffd8,90,20],[0,4,-98,0xcfffe8,24,12]],
  more:VEINS,extra:`{vec3 d=vec3(0.,4.4,-74.)-p;float r=length(d);if(p.z<-58.&&p.z>-90.)e+=vec3(.14,1.,.52)*vital[1]*(max(0.,dot(n,d/r))*.9+.2)*(26.+6.*sin(clock*2.1))/(r*r+14.);}
  {float part=p.z>-40.2?vital[0]:vital[1],much=p.z>-13.?smoothstep(-5.,-14.,p.z)*.4:p.z>-40.?.42+.4*smoothstep(-20.,-40.,p.z):p.z>-90.?1.:.75*smoothstep(-106.,-90.,p.z);e=veined(p,n,e,much,part);}`})
  s.sign=helpers.sign;const {k,root}=s,{block,lamp,wall,cover,shade,sticker,screen}=k,put=s.things.put,g=growth(s,{seed:77}),r=seeded(20)
@@ -98,9 +98,9 @@ export function buildGrown(n,f,helpers){
 }
 // ---------------------------------------------------------------- 21: the nursery
 export function buildNursery(n,f,helpers){
- const A={z0:0,z1:-12,w:6.4,h:3.6,tubes:[0],tone:[.86,1,.97],k:.5},B={z0:-12,z1:-38,w:19,h:6.4,tubes:[-3.4,3.4],tone:[.70,1,.90],k:.30},C={z0:-38,z1:-74,w:30,h:12,tubes:[-10,10],tone:[.72,1,.90],k:.30},D={z0:-74,z1:-83,w:6.4,h:4.4,tubes:[0],tone:[1,.72,.60],k:.5}
+ const A={z0:0,z1:-12,w:6.4,h:3.6,tubes:[0],tone:[.86,1,.97],k:.34},B={z0:-12,z1:-38,w:19,h:6.4,tubes:[-3.4,3.4],tone:[.70,1,.90],k:.30},C={z0:-38,z1:-74,w:30,h:12,tubes:[-10,10],tone:[.72,1,.90],k:.30},D={z0:-74,z1:-83,w:6.4,h:4.4,tubes:[0],tone:[1,.72,.60],k:.5}
  const s=plot(f,[A,B,C,D],{dim:.60,skins:true,fog:0x0c1716,density:.015,sky:0xd2fff0,ground:0x22302e,
- lights:[[0,2.8,-6,0xdffff6,24,12],[0,4,-20,0x9fffdc,44,16],[0,4,-32,0x9fffdc,44,16],[-8,6,-48,0xbfffe6,90,22],[8,6,-48,0xbfffe6,90,22],[0,6,-64,0x7fffc8,110,24],[0,3.4,-78,0xff9a80,30,12]],
+ lights:[[0,2.8,-6,0xdffff6,5,12],[0,4,-20,0x9fffdc,44,16],[0,4,-32,0x9fffdc,44,16],[-8,6,-48,0xbfffe6,90,22],[8,6,-48,0xbfffe6,90,22],[0,6,-64,0x7fffc8,110,24],[0,3.4,-78,0xff9a80,30,12]],
  more:VEINS,extra:`if(p.z<-12.&&p.z>-74.){float rows=p.z>-38.?7.2:12.6;float x=rows-abs(p.x);e+=vec3(.18,1.,.62)*.7*(.5+.5*max(0.,n.y))/(1.+x*x*.5)*(.85+.15*sin(clock*1.3+p.z));}
  e=veined(p,n,e,p.z>-12.?0.:p.z>-38.?.30*smoothstep(3.,6.4,p.y):.75*smoothstep(4.,12.,p.y)+.35*smoothstep(-58.,-74.,p.z),vital[0]);`})
  s.sign=helpers.sign;const {k,root}=s,{block,lamp,wall,cover,shade,sticker,screen}=k,put=s.things.put,g=growth(s,{seed:121}),r=seeded(21)

@@ -4,6 +4,7 @@ import {steel,ink,STEEL,RAW,PAINT,PLATE,DECK,CRATE,QUILT} from './kit'
 import {plot,front,door,finish,crate,racks,bench,cupboard,tanks,glazed,NAME,KANJI} from './facility'
 import {residents} from './people'
 import {floorVault} from './vaults'
+import advertURL from '../assets/advert-BbnsHMdX.webp'
 
 // Level four: the night train, forward carriage by carriage. Nothing here moves but the city, which goes by
 // on both sides in one draw call (rush), and the lamps along the track that sweep through the windows.
@@ -13,26 +14,59 @@ const RED=0xff2418,W=6.6,H=3.5
 // ---------------------------------------------------------------- the city going by
 // deck: how far below the floor the track is. near: how close the first towers stand.
 export function rush(k,{deck=1.3,near=17,seed=5}={}){
- const {root}=k,r=seeded(seed),L=520,n=250,geo=new T.BoxGeometry(1,1,1).translate(0,.5,0),a=new Float32Array(n*4),b=new Float32Array(n*4)
- let i=0;const put=(x,z,y,w,h,d,kind)=>{a.set([x,z,y,r()],i*4);b.set([w,h,d,kind],i*4);i++}
- for(let j=0;j<150;j++){const e=j%2?1:-1,row=Math.floor(j/2)%5,w=7+r()*10,h=26+r()*r()*90+row*9;put(e*(near+w/2+row*15+r()*5),j/150*L*5+r()*9,-deck-34,w,h+20,8+r()*13,0)}
+ const {root}=k,r=seeded(seed),L=520,n=760,geo=new T.BoxGeometry(1,1,1).translate(0,.5,0),a=new Float32Array(n*4),b=new Float32Array(n*4)
+ // kinds: 0 a tower, 1 a mast, 2 its lamp, 3 the lit edge of the viaduct, 4 dark works on a roof, 5 a road with its cars
+ let i=0;const put=(x,z,y,w,h,d,kind,s=r())=>{a.set([x,z,y,s],i*4);b.set([w,h,d,kind],i*4);i++}
+ for(let j=0;j<150;j++){const e=j%2?1:-1,row=Math.floor(j/2)%5,w=7+r()*10,h=26+r()*r()*90+row*9,d=8+r()*13,x=e*(near+w/2+row*15+r()*5),z=j/150*L*5+r()*9,top=h-deck-14,s=r();put(x,z,-deck-34,w,h+20,d,0,s)
+  // It steps in towards the top; tanks, a lift house and an aerial with a lamp stand on it
+  if(row<4){const t=r();if(t<.55){const k=.5+r()*.25,u=6+r()*16;put(x+(r()-.5)*w*.2,z+d*(1-k)/2,top,w*k,u,d*k,0,s);put(x,z+d*.45,top+u,.22,7+r()*9,.22,1)}else{put(x-w*.2,z+d*.2,top,w*.3,2.4,d*.3,4);put(x+w*.22,z+d*.5,top,w*.24,1.6+r()*2,d*.34,4);put(x,z+d*.3,top,.2,6+r()*6,.2,1)}}}
+ // Low roofs right under the line, and two roads that run beside it
+ for(let j=0;j<44;j++){const e=j%2?1:-1;put(e*(near-4.5+r()*2),j/44*L+r()*4,-deck-22,5+r()*3,15+r()*7,7+r()*6,0)}
+ for(const e of [-1,1])for(let j=0;j<13;j++)put(e*(near+8.5+7*(e>0)),j*40,-deck+(e>0?5:-7),6.4,.9,40.1,5,e>0?.2:.7)
  // Masts of the line, each with its lamp, and the lit edge of the viaduct
  for(let j=0;j<18;j++)for(const e of [-1,1]){put(e*6.3,j*L/18,-deck,.34,deck+6.4,.34,1);put(e*5.9,j*L/18,deck>2?4.9:5.6,.9,.09,.5,2)}
  for(let j=0;j<26;j++)put((j%2?1:-1)*6.6,j*20+3,-deck+.75,.12,.10,11,3)
- const list=new T.Object3D(),mesh=new T.InstancedMesh(geo,new T.ShaderMaterial({uniforms:{t:{value:0},far:{value:0},L:{value:L}},
+ const poster=new T.TextureLoader().load(advertURL);poster.colorSpace=T.SRGBColorSpace
+ const mesh=new T.InstancedMesh(geo,new T.ShaderMaterial({uniforms:{t:{value:0},far:{value:0},L:{value:L},poster:{value:poster}},
   vertexShader:'attribute vec4 a,b;uniform float far,L;varying vec3 p,q,n;varying vec4 k;void main(){k=vec4(b.xyz,b.w+a.w*.9);q=(position+vec3(.5,0.,.5))*b.xyz;float z=mod(a.y+far,L)-L+80.;p=vec3(a.x,a.z,z)+position*b.xyz;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
-  fragmentShader:`uniform float t,far;varying vec3 p,q,n;varying vec4 k;float h(vec2 a){return fract(sin(dot(a,vec2(12.98,78.23)))*4375.5);}
- void main(){float kind=floor(k.w),s=fract(k.w);vec3 c;if(kind>2.5)c=vec3(1.,.16,.07)*1.1;else if(kind>1.5)c=vec3(1.,.80,.55)*2.2;else if(kind>.5)c=vec3(.03,.034,.04)+vec3(.35,.22,.12)*smoothstep(.75,1.,q.y/k.y);
- else{vec2 u=abs(n.x)>.5?q.zy:q.xy,cell=vec2(.9,1.15),id=floor(u/cell),f=fract(u/cell);float on=step(.60,h(id+s*91.))*step(.14,f.x)*step(f.x,.86)*step(.26,f.y)*step(f.y,.78);
- vec3 lit=mix(vec3(1.,.70,.40),vec3(.45,.82,1.),step(.62,h(id.yy+s*7.)))*(.3+.7*h(id+3.));c=vec3(.017,.022,.032)*(.7+.6*abs(n.x))+lit*on*.9*step(abs(n.y),.5);
- // A column of neon down the corner of every third one, and a band across some
- float tall=step(s,.34)*step(abs(u.x-1.6),.62)*step(8.,u.y)*step(u.y,k.y-3.),g=.55+.45*step(.35,fract(u.y*.42));vec3 hue=s<.12?vec3(1.,.16,.10):s<.23?vec3(.15,.85,1.):vec3(1.,.25,.75);c=mix(c,hue*1.5*g,tall*step(abs(n.y),.5));}
- float d=length(p.xz);vec3 air=mix(vec3(.115,.060,.095),vec3(.026,.036,.062),smoothstep(-20.,70.,p.y));gl_FragColor=vec4(mix(c,air,kind>.5?1.-exp(-d*d*.00003):1.-exp(-d*d*.000032)),1.);
+  fragmentShader:`uniform float t,far;uniform sampler2D poster;varying vec3 p,q,n;varying vec4 k;float h(vec2 a){return fract(sin(dot(a,vec2(12.98,78.23)))*4375.5);}
+ void main(){float kind=floor(k.w),s=fract(k.w)/.9;vec3 c;float d=length(p.xz);
+ if(kind>4.5){c=vec3(.020,.023,.030);float lane=floor(q.x/1.6),dir=lane<2.?1.:-1.;
+  // Cars: white one way, red the other
+  float u=q.z+p.z*0.+t*dir*(9.+3.*h(vec2(lane,s))),id=floor(u/7.),f=fract(u/7.);float car=step(.42,h(vec2(id,lane)))*smoothstep(.30,.24,abs(f-.5))*smoothstep(.55,.30,abs(fract(q.x/1.6)-.5));
+  if(n.y>.5)c+=mix(vec3(1.,.12,.05),vec3(1.,.86,.62),step(0.,dir))*car*1.5;else c+=vec3(.9,.62,.34)*smoothstep(.16,.0,abs(q.y-.62))*.9*step(abs(n.y),.5);}
+ else if(kind>3.5)c=vec3(.020,.024,.032)*(.6+.8*abs(n.x)+.5*max(0.,n.y))+vec3(.10,.03,.02)*step(.8,fract(q.y*1.6));
+ else if(kind>2.5)c=vec3(1.,.16,.07)*1.1;else if(kind>1.5)c=vec3(1.,.80,.55)*2.2;
+ else if(kind>.5){c=vec3(.03,.034,.04)+vec3(.35,.22,.12)*smoothstep(.75,1.,q.y/k.y)*step(k.x,.33)*0.;if(k.x<.3)c+=vec3(1.6,.14,.06)*smoothstep(.93,.96,q.y/k.y)*(.35+.65*step(.5,fract(t*.45+s)));else c+=vec3(.35,.22,.12)*smoothstep(.75,1.,q.y/k.y);}
+ else{bool side=abs(n.x)>.5;vec2 u=side?q.zy:q.xy;float wide=side?k.z:k.x;
+  // Four ways of building: small flats, long office floors, tall glass, blind concrete with a few lamps
+  float way=floor(s*3.99);vec2 cell=way<1.?vec2(1.05,1.35):way<2.?vec2(2.3,1.5):way<3.?vec2(.8,2.7):vec2(1.5,1.7),id=floor(u/cell),f=fract(u/cell);
+  float aa=clamp(d*.006,.02,.3),floor_=h(vec2(id.y,s*71.)),room=h(id+s*91.),busy=way<1.?.62:way<2.?.40+.5*step(.72,floor_):way<3.?.66:.86;
+  float on=step(busy,room),pane=smoothstep(.10-aa*.3,.10+aa,f.x)*smoothstep(.90+aa*.3,.90-aa,f.x)*smoothstep(way<2.&&way>=1.?.34:.24,(way<2.&&way>=1.?.34:.24)+aa,f.y)*smoothstep(.86,.86-aa,f.y);
+  vec3 warm=mix(vec3(1.,.64,.32),vec3(1.,.84,.62),h(id.yx+3.)),cold=mix(vec3(.42,.80,1.),vec3(.72,.95,.92),h(id+9.)),lamp=way<2.&&way>=1.?mix(cold,warm,step(.8,floor_)):way>=2.&&way<3.?mix(cold*.8,warm,step(.7,room*1.02)):mix(warm,cold,step(.78,h(id+s*7.)));
+  // Behind the pane: brighter under its ceiling, sometimes a blind half down or somebody at the window
+  float in_=.35+.75*smoothstep(.2,.85,f.y);in_*=mix(1.,.35,step(.7,h(id+21.))*step(.55,f.y));in_*=1.-.75*step(.86,h(id+33.))*smoothstep(.16,.10,abs(f.x-.45))*step(f.y,.62);
+  float pier=smoothstep(.16,.05,abs(fract(u.x/(cell.x*4.))-.0))+smoothstep(.84,.95,fract(u.x/(cell.x*4.))),slab=smoothstep(.13,.04,f.y);
+  vec3 wall=(way>2.5?vec3(.034,.034,.040):vec3(.018,.024,.034))*(.55+.8*abs(n.x))*(1.+.6*pier+.5*slab)*(.7+.6*h(floor(u/vec2(3.7,5.1))+s));
+  // The street far below throws its colours up the lowest floors
+  wall+=vec3(.11,.040,.055)*exp(-max(0.,p.y+34.)*.06)+vec3(.02,.045,.06)*smoothstep(-10.,60.,p.y)*.25;
+  c=wall+lamp*on*pane*in_*(.65+1.*h(id+3.))*step(abs(n.y),.5);c+=vec3(.020,.032,.048)*pane*(1.-on);
+  // A lit service floor every so often; a rail of light round the top of some
+  float service=step(.93,h(vec2(floor(u.y/(cell.y*9.)),s*13.)))*step(fract(u.y/(cell.y*9.)),.11);c=mix(c,vec3(.55,.80,.95)*.75*smoothstep(.5,.2,abs(fract(u.x/1.1)-.5)),service*step(abs(n.y),.5));
+  c+=(s<.5?vec3(1.,.20,.10):vec3(.20,.85,1.))*1.2*smoothstep(.45,.0,abs(k.y-.7-u.y))*step(.62,h(vec2(s,4.)))*step(abs(n.y),.5);
+  // Neon down the corner, a tall sign of stacked letters, or a picture the size of a house
+  vec3 hue=s<.2?vec3(1.,.16,.10):s<.45?vec3(.15,.85,1.):s<.7?vec3(1.,.25,.75):vec3(1.,.62,.15);
+  float mark=h(vec2(s*17.,2.));
+  if(mark<.30&&k.y>24.){float v_=(k.y-6.-u.y)/2.3,m_=floor(v_);vec2 g=vec2((u.x-1.0)/1.7,fract(v_));if(m_>=0.&&m_<7.&&g.x>0.&&g.x<1.){vec2 z_=floor(g*vec2(7.,7.));float ink_=step(.42,h(z_+m_*7.+s*31.))*step(.5,z_.x)*step(z_.x,5.5)*step(.5,z_.y)*step(z_.y,5.5);c=mix(vec3(.012,.012,.016)+hue*.10,hue*1.7,ink_*mix(1.,.55,smoothstep(40.,110.,d)))*step(abs(n.y),.5);}}
+  else if(mark<.46&&wide>9.&&k.y>40.){vec2 g=vec2((u.x-1.2)/(wide-2.4),(u.y-(k.y-6.-(wide-2.4)*1.5))/((wide-2.4)*1.5));if(g.x>0.&&g.x<1.&&g.y>0.&&g.y<1.){if(side?n.x>0.:n.z<0.)g.x=1.-g.x;vec3 pic=texture2D(poster,g).rgb;c=pic*pic*2.1+pic*.35;c*=.86+.14*sin(u.y*9.-t*3.);}}
+  else if(mark<.62)c+=hue*1.5*step(abs(u.x-.9),.16)*step(8.,u.y)*step(u.y,k.y-3.)*(.55+.45*step(.35,fract(u.y*.42)))*step(abs(n.y),.5);
+ }
+ vec3 air=mix(vec3(.096,.046,.078),vec3(.022,.032,.058),smoothstep(-24.,50.,p.y));float thick=1.-exp(-d*d*(kind>.5&&kind<4.?.00003:.000040));c=mix(c,air,thick*.93);gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`}),i)
  geo.setAttribute('a',new T.InstancedBufferAttribute(a.subarray(0,i*4),4));geo.setAttribute('b',new T.InstancedBufferAttribute(b.subarray(0,i*4),4));mesh.frustumCulled=false;root.add(mesh)
  // Sky, and the deck with its two rails running away under him
- const back=new T.Mesh(new T.CylinderGeometry(420,420,360,32,1,true),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){gl_FragColor=vec4(mix(vec3(.115,.060,.095),vec3(.010,.015,.030),smoothstep(.36,.78,v.y)),1.);\n#include <colorspace_fragment>\n}'}));back.position.y=30;back.renderOrder=-1;back.frustumCulled=false;root.add(back)
+ const back=new T.Mesh(new T.CylinderGeometry(420,420,360,32,1,true),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){float y=v.y,cl=sin(v.x*37.+sin(y*21.+v.x*11.)*1.4)*.5+.5;vec3 c=mix(vec3(.096,.046,.078),vec3(.010,.015,.030),smoothstep(.34,.80,y));c+=vec3(.05,.03,.045)*cl*smoothstep(.36,.46,y)*smoothstep(.72,.5,y);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'}));back.position.y=30;back.renderOrder=-1;back.frustumCulled=false;root.add(back)
  const track=new T.Mesh(new T.PlaneGeometry(13.6,520).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:mesh.material.uniforms,vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec3 p;uniform float far;void main(){float z=p.z-far,blur=smoothstep(4.,60.,abs(p.z)),s=mix(step(.5,fract(z/1.5)),.5,.65),r=smoothstep(.09,.04,abs(abs(p.x)-1.05))+smoothstep(.09,.04,abs(abs(p.x)-3.1));vec3 c=vec3(.030,.034,.040)*(.6+.7*s)+vec3(.45,.40,.38)*r*.5;c+=vec3(1.,.7,.42)*.16*pow(max(0.,cos(6.2832*(z-6.)/28.889)),14.)*smoothstep(1.5,6.,abs(p.x));gl_FragColor=vec4(mix(c,vec3(.08,.05,.075),1.-exp(-p.z*p.z*.00003)),1.);\n#include <colorspace_fragment>\n}'}));track.position.set(0,-deck,-180);track.frustumCulled=false;root.add(track)
  const u=mesh.material.uniforms

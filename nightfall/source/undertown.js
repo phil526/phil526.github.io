@@ -5,6 +5,7 @@ import {plot,cell,front,door,finish,steps,crate} from './facility'
 import {residents} from './people'
 import {relay} from './grid'
 import {floorVault} from './vaults'
+import {pictures,cloths,rays,koi} from './dressing'
 
 // Level three, the dry part of it: the market that people who were left below have made in the old
 // goods bay, and the station over it that the night train goes through without stopping.
@@ -42,10 +43,12 @@ export function buildMarket(n,f,helpers){
  put('jerry_can',-4.2,-7.2,.4);put('jerry_can',-4.2,-7.6,-.1);put('cardboard_box',4.1,-3.2,.2);put('plastic_tote',4.2,-6.6,Math.PI/2);put('oil_drum',-4.2,-11.8);put('wooden_crate',4.1,-13,.1,0,.9)
  front(s,-15,18.2,11,{w:4.2,h:3.4,color:0x857d72,label:'横丁  THE LOWER MARKET',tone:0xffb060,rough:true})
  // ---- the hall. Shacks stacked against both walls, two high, each somebody's home.
+ const SHOPS=[[1,-1,'bar',4.7,2.2,1.55,1.15],[4,-1,'drinks',4.6,1.95,1.25,1.25],[6,1,'bar',4.7,2.2,1.55,1.1],[2,1,'arms',2.5,1.8,1.6,1.1],[0,1,'drinks',4.6,1.95,1.25,1.25],[6,-1,'bodies',3.0,1.85,1.5,1.0],[3,1,'shop',4.8,1.75,1.45,.95]]
  const TIN=[0x8a5a48,0x5c7c86,0x7f8a6a,0x9a7a4a,0x6a6f78]
  for(const e of [-1,1])for(let i=0;i<8;i++){const z=-18.6-i*5.55;for(let j=0;j<2;j++){
   const w=2.6-j*.3+r()*.4,x=e*(17.8-w/2),y=j*3.15+(j?.15:0),h=3+r()*.2,c=TIN[Math.floor(r()*5)],l=5.1-r()*.5,face=x-e*(w/2+.02);block(x,y+h/2,z,w,h,l,c,{coat:CORRUGATED});block(x-e*.2,y+h+.06,z,w+.7,.1,l+.2,0x54504a,{coat:CORRUGATED,rz:e*.06})
   // A window with somebody's lamp behind it, a door, a blanket for a curtain
+  if(!j&&SHOPS.some(o=>o[0]===i&&o[1]===e)){r();r();r();r();continue}
   const lit=r()<.7,wc=[0xffb868,0xffd9a0,0xff8a4a,0x9fd8c8][Math.floor(r()*4)];block(face,y+1.75,z-1.1,.06,1.1,1.3,0x3a2e24,{coat:RAW});if(lit)lamp(face-e*.03,y+1.75,z-1.1,.02,.92,1.12,new T.Color(wc).multiplyScalar(.62).getHex());block(face-e*.05,y+1.75,z-1.1,.03,1.0,.05,0x2a2018);block(face-e*.05,y+1.75,z-1.1,.03,.05,1.2,0x2a2018)
   block(face-e*.02,y+1.05,z+.9,.08,2.1,.95,0x4a3a2c,{coat:RAW});if(r()<.5)block(face-e*.08,y+1.3,z+.9,.03,1.6,1.0,[0xa8523c,0x4f6a7c,0xc8b48a][Math.floor(r()*3)],{coat:RAW})
   if(j){block(face-e*.45,y-.02,z,.95,.08,l,0x4f4a42,{coat:STEEL});for(let q=0;q<5;q++)block(face-e*.88,y+.5,z-l/2+.2+q*(l-.4)/4,.04,1,.04,steel);block(face-e*.88,y+1,z,.05,.05,l,steel);if(i%3===1)for(let q=0;q<9;q++)block(face-e*1.0,.34*q+.2,z+l/2-.3,.06,.05,.6,steel)}
@@ -68,6 +71,23 @@ export function buildMarket(n,f,helpers){
  for(const [x,z] of [[-2.6,-49.5],[2.6,-49.5]]){cover(x,z,1,4.6,.7,0x5c6a6a,{coat:PLATE});for(let i=0;i<16;i++){const a=x-.28+(i%2)*.56,b=z-2.05+i*.273;for(let j=0;j<6;j++)block(a+(r()-.5)*.24,.84+r()*.14,b+(r()-.5)*.2,.05+r()*.05,.2+r()*.24,.012,[0x3f7a3a,0x2f5f34,0x6a9a4a][(i+j)%3],{coat:RAW,ry:j*1.05+r(),rx:.35+r()*.5});if(i%3===0)round.add('ball',a,.86,b+.1,.07,.07,.07,0xc8402a)};block(x,2.3,z,.14,.08,4.6,steel);lamp(x,2.24,z,.10,.03,4.4,0xc070ff);for(const b of [-1,1])block(x,1.5,z+b*2.2,.05,1.7,.05,steel)}
  for(const [x,z] of [[-3.8,-20.2],[4.2,-31]]){put('oil_drum',x,z);lamp(x,.9,z,.4,.05,.4,0xff7a20);glow(root,x,1.15,z,1.7,1.7,0xff7a28).material.opacity=.5}
  for(const a of [['wooden_crate',-12.8,-27.6,.2],['wooden_crate',-12.6,-27.5,.5,1.01,.8],['cardboard_box',-12.6,-29,.1],['cable_reel',12.4,-30.4,.4],['oil_drum',12.8,-44],['oil_drum',12.2,-44.7,1],['plastic_tote',-12.4,-40.2,1.5],['plastic_tote',-12.4,-40.2,1.4,.25],['hand_truck',12.6,-19.6,-1.2],['wheelchair',-12.4,-51.8,1.2],['tool_chest',12.8,-33.6,-Math.PI/2],['step_ladder',-12.6,-56,1.3],['storage_rack',10,-61,Math.PI],['cardboard_box',9.3,-61,Math.PI,.64,.9],['plastic_tote',10.4,-61,Math.PI,1.22],['jerry_can',10.6,-61,Math.PI,.05],['wooden_crate',-9.6,-59.6,.1],['wooden_crate',-8.4,-59.8,.4],['gas_cylinder',4.6,-20.6,.3]])put(...a)
+ // ---- what fifty years of living here have added. Shops cut into the lower shacks, cloth hung from wall to wall
+ // against the drips, somewhere to sit and eat, and the old advertisement nobody could switch off.
+ const show=pictures(root),cloth=cloths(root),L=(i,e)=>[e*14.74,-18.6-i*5.55,-e*Math.PI/2]
+ for(const [i,e,name,w,h,y,b] of SHOPS){const [x,z,ry]=L(i,e);block(x-e*.05,y,z,.16,h+.2,w+.2,0x2a2018,{coat:RAW});show.add(name,x-e*.15,y,z,w,h,ry,b);block(x-e*.55,y+h/2+.22,z,1.0,.05,w+.4,0x6a4a34,{coat:CORRUGATED,rz:-e*.16});if(name==='bar'){block(x-e*.7,.92,z,.5,.06,w-.3,0x7a4a2c,{coat:RAW});cover(x-e*.7,z,.34,w-.5,.9,0x4a2e1e,{coat:RAW});for(let q=0;q<4;q++){round.add('drum',x-e*1.45,.30,z-1.5+q,.07,.6,.07,0x4a5359);round.add('drum',x-e*1.45,.62,z-1.5+q,.40,.08,.40,0x8a2a20)}}}
+ // Upright signs that stick out over the way, both sides of them painted
+ for(const [i,e,name,y,w,h] of [[0,-1,'ramen',5.1,.9,3.0],[2,-1,'gyoza',4.9,.95,2.7],[3,-1,'konbini',5.0,1.0,1.3],[5,-1,'menu',4.8,1.0,2.8],[7,-1,'clinic',5.2,1.0,1.5],[1,1,'gyoza',5.0,.95,2.7],[2,1,'clinic',5.4,1.0,1.5],[4,1,'ramen',5.1,.9,3.0],[5,1,'atm',4.8,.9,1.5],[7,1,'menu',4.9,1.0,2.8]]){const x=e*13.7,z=-18.6-i*5.55+2.3;block(x,y,z,w+.12,h+.12,.14,0x1c1612,{coat:STEEL});for(const f_ of [0,Math.PI])show.add(name,x,y,z+(f_?-1:1)*.08,w,h,f_,1.5);for(const a of [-.35,.35])block(x+e*.9,y+a*h,z,1.1,.05,.05,steel)}
+ show.add('girl',-4.76,2.0,-4.2,1.2,2.3,Math.PI/2,1.1);show.add('city',4.76,2.0,-7.4,1.2,2.3,-Math.PI/2,1.1);for(const e of [-1,1]){show.add('girl',e*8.6,2.3,-61.74,1.3,2.5,0,1);show.add('city',e*7.0,2.3,-61.74,1.3,2.5,0,1)}
+ {const C=[0x7a2f22,0x2f5560,0x8a6a34,0x4a5a3a,0x6a4a5c,0x9a8a6a];let q=0;for(const [a,b,w,g] of [[[-14.6,6.1,-21],[-6.4,4.2,-22.4],3.4,.7],[[14.6,6.2,-25],[5.6,4.3,-24.2],3.2,.6],[[-14.6,6,-33],[-6.2,4.4,-33.4],3.6,.7],[[14.6,6.2,-40.4],[6,4.3,-41],3.4,.7],[[-14.6,6.1,-46],[-5.8,4.2,-46.4],3.4,.6],[[14.6,6,-52],[5.6,4.3,-52.4],3.2,.6],[[-7,7.4,-18.4],[7,7.2,-19.6],2.4,1.3],[[-9,8,-27.2],[-1,7.6,-29.4],2.8,.9],[[9,8.1,-45.4],[-1,7.8,-47.6],3,1.2],[[-10,7.9,-55.4],[4,7.6,-56.4],2.8,1.3]]){cloth.add(a,b,w,g,C[q%6],{stripe:q%3===1?.45:0,seed:q+3});q++}
+  for(const [x,z,w,l,c] of [[-7.6,-28.6,3.4,2.6,0x6a2a22],[7.6,-34.6,3.2,2.6,0x2f4a52],[-7.4,-40.4,3.4,2.8,0x7a5a2c],[7.4,-47,3.2,2.4,0x54303c],[0,-24.4,2.2,4.6,0x5a2c22],[0,-44.4,2.2,4.2,0x35503f]]){block(x,.012,z,w,.02,l,c,{coat:RAW});for(const a of [-1,1]){block(x+a*(w/2-.12),.024,z,.08,.006,l-.2,0xc8a868,{coat:RAW});block(x,.024,z+a*(l/2-.12),w-.2,.006,.08,0xc8a868,{coat:RAW})}}}
+ // Low tables with a lamp, bowls and cushions
+ for(const [x,z] of [[-7.6,-28.6],[7.6,-34.6],[-7.4,-40.4],[7.4,-47]]){cover(x,z,1.5,.9,.42,0x5a3a26,{coat:RAW});block(x,.45,z,1.6,.05,1.0,0x8a5c3a,{coat:RAW});for(const [a,b,c] of [[-1.15,0,0xa8523c],[1.15,0,0x4f6a7c],[-.4,.85,0xc8a05a],[.45,-.85,0x6a7a4a]])block(x+a,.07,z+b,.52,.12,.5,c,{coat:RAW,ry:a+b});for(const [a,b] of [[-.45,.18],[.4,-.2],[.1,.24]]){round.add('drum',x+a,.51,z+b,.17,.07,.17,0xd8c4a0);round.add('glow',x+a,.546,z+b,.14,.006,.14,0x8a4a1c)}round.add('glow',x-.05,.60,z-.05,.13,.22,.13,0xffb868);glow(root,x,.72,z,1.5,1.2,WARM).material.opacity=.22}
+ // Pipes, cables and a fan or two along the shacks, where the wires come down
+ for(const e of [-1,1])for(let i=0;i<7;i++){const z=-21.4-i*5.55;for(const [a,c] of [[0,0x7f8b90],[.12,0x9a3324],[.2,ink]])block(e*(15.4-a),3.6,z+a,.07,7.2,.07,c,{coat:STEEL});block(e*15.2,2.0+(i%3)*.5,z,.24,.5,.36,0x59646b,{coat:STEEL});lamp(e*15.07,2.1+(i%3)*.5,z+.08,.02,.05,.05,i%2?0x5dffb0:0xff4a2a)}
+ // Daylight they have never seen comes down two shafts from the city, with whatever drips through it
+ rays(root,k.updates,[[-4.2,10.8,-38.6,2.6,10.6,0x9fd0ff,.16],[5.4,10.8,-57.4,2.4,10.6,0x9fd0ff,.14],[-10.4,10.8,-24.6,1.8,9.4,0xffc890,.10]])
+ koi(root,k.updates,0,7.0,-34.4,13,5.8);show.finish();cloth.finish()
+ let puffs=0;k.updates.push(t=>{if(t<puffs)return;puffs=t+.16;const q=[[-1.55,1.7,-32.4],[1.3,1.7,-32.4],[-14.0,1.4,-24.2],[14,1.4,-51.9],[-7.6,1.2,-33.5]][Math.floor(Math.random()*5)];s.fog.puff(q[0],q[1],q[2],{vy:.75,life:2.2,size:.95,color:0x9a7a5c,wide:.12})})
  // ---- the way up, shut with a gate of their own making
  front(s,-62,18.2,11,{w:4,h:3.4,color:0x857d72,label:'旧新宿駅  OLD STATION ▲',tone:0x9fd8ff,rough:true});const gate=door(s,0,-62,4,3.4,{locked:true,color:0x8a6a4a})
  s.beacons.push([-9,6,-61.7,0,1.5],[9,6,-61.7,0,1.5],[-9,6,-15.3,Math.PI,1.5],[9,6,-15.3,Math.PI,1.5])
@@ -134,7 +154,7 @@ export function buildStation(n,f,helpers){
  const Z0=-28,Z1=-104,M=(Z0+Z1)/2,L=Z0-Z1
  block(-10,-1.3,M,9.4,.2,L+12,0x3a4146,{coat:RAW});block(-5.05,-.62,M,.3,1.2,L,0x7a8386,{coat:RAW});block(-5.2,-.04,M,.7,.08,L,0xb0b8b8,{coat:RAW});block(-14.6,3.8,M,.4,10.4,L+12,0x6f797c,{coat:RAW});block(-14.38,1.9,M,.06,3.4,L,0x9fb0a8,{coat:TILE});block(-10.2,9.1,M,9.2,.2,L+12,0x3a4448,{coat:DECK})
  for(const x of [TRACK-1.05,TRACK+1.05])block(x,-1.02,M,.12,.2,L+90,0xaab4b8,{coat:STEEL});for(let i=0;i<64;i++)block(TRACK,-1.16,Z0+6-i*1.4,2.9,.12,.34,0x4a3f34,{coat:RAW})
- for(let i=0;i<8;i++){const z=Z0-4-i*9.6;s.sign(-14.3,2.2,z,2.6,.9,'新宿  SHINJUKU',i%3===1?0xbfe9ff:0x4f6468,Math.PI/2);block(-14.2,4.6,z+4.8,.6,9.4,.8,0x7f8a8c,{coat:RAW});if(i%2)sticker(['poster1','poster2'][i>>1&1],-14.33,2.2,z-3.4,1.6,2.0,Math.PI/2)}
+ for(let i=0;i<8;i++){const z=Z0-4-i*9.6;s.sign(-14.3,2.2,z,2.6,.9,'新宿  SHINJUKU',i%3===1?0xbfe9ff:0x4f6468,Math.PI/2);block(-14.2,4.6,z+4.8,.6,9.4,.8,0x7f8a8c,{coat:RAW});}
  for(let i=0;i<38;i++)sticker('stripes',-4.15,.013,Z0-1-i*2,1.98,.34,Math.PI/2,true)
  // Tunnel mouths at both ends
  for(const [z,e] of [[Z0+.4,1],[Z1-.4,-1]]){block(-9.7,7.1,z,9.8,4,.6,0x6a7477,{coat:RAW});block(-12.4,1.9,z,4.2,6.6,.6,0x6a7477,{coat:RAW});block(TRACK,2,e>0?Z0-.24:z-3,4.6,7,.02,0x030506,{coat:RAW})}
@@ -145,6 +165,28 @@ export function buildStation(n,f,helpers){
  for(const [x,z,w,d,h] of [[5,-41,3.2,1.8,2.5],[1.6,-57,2.6,1.5,1.2],[6.8,-68,2.2,1.4,1.1],[11.6,-51,2.4,1.6,1.5],[2.2,-78,2.4,1.4,1.2],[8.2,-81,2.2,1.5,1.2],[-1.8,-49,1.8,1.4,1.1]])crate(k,x,z,w,d,h,[0x4f6656,0x5f5a4a,0x55636a][Math.round(w*5)%3])
  for(const a of [['tool_chest',12.8,-38,-Math.PI/2],['oil_drum',12.6,-60],['oil_drum',12.9,-61,1],['cable_reel',12.2,-74,.3],['step_ladder',12.8,-88,.4],['plastic_tote',4.4,-41,.2,2.5],['gas_cylinder',10.8,-95,.3],['wooden_crate',12.2,-98,.4]])put(...a)
  block(4,4.5,Z1-.1,20.4,9.2,.3,0x7f8a8c,{coat:RAW});wall(-6,14.4,0,9,Z1-.4,Z1+.1);s.sign(4,3.4,Z1+.1,6,.8,'立入禁止  NO WAY THROUGH',0xff5a3c)
+ // ---- what is still lit, and what has grown. The machines on the old line of current never went off.
+ const show=pictures(root),cloth=cloths(root,[.7,.95,1.1])
+ for(const [x,z,ry,name,w,b] of [[-17.2,-24.6,Math.PI/2,'drinks',4.6,1.3],[13.62,-44.4,-Math.PI/2,'drinks',4.6,1.35],[13.62,-79,-Math.PI/2,'drinks',4.6,1.35],[13.62,-65,-Math.PI/2,'shop',6.6,1.0]]){const e=x<0?-1:1,h=name==='shop'?2.4:1.98,d=name==='shop'?.1:.75;if(d>.5)cover(x+e*.1-e*d/2,z,d,w,h,0x3a4248,{coat:PAINT});else block(x+e*.12,h/2+.05,z,.2,h+.3,w+.3,0x2a3136,{coat:STEEL});show.add(name,x+e*.1-e*(d+.03),h/2+.02,z,w,h-.04,ry,b);if(d>.5)glow(root,x-e*1.5,1.1,z,4.6,3.4,0x9fd0ff).material.opacity=.16}
+ // Light boxes over the rails: the last things anybody was sold
+ for(let i=0;i<7;i++){const z=Z0-8.8-i*9.6,name=['girl','arms','city','bodies','neon','girl','city'][i],w={neon:5.4,bodies:3.6,arms:3.2}[name]||1.7,h={neon:1.0,bodies:2.1,arms:2.2}[name]||2.6;block(-14.24,2.3,z,.14,h+.16,w+.16,0x20272b,{coat:STEEL});show.add(name,-14.15,2.3,z,w,h,Math.PI/2,i===2||i===5?.35:1.3)}
+ for(const [x,z] of [[-1.2,-45.6],[9.4,-56.2],[-1.2,-66.8],[9.4,-77.4],[-1.2,-88]])for(const f_ of [0,1])show.add(['girl','city'][f_],x+(f_?-.42:.42),1.75,z,.7,1.35,f_?-Math.PI/2:Math.PI/2,.9)
+ // Gantries over the platform: the line's number, a stopped clock, speakers, hanging cable
+ for(let i=0;i<6;i++){const z=-38-i*11.4;block(4,5.6,z,19.4,.16,.16,steel,{coat:STEEL});for(const x of [-3,2,6.4,11.6])block(x,7.3,z,.05,3.4,.05,steel);for(const x of [-2.4,8.2]){block(x,5.3,z,.5,.34,.36,0x7f8b90,{coat:STEEL});block(x,5.3,z+.19,.4,.24,.02,ink)}
+  if(i%2){block(2.8,4.9,z,4.6,.86,.16,0x14191c,{coat:STEEL});s.sign(2.8,4.9,z+.1,4.4,.66,['10番線  御影線  MIKAGE LINE','23:51  通過列車  STAND BACK','新宿  SHINJUKU  •  深淵 ABYSS'][i>>1],[0xffb060,0xff5a3a,0x7fe0ff][i>>1])}
+  else{block(4.4,4.95,z,.9,.9,.2,0x2a3136,{coat:STEEL});for(const e of [-1,1]){lamp(4.4,4.95,z+e*.11,.74,.74,.01,0x8fb0b0);block(4.4-.08,5.02,z+e*.125,.04,.32,.01,ink,{rz:.6});block(4.4+.05,4.9,z+e*.125,.03,.24,.01,ink,{rz:-1.9})}}}
+ for(let i=0;i<7;i++){const z=-32-i*10.6;for(let q=0;q<9;q++){const x=-1.2+(q+.5)*10.6/9;block(x,7.7-1.0*Math.sin(Math.PI*(q+.5)/9),z,1.25,.05,.05,ink,{rz:-Math.cos(Math.PI*(q+.5)/9)*.34})}}
+ // The roof has given way in two places. City light, water and green come through
+ const holes=[[7.6,-61.4],[1.2,-93.4]];for(const [x,z] of holes){block(x,8.88,z,3.6,.1,3.2,0x9fc8e0);for(let i=0;i<14;i++){const a=r()*6.28,d=1.4+r()*1.4;block(x+Math.cos(a)*d,8.5-r()*.8,z+Math.sin(a)*d,.05+r()*.04,1+r()*2.6,.05,[0x4a4034,0x3a4a2c][i%2],{coat:RAW,rx:(r()-.5)*.5,rz:(r()-.5)*.5})}
+  for(let i=0;i<11;i++)block(x+(r()-.5)*3.4,.12+r()*.2,z+(r()-.5)*2.8,.4+r()*.8,.24+r()*.3,.4+r()*.7,0x7a8486,{coat:RAW,ry:r()*3,rx:r()*.4});wall(x-1.1,x+1.1,0,.5,z-.9,z+.9)
+  for(let i=0;i<46;i++){const a=r()*6.28,d=r()*2.4;block(x+Math.cos(a)*d,.30+r()*.35,z+Math.sin(a)*d,.05+r()*.06,.35+r()*.55,.014,[0x4f8a3a,0x3a6a34,0x79a84a][i%3],{coat:RAW,ry:r()*3,rx:(r()-.5)*.9})}}
+ rays(root,k.updates,[...holes.map(([x,z])=>[x,8.8,z,3.4,8.7,0xa8dcff,.26]),[-14.4,5.1,-24.6,2.2,5,0xa8dcff,.2],[13.6,5.1,-10.6,2.2,5,0xa8dcff,.2]])
+ // People slept here once: tarpaulins between the pillars, mattresses, a line of washing
+ for(const [a,b,w,g,c] of [[[-1.2,2.7,-35],[3.2,1.9,-36.6],2.6,.3,0x35566a],[[9.4,2.9,-88],[13.6,2.1,-87],3,.35,0x6a4a34],[[9.4,2.8,-35],[13.7,2.2,-34],2.8,.3,0x4a5a3c]])cloth.add(a,b,w,g,c,{seed:7+w*3})
+ for(const [x,z,c] of [[1.2,-36,0x6a7a86],[11.8,-86.8,0x8a5a4a],[11.9,-34.2,0x7a7a5a]]){block(x,.1,z,1.0,.18,2.0,c,{coat:RAW,ry:.1});block(x-.05,.24,z-.7,.6,.12,.4,0xb8b0a0,{coat:RAW,ry:.2})}
+ for(let i=0;i<26;i++){const x=-2+r()*15,z=-30-r()*72;block(x,.012,z,.2+r()*.3,.012,.16+r()*.24,[0xb8b4a4,0x8a9296,0x9a7a5a][i%3],{coat:RAW,ry:r()*3})}
+ show.finish();cloth.finish()
+ let drip=0;k.updates.push(t=>{if(t<drip)return;drip=t+.5;const [x,z]=holes[Math.random()*2|0];s.fog.puff(x,.5,z,{vy:.12,life:4,size:2.2,color:0x7f9aa8,wide:1.4})})
  // ---- two signal cabinets. Both to danger, and even his train has to stop.
  for(const [x,z] of [[10.4,-46.4],[3,-72.4]]){block(x,1.7,z-.5,3,3.4,1,0x4a5a5e,{coat:PLATE});wall(x-1.5,x+1.5,0,3.4,z-1,z)}
  const relays=[[10.4,-46.4],[3,-72.4]].map(([x,z],i)=>relay(k,s.sign,x,z,i,2,f.color))
