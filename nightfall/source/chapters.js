@@ -10,7 +10,7 @@ const KEY='nightfall.chapters',RUN='nightfall.run',$=id=>document.getElementById
 export const CHAPTERS=[['Shinjuku, 2099','新宿',[0,6,7]],['Sanei tower','三栄',[1,2,3,4,5]],['Lab breakout','脱出',[8,9,10,11,12]],['The old street','旧新宿',[13,14,15]],['The night train','夜行列車',[16,17,18]],['The spire','尖塔',[19,20,21]],['The owner','御影',[22]]]
 export const chapterOf=n=>CHAPTERS.findIndex(c=>c[2].includes(n))
 // Seconds a good run takes on each floor
-const PAR={0:80,6:100,7:60,1:110,2:110,3:120,4:120,5:170,8:150,9:75,10:85,11:130,12:190,13:90,14:110,15:110,16:90,17:170,18:90,19:120,20:120,21:150,22:260}
+const PAR={0:80,6:100,7:60,1:120,2:120,3:130,4:150,5:170,8:150,9:75,10:85,11:130,12:190,13:90,14:110,15:110,16:90,17:170,18:90,19:120,20:120,21:150,22:260}
 let kept={best:{},seen:[]}
 try{const k=JSON.parse(saves.get(KEY));if(k?.v===1)kept={best:k.best||{},seen:Array.isArray(k.seen)?k.seen:[]}}catch{}
 const keep=()=>saves.set(KEY,JSON.stringify({v:1,...kept}))

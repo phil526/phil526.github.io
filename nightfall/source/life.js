@@ -154,6 +154,13 @@ function mind(k,{root,color}){
  hoops.forEach((h,i)=>h.rotation.set(Math.PI/2+.5*Math.sin(t*.3+i),t*(.3+.13*i)*(i%2?1:-1),0))
  }
 }
+// One of the centrepieces, as large as on its own floor, put up about z in a floor of another shape (wings.js)
+const PIECES={reservoir:[reservoir,-5],walker:[walker,14.5],core:[core,-5],mind:[mind,-5]}
+export function piece(k,name,to,{root,updates,color,fog}){
+ const [draw,z]=PIECES[name],own=new T.Group();own.scale.setScalar(GROW);own.position.z=to-z*GROW;root.add(own)
+ return draw(grown(k,GROW,GROW,(to-z*GROW)/(1-GROW)),{root:own,updates,color,fog,world:q=>q.set(q.x*GROW,q.y*GROW,to+(q.z-z)*GROW)})
+}
+export {carriers}
 // Returns {tick(t, dt, alarmed), here(p)}: here() tells the scenery where he is.
 export function life(k,{n,f,root,fog,gates,updates,rand}){
  let at=null
