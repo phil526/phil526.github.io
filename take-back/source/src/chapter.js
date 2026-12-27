@@ -29,9 +29,11 @@ export const SQUAD = ['RICHARDS', 'OWENS']   // Carl Richards and Rick Owens; th
 function rotorTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')
   x.translate(128, 128)
-  for (let i = 0; i < 70; i++) { const r = 20 + Math.random() * 106; x.strokeStyle = `rgba(255,255,255,${.04 + Math.random() * .12})`; x.lineWidth = 1 + Math.random() * 3; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.stroke() }
-  // the tip path: a brighter ring where the blade tips smear
-  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 124, 0, Math.PI * 2); x.stroke()
+  // a soft blur that thickens toward the tips, with four smeared blade sweeps (not rings: rings read as a target)
+  const rg = x.createRadialGradient(0, 0, 14, 0, 0, 127); rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(.6, 'rgba(255,255,255,.05)'); rg.addColorStop(.94, 'rgba(255,255,255,.13)'); rg.addColorStop(1, 'rgba(255,255,255,0)')
+  x.fillStyle = rg; x.beginPath(); x.arc(0, 0, 127, 0, Math.PI * 2); x.fill()
+  for (let b = 0; b < 4; b++) for (let k = 0; k < 26; k++) { const a0 = b * Math.PI / 2 - k * .035; x.strokeStyle = `rgba(255,255,255,${.09 * (1 - k / 26)})`; x.lineWidth = 3
+    x.beginPath(); for (let r = 16; r <= 124; r += 6) { const a = a0 - (r / 124) * .05; r === 16 ? x.moveTo(Math.cos(a) * r, Math.sin(a) * r) : x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.stroke() }
   const t = new T.CanvasTexture(c); return t
 }
 // the airframe's paint: matte charcoal with panel lines, rivet rows, scuffs and exhaust soot
@@ -133,7 +135,7 @@ export function makeHeli() {
   const strobe = glowAt(new T.Color(9, 9, 9), 0, 1.15, -6.9, 0)
   // rotors: a lit disc with blur rings and four thin blades
   const mast = new T.Group(); mast.position.set(0, 1.55, -.1); g.add(mast)
-  const discMat = new T.MeshBasicMaterial({ map: rotorTex(), color: 0x8a8c88, transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide })
+  const discMat = new T.MeshBasicMaterial({ map: rotorTex(), color: 0x8a8c88, transparent: true, opacity: .45, depthWrite: false, side: T.DoubleSide })
   const disc = new T.Mesh(new T.CircleGeometry(5.6, 48), discMat); disc.rotation.x = -Math.PI / 2; mast.add(disc)
   const blades = new T.Group(); mast.add(blades)
   for (let i = 0; i < 4; i++) { const b = new T.Mesh(new T.BoxGeometry(.28, .04, 5.5), dark); b.position.z = 2.75; const p = new T.Group(); p.rotation.y = i * Math.PI / 2; p.add(b); blades.add(p) }

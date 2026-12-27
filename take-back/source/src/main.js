@@ -78,7 +78,7 @@ const vmRoot = new T.Group(); vmScene.add(vmRoot)
 vmScene.add(vmHemi, vmKey); vmRoot.add(vmTorch, vmFlash)
 
 // ------------------------------------------------------------------------------------------- game state
-const G = {
+const G = { hemi,
   scene, camera, renderer, audio: A, fx: new FX(scene), world: null, map: null, enemies: [], allies: [], trail: [],
   state: 'menu', time: 0, kills: 0, shots: 0, hits: 0, contact: false,
   dev: loadDev(), diff: null, settings: { hud: true, dot: true, stamp: false, sens: 1, padSens: 1, vol: .9, invert: false },

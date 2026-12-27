@@ -46,7 +46,11 @@ export function build(w, opts) {
   // the old road bridge across the river: a concrete deck on two piers, and a burnt-out car under it
   w.box(conc, 0, 3.4, -20, 40, .7, 7, { collide: false })
   for (const sd of [-1, 1]) { w.box(conc, sd * 5.2, 0, -20, 1, 3.4, 5.4); w.box(conc, 0, 4.1, -20 + sd * 3.4, 40, .9, .25, { collide: false }) }
-  w.lamp(V(0, 3.2, -20), 0x22303a, 0, 4)
+  // somebody camped under the bridge: an oil lamp left burning on a crate by the car pulls you on along the bed
+  w.box(prop(0x5a4630, { rough: .9 }), 1.4, 0, -21.2, .5, .4, .4); w.box(emissive(0xffa040, 4), 1.4, .4, -21.2, .06, .12, .06, { collide: false })
+  glow(w, V(1.4, .48, -21.2), 0xffa040, .5); w.lamp(V(1.4, .7, -21.2), 0xffa050, 6, 7, { flicker: .1 })
+  // the bridge's underside lit faintly by it, the deck edge catching the dawn
+  for (const sd of [-1, 1]) w.box(conc, sd * 5.2, 3.4, -20, 1.6, .3, 6, { collide: false })   // pier caps
   { const car = prop(0x2a2622, { metal: .4, rough: .8, stain: 1 }); w.box(car, -2.6, .25, -18.6, 1.8, .8, 4.2, { rot: .4 }); w.box(car, -2.7, 1.05, -18.4, 1.6, .55, 2.2, { rot: .4 }); w.box(m.black, -2.6, 0, -18.6, 1.9, .3, 3.6, { rot: .4, collide: false }) }
   debris(w, m, [-6, -24, 6, -16], 60)
   // an old drainage pipe coming out of the bank
@@ -154,16 +158,30 @@ export function build(w, opts) {
   // the server room: two rows of racks with blinking lights, a desk with the monitors facing the door
   const rackM = prop(0x2e3238, { metal: .5, rough: .45, stain: .4 }), ventM = new T.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .8 })
   const leds = []
+  // the front of a rack: blanking plates, rows of drive caddies with pale handles, a patch panel of cables, vents
+  const rackFace = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#16181b'; g.fillRect(0, 0, 128, 256)
+    for (let y = 6; y < 250; y += 22) { const kind = (y / 22 | 0) % 4
+      g.fillStyle = '#24272b'; g.fillRect(6, y, 116, 19); g.fillStyle = '#0c0d0e'; g.fillRect(6, y + 18, 116, 2)
+      if (kind === 0 || kind === 2) for (let x = 9; x < 118; x += 9) { g.fillStyle = '#2e3236'; g.fillRect(x, y + 2, 7, 15); g.fillStyle = '#6a6e72'; g.fillRect(x + 1, y + 13, 5, 2) }
+      else if (kind === 1) { for (let x = 10; x < 118; x += 5) { g.fillStyle = '#0a0a0a'; g.fillRect(x, y + 4, 3, 6) } for (let x = 10; x < 118; x += 5) { g.strokeStyle = ['#2a4a8a', '#c8b030', '#2a2a2a', '#3a7a3a'][x % 4]; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + 1.5, y + 10); g.lineTo(x + 3, y + 22); g.stroke() } }
+      else for (let x = 10; x < 118; x += 4) { g.fillStyle = '#0e0f10'; g.fillRect(x, y + 4, 2, 11) } }
+    g.fillStyle = '#3a3e42'; g.fillRect(0, 0, 5, 256); g.fillRect(123, 0, 5, 256)
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return new T.MeshStandardMaterial({ map: t, roughness: .55, metalness: .4 }) })()
+  const rackFaceGeo = new T.PlaneGeometry(1.08, 2.02)
   for (const rx of [-9.6, -5.4]) for (let z = -143.5; z > -155; z -= 1.3) {
     w.box(rackM, rx, 0, z, .9, 2.1, 1.1)
-    const fx = rx + .455 * (rx < -7 ? 1 : -1); for (let y = .25; y < 2; y += .3) w.box(ventM, fx, y, z, .01, .2, .9, { collide: false })
+    const fx = rx + .456 * (rx < -7 ? 1 : -1), fp = new T.Mesh(rackFaceGeo, rackFace); fp.position.set(fx, 1.05, z); fp.rotation.y = rx < -7 ? Math.PI / 2 : -Math.PI / 2; w.add(fp)
     for (let i = 0; i < 6; i++) leds.push([rx + .46 * (rx < -7 ? 1 : -1), .5 + i * .26, z + rr(-.4, .4)])
   }
   { const gs = leds.map(([x, y, z]) => { const g = new T.BoxGeometry(.01, .02, .05); g.translate(x, y, z); return g })
-    const ledM = new T.MeshBasicMaterial({ color: new T.Color(.8, 4, 1.4) }); for (const g of gs) w.batch(ledM, g) }
+    const ledM = new T.MeshBasicMaterial({ color: new T.Color(.4, 2.2, .7) }), ledA = new T.MeshBasicMaterial({ color: new T.Color(2.2, 1.1, .1) }), blink = new T.MeshBasicMaterial({ color: new T.Color(.5, 2.4, .9) })
+    gs.forEach((g, i) => w.batch(i % 7 === 3 ? ledA : i % 5 === 1 ? blink : ledM, g))
+    let bt = 0; w.update.push(dt => { bt += dt; blink.visible = (bt * 3.1) % 1 < .55 })
+    // a strip light down the cold aisle and a blue wash off the floor
+    for (let z = -144; z > -155; z -= 2.6) { w.box(m.metal, -7.5, H - .1, z, .66, .06, .66, { collide: false }); w.box(emissive(0xd8ecff, .55), -7.5, H - .13, z, .56, .01, .56, { collide: false }) } }
   w.box(m.darkwood, -2.1, 0, -150, .9, .76, 2.6)
   chair(w, m, -3, -150, -Math.PI / 2)
-  w.lamp(V(-7.5, 2.8, -146), 0x9ac8ff, 14, 9); w.lamp(V(-7.5, 2.8, -153), 0x9ac8ff, 12, 9); w.lamp(V(-3.4, 1.4, -150), 0x8ab8ff, 4, 4)
+  w.lamp(V(-7.5, 2.7, -146), 0xb8d4f0, 9, 8); w.lamp(V(-7.5, 2.7, -153), 0xb8d4f0, 8, 8); w.lamp(V(-3.4, 1.4, -150), 0x8ab8ff, 4, 4)
   glow(w, V(-7.5, 2.95, -149), 0x9ac8ff, 1.2)
   // the barracks lockers: a row along the back wall, two of them with names you know
   for (let z = -158; z > -175; z -= 1.2) if (Math.abs(z + 162.8) > .1 && Math.abs(z + 164) > .1) locker(w, m, -11.5, z, Math.PI / 2, 1, -1)
@@ -188,7 +206,7 @@ export function build(w, opts) {
   for (const [dx, dz] of [[-1.1, -.5], [1.1, -.5], [-1.1, .5], [1.1, .5]]) w.box(m.metal, 7 + dx, 0, -153 + dz, .06, .86, .06, { collide: false })
   w.box(m.metal, 7, .25, -153, 2.2, .03, 1, { collide: false }); w.solid(5.8, 0, -153.6, 8.2, .92, -152.4)
   for (const [dx, dz, r] of [[-.6, .2, .1], [.5, -.25, -.2]]) w.box(m.black, 7 + dx, .3, -153 + dz, .5, .2, .3, { rot: r, collide: false })   // ammo cans on the shelf
-  pendant(w, m, 7, H - .1, -153, 0xfff0d8, 14); w.lamp(V(4, 2.6, -149), 0xffe0b8, 5, 7)
+  pendant(w, m, 7, H - .1, -153, 0xfff0d8, 6); { const L = w.lamp(V(7, H - .3, -152.4), 0xfff2e0, 40, 6, { spot: true, shadow: false }); L.target = V(7, .9, -153); L.angle = .35 } w.lamp(V(4, 2.6, -149), 0xffe0b8, 5, 7)
   halberdCrate(w, 10.6, 0, -149.6, .1); halberdCrate(w, 10.4, 0, -156.4, -.1)
   // the washroom door stays shut
   w.box(m.paintMetal, XC + .02, 0, -168, .06, 2.1, 1, { collide: false })
@@ -201,7 +219,7 @@ export function build(w, opts) {
   for (const sd of [-1, 1]) w.box(m.white, 0, .02, RZ + sd * 10.4, 140, .004, .3, { collide: false })
   for (let x = -66; x < 70; x += 12) w.box(m.white, x, .02, RZ, 6, .004, .5, { collide: false })
   // edge lights along the runway, blue on the taxiway
-  for (let x = -66; x <= 66; x += 8) for (const sd of [-1, 1]) { w.box(m.metal, x, 0, RZ + sd * 11.2, .12, .25, .12, { collide: false }); glow(w, V(x, .3, RZ + sd * 11.2), 0xffe8c0, .25) }
+  for (let x = -66; x <= 66; x += 8) for (const sd of [-1, 1]) { w.box(m.metal, x, 0, RZ + sd * 11.2, .12, .25, .12, { collide: false }); glow(w, V(x, .3, RZ + sd * 11.2), 0xffe8c0, .55) }
   for (let z = CZ1 - 8; z > RZ + 12; z -= 8) for (const sd of [-1, 1]) glow(w, V(sd * 9, .2, z), 0x3a6aff, .2)
   // the hangar on the right, open to the apron, a light burning inside
   { const hx0 = 22, hx1 = 50, hz0 = -186, hz1 = -232

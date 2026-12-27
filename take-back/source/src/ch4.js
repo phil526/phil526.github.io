@@ -144,8 +144,8 @@ function screens(ch, w) {
     g.fillStyle = '#0a0806'; g.fillRect(0, 0, W, H)
     // the room: back wall, floor, the window blown out by the helicopter's lamp
     const wall = g.createLinearGradient(0, 0, 0, H); wall.addColorStop(0, '#3a3024'); wall.addColorStop(.62, '#4c3e2c'); wall.addColorStop(.63, '#201a14'); wall.addColorStop(1, '#0e0b08'); g.fillStyle = wall; g.fillRect(0, 0, W, H)
-    const win = g.createRadialGradient(470, 150, 10, 470, 150, 220); win.addColorStop(0, 'rgba(255,250,235,1)'); win.addColorStop(.35, 'rgba(235,225,200,.75)'); win.addColorStop(1, 'rgba(235,225,200,0)'); g.fillStyle = win; g.fillRect(0, 0, W, H)
-    g.fillStyle = '#fffaf0'; g.fillRect(400, 60, 140, 170); g.fillStyle = '#2a2218'; g.fillRect(466, 60, 8, 170); g.fillRect(400, 140, 140, 7)
+    const win = g.createRadialGradient(470, 150, 10, 470, 150, 220); win.addColorStop(0, 'rgba(225,215,190,.8)'); win.addColorStop(.35, 'rgba(200,188,160,.5)'); win.addColorStop(1, 'rgba(235,225,200,0)'); g.fillStyle = win; g.fillRect(0, 0, W, H)
+    g.fillStyle = '#d8ceb4'; g.fillRect(400, 60, 140, 170); g.fillStyle = '#2a2218'; g.fillRect(466, 60, 8, 170); g.fillRect(400, 140, 140, 7)
     // the chair, the rope, the empty hood on the floor
     g.fillStyle = '#16120d'; g.fillRect(120, 210, 70, 8); g.fillRect(124, 218, 6, 60); g.fillRect(180, 218, 6, 60); g.fillRect(124, 150, 6, 64)
     // Richards side on, rifle up, turning to the light; Owens a shape by the door
@@ -185,8 +185,11 @@ function screens(ch, w) {
   S.camScr = mk(cam.t, -2.0, -149.3); S.fileScr = mk(files.t, -2.0, -150.4)
   S.files = files
   // the screens' cold light on the desk, the chair and whoever stands at them
-  w.lamp(V(-2.7, 1.3, -149.9), 0x8ab4ff, 9, 5)
-  const glowM = new T.MeshBasicMaterial({ color: 0x4a6a9a, transparent: true, opacity: .18, blending: T.AdditiveBlending, depthWrite: false })
+  w.lamp(V(-2.7, 1.3, -149.9), 0x9ab8e8, 4, 4)
+  // a warm desk lamp at the end of the desk breaks up the blue
+  { const L = w.lamp(V(-2.2, 1.45, -151.2), 0xffc080, 18, 4, { spot: true, shadow: false }); L.target = V(-2.3, .76, -150.9); L.angle = .7
+    w.box(new T.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .5 }), -2.2, .76, -151.2, .03, .65, .03, { collide: false }); const sh = new T.Mesh(new T.ConeGeometry(.09, .13, 12, 1, true), new T.MeshStandardMaterial({ color: 0x2a4a3a, roughness: .5, side: T.DoubleSide })); sh.position.set(-2.2, 1.47, -151.2); w.add(sh) }
+  const glowM = new T.MeshBasicMaterial({ color: 0x4a6a9a, transparent: true, opacity: .08, blending: T.AdditiveBlending, depthWrite: false })
   const gl = new T.Mesh(new T.PlaneGeometry(2.6, 1.2), glowM); gl.position.set(-2.03, 1.2, -149.85); gl.rotation.y = -Math.PI / 2; w.add(gl)
 }
 
@@ -228,9 +231,18 @@ function alarm(ch, talk) {
   const G = ch.G, S = ch.c4, w = G.world
   S.alarmStop = A.siren(40, .05)
   // the corridor lights go red and turn
-  const reds = [-136, -150, -164, -174].map(z => w.lamp(V(0, 2.9, z), 0xff2410, 0, 9))
+  // the corridor's own lights drop to a glow and rotating beacons take over: red sweeps and black gaps
+  const dimBulb = new T.MeshBasicMaterial({ color: 0x3a2018 })
+  for (const l of w.lamps) if (Math.abs(l.p.x) < 1.6 && l.p.z < CZ0 && l.p.z > CZ1 && l.p.y > 2 && !l.spot) { l.on = .12; if (l.mesh) l.mesh.material = dimBulb }
+  const reds = [-136, -150, -164, -174].map(z => w.lamp(V(0, 2.9, z), 0xff1808, 0, 8))
+  const domeM = new T.MeshBasicMaterial({ color: new T.Color(4, .25, .1) }), capM = new T.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .5 })
+  const beacons = [-142, -160].map((z, i) => {
+    const d = new T.Mesh(new T.SphereGeometry(.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), domeM); d.position.set(1.42, 2.62, z); const gs = new T.Sprite(new T.SpriteMaterial({ map: G.nades.glowMat.map, color: 0xff2010, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); gs.position.set(1.3, 2.62, z); gs.scale.setScalar(.9); w.add(gs); d.rotation.z = Math.PI / 2; w.add(d)
+    const c = new T.Mesh(new T.CylinderGeometry(.16, .16, .06, 12), capM); c.position.set(1.46, 2.62, z); c.rotation.z = Math.PI / 2; w.add(c)
+    const L = w.lamp(V(1.3, 2.62, z), 0xff2010, 0, 14, { spot: true, shadow: i === 0 }); L.angle = .32; L.target = V(); return { L, z, d, gs, ph: i * 1.7 } })
   let t = 0
-  w.update.push(dt => { if (S.dead) return; t += dt; const k = (Math.sin(t * 5) * .5 + .5) ** 2; for (const l of reds) l.power = 4 + k * 10 })
+  w.update.push(dt => { if (S.dead) return; t += dt; const k = (Math.sin(t * 5) * .5 + .5) ** 2; for (const l of reds) l.power = 1 + k * 7
+    for (const b of beacons) { const a = t * 4.2 + b.ph; b.L.power = 60; b.L.target.set(1.3 - Math.abs(Math.cos(a)) * 3, 1.2, b.z + Math.sin(a) * 6); b.d.material.color.setRGB(2 + 3 * (Math.cos(a) * .5 + .5), .2, .08); b.gs.material.opacity = .25 + .75 * Math.max(0, Math.cos(a)) } })
   if (talk) {
     later(G, 1, () => ch.line('NADIA KERR (RADIO): Upload\'s out. It\'s safe. Get out of there, now.', null, 3))
     later(G, 4.6, () => ch.line('OVERWATCH: You should have stayed dead, Matthews. It would have been kinder to everyone.', null, 4.8, { vol: 1.1 }))
@@ -324,16 +336,16 @@ function launcher(ch) {
   add(new T.CylinderGeometry(.008, .012, .03, 8), steel, 0, 0, -.76, Math.PI / 2)
   const warhead = tube.children.slice(-3)
   tube.visible = false; W.vm.add(tube); S.tube = tube
-  let up = 0, fireAt = -1
+  let up = 0, fireAt = -1, hold = 0
   G.world.update.push(dt => {
     if (S.dead) { W.vm.remove(tube); return }
-    up = Math.max(0, Math.min(1, up + (fireAt > 0 ? dt * 5 : -dt * 3)))
+    hold -= dt; up = Math.max(0, Math.min(1, up + (fireAt > 0 || hold > 0 ? dt * 5 : -dt * 3)))   // stays on the shoulder a moment to watch it go
     tube.visible = up > .01
     if (W.lock !== 'none') W.rig.visible = up < .5 && G.state === 'play'
     const q = cam.quaternion
     tube.position.copy(cam.position).add(V(.19, -.15 - (1 - ease(up)) * .35, -.12).applyQuaternion(q)); tube.quaternion.copy(q); tube.rotateY(.06); tube.rotateX(.03)
     for (const x of warhead) x.visible = fireAt > 0 || up < .02
-    if (fireAt > 0) { fireAt -= dt; if (fireAt <= 0) { fireAt = -1; shoot() } }
+    if (fireAt > 0) { fireAt -= dt; if (fireAt <= 0) { fireAt = -1; hold = 1.1; shoot() } }
   })
   G.launcher = {
     get n() { return S.rockets },
@@ -345,9 +357,9 @@ function launcher(ch) {
     P.jolt = (P.jolt || 0) + 1.2; P.pitch += .05
     // the back blast
     for (let i = 0; i < 6; i++) G.nades.sprite(G.nades.dustMat, cam.position.clone().addScaledVector(dir, -1.2), .6, 1 + Math.random(), { v: dir.clone().multiplyScalar(-4).add(V((Math.random() - .5) * 2, Math.random(), (Math.random() - .5) * 2)), grow: 2.5, fade: .5, drag: 2 })
-    G.nades.sprite(G.nades.glowMat, p, .6, .08, { grow: 1.5, fade: 1 })
+    G.nades.sprite(G.nades.glowMat, p.clone().addScaledVector(dir, .6), .35, .06, { grow: 1.5, fade: 1 })
     const r = new T.Group(); const rb = new T.Mesh(new T.CylinderGeometry(.04, .04, .5, 10), new T.MeshStandardMaterial({ color: 0x3e4432 })); rb.rotation.x = Math.PI / 2; r.add(rb)
-    const flame = new T.Sprite(new T.SpriteMaterial({ map: G.nades.glowMat.map, color: new T.Color(8, 4, 1.5), blending: T.AdditiveBlending, depthWrite: false })); flame.scale.setScalar(.7); flame.position.z = .35; r.add(flame)
+    const flame = new T.Sprite(new T.SpriteMaterial({ map: G.nades.glowMat.map, color: new T.Color(4, 2, .7), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); flame.scale.setScalar(.5); flame.position.z = .35; r.add(flame)
     r.position.copy(p); r.lookAt(p.clone().add(dir)); G.scene.add(r); S.objs.push(r)
     const v = dir.clone().multiplyScalar(52); let life = 0, puffT = 0
     const step = dt => {
@@ -367,7 +379,9 @@ function launcher(ch) {
         return
       }
       r.position.addScaledVector(v, dt); r.lookAt(r.position.clone().add(d))
-      puffT -= dt; if (puffT <= 0) { puffT = .02; G.nades.sprite(G.nades.dustMat, r.position.clone(), .25, 1.6, { v: V((Math.random() - .5) * .4, .3, (Math.random() - .5) * .4), grow: 1.6, fade: .5, drag: 1 }).material.color.set(0x9a948a) }
+      // seen from right behind in the first few metres the motor would white out the lens: it brightens as it pulls away
+      flame.material.opacity = Math.min(1, r.position.distanceTo(cam.position) / 14)
+      puffT -= dt; if (puffT <= 0 && life > .14) { puffT = .03; G.nades.sprite(G.nades.dustMat, r.position.clone(), .2, 1.1, { v: V((Math.random() - .5) * .4, .3, (Math.random() - .5) * .4), grow: 1.3, fade: .35, drag: 1 }).material.color.set(0x6a6660) }
     }
     G.world.update.push(step)
   }
@@ -406,13 +420,16 @@ function raven(ch) {
   H.hp = 1000; H.dead = false
   // navigation lights so you can follow it against the dawn: red port, green starboard, a white strobe on the tail
   { const nav = (c, x, y, z, s) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: G.nades.glowMat.map, color: new T.Color(c), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.setScalar(s); H.g.add(sp); return sp }
-    nav(0xff2010, 1.1, .9, .4, .7); nav(0x20ff40, -1.1, .9, .4, .7); const st = nav(0xffffff, 0, 1.6, -6.4, 1.2)
+    nav(0xff2010, 1.1, .9, .4, .38); nav(0x20ff40, -1.1, .9, .4, .38); const st = nav(0xffffff, 0, 1.6, -6.4, .8)
     let bt = 0; w.update.push(dt => { if (S.dead) return; bt += dt; st.visible = !H.dead && (bt % 1.1) < .08 }) }
+  // the dawn comes up over the fight: the sky's warmth creeps into the fill light so the hangars and the truck read
+  { const hm = G.hemi, h0 = hm?.intensity ?? 0, c0 = hm?.color.clone(), warm = new T.Color(0xb08a70); let dk = 0
+    w.update.push(dt => { if (!hm) return; if (S.dead) { hm.intensity = h0; hm.color.copy(c0); return } dk = Math.min(1, dk + dt / 40); hm.intensity = h0 * (1 + dk * 1.6); hm.color.copy(c0).lerp(warm, dk * .6) }) }
   const C = V(0, 12.5, -236)
   let t = 0, fireT = 0, mode = 'circle', modeT = 0, ang = Math.PI * .5, smokeT = 0, fall = null, warned = false
   const pos = V(60, 30, -260)
   const SL = searchlight(G, {
-    src: () => H.lampWorld(), dist: 70, angle: .12, len: 28, r: 3.4, k: .014, flare: .12, power: 900,
+    src: () => H.lampWorld(), dist: 70, angle: .12, len: 28, r: 3.4, k: .014, flare: .12, power: 620,
     sweep: tt => V(P.pos.x + Math.sin(tt * .6) * 7, 0, P.pos.z + Math.cos(tt * .45) * 7),
     onLit: (s, dt) => {
       if (H.dead) return
@@ -450,6 +467,10 @@ function raven(ch) {
     },
     damage(n, p) { G.fx.impact(p || H.g.position.clone(), V(0, -1, 0), false); hurt(Math.min(12, n * .22)) },
   })
+  // an engine fire on the tail boom once it is hit hard: a flickering flame and its own orange light
+  const eng = new T.Sprite(new T.SpriteMaterial({ map: G.nades.fireMat.map, color: new T.Color(7, 2.6, .6), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); eng.position.set(0, 1.1, -2.2); eng.scale.setScalar(0); H.g.add(eng)
+  const engL = w.lamp(V(), 0xff7a28, 0, 26, { flicker: .5 })
+  w.update.push(dt => { if (S.dead || S.crashed) { engL.power = 0; return } const on = H.smoking ? (fall ? 1 : .45) : 0; eng.scale.setScalar(on * (1.6 + Math.random() * .8)); eng.material.rotation = Math.random() * 6; H.g.localToWorld(engL.p.set(0, 1.4, -2.2)); engL.power = on * (60 + Math.random() * 40) })
   const die = () => {
     H.dead = true; SL.remove(); H.firing = false
     G.map.objectives.find(o => o.id === 'heli').cond = () => S.crashed
@@ -469,6 +490,10 @@ function raven(ch) {
     const flames = []
     for (let i = 0; i < 16; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: G.nades.fireMat.map, color: new T.Color(6, 2.4, .6), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.userData.t = i / 16; s.userData.o = V((Math.random() - .5) * 4, 0, (Math.random() - .5) * 6); G.scene.add(s); S.objs.push(s); flames.push(s) }
     w.update.push(dt => { if (S.dead) return; for (const s of flames) { s.userData.t = (s.userData.t + dt * .9) % 1; const k = s.userData.t; s.position.copy(p).add(s.userData.o).add(V(0, .5 + k * 3.2, 0)); s.scale.setScalar(2.4 + k * 4); s.material.opacity = (1 - k) * .9 } fire.power = 180 + Math.random() * 80 })
+    // a tall column of black smoke over the wreck, lit orange from underneath by the fire: you see it from the gate
+    const col = []
+    for (let i = 0; i < 22; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: G.nades.dustMat.map, color: 0x2a2420, transparent: true, depthWrite: false })); s.userData.t = i / 22; s.userData.r = Math.random() * 6; G.scene.add(s); S.objs.push(s); col.push(s) }
+    w.update.push(dt => { if (S.dead) return; for (const s of col) { s.userData.t = (s.userData.t + dt * .05) % 1; const k = s.userData.t; s.position.copy(p).add(V(Math.sin(s.userData.r + k * 3) * (1 + k * 3) + k * 9, 3 + k * 34, Math.cos(s.userData.r) * k * 3)); s.scale.setScalar(4 + k * 16); s.material.rotation = s.userData.r + k; s.material.opacity = Math.min(1, k * 8) * (1 - k) * .85; s.material.color.setRGB(.16 + (1 - k) * .35 * Math.max(0, 1 - k * 3), .14 + (1 - k) * .12 * Math.max(0, 1 - k * 3), .13) } })
     rotor.stop(1.5); wash.stop(1.5)
     later(G, 2.4, () => ch.line('MATTHEWS: That was for Carl and Rick.', null, 2.6))
     later(G, 6, () => varga(ch))
@@ -490,7 +515,7 @@ function raven(ch) {
       fall.t += dt; const k = Math.min(1, fall.t / 3.6)
       H.g.position.lerpVectors(fall.from, fall.to, ease(k)); H.g.position.y = fall.from.y + (fall.to.y - fall.from.y) * (k * k)
       H.g.rotation.y += dt * (3 + k * 5); H.g.rotation.z = Math.sin(t * 3) * .3; H.spin(dt * (1 - k * .6), t)
-      smokeT -= dt; if (smokeT <= 0) { smokeT = .04; G.nades.sprite(G.nades.dustMat, H.g.position.clone(), 1, 3, { v: V(0, 1, 0), grow: 4, fade: .8, drag: 1 }).material.color.set(0x1a1816) }
+      smokeT -= dt; if (smokeT <= 0) { smokeT = .03; G.nades.sprite(G.nades.dustMat, H.g.localToWorld(V(0, 1.2, -2.4)), 1.4, 4, { v: V(0, 1.4, 0), grow: 5, fade: .7, drag: 1 }).material.color.set(0x4a403a) }
       if (k >= 1) crash()
       return
     }
@@ -513,7 +538,7 @@ function raven(ch) {
     H.spin(dt, t); H.aim(P.eye); H.firing = fireT > 0
     if (mode === 'hover' && SL.inside && fireT < -1.4) burst()
     const d = pos.distanceTo(P.pos); rotor.set(Math.min(1, 30 / d)); wash.set(Math.max(0, Math.min(1, (45 - d) / 30)))
-    if (H.smoking) { smokeT -= dt; if (smokeT <= 0) { smokeT = .08; G.nades.sprite(G.nades.dustMat, pos.clone().add(V(0, .8, 0)), .8, 2.2, { v: V(0, .6, 0), grow: 3, fade: .6, drag: 1 }).material.color.set(0x2a2826) } }
+    if (H.smoking) { smokeT -= dt; if (smokeT <= 0) { smokeT = .08; G.nades.sprite(G.nades.dustMat, H.g.localToWorld(V(0, 1.2, -2.4)), 1, 3, { v: V(0, .8, 0), grow: 4, fade: .6, drag: 1 }).material.color.set(0x3e3834) } }
   })
 }
 // the gate swings in and Varga's car comes through it

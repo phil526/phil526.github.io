@@ -146,7 +146,7 @@ void main(){
     c=mix(c,mix(c,under,.35+.65*bead)*vec3(.46,.08,.065)+vec3(.012,0.,0.),m*.9);c*=1.-rim*.3;c+=vec3(.16,.1,.09)*hi*.35;}
   // exposure, a touch of flare when the gun fires
   c*=exposure*(1.+flash*.35);
-  c+=vec3(1.,.9,.74)*min(dk,1.)*.32;
+  c+=vec3(1.,.9,.74)*min(dk,1.)*.2;
   // inside a smoke screen: the picture drowns in lit grey, only what is right in front still shows
   if(haze.w>.001){float hn=vn(vUv*vec2(a,1.)*3.+vec2(time*.07,time*.03))*.5+vn(vUv*9.-time*.05)*.25;
     c=mix(c,haze.rgb*(.8+hn*.5),clamp(haze.w*(.82+hn*.25),0.,.97));}
