@@ -119,6 +119,52 @@ const Story = (() => {
       ['Asagi', 'One more dose, Grandmother. This time we finish it together.'],
     ],
   ];
+  // After the ending film: what became of whoever led the party.
+  const epilogues = {
+    0: ['Kaito', 'Kaito hung his father’s blade over Bram’s hearth. He still trains at dawn, but now he teaches.'],
+    1: ['Takeru', 'Takeru rebuilt the Aoshiro gate at the foot of the tower. Nobody climbs without a meal and a map now.'],
+    2: ['Hikari', 'Hikari built a shrine on the summit where the star once hung. The keepers’ names are carved there, at rest.'],
+    3: ['Ren', 'Ren gave every coin from the summit to the families in Bram’s ledger. Well. Nearly every coin.'],
+    4: ['Shion', 'Shion finished the last page of the spellbook. It is very short, and it is required reading.'],
+    5: ['Asagi', 'Asagi poured her family’s last poison into the well of the Abyss. Nothing has crawled out since.'],
+    6: ['Jin', 'Jin found a lord at last: the innkeeper, who pays in stew. He has never been happier.'],
+    7: ['Tsubaki', 'Tsubaki raised a new temple from the ruins of her old one, its doors open to every climber.'],
+    8: ['Raiga', 'Raiga still can’t choose between steel and sorcery. He teaches both, badly and gladly.'],
+    9: ['Yuki', 'Yuki’s foxes guard the stair now. They are rarely wrong about who should climb.'],
+  };
+  function ending(leader) {
+    const e = epilogues[leader] || epilogues[0];
+    return [
+      e,
+      [INNKEEPER, 'I closed the ledger tonight. Every name came home.'],
+      [INNKEEPER, 'The tower is still there. It always will be. But now, so is the way back down.'],
+    ];
+  }
+  const credits = [
+    ['Tales of the Abyss', 'A Trocadero Arcade game'],
+    ['Story, design and code', 'Trocadero Arcade, made with Claude'],
+    ['Paintings, sprites, voices and music', 'Made with ChatGPT'],
+    ['Animated films', 'Higgsfield (Kling) from ChatGPT key frames'],
+    ['Fonts', 'Cinzel, Literata and Jersey (SIL Open Font License)'],
+    ['Thank you for climbing', 'The tower remembers.'],
+  ];
+  // Rolling credits: a press skips, Escape too.
+  function roll(done) {
+    show(
+      [['', '']],
+      {
+        kind: 'credits',
+        title: 'The End',
+        subtitle: 'Tales of the Abyss',
+        done,
+      },
+    );
+    if (!root) return;
+    root.querySelector('.storybox').outerHTML =
+      '<div class="storyroll">' + credits.map(([h, p]) => '<h4>' + h + '</h4><p>' + p + '</p>').join('') + '</div>';
+    clearTimeout(timer);
+    timer = setTimeout(() => close(), 26000);
+  }
   const recruits = {
     6: 'A blade with no lord still remembers how to cut. Point me upward.',
     7: 'My oath was to a temple that fell. I’ll keep it here instead.',
@@ -234,6 +280,7 @@ const Story = (() => {
   function step() {
     const line = queue.shift();
     if (!line) return close();
+    if (!root.querySelector('.storybox')) return close();
     root.querySelector('.storybox b').textContent = line[0];
     const p = root.querySelector('.storybox p');
     p.textContent = line[1];
@@ -286,6 +333,8 @@ const Story = (() => {
     chatter,
     recruits,
     quest,
+    ending,
+    roll,
     inn,
     journal,
     pages,

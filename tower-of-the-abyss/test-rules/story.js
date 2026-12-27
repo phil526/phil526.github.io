@@ -100,4 +100,7 @@ for (const id of [6, 7, 8, 9]) ok(Story.recruits[id] && DB.classes[id].recruit, 
   ok(i3.trophies.join() === 'Cinder Drake,Thorn Regent,Frost Titan' && i3.chat && i3.line !== i0.line, 'three trophies, gossip and a new greeting');
   ok(Story.inn({ clears: [1, 1, 1, 1, 1, 1, 1, 1], summits: 1 }, null).line.includes('ledger'), 'after the summit');
 }
+// The ending: an epilogue for every possible party leader, and the film on disk.
+for (let id = 0; id < 10; id++) ok(Story.ending(id)[0][1] && Story.ending(id).length === 3, 'epilogue for leader ' + id);
+ok(fs.existsSync(__dirname + '/../film/ending.mp4'), 'ending film');
 console.log('story: ' + passed + ' passed');

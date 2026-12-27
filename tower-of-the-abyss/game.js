@@ -2790,6 +2790,7 @@
       if (!reduced.matches) show = BossFight.rage({ id: g.enemy.id, name: foes[g.enemy.id][0], form: second });
     }
     let tale = null,
+      finale = null,
       quests = [];
     if (fx.result === 'won') {
       if (g.enemy?.type === 'boss') {
@@ -2799,6 +2800,10 @@
           tale = Story.outro(g.enemy.id, g.zone);
         }
         quests = DB.quest(g, data);
+        if (g.enemy.id === 'sovereign' && !data.seenEnding) {
+          data.seenEnding = true;
+          finale = g.heroes[0].id;
+        }
       }
       const shard = DB.fragment(g, data);
       if (shard)
@@ -2817,10 +2822,29 @@
       music.sfx('lose');
     }
     render();
-    if (tale?.length || quests.length) setTimeout(() => tell(tale || [], quests), reduced.matches ? 0 : 700);
+    if (tale?.length || quests.length || finale !== null)
+      setTimeout(() => tell(tale || [], quests, finale === null ? null : () => ending(finale)), reduced.matches ? 0 : 700);
   }
   // A keeper's last words, then each hero's quest scene, one card after another.
-  function tell(lines, quests) {
+  // The Sovereign's first fall: the ending film, an epilogue for whoever led
+  // the party, then the credits. The reward screen waits underneath.
+  function ending(leader) {
+    store();
+    film(['ending'], [], () => {
+      hud.inert = stage.inert = true;
+      Story.show(Story.ending(leader), {
+        kind: 'epilogue',
+        title: 'Epilogue',
+        subtitle: 'Tales of the Abyss',
+        done: () =>
+          Story.roll(() => {
+            hud.inert = stage.inert = false;
+            updateFocus(defaultFocus());
+          }),
+      });
+    });
+  }
+  function tell(lines, quests, after) {
     const cards = [];
     if (lines.length) cards.push([lines, { kind: 'keeper' }]);
     for (const [id, step] of quests) {
@@ -2838,6 +2862,7 @@
     const next = () => {
       const card = cards.shift();
       if (card) Story.show(card[0], { ...card[1], done: next });
+      else after?.();
     };
     next();
   }
