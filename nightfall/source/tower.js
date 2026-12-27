@@ -10,6 +10,8 @@ import {buildDrowned} from './oldtown'
 import {buildMarket,buildStation} from './undertown'
 import {buildCars,buildRoof,buildGeneCar} from './train'
 import {gunship} from './gunship'
+import {buildAtrium,buildGrown,buildNursery} from './spire'
+import {copies} from './copies'
 import {roadX} from './route'
 import panorama from '../assets/skyline-DIMqY45I.webp'
 
@@ -69,7 +71,16 @@ export const floors=[
  {name:'The roof',jp:'屋上',tag:'160 KM/H',color:0xff5a3c,build:buildRoof,boss:gunship,
  guards:[[.6,-11.4,'stand',null,.1],[-1.2,-16,'radio',null,.3],[0,-30.2,'held'],[0,-30.2,'held'],[1.3,-36.8,'stand',null,0],[0,-52.6,'held'],[0,-52.6,'held'],[-.4,-58.8,'stand',null,0]],bots:[[2,-24],[-2,-45],[1,-55]],turrets:[],vaults:[]},
  {name:'The gene car',jp:'遺伝子車',tag:'160 KM/H',color:0x59ffb0,build:buildGeneCar,
- guards:[[-1.4,-11.6,'talk'],[-.6,-12,'talk'],[1.6,-18.4,'stand',null,.1],[0,-25.2,'held'],[.5,-25.2,'held'],[-.4,-34.4,'stand',null,0]],bots:[],turrets:[],vaults:[]}
+ guards:[[-1.4,-11.6,'talk'],[-.6,-12,'talk'],[1.6,-18.4,'stand',null,.1],[0,-25.2,'held'],[.5,-25.2,'held'],[-.4,-34.4,'stand',null,0]],bots:[],turrets:[],vaults:[]},
+ // The spire (spire.js, growth.js, copies.js): the hall at its foot, the laboratories it has grown over, the nursery
+ {name:'The spire',jp:'尖塔',tag:'GF',color:0xff4a36,build:buildAtrium,
+ guards:[[-1,-6.6,'talk'],[.1,-7,'talk'],[-5.4,-18.4,'stand',null,.2],[6,-22,'radio',null,-.3],[12,-27,'walk',[[12,-40],[12,-52],[12,-33]]],[-12,-33,'walk',[[-12,-46],[-12,-22]]],[-2.4,-30.6,'talk'],[-1.3,-31,'talk'],[4.8,-48,'stand',null,.3],[-4.8,-52,'rest',null,-.2],[-1.6,-62.4,'stand',null,0],[1.6,-62.4,'stand',null,0],[-6,-56,'held'],[6,-56,'held'],[-3,-59,'held'],[3,-59,'held']],
+ bots:[[-5,-27],[5,-44],[0,-58]],turrets:[[-8.0,-27,5.6],[8.0,-36,5.6]],vaults:[[-6,-34.6],[6,-41]]},
+ {name:'The grown laboratories',jp:'培養室',tag:'31F',color:0x59ffb0,build:buildGrown,
+ guards:[[-4,-16.2,'talk'],[-2.9,-16.6,'talk'],[3.4,-21.4,'stand',null,.3],[-8.6,-21.6,'walk',[[-8.6,-26.6],[8.6,-26.6],[8.6,-21.4]]],[0,-30.6,'radio',null,.1],[7.6,-35.8,'stand',null,-.3],[-7.4,-35.6,'rest',null,.3],[-4,-61.6,'talk'],[-2.9,-62,'talk'],[8.6,-76,'walk',[[8.6,-86],[4,-86],[4,-82.6]]],[-8,-86.6,'stand',null,.2],[-5,-65,'held'],[5,-67,'held'],[-6,-79,'held'],[6,-82,'held'],[0,-85,'held']],
+ bots:[[0,-22],[4,-66],[-5,-84]],turrets:[],vaults:[[-1.6,-35.4],[1.8,-25.4],[4.4,-63.4],[-8.6,-70],[7.6,-79.6]]},
+ {name:'The nursery',jp:'苗床',tag:'52F',color:0x8fffd0,build:buildNursery,boss:copies,
+ guards:[[-1.2,-15.2,'talk'],[-.1,-15.6,'talk'],[3.6,-20.6,'walk',[[3.6,-30],[2,-35],[-3.6,-30],[-3.6,-20]]],[-3.6,-31.2,'radio',null,.3],[2.4,-35.6,'stand',null,0]],bots:[[0,-24]],turrets:[],vaults:[]}
 ]
 // Every floor but the last is written on the plan its building is drawn from (see GROW in labs.js):
 // here every place moves out with the walls. Two who talk stay as near each other as they were.

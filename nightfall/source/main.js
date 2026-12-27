@@ -1041,7 +1041,7 @@ function zapped(e){
 }
 // The last picture: his hands are gone from it, he faces the city, and it stays behind the menu.
 function farewell(){
- const [x,z,look,tilt]={15:[8.4,-57,.6,.03],18:[-.2,-45.6,0,.10]}[floor]||[cam.position.x,cam.position.z,.6,.16]
+ const [x,z,look,tilt]={15:[8.4,-57,.6,.03],18:[-.2,-45.6,0,.10],21:[0,-45,0,.10]}[floor]||[cam.position.x,cam.position.z,.6,.16]
  cam.position.set(x,floor>12?1.8:cam.position.y,z);cam.rotation.set(pitch=tilt,yaw=look,0);cam.updateMatrixWorld();rig.visible=false;quad.uniforms.damage.value=0
  renderer.setRenderTarget(rt);renderer.render(level.world,cam);renderer.setRenderTarget(null);renderer.render(post,cam);rig.visible=true
 }
@@ -1051,7 +1051,7 @@ function escape(dt,p,use,time,low){
  if(use&&/^Punch/.test(labPrompt)&&!fist.act)punch(),use=false
  numb=Math.max(0,numb-dt)
  labPrompt=breakout.tick(dt,p,{use,hit:fist.act==='jab'&&fist.t+frameTime>=.08,time,low,say,life,enemies,p,player:p,clear,move,hidden:cloak.on||dev.unseen,zap:zapped,drop:leaveGuns,hurt,arm:outfit,
- sound:(key,at,gain)=>S.at(key,cam.position,yaw,at,gain,.03),yaw,kick:k=>{kick=Math.max(kick,k)},gift(){lent=false;gift()},going:[...joy,pad.x,pad.z].some(v=>Math.abs(v)>.4)||['forward','back','left','right'].some(k=>held(keys,k)),pip:(f,k)=>beep(f,f,.09+.05*k,'sine'),teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
+ sound:(key,at,gain,rate)=>S.at(key,cam.position,yaw,at,gain,.03,rate),yaw,kick:k=>{kick=Math.max(kick,k)},gift(){lent=false;gift()},going:[...joy,pad.x,pad.z].some(v=>Math.abs(v)>.4)||['forward','back','left','right'].some(k=>held(keys,k)),pip:(f,k)=>beep(f,f,.09+.05*k,'sine'),teach:()=>say('ARM BLAST  ['+(pad.using?'LT + X':matchMedia('(pointer:coarse)').matches?'BLAST button':keyOf('blast'))+']  //  Throws back everyone near you',6),
  moving:Math.hypot(drive.vx,drive.vz)>.6,leave:(to,way)=>ascend(to,way),walker:iron,boss:chief,meet(){chief.come();nameBoss(chief.kanji,chief.name);S.restartMusic()},wound,fill:refill,shake:v=>{jolting=v},descend:descends,next:!!floors[floor+1],end:(words,stay)=>{if(!stay)breakout.forget();parting=words;farewell();stop('You are out')}})
 }
 // Which way next, for the line at the top of the screen.

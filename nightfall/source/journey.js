@@ -11,7 +11,8 @@ import {burst,fork} from './sparks'
 const near=(p,x,z,r)=>Math.hypot(p.x-x,p.z-z)<r
 const on=(x,z)=>[roadX(z)+x,z]
 export const PLACES={street:[13,'','The old street'],alley:[13,'alley','The alley'],market:[14,'','The lower market'],station:[15,'','Old Shinjuku station'],platform:[15,'platform','Platform 10'],
- train:[16,'','The night train'],lounge:[16,'lounge','The observation car'],roof:[17,'','The roof'],karasu:[17,'arena','Gunship'],gene:[18,'','The gene car']}
+ train:[16,'','The night train'],lounge:[16,'lounge','The observation car'],roof:[17,'','The roof'],karasu:[17,'arena','Gunship'],gene:[18,'','The gene car'],
+ spire:[19,'','The spire'],hearts:[19,'hearts','The door that grew shut'],grown:[20,'','The grown laboratories'],heart:[20,'heart','The heart'],nursery:[21,'','The nursery'],copies:[21,'room','The copies']}
 // ---------------------------------------------------------------- things more than one of them needs
 // Lines, one after the other, whatever he does meanwhile
 export function talk(st,...lines){(st.did.lines??=[]).push(...lines)}
@@ -70,7 +71,10 @@ export const names={
  15:(p,st)=>{const {grid,train}=st.level;if(p.z>-27)return ['Platform 10',4,-31];if(grid.next)return ['Set the signal  '+(grid.on+1)+' / 2',grid.next.x,grid.next.z];return train.ready?['Board the train',-4,train.door]:['The night train',-3,train.door+8]},
  16:(p,st)=>{const {ladder}=st.level;for(const [at,label] of [[-21,'Barracks car'],[-45.6,'Observation car'],[-73.2,'Machine car']])if(p.z>at-1.3)return [label,0,p.z>at+1.8?at+.9:at-2.2];return ['The ladder',0,ladder+.6]},
  17:(p,st)=>p.z>-66?['Forward along the roof',0,Math.max(p.z-14,-67)]:st.level.won?['The hatch',0,st.level.down]:st.did.met?[st.did.met,...st.did.at]:['Forward along the roof',0,-72],
- 18:(p,st)=>!st.did.gene?['Your gene',0,-13.2]:p.z>-25.3?['The engine',0,p.z>-22.2?-23.1:-26.2]:['The brake',0,-46.2]
+ 18:(p,st)=>!st.did.gene?['Your gene',0,-13.2]:p.z>-25.3?['The engine',0,p.z>-22.2?-23.1:-26.2]:['The brake',0,-46.2],
+ 19:(p,st)=>{const g=st.level.grow;if(!g.dead(0)){const h=g.next(0,p),n=g.left(0);return p.z>-13?['The hall',0,-15]:p.z>-43?['The upper floors',0,-45]:['Shoot the hearts  //  '+n+' left',h.p.x*.6,Math.min(-49,h.p.z+6)]}return ['Up the stairs',0,p.z>-64?-64.4:-83.4]},
+ 20:(p,st)=>{const g=st.level.grow;if(p.z>-12)return ['Laboratory 9',0,p.z>-10.8?-11.6:-14.6];if(p.z>-41)return g.dead(0)?['Culture',0,p.z>-38.2?-38.8:-42.6]:['Shoot the hearts  //  '+g.left(0)+' left',g.next(0,p).p.x*.7,-35.8];if(p.z>-59)return ['The heart',0,-61];if(!g.dead(1)){const h=g.next(1,p);return ['Shoot what feeds it  //  '+g.left(1)+' left',h.p.x*.62,Math.max(-85,h.p.z+(h.p.x?0:5))]}return ['Up the stairs',0,p.z>-88.2?-88.6:-105.4]},
+ 21:(p,st)=>p.z>-11?['The nursery',0,p.z>-9.8?-10.6:-13.6]:p.z>-39?['The proving room',0,p.z>-36.2?-36.7:-40.6]:!st.level.won?st.did.met?[st.did.met,...st.did.at]:['The proving room',0,-46]:['His lift',0,p.z>-72.2?-72.7:-81.2]
 }
 // What the use key would do from here: the words on the button and a name for it.
 export const offers={
@@ -78,7 +82,8 @@ export const offers={
  15:(p,st)=>{const {grid,train}=st.level;return grid.near(p)?['Pull the lever','signal']:train.ready&&near(p,-4,train.door,2.2)?['Board the train','board']:null},
  16:(p,st)=>near(p,0,st.level.ladder+.7,1.5)?['Climb to the roof','ladder']:null,
  17:(p,st)=>st.level.won&&near(p,0,st.level.down,1.7)?['Down into the gene car','hatch']:null,
- 18:(p,st)=>!st.did.gene&&near(p,0,-13.4,1.9)?['Take back what is yours','gene']:st.did.gene&&!st.did.brake&&near(p,0,-46.2,1.7)?['Pull the brake','brake']:null
+ 18:(p,st)=>!st.did.gene&&near(p,0,-13.4,1.9)?['Take back what is yours','gene']:st.did.gene&&!st.did.brake&&near(p,0,-46.2,1.7)?['Pull the brake','brake']:null,
+ 21:(p,st)=>st.level.won&&near(p,0,-81.4,1.8)?['Go up','lift']:null
 }
 export const deeds={
  hana(p,st,ctx){st.did.told=st.t;const f=st.level.folk;f.say('hana','talk');ctx.sound('liftButton',p,.4)
@@ -90,7 +95,8 @@ export const deeds={
  // Fifty years of his blood goes home
  gene(p,st,ctx){const {did,level}=st;did.gene=st.t;level.taken=true;ctx.fill();ctx.kick(1.6);ctx.sound('shock',p,1.1);ctx.sound('overdrive',p,.8);for(let i=0;i<14;i++)fork(new V(p.x+(Math.random()-.5)*1.6,.5+Math.random()*1.4,p.z-.6-Math.random()*1.2),1+Math.random(),0x59ffb0)
   talk(st,['Fifty years of my blood, in a jar. It knows me.',3.4],['RADIO  //  He has the gene! Engine crew, stop him!',3.2,()=>{level.pass.locked=false;level.pass.force=true;did.crew=st.t}])},
- brake(p,st,ctx){st.did.brake=st.t;st.did.lines=[];st.did.pause=0;ctx.sound('liftButton',p,1);ctx.sound('blastDoor',new V(0,0,-46),1);ctx.kick(2.4);ctx.say('EMERGENCY BRAKE',2.2)}
+ brake(p,st,ctx){st.did.brake=st.t;st.did.lines=[];st.did.pause=0;ctx.sound('liftButton',p,1);ctx.sound('blastDoor',new V(0,0,-46),1);ctx.kick(2.4);ctx.say('EMERGENCY BRAKE',2.2)},
+ lift(p,st,ctx){ctx.sound('liftButton',p,1);ctx.sound('serviceDoor',p,.9);if(ctx.next)ctx.leave(22,'THE TOP FLOOR');else ctx.end('He has been through everything the owner made out of him. One floor is left.',true)}
 }
 // ---------------------------------------------------------------- the rooms
 export const rooms={
@@ -149,8 +155,41 @@ export const rooms={
   const k=did.brake?Math.min(1,(st.t-did.brake)/6.4):0;level.brake=did.brake?Math.min(1,(st.t-did.brake)/.35):0;city.speed=46*(1-k)*(1-k*.3);level.near=k*(2-k);ctx.shake(did.brake?Math.max(0,1.6*(1-k)):1)
   if(did.brake&&k<1){ctx.kick(.5*(1-k));if((did.screech??=0)<st.t){did.screech=st.t+1.1;ctx.sound('walkerGroan',new V(0,0,-44),.8*(1-k*.6))}if(Math.random()<dt*60*(1-k))burst(new V((Math.random()<.5?-1:1)*3.6,-.6,-40-Math.random()*8),new V(0,.6,1),6,7,0xffb545)}
   if(k>=1&&!did.stop){did.stop=true;ctx.sound('walkerVent',new V(0,0,-46),1);talk(st,['THE SPIRE  //  00:19',2.8],['DRIVER  //  He is at the top. He is always at the top.',3.2,()=>{if(ctx.next)ctx.leave(19,'THE SPIRE');else ctx.end('The gene is his again, and the train has stopped at the foot of the owner’s tower. The climb comes next.',true)}])}
+ },
+ 19(dt,p,st,ctx){
+  const {did,level}=st,g=level.grow;g.tick(dt,p);waking(st,p);if(!did.armed){did.armed=true;g.arm(ctx.enemies);g.onBurst=e=>{ctx.sound('tankFlood',e.p,.9,1.3);ctx.sound('robotDie',e.p,.7,.5);ctx.kick(.8);if(g.left(0)===2&&!did.call){did.call=true;siren(level,30);ctx.say('RADIO  //  The lobby! He is cutting it back! All teams!',3.2);fall(st,[[12,-6,-54],[13,6,-54],[14,-3,-50],[15,3,-50]])}if(g.left(0)===1)wake(st,ctx,[0,1])}}
+  if(!did.hello){did.hello=true;if(p.z>-20)talk(st,['THE SPIRE  //  00:24',2.8],['OWNER  //  Fifty years, and you came up my own private line. Welcome home.',4],['OWNER  //  Do you know what your blood is worth? This is what it is worth. Look up.',4.2])}
+  if(!did.tree&&p.z<-27){did.tree=true;talk(st,['It is the thing from the vessel. It has grown through the whole tower.',3.8])}
+  if(!did.door&&p.z<-46){did.door=true;st.keep('hearts');talk(st,['It has sealed the door. Those hearts are feeding it.',3.6])}
+  if(wither(st,ctx,0,level.gates.up,level.skin,'THE DOOR LETS GO  //  STAIRS OPEN'))talk(st,['',3.4],['OWNER  //  It feels that, you know. So do I.',3.4])
+ },
+ 20(dt,p,st,ctx){
+  const {did,level}=st,g=level.grow;g.tick(dt,p);level.tickHeart(dt,ctx.time);waking(st,p);if(!did.armed){did.armed=true;g.arm(ctx.enemies);g.onBurst=e=>{ctx.sound('tankFlood',e.p,.9,1.3);ctx.sound('robotDie',e.p,.7,.5);ctx.kick(.8)
+   if(e.part===0&&g.left(0)===1){siren(level,20);ctx.say('RADIO  //  Laboratory nine! Wake the units!',3);wake(st,ctx,[0,1])}
+   if(e.part===1){const n=g.left(1);if(n===3){siren(level,40);wake(st,ctx,[2,3]);ctx.say('OWNER  //  Get him away from it!',2.8)}if(n===2){fall(st,[[11,-5,-65],[12,5,-67]]);ctx.say('RADIO  //  Down the ropes! Go, go!',2.8)}if(n===1){fall(st,[[13,-6,-80],[14,6,-82],[15,3.4,-85]]);wake(st,ctx,[4])}}}}
+  if(!did.hello){did.hello=true;if(p.z>-20)talk(st,['THE GROWN LABORATORIES  //  31ST FLOOR',3],['OWNER  //  It fell out of the sky before you were born. It would grow in nothing we had.',4.4],['OWNER  //  Then we gave it you.',3])}
+  if(!did.throat&&p.z<-43){did.throat=true;talk(st,['Nobody built this part.',2.8])}
+  if(!did.heart&&p.z<-55){did.heart=true;st.keep('heart');talk(st,['The heart of it. Four smaller ones are keeping it alive.',3.8])}
+  wither(st,ctx,0,level.gates.d0,level.skin0,'IT LETS GO  //  WAY OPEN')
+  if(wither(st,ctx,1,level.gates.d1,level.skin1,'THE HEART HAS STOPPED  //  STAIRS OPEN'))talk(st,['',3.4],['OWNER  //  You have no idea what you have just cost me.',3.4])
+ },
+ 21(dt,p,st,ctx){
+  const {did,level}=st,g=level.grow,boss=ctx.boss;g.tick(dt,p)
+  if(!did.hello){did.hello=true;if(p.z>-20)talk(st,['THE NURSERY  //  52ND FLOOR',2.8],['OWNER  //  A gene is only a recipe. I have had fifty years to practise.',4])}
+  if(!did.rows&&p.z<-15){did.rows=true;talk(st,['They are me. All of them.',3.2],['OWNER  //  Most never wake up. The ones who did are waiting for you.',4])}
+  if(!did.near&&p.z<-30){did.near=true;boss.ready()}
+  if(!did.boss&&p.z<-43.4){did.boss=st.t;st.keep('copies');level.gates.into.locked=true;ctx.sound('blastDoor',new V(0,2,-38),.9);siren(level,8);ctx.meet();talk(st,['OWNER  //  Number forty. Say hello to your father.',3])}
+  if(did.boss){did.met=boss.name;const e=boss.e;did.at=[e.p.x,e.p.z]}
+  if(boss.down&&!level.won&&(did.won??=st.t)<st.t-1.2){level.won=true;g.want[0]=0;level.gates.out.locked=false;ctx.fill();ctx.sound('serviceDoor',new V(0,2,-74),1);talk(st,['There is nobody else like me. There never should have been.',4],['OWNER  //  Come up, then. We should do this face to face.',3.8])}
  }
 }
+// The hearts on one part of a floor: the light goes out of what they fed, and the way it held opens
+function wither(st,ctx,part,gate,skin,words){
+ const g=st.level.grow,key='wither'+part;if(st.did[key]||!g.dead(part))return false
+ st.did[key]=st.t;g.want[part]=0;gate.locked=false;skin.go=true;ctx.sound('walkerGroan',new V(gate.x,2,gate.z),1,.7);ctx.sound('serviceDoor',new V(gate.x,2,gate.z),.8);ctx.kick(1.2);ctx.say(words,3.2);return true
+}
+const wake=(st,ctx,list,gap=2.2)=>{const u=ctx.enemies.filter(e=>e.android);list.forEach((i,j)=>u[i]&&(st.did.wake??=[]).push([st.t+.3+j*gap,u[i]]))}
+const waking=(st,p)=>{for(const w of st.did.wake||[])if(w[1]&&st.t>w[0]){release(w[1],{player:p});w[1]=null}}
 // Signal bridges, too low for a man on his feet. They come out of the dark with their red lamps on, and take off
 // the roof whoever is still standing there, soldiers and drones too.
 function bridges(dt,p,st,ctx){
