@@ -1,15 +1,15 @@
 import * as T from 'three'
 import {mode} from './mode'
+import {perk} from './gear'
 
 // An energy shield over the hunter's health. Hits light up a hexagon ripple on
 // the side they came from; an empty shield cracks; a sweep shows it recharging.
-const MAX=100
-export const shield={value:MAX,wait:0,burst:0,sweep:0,duel:false} // duel: against a boss it comes back sooner
+export const shield={value:100,wait:0,burst:0,sweep:0,duel:false} // duel: against a boss it comes back sooner
 const hits=[0,1,2,3].map(()=>new T.Vector4(0,0,0,0))
 let next=0
 export const uniforms={shieldHits:{value:hits},shieldState:{value:new T.Vector4(0,0,0,0)}}
 export function resetShield(){
- Object.assign(shield,{value:MAX,wait:0,burst:0,sweep:0});for(const h of hits)h.set(0,0,0,0)
+ Object.assign(shield,{value:perk.shield,wait:0,burst:0,sweep:0});for(const h of hits)h.set(0,0,0,0)
 }
 // side: screen-space angle of the attacker, 0 ahead, positive to the right.
 // Returns [damage that reaches health, whether the shield just broke].
@@ -29,12 +29,12 @@ export function tickShield(dt){
  shield.burst=Math.max(0,shield.burst-dt*1.5)
  const waiting=shield.wait>0
  shield.wait=Math.max(0,shield.wait-dt)
- if(!shield.wait&&shield.value<MAX){
+ if(!shield.wait&&shield.value<perk.shield){
  if(waiting){started=true;shield.sweep=1}
- shield.value=Math.min(MAX,shield.value+(shield.duel?42/mode.boss:mode.rate)*dt)
+ shield.value=Math.min(perk.shield,shield.value+(shield.duel?42/mode.boss:mode.rate)*dt)
  }
  shield.sweep=Math.max(0,shield.sweep-dt*1.1)
- uniforms.shieldState.value.set(shield.burst,shield.sweep,shield.value/MAX,0)
+ uniforms.shieldState.value.set(shield.burst,shield.sweep,shield.value/perk.shield,0)
  return started
 }
 export const shieldShader=`
