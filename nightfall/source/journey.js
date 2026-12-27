@@ -1,3 +1,4 @@
+import {lasts} from './spoken'
 import {mode} from './mode'
 import * as T from 'three'
 import {V} from './city'
@@ -23,7 +24,7 @@ export function talk(st,...lines){(st.did.lines??=[]).push(...lines)}
 export const talking=st=>!!(st.did.lines?.length||st.did.pause>0)
 function speech(dt,st,ctx){
  const d=st.did;if((d.pause=(d.pause||0)-dt)>0||!d.lines?.length)return
- const [text,secs,act]=d.lines.shift();if(text)ctx.say(text,secs+.3);d.pause=secs;act?.()
+ const [text,secs,act]=d.lines.shift();const long=Math.max(secs,lasts(text)+.35);if(text)ctx.say(text,long+.3);d.pause=long;act?.()
 }
 // Down on a rope out of the dark
 const FALL=.95

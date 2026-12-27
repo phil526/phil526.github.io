@@ -71,7 +71,7 @@ export function taking(level,boss,ctx){
  level.root.add(eye);k.g.visible=true;k.p.copy(him);k.g.rotation.y=0;k.play('kneel',{fade:0});level.nowMood(2)
  return {length:33.4,subs:[
   [1.4,4,OWNER,'Hold your fire.'],
-  [4.6,7.4,HUNTER,'There is nobody left to hold it, Mikage.'],
+  [4.6,7.4,HUNTER,'There is nobody left to hold it.'],
   [8.2,11.2,OWNER,'I am a hundred and four. I only ever wanted one more day.'],
   [11.8,14.6,HUNTER,'You had fifty years of them. They were mine.'],
   [15.4,18.4,HUNTER,'You told me what you came for was in my blood.'],
