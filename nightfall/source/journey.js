@@ -3,6 +3,7 @@ import {V} from './city'
 import {roadX} from './route'
 import {release,siren} from './battle'
 import {burst,fork} from './sparks'
+import {meeting,rising,taking,morning} from './reunion'
 
 // After the laboratory: the old street, the night train, the spire and the owner. breakout.js runs the
 // clock, the doors and the checkpoints; here is what is particular to each of these places: who comes
@@ -12,7 +13,8 @@ const near=(p,x,z,r)=>Math.hypot(p.x-x,p.z-z)<r
 const on=(x,z)=>[roadX(z)+x,z]
 export const PLACES={street:[13,'','The old street'],alley:[13,'alley','The alley'],market:[14,'','The lower market'],station:[15,'','Old Shinjuku station'],platform:[15,'platform','Platform 10'],
  train:[16,'','The night train'],lounge:[16,'lounge','The observation car'],roof:[17,'','The roof'],karasu:[17,'arena','Gunship'],gene:[18,'','The gene car'],
- spire:[19,'','The spire'],hearts:[19,'hearts','The door that grew shut'],grown:[20,'','The grown laboratories'],heart:[20,'heart','The heart'],nursery:[21,'','The nursery'],copies:[21,'room','The copies']}
+ spire:[19,'','The spire'],hearts:[19,'hearts','The door that grew shut'],grown:[20,'','The grown laboratories'],heart:[20,'heart','The heart'],nursery:[21,'','The nursery'],copies:[21,'room','The copies'],
+ owner:[22,'','The top floor'],mikage:[22,'room','The owner']}
 // ---------------------------------------------------------------- things more than one of them needs
 // Lines, one after the other, whatever he does meanwhile
 export function talk(st,...lines){(st.did.lines??=[]).push(...lines)}
@@ -74,7 +76,8 @@ export const names={
  18:(p,st)=>!st.did.gene?['Your gene',0,-13.2]:p.z>-25.3?['The engine',0,p.z>-22.2?-23.1:-26.2]:['The brake',0,-46.2],
  19:(p,st)=>{const g=st.level.grow;if(!g.dead(0)){const h=g.next(0,p),n=g.left(0);return p.z>-13?['The hall',0,-15]:p.z>-43?['The upper floors',0,-45]:['Shoot the hearts  //  '+n+' left',h.p.x*.6,Math.min(-49,h.p.z+6)]}return ['Up the stairs',0,p.z>-64?-64.4:-83.4]},
  20:(p,st)=>{const g=st.level.grow;if(p.z>-12)return ['Laboratory 9',0,p.z>-10.8?-11.6:-14.6];if(p.z>-41)return g.dead(0)?['Culture',0,p.z>-38.2?-38.8:-42.6]:['Shoot the hearts  //  '+g.left(0)+' left',g.next(0,p).p.x*.7,-35.8];if(p.z>-59)return ['The heart',0,-61];if(!g.dead(1)){const h=g.next(1,p);return ['Shoot what feeds it  //  '+g.left(1)+' left',h.p.x*.62,Math.max(-85,h.p.z+(h.p.x?0:5))]}return ['Up the stairs',0,p.z>-88.2?-88.6:-105.4]},
- 21:(p,st)=>p.z>-11?['The nursery',0,p.z>-9.8?-10.6:-13.6]:p.z>-39?['The proving room',0,p.z>-36.2?-36.7:-40.6]:!st.level.won?st.did.met?[st.did.met,...st.did.at]:['The proving room',0,-46]:['His lift',0,p.z>-72.2?-72.7:-81.2]
+ 21:(p,st)=>p.z>-11?['The nursery',0,p.z>-9.8?-10.6:-13.6]:p.z>-39?['The proving room',0,p.z>-36.2?-36.7:-40.6]:!st.level.won?st.did.met?[st.did.met,...st.did.at]:['The proving room',0,-46]:['His lift',0,p.z>-72.2?-72.7:-81.2],
+ 22:(p,st)=>st.did.took?p.z>-70.4?['His window',0,p.z>-68.4?-69:-72.6]:['The master switch',0,-81.2]:st.did.met?[st.did.knees?'What is yours':st.did.met,...st.did.at]:['The owner',0,p.z>-16.2?-16.9:-22]
 }
 // What the use key would do from here: the words on the button and a name for it.
 export const offers={
@@ -83,7 +86,8 @@ export const offers={
  16:(p,st)=>near(p,0,st.level.ladder+.7,1.5)?['Climb to the roof','ladder']:null,
  17:(p,st)=>st.level.won&&near(p,0,st.level.down,1.7)?['Down into the gene car','hatch']:null,
  18:(p,st)=>!st.did.gene&&near(p,0,-13.4,1.9)?['Take back what is yours','gene']:st.did.gene&&!st.did.brake&&near(p,0,-46.2,1.7)?['Pull the brake','brake']:null,
- 21:(p,st)=>st.level.won&&near(p,0,-81.4,1.8)?['Go up','lift']:null
+ 21:(p,st)=>st.level.won&&near(p,0,-81.4,1.8)?['Go up','lift']:null,
+ 22:(p,st)=>st.did.knees&&!st.did.took&&near(p,...st.did.at,2.6)?['Take it back','take']:st.level.won&&!st.did.dark&&near(p,0,-81.2,1.8)?['Turn it all off','dark']:null
 }
 export const deeds={
  hana(p,st,ctx){st.did.told=st.t;const f=st.level.folk;f.say('hana','talk');ctx.sound('liftButton',p,.4)
@@ -96,7 +100,10 @@ export const deeds={
  gene(p,st,ctx){const {did,level}=st;did.gene=st.t;level.taken=true;ctx.fill();ctx.kick(1.6);ctx.sound('shock',p,1.1);ctx.sound('overdrive',p,.8);for(let i=0;i<14;i++)fork(new V(p.x+(Math.random()-.5)*1.6,.5+Math.random()*1.4,p.z-.6-Math.random()*1.2),1+Math.random(),0x59ffb0)
   talk(st,['Fifty years of my blood, in a jar. It knows me.',3.4],['RADIO  //  He has the gene! Engine crew, stop him!',3.2,()=>{level.pass.locked=false;level.pass.force=true;did.crew=st.t}])},
  brake(p,st,ctx){st.did.brake=st.t;st.did.lines=[];st.did.pause=0;ctx.sound('liftButton',p,1);ctx.sound('blastDoor',new V(0,0,-46),1);ctx.kick(2.4);ctx.say('EMERGENCY BRAKE',2.2)},
- lift(p,st,ctx){ctx.sound('liftButton',p,1);ctx.sound('serviceDoor',p,.9);if(ctx.next)ctx.leave(22,'THE TOP FLOOR');else ctx.end('He has been through everything the owner made out of him. One floor is left.',true)}
+ lift(p,st,ctx){ctx.sound('liftButton',p,1);ctx.sound('serviceDoor',p,.9);if(ctx.next)ctx.leave(22,'THE TOP FLOOR');else ctx.end('He has been through everything the owner made out of him. One floor is left.',true)},
+ // The last two things he does
+ take(p,st,ctx){const {did,level}=st;did.took=true;did.lines=[];ctx.film(taking,()=>{level.won=true;level.grow.want.fill(0);level.mood(1.9);level.gates.out.locked=false;ctx.fill();ctx.sound('serviceDoor',new V(0,2,-70),1);talk(st,['',1.2],['The tower is still running on me. There will be a switch.',4])})},
+ dark(p,st,ctx){const {did,level}=st;did.dark=true;did.lines=[];level.pull();ctx.sound('liftButton',p,1);ctx.film(morning,()=>{level.nowMood(3);ctx.credits(()=>ctx.end('The owner is dust, the tower is dark, and it is morning in Neo Tokyo. Hana has kept the bowl warm.',false,'The end'))})}
 }
 // ---------------------------------------------------------------- the rooms
 export const rooms={
@@ -181,6 +188,21 @@ export const rooms={
   if(!did.boss&&p.z<-43.4){did.boss=st.t;st.keep('copies');level.gates.into.locked=true;ctx.sound('blastDoor',new V(0,2,-38),.9);siren(level,8);ctx.meet();talk(st,['OWNER  //  Number forty. Say hello to your father.',3])}
   if(did.boss){did.met=boss.name;const e=boss.e;did.at=[e.p.x,e.p.z]}
   if(boss.down&&!level.won&&(did.won??=st.t)<st.t-1.2){level.won=true;g.want[0]=0;level.gates.out.locked=false;ctx.fill();ctx.sound('serviceDoor',new V(0,2,-74),1);talk(st,['There is nobody else like me. There never should have been.',4],['OWNER  //  Come up, then. We should do this face to face.',3.8])}
+ },
+ // The top of it. The three scenes that belong to the fight are asked for here; mikage.js says when.
+ 22(dt,p,st,ctx){
+  const {did,level}=st,g=level.grow,boss=ctx.boss;level.tickRoom(dt,ctx.time);g.tick(dt,p)
+  if(!did.armed){did.armed=true;boss.ready();g.arm(ctx.enemies);g.onBurst=e=>{ctx.sound('tankFlood',e.p,.9,1.3);ctx.sound('walkerGroan',e.p,.5,1.4);ctx.kick(.8);const n=g.left(e.part);if(n)ctx.say('ONE MORE',1.6)}}
+  if(!did.hello){did.hello=true;if(p.z>-12)talk(st,['THE TOP FLOOR  //  99F',2.8])}
+  if(!did.bowl&&p.z<-7.4){did.bowl=true;talk(st,['He kept everything. The chip, my gun, his swordsman’s blade.',4],['And a bowl from the stall. He never knew whose it was.',4])}
+  if(!did.boss&&p.z<-20.4){
+   did.boss=true;did.lines=[];st.keep('mikage');level.gates.into.locked=true;ctx.fill()
+   const start=()=>{ctx.meet();if(level.reached)boss.rise();ctx.sound('blastDoor',new V(0,2,-18),.9);did.met=boss.name;did.at=[boss.e.p.x,boss.e.p.z]}
+   if(level.seen)start();else ctx.film(meeting,()=>{level.seen=true;start()});return
+  }
+  if(did.met){const h=boss.act==='feed'&&g.list.map(o=>o.e).filter(e=>e.hp&&!e.asleep).sort((a,b)=>a.p.distanceTo(p)-b.p.distanceTo(p))[0],e=h||boss.e;did.met=h?'HEART':boss.name;did.at=[e.p.x-Math.sign(e.p.x)*(h?1.2:0),e.p.z]}
+  if(boss.phase==='rise'&&!did.rise&&(did.fell??=st.t)<st.t-1.8){did.rise=true;ctx.fill();const go=()=>{level.reached=true;boss.rise();ctx.sound('walkerHorn',boss.e.p,.9)};ctx.film(rising,go);return}
+  if(boss.down&&!did.knees&&(did.end??=st.t)<st.t-1.4){did.knees=true;talk(st,['OWNER  //  Wait. Wait. I can make you anything you like.',3.6])}
  }
 }
 // The hearts on one part of a floor: the light goes out of what they fed, and the way it held opens

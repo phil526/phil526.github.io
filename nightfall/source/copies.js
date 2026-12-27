@@ -14,7 +14,7 @@ import {marks,ribbon} from './duel'
 // and go behind his back under a cloak. First one, then two together, then the oldest. (tools/make_copy.mjs)
 export const NAME='THE COPIES',KANJI='複製体'
 const GREEN=0x59ffb0,WAVES=[[[0,46]],[[0,42],[1,42]],[[1,120]]],TOTAL=WAVES.flat().reduce((n,w)=>n+w[1],0)
-const TELL={lunge:['DASH CUT','Dash aside when the line stops moving',0x59ffb0],blast:['ARM BLAST','Dash, or get behind something',0x7fe6ff],ghost:['CLOAKED','It is coming from behind you',0xb0ffd8]}
+export const TELL={lunge:['DASH CUT','Dash aside when the line stops moving',0x59ffb0],blast:['ARM BLAST','Dash, or get behind something',0x7fe6ff],ghost:['CLOAKED','It is coming from behind you',0xb0ffd8]}
 const {damp,clamp,smoothstep}=T.MathUtils,angle=x=>Math.atan2(Math.sin(x),Math.cos(x)),a=new V(),b=new V(),c=new V(),up=new V(0,1,0),rand=k=>(Math.random()-.5)*k
 // ---------------------------------------------------------------- how they look
 const maps=import.meta.glob('./models/troops/copy_*.webp',{query:'?url',import:'default',eager:true}),pictures={},tl=new T.TextureLoader()
@@ -54,20 +54,23 @@ export function copyCoat(){
 tailors.copy=copyCoat
 export const copyReady=()=>cast('copy')
 // ---------------------------------------------------------------- one of them
-function body(level,ctx,slot,fight){
- const root=level.root,k=actor('copy'),fx=marks(root),blade=ribbon(root,'.04,.75,.38','.75,1.,.9'),orb=new T.Group(),palm=new T.Object3D();for(const m of [fx.line,fx.ring,fx.wave])m.material.color.setHex(GREEN)
+// o makes him somebody else with the same skills: actor (model), color, edge (his blade), pace(), harm, moves(), and
+// fall(), called instead of dying.
+export function body(level,ctx,slot,fight,o={}){
+ const TINT=o.color||GREEN
+ const root=level.root,k=actor(o.actor||'copy'),fx=marks(root),blade=ribbon(root,...(o.ribbon||['.04,.75,.38','.75,1.,.9'])),orb=new T.Group(),palm=new T.Object3D();for(const m of [fx.line,fx.ring,fx.wave])m.material.color.setHex(TINT)
  k.g.visible=false;root.add(k.g);root.add(orb);const core=new T.Mesh(new T.IcosahedronGeometry(.15,2),new T.MeshBasicMaterial({color:0xd8fff0}));orb.add(core);const halo=glow(orb,0,0,0,1.5,1.5,GREEN);orb.visible=false
  const edge=new T.Mesh(new T.BoxGeometry(.012,.05,1).translate(0,0,.5),new T.MeshBasicMaterial({color:0xa8ffdc,transparent:true}));root.add(edge);edge.visible=false
- const e=Object.assign(k,{boss:true,name:NAME,hp:0,max:1,down:0,flinch:0,duck:0,alert:true,timer:2,power:6,stun:0,look:null,pulse:new T.Object3D(),aura:new T.Object3D(),head:new T.Object3D(),memory:9})
+ const e=Object.assign(k,{boss:true,name:o.name||NAME,hp:0,max:1,down:0,flinch:0,duck:0,alert:true,timer:2,power:6,stun:0,look:null,pulse:new T.Object3D(),aura:new T.Object3D(),head:new T.Object3D(),memory:9})
  const st={act:'off',t:0,left:0,ghost:0,ghostTo:0,hot:0,swap:1,circle:slot?-1:1,step:slot,combo:0,calm:0,hit:false,scale:1},from=new V(),to=new V(),dir=new V(),push=new V(),shot={live:false,v:new V(),t:0}
  const go=(n,clip,o)=>{st.act=n;st.t=0;st.hit=false;if(clip)k.play(clip,o)},turn=(p,dt,rate)=>{k.g.rotation.y+=angle(Math.atan2(p.x-k.p.x,p.z-k.p.z)-k.g.rotation.y)*(1-Math.exp(-dt*rate))},ahead=()=>dir.set(Math.sin(k.g.rotation.y),0,Math.cos(k.g.rotation.y))
- const alone=()=>fight.solo&&fight.old!==e,pace=()=>fight.old===e?1.22:alone()?1.12:1,calm=()=>{fx.line.visible=fx.ring.visible=false;if(fight.lead===e){fight.lead=null}},rest=(s=.9)=>{calm();go('rest','ready',{fade:.22});st.left=s/pace()*(alone()?.5:1)}
+ const alone=()=>fight.solo&&fight.old!==e,pace=()=>o.pace?o.pace():fight.old===e?1.22:alone()?1.12:1,calm=()=>{fx.line.visible=fx.ring.visible=false;if(fight.lead===e){fight.lead=null}},rest=(s=.9)=>{calm();go('rest','ready',{fade:.22});st.left=s/pace()*(alone()?.5:1)}
  const blades=()=>['wind','dash','chase','slash'].includes(st.act)
- function strike(p,reach,arc,damage){const dx=p.x-k.p.x,dz=p.z-k.p.z,d=Math.hypot(dx,dz);ahead();if(st.hit||d>reach||(dx*dir.x+dz*dir.z)/Math.max(.01,d)<arc)return;st.hit=true;if(drive.dash>0||drive.slide>0&&damage>24){ctx.say('EVADED',.9);return}ctx.wound(damage*(fight.old===e||fight.solo?1.25:1),k.p);ctx.kick(1.3);ctx.sound('clank',k.p,1)}
+ function strike(p,reach,arc,damage){const dx=p.x-k.p.x,dz=p.z-k.p.z,d=Math.hypot(dx,dz);ahead();if(st.hit||d>reach||(dx*dir.x+dz*dir.z)/Math.max(.01,d)<arc)return;st.hit=true;if(drive.dash>0||drive.slide>0&&damage>24){ctx.say('EVADED',.9);return}ctx.wound(damage*(o.harm??(fight.old===e||fight.solo?1.25:1)),k.p);ctx.kick(1.3);ctx.sound('clank',k.p,1)}
  // Whoever has the lead may close in; the other keeps his distance and shoots
  function next(p){
   const d=Math.hypot(p.x-k.p.x,p.z-k.p.z),old=fight.old===e,see=ctx.clear(a.set(k.p.x,1.2,k.p.z),b.set(p.x,1.2,p.z));let n
-  if(!fight.lead||fight.lead===e){n=(old?['lunge','blast','cut','ghost','lunge','lunge','blast']:['lunge','cut','blast','ghost'])[st.step++%(old?7:4)];if(n!=='blast')fight.lead=e}else n=st.step++%3===1?'blast':'shoot'
+  if(!fight.lead||fight.lead===e){const own=o.moves?.();n=own?own[st.step++%own.length]:(old?['lunge','blast','cut','ghost','lunge','lunge','blast']:['lunge','cut','blast','ghost'])[st.step++%(old?7:4)];if(n!=='blast')fight.lead=e}else n=st.step++%3===1?'blast':'shoot'
   if((n==='lunge'||n==='blast'||n==='shoot')&&!see){n=n==='lunge'?'cut':'hold'}
   if(n==='lunge'){go('wind','ready',{fade:.12,rate:.5});st.left=.68/pace();st.combo=old?1:0;ctx.sound('punchCharge',k.p,.7)}
   else if(n==='cut'){go('chase');st.combo=old?3:2;st.left=2.6}
@@ -91,14 +94,14 @@ function body(level,ctx,slot,fight){
   return amount
  }
  e.shove=(way,how)=>{if(!e.open())return;push.copy(way).multiplyScalar(how==='blast'?10:9);k.p.y=0;e.take(12,'punch');if(!e.hp)return;calm();st.ghostTo=0;go('stun','stunned',{fade:.06});st.left=1.0}
- function die(){calm();orb.visible=shot.live=false;st.ghostTo=0;go('dead','die1',{fade:.1,once:true,again:true,rate:1.25});ctx.sound('robotDie',k.p,.6,.55);spark(30);for(let i=0;i<4;i++)puff(a.set(k.p.x+rand(.5),.7+Math.random()*.8,k.p.z+rand(.5)),.6,.9,0x2f8a5c);fight.fell(e)}
+ function die(){calm();orb.visible=shot.live=false;st.ghostTo=0;if(o.fall){st.act='held';edge.visible=false;o.fall(e);return}go('dead','die1',{fade:.1,once:true,again:true,rate:1.25});ctx.sound('robotDie',k.p,.6,.55);spark(30);for(let i=0;i<4;i++)puff(a.set(k.p.x+rand(.5),.7+Math.random()*.8,k.p.z+rand(.5)),.6,.9,0x2f8a5c);fight.fell(e)}
  // The palm the blast comes from
  const hand=o=>{if(k.muzzle){k.muzzle.getWorldPosition(o);root.worldToLocal(o)}else o.set(k.p.x,1.35,k.p.z);return o}
  function loose(p){hand(orb.position);shot.live=true;shot.t=0;shot.v.set(p.x+drive.vx*.22,p.y-.15,p.z+drive.vz*.22).sub(orb.position).normalize().multiplyScalar(17*pace());ctx.sound('punchHit',k.p,.9,1.3);flare(orb.position.clone(),70,GREEN,8,9)}
  function fly(dt,p){
   shot.t+=dt;a.copy(orb.position);orb.position.addScaledVector(shot.v,dt);trail(a,orb.position,0x3fe0a0,.06,.06,.3);const d=orb.position.distanceTo(b.set(p.x,p.y-.2,p.z)),wall=!ctx.clear(a,orb.position)
   if(d<.8||wall||shot.t>3){shot.live=orb.visible=false;burst(orb.position,up,26,6,0x8fffd0);flare(orb.position.clone(),120,GREEN,6,12);for(let i=0;i<3;i++)fork(orb.position,.7,0x9fffe0);ctx.sound('shock',orb.position,.7,1.2)
-   if(d<1.5&&!(drive.dash>0)){ctx.wound(d<.8?32:16,orb.position);ctx.kick(1.6);const l=Math.hypot(shot.v.x,shot.v.z)||1;ctx.knock(shot.v.x/l*6,shot.v.z/l*6)}else if(d<2&&drive.dash>0)ctx.say('EVADED',.9)}
+   if(d<1.5&&!(drive.dash>0)){ctx.wound((d<.8?32:16)*(o.harm??1),orb.position);ctx.kick(1.6);const l=Math.hypot(shot.v.x,shot.v.z)||1;ctx.knock(shot.v.x/l*6,shot.v.z/l*6)}else if(d<2&&drive.dash>0)ctx.say('EVADED',.9)}
  }
  function run(dt,p,time){
   const d=Math.hypot(p.x-k.p.x,p.z-k.p.z),q=pace();st.t+=dt;st.hot=0;st.calm-=dt;const {t}=st
@@ -137,18 +140,23 @@ function body(level,ctx,slot,fight){
   // Standing in its tank, watching him
   wait(x,z){k.g.visible=true;k.g.position.set(x,.55,z);k.g.scale.setScalar(1);st.act='tank';st.ghost=st.ghostTo=0;e.hp=0;e.stun=0;push.set(0,0,0);k.play('idle',{fade:0,rate:.5});if(k.coat){k.coat.own.melt.value=0;k.coat.own.old.value=0}},
   wake(hp,old){e.hp=e.max=hp;e.down=0;st.calm=0;k.g.scale.setScalar(old?1.07:1);if(k.coat)k.coat.own.old.value=old?1:0;go('rouse','salute',{fade:.3,once:true,from:.2,again:true,rate:1.2});st.left=1.5;from.copy(k.p);to.copy(ctx.player).setY(0).sub(a.copy(k.p).setY(0)).normalize();to.set(k.p.x+to.x*2.3,0,k.p.z+Math.max(.2,to.z)*2.3);if(!ctx.enemies.includes(e))ctx.enemies.push(e)},
+  // Straight into it from where he stands
+  begin(hp,max=hp){e.hp=hp;e.max=max;e.stun=0;st.calm=0;st.ghost=st.ghostTo=0;st.step=0;push.set(0,0,0);k.g.visible=true;if(!ctx.enemies.includes(e))ctx.enemies.push(e);rest(.6)},
+  hold(){calm();orb.visible=shot.live=edge.visible=false;st.act='held';st.t=0;st.ghostTo=0},go,
   tick(dt,p,time){
    if(!k.g.visible)return
    if(k.muzzle&&e.pulse.parent!==k.muzzle)k.muzzle.add(e.pulse);if(k.coat&&room&&!k.coat.lit){k.coat.lit=true;for(const m of k.coat.all)if(m.isMeshStandardMaterial){m.envMap=room;m.needsUpdate=true}}
    k.last.copy(k.p);if(st.act==='dead'){st.t+=dt;if(st.t>1.5&&k.coat)k.coat.own.melt.value=Math.min(1,(st.t-1.5)/1.5);if(st.t>1.6&&st.t<3&&Math.random()<dt*22)puff(a.set(k.p.x+rand(1),.15,k.p.z+rand(1)),.3,.9,0x2f8a5c);if(st.t>3.1)k.g.visible=false}else run(dt,p,time)
-   if(shot.live)fly(dt,p);k.tick(dt);k.g.updateMatrixWorld(true);st.ghost=damp(st.ghost,st.ghostTo,8,dt);e.alert=st.ghost<.5;k.shade.visible=st.ghost<.5&&st.act!=='tank'
+   if(shot.live)fly(dt,p);k.tick(dt);k.g.updateMatrixWorld(true);st.ghost=damp(st.ghost,Math.max(st.ghostTo,o.pale||0),8,dt);e.alert=st.ghost<.5;k.shade.visible=st.ghost<.5&&st.act!=='tank'
    if(k.coat){const o=k.coat.own;o.t.value=time;o.ghost.value=st.ghost;o.hurt.value=Math.max(0,o.hurt.value-dt*6);o.burn.value=damp(o.burn.value,st.act==='dead'?.2:.8+1.3*st.hot,8,dt);const lit=(1-st.ghost)*(st.act==='dead'?Math.max(0,1-st.t):1),old=o.old.value,b_=o.burn.value*lit;k.coat.led.opacity=k.coat.p_eyes.opacity=lit;k.coat.led.color.setRGB(old?1.6*b_:.25*b_,old?.15*b_:1.35*b_,.75*b_*(1-.9*old));k.coat.p_eyes.color.setRGB(old?1.9:.7,old?.35:1.8,old?.15:1.3);for(const m of k.coat.all)m.depthWrite=st.ghost<.5}
-   if(k.hilt){k.hilt.getWorldPosition(a);k.tip.getWorldPosition(b);root.worldToLocal(a);root.worldToLocal(b);blade.tick(a,b,st.hot*(1-st.ghost)*(blades()?1:0));edge.visible=st.act!=='tank'&&st.act!=='dead'&&st.ghost<.6;if(edge.visible){edge.position.copy(a);c.copy(b).sub(a);const l=c.length();edge.quaternion.setFromUnitVectors(from_,c.divideScalar(l));edge.scale.set(1,1,l*(blades()?1:.35));edge.material.color.setHex(fight.old===e?0xffb09a:0xa8ffdc)}}
+   if(k.hilt){k.hilt.getWorldPosition(a);k.tip.getWorldPosition(b);root.worldToLocal(a);root.worldToLocal(b);blade.tick(a,b,st.hot*(1-st.ghost)*(blades()?1:0));edge.visible=!o.bare?.()&&st.act!=='tank'&&st.act!=='held'&&st.act!=='dead'&&st.ghost<.6;if(edge.visible){edge.position.copy(a);c.copy(b).sub(a);const l=c.length();edge.quaternion.setFromUnitVectors(from_,c.divideScalar(l));edge.scale.set(1,1,l*(blades()?1:.35));edge.material.color.setHex(o.edge||(fight.old===e?0xffb09a:0xa8ffdc))}}
    if(e.flinch>0)e.flinch-=dt
   },
   clear(){calm();k.g.visible=orb.visible=edge.visible=shot.live=false;st.act='off';st.ghost=st.ghostTo=0;e.hp=0;push.set(0,0,0)}}
 }
 const from_=new V(0,0,1)
+// What the most pressing of them is about to do, for the strip under his name
+export function telling(list){const o=list.find(o=>o.st.act==='wind')||list.find(o=>o.st.act==='charge'&&!o.st.hit)||list.find(o=>o.st.act==='ghost');if(!o)return null;const n={wind:'lunge',charge:'blast',ghost:'ghost'}[o.st.act];return [...TELL[n],n==='ghost'?1:Math.min(1,o.st.t/o.st.left)]}
 // ---------------------------------------------------------------- the three rounds of it
 // level.births: [x, z] of the tanks they come out of; level.crack(i) breaks one open
 export function copies(level,ctx,env){
@@ -156,7 +164,7 @@ export function copies(level,ctx,env){
  const sum=()=>WAVES.slice(wave+1).flat().reduce((n,w)=>n+w[1],0)+(phase==='come'?WAVES[wave].reduce((n,w)=>n+w[1],0):two.reduce((n,o)=>n+o.e.hp,0))
  function set(n){wave=n;fight.solo=n===0;phase='come';t=0;fight.lead=null;fight.old=null;for(const [i] of WAVES[n])two[i].wait(...level.births[n===0?0:n===1?1+i:3])}
  const api={get e(){return two.find(o=>o.e.hp)?.e||two[0].e},two,name:NAME,kanji:KANJI,get phase(){return phase},get stage(){return wave},get act(){return two.map(o=>o.st.act).join()},get down(){return phase==='down'},hp:()=>sum()/TOTAL,shield:()=>0,
-  tell(){const o=two.find(o=>o.st.act==='wind')||two.find(o=>o.st.act==='charge'&&!o.st.hit)||two.find(o=>o.st.act==='ghost');if(!o)return null;const n={wind:'lunge',charge:'blast',ghost:'ghost'}[o.st.act];return [...TELL[n],n==='ghost'?1:Math.min(1,o.st.t/o.st.left)]},
+  tell:()=>telling(two),
   orders:[],order(){},
   ready(){set(0)},
   come(){if(phase!=='come'||wave)set(0);t=0;api.go=true},

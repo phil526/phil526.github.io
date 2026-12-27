@@ -17,6 +17,14 @@ export const SCENES={
    ['System','Subject K. Gene fusion with alien tissue: 61 percent. Vital signs rising.'],
    ['Lab technician','He is waking up. That is not possible.']]},
   {card:'NIGHTFALL',sub:'Prelude complete',lines:[['','']],hold:5}
+ ],
+ // After the last scene of all
+ credits:[
+  {card:'NIGHTFALL',sub:'ナイトフォール',lines:[['','']],hold:5},
+  {card:'2099 – 2149',sub:'One night, and fifty years',lines:[['','']],hold:4},
+  {card:'THE HUNTER',sub:'Went down for noodles',lines:[['','']],hold:4},
+  {card:'TROCADERO ARCADE',sub:'Everyday objects from the NVIDIA SimReady library, CC BY 4.0',lines:[['','']],hold:4.4},
+  {card:'THE END',sub:'Thank you for playing',lines:[['','']],hold:5}
  ]
 }
 
