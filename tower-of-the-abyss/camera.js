@@ -179,7 +179,7 @@ const BattleCam = (() => {
       angle = p > 0.3 ? 1 : 0;
       // Over-the-shoulder: the hero's own silhouette in the near foreground of
       // the reverse shot, so it reads as the camera having turned round.
-      fg = sh.hero && !sh.melee ? span(p, 0.4, 0.46) : 0;
+      fg = 0;
       // The clip's white-out: a near-white sphere for a beat, then a long glow.
       // A hard-rimmed sphere that grows fast, holds a beat, then goes (about 0.15 s).
       white = p > sh.impact - 0.01 ? (1 - span(p, sh.impact + 0.05, sh.impact + 0.12)) ** 1.5 : 0;
@@ -237,7 +237,10 @@ const BattleCam = (() => {
     // lens is mirrored (game.js) and the camera aims at the mirrored focus.
     // The mirror line runs through the target, so the target keeps its place on
     // screen (clear of the party panel) and the caster swings round behind it.
-    const mirror = sh.tier === 'big' && angle > 0;
+    // Philip 27 Dec: like the clip, the big move stays straight on, the blow
+    // travelling right to left; only the painted set changes angle. So the
+    // lens is never mirrored (the code path stays for reference).
+    const mirror = false;
     const axis = mirror && sh.target ? sh.target.x : w / 2;
     if (mirror) focus = { x: 2 * axis - focus.x, y: focus.y };
     const aim = sh.target && mirror ? { x: 2 * axis - sh.target.x, y: sh.target.y } : sh.target;
