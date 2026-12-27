@@ -37,7 +37,7 @@ const BattleCam = (() => {
     Judgment: '#ffc95a',
     Sanctuary: '#ffd27a',
     Starfall: '#9d8cff',
-    Slash: '#ffc260',
+    Slash: '#ff6a4a', // hot steel red, so blades don't share the Light gold
     'Gold Rush': '#ffc95a',
     Stampede: '#ffb44a',
     Dark: '#b24cff',
@@ -149,7 +149,16 @@ const BattleCam = (() => {
       const hold = span(p, 0.48, cut);
       // A melee hero has already dashed most of the way in by the cut, so the
       // swing starts from there, not from the empty spot they left.
-      const from = sh.melee && p > 0.3 ? 0.55 + 0.45 * swing : swing;
+      // A spell's camera rides along with the bolt (effects.js comet timing:
+      // 0.19 -> 0.53), so the reverse shot never waits on an idle target.
+      const bolt = span(p, 0.19, 0.53);
+      const from = sh.melee
+        ? p > 0.3
+          ? 0.55 + 0.45 * swing
+          : swing
+        : p > 0.3
+          ? Math.min(1, bolt * (0.35 + 0.65 * bolt) + 0.12) // lead the bolt a little
+          : 0;
       focus = {
         x: mix(sh.source.x, sh.target.x, from),
         y: mix(sh.source.y, sh.target.y, from),
@@ -240,7 +249,7 @@ const BattleCam = (() => {
     let tx = sx - (c.x + (focus.x - c.x) * zoom),
       ty = sy - (c.y + (focus.y - c.y) * zoom);
     // Once on the target, keep it inside the middle 70% of the frame.
-    if (sh.tier === 'big' && p > 0.3 && aim) {
+    if (sh.tier === 'big' && p > (sh.melee ? 0.3 : 0.47) && aim) {
       const gx = c.x + (aim.x - c.x) * zoom + tx,
         gy = c.y + (aim.y - c.y) * zoom + ty;
       // On the reverse angle the target lands on the right, next to the party

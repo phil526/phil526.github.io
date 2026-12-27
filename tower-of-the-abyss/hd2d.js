@@ -11,7 +11,7 @@ const HD2D = (() => {
     PLATE_H = 135; // 1/4 of the 960 × 540 composition the paintings use
   const images = new Map();
   let world, dof, dofCtx, soft, softCtx, zoom, zoomCtx, plate, plateCtx;
-  let glow, glowCtx, spell, spellLight, grade, dim, tint, pool, flash, white, vig, lensEl;
+  let glow, glowCtx, spell, spellLight, grade, dim, tint, shade, pool, flash, white, vig, lensEl;
   let rays, raysCtx, radial, radialCtx, fgEl, fgCtx, fgScratch, comp, compCtx, revEl, reverseOn = false;
   const revImages = new Map(); // base painting url -> Image of its reverse angle
   // How much each reverse painting is enlarged from its bottom edge so its
@@ -130,6 +130,27 @@ const HD2D = (() => {
 
   // Speed lines and god rays bursting from the caster while it gathers power
   // (the clip, 2.9-3.5 s). Screen space, over the fighters, under the menus.
+  // A pale, strongly saturated version of the spell's hue, for the multiply wash.
+  const shades = new Map();
+  function pale(c) {
+    if (shades.has(c)) return shades.get(c);
+    const m = /^#([0-9a-f]{6})/i.exec(c || '');
+    let out = 'hsl(40 60% 80%)';
+    if (m) {
+      const n = parseInt(m[1], 16),
+        r = (n >> 16) / 255,
+        g = ((n >> 8) & 255) / 255,
+        b = (n & 255) / 255;
+      const mx = Math.max(r, g, b),
+        mn = Math.min(r, g, b),
+        d = mx - mn;
+      let h = 0;
+      if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      out = 'hsl(' + Math.round((h * 60 + 360) % 360) + ' 95% 72%)';
+    }
+    shades.set(c, out);
+    return out;
+  }
   // '#rrggbb' (or anything else) to an rgba() string at alpha a.
   function hexA(c, a) {
     const m = /^#([0-9a-f]{6})/i.exec(c || '');
@@ -203,6 +224,10 @@ const HD2D = (() => {
       '<i class="dim"></i><i class="tint"></i><i class="pool"></i><i class="flash"></i><i class="white"></i><i class="vig"></i><canvas class="rays"></canvas>';
     lens.after(grade);
     [dim, tint, pool, flash, white, vig, rays] = grade.children;
+    // Split tone: shadows lifted toward the spell's complementary colour.
+    shade = document.createElement('i');
+    shade.className = 'shade';
+    tint.after(shade);
     // Whole-frame radial blur: a small copy of the set, the fighters and the
     // spell, stacked outward from the focus while the camera rushes.
     radial = document.createElement('canvas');
@@ -238,6 +263,7 @@ const HD2D = (() => {
     if (!grade) return;
     dim.style.opacity = 0;
     tint.style.opacity = 0;
+    if (shade) shade.style.opacity = 0;
     pool.style.opacity = 0;
     flash.style.opacity = 0;
     white.style.opacity = 0;
@@ -472,14 +498,18 @@ const HD2D = (() => {
     tint.style.background = cam.color;
     // Element grade: the whole scene is repainted in the spell's colour (overlay
     // keeps the blacks down, unlike soft-light).
-    tint.style.opacity = (cam.grade * 0.16).toFixed(3);
+    tint.style.opacity = (cam.grade * 0.24).toFixed(3);
+    // Multiply by a pale wash of the spell colour: mids and highlights take the
+    // hue, other colours sink, and black stays black (no lifted floor).
+    shade.style.background = pale(cam.color);
+    shade.style.opacity = (cam.grade * 0.55).toFixed(3);
     // Crushed blacks and punch on the painted set only (fighters stay true).
     // A gentle S-curve all the time (the paintings are a little flat), more on a skill.
     world.style.filter =
-      'contrast(' + (1.1 + 0.35 * cam.grade).toFixed(3) + ') saturate(' + (0.84 + 0.36 * cam.grade).toFixed(3) + ') brightness(' + (1.2 - 0.12 * cam.grade).toFixed(3) + ')';
+      'brightness(' + (1.2 - 0.3 * cam.grade).toFixed(3) + ') contrast(' + (1.1 + 0.6 * cam.grade).toFixed(3) + ') saturate(' + (0.84 + 0.4 * cam.grade).toFixed(3) + ')';
     vig.style.opacity = Math.min(1, cam.grade * 1.25).toFixed(3);
     // The field darkens a touch so the spell carries the light (as in the clip).
-    dim.style.opacity = (cam.grade * 0.45).toFixed(3);
+    dim.style.opacity = (cam.grade * 0.3).toFixed(3);
     // The light sits where the focus lands on screen (stage units).
     const fx = (w / 2 + (cam.focus.x - w / 2) * cam.zoom + cam.tx).toFixed(1) + 'rem',
       fy = (h / 2 + (cam.focus.y - h / 2) * cam.zoom + cam.ty).toFixed(1) + 'rem';

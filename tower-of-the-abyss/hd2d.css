@@ -73,10 +73,17 @@ body[data-scene='combat'] #world {
   background: rgba(30, 22, 40, 0.3);
   mix-blend-mode: multiply;
 }
+/* Spell-coloured multiply wash: colours the mids, keeps the blacks black. */
+.grade .shade {
+  inset: -400rem -900rem;
+  mix-blend-mode: multiply;
+}
 /* Spell light washes the whole scene, past the stage edges. */
 .grade .tint {
   inset: -400rem -900rem;
-  mix-blend-mode: overlay;
+  /* 'color' takes the spell's hue but keeps every pixel's brightness, so a
+     magenta set turns gold under a fire spell instead of going brown. */
+  mix-blend-mode: color;
 }
 .grade .pool,
 .grade .flash {
