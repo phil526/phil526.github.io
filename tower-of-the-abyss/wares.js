@@ -1270,18 +1270,23 @@
   window.wareArt = (item) =>
     illustration('ware-art', ({ arms, trinket, regions, kit, ward }) => {
       const id = typeof item === 'string' ? item : item?.id;
-      const key = item?.base || id?.replace(/^guard/, '');
+      // Recruits (owners 6-9) and the later realms (4-7) reuse the founders' and
+      // first realms' weapon art.
+      const key = (item?.base || id?.replace(/^guard/, ''))
+        ?.replace(/^z([4-7])/, (_, z) => 'z' + (((z - 1) % 3) + 1))
+        .replace(/w([6-9])/, (_, o) => 'w' + { 6: 0, 7: 1, 8: 0, 9: 4 }[o]);
       const regional = /^z([1-3])(w[0-5]|t[0-2])$/.exec(key);
       const match = /^w([0-5])([ab])$/.exec(key);
       let art;
       if (regional?.[2] === 'w5') art = kit(Number(regional[1]) + 1);
       else if (regional) art = regions[regional[1]](regional[2]);
       else art = match ? arms[match[1]](match[2] === 'b') : trinket(key);
-      return id === key ? art : ward(art);
+      return id === key || !/^guard/.test(id) ? art : ward(art);
     });
   window.talentArt = (kind, heroID) =>
     illustration('talent-art', ({ skill, heart, drop, power, armor }) => {
       const stat = { hp: heart, mp: drop, power, armor }[String(kind).toLowerCase()];
-      return stat ? stat() : skill(Number(heroID), Number(kind));
+      const hero = Number(heroID);
+      return stat ? stat() : skill({ 6: 3, 7: 1, 8: 4, 9: 2 }[hero] ?? hero, Number(kind));
     });
 })();

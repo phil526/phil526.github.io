@@ -291,7 +291,7 @@
         const profile = data.lodge.heroes[i],
           [hp, mp] = DB.values(profile);
         const heir = data.heirloom?.id === i;
-        const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff', 'Leaf'][i];
+        const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff', 'Leaf', 'Slash', 'Guard', 'Staff', 'Light'][i];
         const label = '<h2>' + c.hero + '</h2>' + span(c.name + ' · ' + c.role, 'role');
         const art = face(i) + span(uiIcon(role), 'classseal');
         const guide = TowerExtras.guests[data.companion];
@@ -429,7 +429,7 @@
       now === 'combat' && place === 6 ? (g.enemy.enraged ? 'enraged' : 'boss') : '';
     document.body.style.setProperty('--vista', DungeonViews.scene(zone));
     landscape = zone
-      ? ['', 'briar', 'rime', 'eclipse'][zone]
+      ? DungeonViews.lands[zone]
       : place === 6
         ? 'summit'
         : place <= 2
@@ -2176,7 +2176,7 @@
     const live = who.hp > 0;
     if (monster && !live) return '';
     const scene =
-      '<span class="ground"></span><canvas class="bodyart" width="360" height="290"></canvas>';
+      '<span class="ground"></span><canvas class="bodyart" width="520" height="360"></canvas>';
     if (!monster)
       return (
         '<div class="fighter herofigure ' +
@@ -2507,13 +2507,13 @@
         ink.canvas.style.filter =
           hit && p > 0.5 && p < 0.65 ? 'brightness(1.9) sepia(0.45) drop-shadow(0 0 10rem #ffca6e)' : '';
       }
-      ink.clearRect(0, 0, 360, 290);
-      if (hero) drawHero(ink, body.id, 180, 284, 200, time + id * 0.57, pose, phase);
+      ink.clearRect(0, 0, 520, 360);
+      if (hero) drawHero(ink, body.id, 260, 354, 200, time + id * 0.57, pose, phase);
       else {
         ink.save();
-        ink.translate(360, 0);
+        ink.translate(520, 0);
         ink.scale(-1, 1);
-        drawMonster(ink, body.id, 180, 284, 200, time + id * 0.33, pose, phase);
+        drawMonster(ink, body.id, 260, 354, 200, time + id * 0.33, pose, phase);
         ink.restore();
       }
     }

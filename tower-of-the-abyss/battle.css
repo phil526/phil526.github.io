@@ -351,9 +351,9 @@ body[data-scene='combat'] #hud {
   display: block;
   position: absolute;
   bottom: -3%;
-  left: -40%;
-  width: 180%;
-  height: 145%;
+  left: -80%;
+  width: 260%;
+  height: 180%;
   image-rendering: pixelated;
   filter: drop-shadow(0 2rem 2rem #21161751) saturate(0.88);
 }
