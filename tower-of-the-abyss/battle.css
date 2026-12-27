@@ -299,6 +299,10 @@ body[data-scene='combat'] #hud {
   inset: 0;
   will-change: transform;
 }
+/* Reverse-angle shot: the lens is mirrored, words are turned back round. */
+.lens.mirror .hitlabel {
+  transform: translateX(-50%) scaleX(-1);
+}
 .spellplane {
   width: 100%;
   height: 100%;
@@ -378,11 +382,13 @@ body[data-scene='combat'] #hud {
   display: block;
   position: absolute;
   bottom: -3%;
-  left: -80%;
-  width: 260%;
-  height: 180%;
+  left: -99.5%;
+  width: 299%;
+  height: 207%;
   image-rendering: pixelated;
-  filter: drop-shadow(0 2rem 2rem #21161751) saturate(0.88);
+  /* A thin hard rim of warm light on the upper edges, as the clip's sprites
+     catch the scene light, plus the soft contact shadow. */
+  filter: drop-shadow(-1.5rem -1.5rem 0 #ffeccb5c) drop-shadow(0 2rem 2rem #21161751) saturate(0.88);
 }
 .actinghero .ground {
   box-shadow:
@@ -743,7 +749,15 @@ body[data-scene='combat'] #hud {
   transition-duration: 0.05s;
 }
 .animated .vital {
-  opacity: 0.78;
+  opacity: 0.6;
+}
+/* Skills play full screen, like the clip: the reading strip steps aside. */
+.reading {
+  transition: opacity 0.25s;
+}
+.animated .reading {
+  opacity: 0;
+  transition-duration: 0.12s;
 }
 .hitlabel {
   position: absolute;
@@ -752,9 +766,9 @@ body[data-scene='combat'] #hud {
   opacity: 0;
   white-space: nowrap;
   font:
-    700 32rem/1.02 Display,
+    700 27rem/1.02 Display,
     serif;
-  color: #ffefd8;
+  color: #fffbf4;
   text-shadow:
     0 2rem 0 #170a14,
     0 0 6rem #1c0803,
@@ -767,8 +781,8 @@ body[data-scene='combat'] #hud {
   font-size: 16rem;
 }
 .hitlabel.crit {
-  color: #ffdc57;
-  font-size: 47rem;
+  color: #fff3c4;
+  font-size: 38rem;
 }
 .hitlabel.dot {
   color: #aafa74;

@@ -2524,6 +2524,7 @@
     busy = false;
     $('.bossshow')?.remove();
     currentBattle.lens.style.transform = '';
+    currentBattle.lens.classList.remove('mirror');
     if (DB.current(g)) Commands.preview('skill-0');
     else if (!dialog) scheduleEnemy();
   }
@@ -2750,7 +2751,9 @@
       cam.zoom.toFixed(4) +
       ') rotate(' +
       (cam.roll || 0).toFixed(3) +
-      'deg)';
+      'deg)' +
+      (cam.mirror ? ' translateX(' + (2 * cam.axis - w).toFixed(2) + 'rem) scaleX(-1)' : '');
+    lens.classList.toggle('mirror', !!cam.mirror);
     const view = cam.world,
       remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1,
       vw = innerWidth / remPx,

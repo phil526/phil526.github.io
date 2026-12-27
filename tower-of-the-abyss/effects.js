@@ -358,6 +358,27 @@
     });
   }
 
+  // The clip's big blows throw hundreds of tiny hot sparks that fly out fast,
+  // slow down, then drift upward and wink out at different times.
+  function emberStorm(p, r, col, t, n = 220) {
+    const u = at(t, 0.49, 1);
+    if (!u || u === 1) return;
+    lit(() => {
+      for (let i = 0; i < n; i++) {
+        const life = 0.3 + 0.7 * rand(i + 31);
+        const k = clamp(u / life);
+        if (k >= 1) continue;
+        const ang = i * 2.39996 + rand(i) * 0.6;
+        const fly = r * (0.5 + 3.6 * rand(i + 5)) * (1 - (1 - k) ** 3);
+        const pt = add(ray(p, ang, fly), sin(i * 3 + k * 7) * 5, -r * (0.2 + 0.8 * rand(i + 9)) * k * k);
+        const fade = (1 - k) ** 1.4 * (0.6 + 0.4 * sin(i * 7 + u * 40) ** 2);
+        const hot = i % 4 === 0 ? '#fffaf0' : col[2 + (i % 2)];
+        if (k < 0.35) streak(ray(pt, ang + PI, r * 0.9 * (0.35 - k)), pt, 2 + 2 * rand(i + 4), hot, fade);
+        else disk(pt, 1.6 + rand(i + 2) * 2.6, hot, fade);
+      }
+    });
+  }
+
   function smoke(p, r, t, start = 0.55, tint = '#2b2026') {
     const u = at(t, start, 1);
     if (!u || u === 1) return;
@@ -1112,6 +1133,8 @@
       // reference clip); plain attacks keep their tight hit.
       const field = min(p.h * 0.56, 94) * (skill ? 1.45 : grand ? 1.35 : 1);
       if ((skill || grand) && (kind === 'hurt' || kind === 'crit')) overexpose(p, field, col, t - i * 0.01);
+      if ((skill || grand) && (kind === 'hurt' || kind === 'crit'))
+        emberStorm(p, field, col, t - i * 0.01, max(70, round(230 / max(1, targets.length))));
       if (kind === 'dot') {
         impact(p, field * 0.67, venom, t);
         continue;
