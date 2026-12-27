@@ -236,7 +236,13 @@ export class Chapter {
     if (i === 4) this.line(`${SQUAD[0]}: Top floor. He should be through that door.`, 'vo-topfloor', 3)
   }
   // a subtitle with its recorded line (the subtitle still shows if the sound has not loaded)
-  line(text, vo, dur, o) { this.sub(text, dur ?? 3); if (vo) A.say(vo, o); this.G.commsT = Math.max(this.G.commsT || 0, (dur ?? 3) + .6) }
+  // a spoken line: the subtitle stays up at least as long as the recording (plus a beat), so a slower take never loses its words early
+  line(text, vo, dur, o) {
+    let d = dur ?? 3
+    const src = vo ? A.say(vo, o) : null
+    if (src) d = Math.max(d, src.buffer.duration + (o?.delay || 0) + .4)
+    this.sub(text, d); this.G.commsT = Math.max(this.G.commsT || 0, d + .6)
+  }
   // the opening: a searchlight on the hut roof swings round onto the team, the siren starts, the post opens fire
   spotted(map) {
     const G = this.G, w = G.world
