@@ -1259,6 +1259,8 @@ const DB = (() => {
       events: [],
       kills: 0,
       rounds: 0,
+      // Abyss Rank (after a summit): tougher foes, better gold. Fixed for the climb.
+      rank: Math.min(5, natural(meta.rank)),
     };
     saveFor.set(g, meta);
     if (typeof TowerExtras !== 'undefined') TowerExtras.init?.(g, meta);
@@ -1433,19 +1435,21 @@ const DB = (() => {
     ];
     g.enemies = ids.map((id, index) => {
       const [health, power] = shares[ids.length][index];
-      const maxhp = Math.round(hp * health);
+      const rank = natural(g.rank);
+      const maxhp = Math.round(hp * health * (1 + 0.15 * rank));
+      const guard = (boss ? 4 + tier : elite ? 3 : 2) + Math.floor(rank / 2);
       return {
         id,
         type,
         hp: maxhp,
         maxhp,
-        atk: Math.round(atk * power),
+        atk: Math.round(atk * power * (1 + 0.1 * rank)),
         armor: realm.armor + tier,
         buffs: {},
         enraged: false,
         // Break shield: weakness hits chip it; at zero the foe loses its next turn.
-        shield: boss ? 4 + tier : elite ? 3 : 2,
-        maxShield: boss ? 4 + tier : elite ? 3 : 2,
+        shield: guard,
+        maxShield: guard,
       };
     });
     g.screen = 'combat';
@@ -1768,7 +1772,7 @@ const DB = (() => {
       if (e === g.enemy) target(g, 4 + next);
     }
     if (g.heroes.every((h) => h.hp === 0)) return 'lost';
-    if (e.type === 'boss' && !e.enraged && e.hp <= e.maxhp / 2) {
+    if (e.type === 'boss' && !e.enraged && e.hp <= e.maxhp * (natural(g.rank) >= 3 ? 0.6 : 0.5)) {
       e.enraged = true;
       if (e.id === 'titan') e.armor += 3;
       e.armor += bossTraits.get(e.id)?.rage?.armor || 0;
@@ -1994,6 +1998,92 @@ const DB = (() => {
       if (!--h.regenTurns) delete h.buffs.regen;
     }
     g.log = classes[h.id].given + ' used ' + s.name + '.';
+    fx.result = endStep(g, e);
+    return fx;
+  }
+  // Duo techniques: pairs who have won three fights together share a joint
+  // attack. It costs two boost points from each of them and no MP.
+  const duos = [
+    [0, 1, 'Twin Vanguard', 'Slash', 40, false],
+    [0, 4, 'Flame Edge', 'Fire', 42, false],
+    [0, 3, 'Crossfang', 'Piercing', 40, false],
+    [1, 2, 'Holy Bulwark', 'Light', 26, true],
+    [2, 4, 'Starlit Requiem', 'Light', 28, true],
+    [3, 5, 'Shadow Snare', 'Dark', 40, false],
+    [1, 7, 'Aegis Charge', 'Blunt', 40, false],
+    [6, 8, 'Storm Iai', 'Slash', 27, true],
+    [7, 9, 'Moonward Seal', 'Light', 27, true],
+    [4, 9, 'Spirit Blaze', 'Fire', 28, true],
+  ];
+  const bondKey = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
+  const BOND = 3;
+  function bond(g, data = saveFor.get(g)) {
+    if (!data) return [];
+    data.bonds ||= {};
+    const fresh = [];
+    for (const [a, b, name] of duos) {
+      const ha = g.heroes.find((h) => h.id === a),
+        hb = g.heroes.find((h) => h.id === b);
+      if (!ha?.hp || !hb?.hp) continue;
+      const k = bondKey(a, b);
+      data.bonds[k] = natural(data.bonds[k]) + 1;
+      if (data.bonds[k] === BOND) fresh.push(name);
+    }
+    return fresh;
+  }
+  function duoFor(g) {
+    const h = current(g);
+    if (!h || g.screen !== 'combat') return null;
+    const bonds = (saveFor.get(g) || g).bonds || {};
+    for (const [a, b, name, type, power, area] of duos) {
+      if (h.id !== a && h.id !== b) continue;
+      const partner = g.heroes.findIndex((p) => p.id === (h.id === a ? b : a));
+      const p = g.heroes[partner];
+      if (!p?.hp || natural(bonds[bondKey(a, b)]) < BOND) continue;
+      const ready = (h.bp || 0) >= 2 && (p.bp || 0) >= 2;
+      return { name, type, power, area, partner, ready, partnerName: classes[p.id].given };
+    }
+    return null;
+  }
+  function duoHit(g, d, h, p, e) {
+    const good = weak(e).includes(d.type),
+      bad = resist(e) === d.type;
+    const raw = (d.power + h.power + p.power) * (good ? 1.5 : bad ? 0.7 : 1) * (e.buffs.expose ? 1.25 : 1);
+    const dmg = Math.max(1, Math.round(raw) - (e.armor || 0));
+    return { damage: e.broken ? Math.round(dmg * 1.5) : dmg, good, bad };
+  }
+  function duoPreview(g) {
+    const d = duoFor(g);
+    if (!d) return null;
+    return { ...d, ...duoHit(g, d, current(g), g.heroes[d.partner], g.enemy) };
+  }
+  function duo(g) {
+    const d = duoFor(g),
+      h = current(g),
+      e = g.enemy;
+    if (!d?.ready) return;
+    const p = g.heroes[d.partner];
+    h.bp -= 2;
+    p.bp -= 2;
+    const fx = { source: g.order[0], duo: d.partner, hits: [], sound: 'hit', name: d.name, type: d.type };
+    const victims = d.area ? g.enemies.filter((a) => a.hp) : [e];
+    for (const victim of victims) {
+      const hit = duoHit(g, d, h, p, victim);
+      const at = 4 + g.enemies.indexOf(victim);
+      victim.hp = Math.max(0, victim.hp - hit.damage);
+      fx.hits.push([at, (hit.good ? 'Weak! ' : hit.bad ? 'Resist ' : '') + '−' + hit.damage, hit.good ? 'crit' : 'hurt']);
+      if (hit.good) learn(g, victim.id, [d.type]);
+      // A duo technique always chips two shield pips.
+      if (victim.hp && victim.shield > 0 && !victim.broken) {
+        victim.shield = Math.max(0, victim.shield - 2);
+        if (!victim.shield) {
+          victim.broken = 1;
+          fx.hits.push([at, 'Break!', 'note']);
+        }
+      }
+    }
+    endHero(g, h);
+    g.log = classes[h.id].given + ' and ' + classes[p.id].given + ' unleash ' + d.name + '!';
     fx.result = endStep(g, e);
     return fx;
   }
@@ -2236,7 +2326,7 @@ const DB = (() => {
       if (!h.hp) h.hp = 1;
     });
     g.kills++;
-    g.goldGain = zones[g.zone].gold + (rare ? 14 + g.zone * 2 : 0);
+    g.goldGain = Math.round((zones[g.zone].gold + (rare ? 14 + g.zone * 2 : 0)) * (1 + 0.2 * natural(g.rank)));
     g.gold += g.goldGain;
     g.loot = deal(g);
     g.screen = 'reward';
@@ -2391,6 +2481,10 @@ const DB = (() => {
     levelUp,
     promote,
     nextFloor,
+    bond,
+    duoPreview,
+    duo,
+    duos,
     camp,
     regroup,
     known,

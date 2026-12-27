@@ -318,3 +318,19 @@
   color: #fff3d0;
   text-shadow: 0 0 8rem #ffb43c;
 }
+
+/* Duo technique row: glows when both heroes have the boost points. */
+.tactics .command.duo {
+  color: #ffe9b8;
+}
+.tactics .command.duo .cost {
+  color: #ffb9e0;
+  letter-spacing: 1rem;
+}
+.tactics .command.duo.ready {
+  background: linear-gradient(90deg, #ff9ad426, #ffd27a1f 70%, transparent);
+  text-shadow: 0 0 8rem #ff8fd0;
+}
+.tactics .command.duo.low {
+  opacity: 0.55;
+}

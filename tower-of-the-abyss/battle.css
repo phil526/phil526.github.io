@@ -1122,3 +1122,11 @@ body[data-scene='combat'] #hud {
   color: #e9dcc0;
   font: 700 15rem Display, Georgia, serif;
 }
+.callout.duo {
+  color: #fff0f8;
+  text-shadow:
+    0 2rem 0 #170a14,
+    0 0 14rem #ff7ac8,
+    0 0 26rem #ffc35f;
+  letter-spacing: 3rem;
+}

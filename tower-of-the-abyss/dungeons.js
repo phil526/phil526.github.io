@@ -100,7 +100,16 @@ const DungeonViews = (() => {
         <p>Per battle · ${z.gold} gold · ${z.xp} XP · ${z.ap} AP</p>
        </div>
      </section>
-     <div class="travel-controls"><span>${sub}</span>${button('travel', uiIcon('map') + go + corners(), 'embark travel')}</div>
+     <div class="travel-controls"><span>${sub}</span>${
+       data.summits
+         ? button(
+             'abyssrank',
+             uiIcon('tick') + 'Abyss Rank ' + (data.rank || 0) + ' / ' + Math.min(5, data.summits) + corners(),
+             'embark rank',
+             'title="Each rank: foes +15% HP, +10% attack, more shield; +20% gold. Rank 3+: bosses enrage at 60% HP. Applies from your next climb."',
+           )
+         : ''
+     }${button('travel', uiIcon('map') + go + corners(), 'embark travel')}</div>
    </div>`;
   }
   // Silhouettes cut into the chart, with negative space for the parchment.

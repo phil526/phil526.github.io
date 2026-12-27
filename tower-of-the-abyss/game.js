@@ -865,6 +865,22 @@
       updateFocus(focusID);
       return;
     }
+    if (id === 'abyssrank') {
+      const most = Math.min(5, Number(data.summits) || 0);
+      data.rank = most ? ((data.rank || 0) + 1) % (most + 1) : 0;
+      store();
+      music.sfx('pick');
+      tip(
+        'Abyss Rank ' +
+          data.rank +
+          (data.rank ? ': foes +' + 15 * data.rank + '% HP, +' + 10 * data.rank + '% attack, +' + 20 * data.rank + '% gold' : ': normal') +
+          (activeRun() ? '. Applies from your next climb.' : '.'),
+      );
+      if (dialog) drawDialog();
+      else render();
+      updateFocus('abyssrank');
+      return;
+    }
     if (id === 'speed' || id === 'auto') {
       if (id === 'speed') speed = speed > 1 ? 1 : 2;
       else autoBattle = !autoBattle;
@@ -950,6 +966,11 @@
         if (DB.current(g) && Commands.act(id)) return;
         if (actName(id) === 'aim' && DB.current(g)) return pickTarget(n);
         if (id === 'supplies' && DB.current(g)) return openDialog('bag');
+        if (id === 'duo' && DB.current(g)) {
+          const fx = DB.duo(g);
+          if (!fx) return warn('A duo technique needs 2 boost points from both heroes.');
+          return runFX(fx);
+        }
         if (id === 'cycle' && DB.current(g)) return cycleTarget(1);
         if (actName(id) === 'skill' && DB.current(g)) {
           if (!DB.actions(DB.current(g)).includes(n)) return;
@@ -2748,6 +2769,7 @@
     }
     if (fx.result === 'won') {
       DB.reward(g, data);
+      for (const name of DB.bond(g, data)) tip('New duo technique: ' + name + '!');
       music.sfx('reward');
       music.cue('victory');
     }
@@ -2789,6 +2811,7 @@
     const pose = fx.name === 'Defend' ? 'defend' : melee ? 'attack' : 'cast';
     // Big moves get extra time for the HD-2D push-in and swing (camera.js).
     if (!reduced.matches) duration = BattleCam.stretch(fx, duration, points);
+    if (fx.duo != null && !reduced.matches) duration = Math.max(duration, 1500);
     duration = Math.round(duration / speed);
     if (fx.boost) fx.hits.push([fx.source, 'Boost ×' + fx.boost, 'boost']);
     // A full three-point boost opens with a white flash.
@@ -2797,7 +2820,9 @@
     shot.melee = melee; // a melee hero is already beside the target: no foreground double
     action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
     $('.battleview').classList.add('animated');
-    $('.callout').textContent = fx.name;
+    $('.callout').textContent = fx.duo != null ? 'Duo · ' + fx.name : fx.name;
+    $('.callout').classList.toggle('duo', fx.duo != null);
+    if (fx.duo != null && !reduced.matches) HD2D.flash?.(0.5);
     $('#announce').textContent = g.log;
     if (!reduced.matches) {
       const stack = {};
@@ -2869,7 +2894,8 @@
         if (body.form === 2 && body.hp) StatusFX.formGround(f.aura, time, tone);
         f.glow = BossFight.rim(Math.max(boss * 0.7, lift), tone, time);
       }
-      const source = fx?.source === id;
+      const source = fx?.source === id || (fx?.duo != null && fx.duo === id);
+      const second = fx?.duo === id;
       const hit = fx?.hits.find(
         ([i, label, kind]) => i === id && (label === 'Block' || ['hurt', 'crit', 'dot'].includes(kind)),
       );
@@ -2884,8 +2910,8 @@
           const target = motion.target;
           const sign = hero ? 1 : -1;
           const gap = clamp((point.h + target.h) * 0.47, 62, 177);
-          dx = (target.x + sign * gap - point.x) * lift + sign * windup * 12;
-          dy = (target.foot - point.foot) * lift - Math.sin(lift * Math.PI) * 34;
+          dx = (target.x + sign * gap * (second ? 1.45 : 1) - point.x) * lift + sign * windup * 12;
+          dy = (target.foot + (second ? 26 : 0) - point.foot) * lift - Math.sin(lift * Math.PI) * (second ? 48 : 34);
         } else if (motion.pose !== 'defend') {
           dx = (hero ? -13 : 15) * lift;
           dy = -5 * Math.sin(Math.PI * p);
@@ -3052,6 +3078,10 @@
     [
       'Break, boost and combos',
       'Weakness hits knock out a foe’s shield pips. At zero it breaks: it loses its next turn and takes 50% more damage. Each hero gains a boost point per turn (up to 5); press B or View to spend up to 3 on one action for +50% power each. Burn meets ice to Shatter; poison on an exposed foe Spreads. F or L3 toggles 2× speed, U or R3 auto battle. From the third realm, bosses take a second form at half HP.',
+    ],
+    [
+      'Duo techniques and Abyss Ranks',
+      'Heroes who win three fights together unlock a duo technique (Kaito and Takeru, Hikari and Shion, Ren and Asagi and more). It appears in the battle menu and costs 2 boost points from both. After reaching the summit, pick an Abyss Rank in the dungeon map for tougher foes and more gold.',
     ],
     [
       'Claim a reward',
