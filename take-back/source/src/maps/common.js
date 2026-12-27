@@ -72,7 +72,7 @@ export const mats = {
   render: (o = {}) => surface({ kind: 1, base: 'wall.plaster-white', bump: 'wall.plaster-white', upper: o.color ?? 0xcfcbc0, scale: 2, peel: o.peel ?? .5, brick: o.brick ?? .55, stain: .9, dirt: .9, storey: 3.3, floor: o.floor ?? 0 }),
   paint: (o = {}) => surface({ kind: 0, lower: o.lower ?? 0x52705f, upper: o.upper ?? 0xc8c0a4, dado: o.dado ?? 1.35, floor: o.floor ?? 0, storey: o.storey ?? 3.3, peel: o.peel ?? .45, brick: o.brick ?? .28, stain: o.stain ?? .7, dirt: .8, scale: 1.6 }),
   ceiling: (o = {}) => surface({ kind: 5, base: 'wall.plaster-white', tint: o.tint ?? 0xb8b2a2, stain: .9, scale: 2 }),
-  floor: (o = {}) => surface({ kind: 2, base: o.base ?? 'wall.concrete', bump: o.base ?? 'floor.concrete', tint: o.tint ?? 0x8a867e, scale: o.scale ?? 2.4, dirt: .8, rough: .8 }),
+  floor: (o = {}) => surface({ kind: 2, base: o.base ?? 'wall.concrete', bump: o.base ?? 'floor.concrete', tint: o.tint ?? 0x8a867e, scale: o.scale ?? 2.4, dirt: .8, rough: .8, dry: o.dry ?? 0 }),
   tiles: (o = {}) => surface({ kind: 3, base: 'floor.concrete', bump: 'floor.tile', tileA: o.a ?? 0xcfc8b2, tileB: o.b ?? 0x3e4640, tile: o.tile ?? .5, dirt: .7, rough: .5 }),
   brick: () => surface({ kind: 6, base: 'wall.brick-red', bump: 'wall.brick-red', tint: 0xb0a090, scale: 1.4, stain: .7 }),
   timber: (o = {}) => surface({ kind: 6, base: 'timber.grey-oak', bump: 'timber.grey-oak', tint: o.tint ?? 0xd8d2c4, scale: o.scale ?? 1.2, stain: 1, rough: .85 }),

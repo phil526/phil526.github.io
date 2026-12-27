@@ -89,17 +89,18 @@ export function surveillanceBoard(w, x, y, z, rot) {
 }
 // Rain: streaks that fall round the camera and fade with distance (cheap: one LineSegments that follows you)
 export function makeRain(scene, n = 1600) {
-  const pos = new Float32Array(n * 6), vel = new Float32Array(n)
+  const pos = new Float32Array(n * 6), vel = new Float32Array(n), col = new Float32Array(n * 6)
   const R = 14
   const reset = (i, cx, cy, cz, top) => {
     const x = cx + (Math.random() - .5) * R * 2, z = cz + (Math.random() - .5) * R * 2, y = top ? cy + 8 + Math.random() * 4 : cy - 4 + Math.random() * 14
-    const len = .28 + Math.random() * .42   // streaks of different lengths read as depth
+    const len = .15 + Math.random() ** 2 * .8   // streaks of different lengths and brightness read as depth
     if (Math.hypot(x - cx, z - cz) < 1.4) { pos.set([cx + 99, -999, cz, cx + 99, -999, cz], i * 6); vel[i] = 0; return }   // none right in front of the lens
-    pos.set([x, y, z, x + .02, y + len, z + .05], i * 6); vel[i] = 12 + Math.random() * 6
+    pos.set([x, y, z, x + .02 + len * .12, y + len, z + .05], i * 6); vel[i] = 12 + Math.random() * 6
+    const b = .2 + Math.random() ** 1.5 * .9; col.set([b, b, b, b * .15, b * .15, b * .15], i * 6)   // bright at the head, fading up the streak
   }
   for (let i = 0; i < n; i++) reset(i, 0, 0, 0)
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3))
-  const m = new T.LineBasicMaterial({ color: 0x8a96a8, transparent: true, opacity: .2, depthWrite: false })
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3))
+  const m = new T.LineBasicMaterial({ color: 0x9aa6b8, vertexColors: true, transparent: true, opacity: .32, depthWrite: false })
   const ls = new T.LineSegments(g, m); ls.frustumCulled = false
   // splashes on the ground round your feet: tiny flecks that flash and fade where drops land
   const ns = 220, sp = new Float32Array(ns * 3), sc = new Float32Array(ns * 3), life = new Float32Array(ns)
@@ -114,10 +115,10 @@ export function makeRain(scene, n = 1600) {
       const c = cam.position
       for (let i = 0; i < n; i++) {
         const k = i * 6, d = vel[i] * dt
-        pos[k + 1] -= d; pos[k + 4] -= d; pos[k] -= d * .04; pos[k + 3] -= d * .04
+        pos[k + 1] -= d; pos[k + 4] -= d; pos[k] -= d * .12; pos[k + 3] -= d * .12
         if (pos[k + 1] < c.y - 5 || Math.abs(pos[k] - c.x) > R || Math.abs(pos[k + 2] - c.z) > R) reset(i, c.x, c.y, c.z, pos[k + 1] < c.y - 5)
       }
-      g.attributes.position.needsUpdate = true
+      g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true
       const fy = c.y - 1.6
       for (let i = 0; i < ns; i++) {
         life[i] -= dt * 5
@@ -183,7 +184,7 @@ export function searchlight(G, o) {
       beam.position.copy(src); beam.quaternion.setFromUnitVectors(V(0, -1, 0), dir)
       // looking up the beam from inside it, the haze would stack into a wall of white: thin it out, keep the lamp
       const cam = G.camera || P, ce = (cam.position || P.eye).clone().sub(src), inBeam = ce.length() > 1 ? 1 - Math.min(1, Math.max(0, (ce.normalize().angleTo(dir) - L.angle * .8) / (L.angle * 1.2))) : 0
-      beam.material.uniforms.k.value = (o.k ?? .09) * S.on * (1 - inBeam); beam.visible = S.on > .01 && inBeam < .98
+      beam.material.uniforms.k.value = (o.k ?? .09) * S.on * (1 - inBeam * .8); beam.visible = S.on > .01
       flare.position.copy(src).addScaledVector(dir, .3); flare.scale.setScalar(S.on * (o.flare ?? .8) * (1 - inBeam * .6))
       // you are caught when you stand in the cone, in clear sight of the lamp, with no smoke between
       const toP = P.eye.clone().sub(src), dP = toP.length()

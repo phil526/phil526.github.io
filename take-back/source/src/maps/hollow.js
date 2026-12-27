@@ -191,7 +191,7 @@ export function build(w, opts) {
     w.box(m.paintMetal, x - .22, 0, z, .04, 1.85, .48); w.box(m.paintMetal, x, 0, z - .22, .44, 1.85, .04); w.box(m.paintMetal, x, 0, z + .22, .44, 1.85, .04)
     w.box(m.paintMetal, x, 1.81, z, .44, .04, .48, { collide: false }); w.box(inner, x - .19, .02, z, .02, 1.8, .4, { collide: false })
     w.box(m.paintMetal, x, 1.5, z, .4, .02, .44, { collide: false }); w.box(m.paintMetal, x, .05, z, .4, .1, .44, { collide: false })
-    w.box(m.cloth, x - .1, .7, z, .14, .75, .34, { collide: false })   // a jacket on the hanger
+    w.box(prop(0x4a4a36, { rough: .95 }), x - .1, .7, z, .14, .75, .34, { collide: false })   // an olive jacket on the hanger
     w.box(m.paintMetal, x + .44, .05, z + .38, .02, 1.75, .44, { rot: -.9, collide: false })   // the door, swung out
   }
   w.lamp(V(-10.3, 2.4, -163.4), 0xffe2b8, 7, 3.5, { spot: true, target: V(-11.3, 1.2, -163.4) }); w.lamp(V(-10.6, 1.4, -163.4), 0xffd8a0, 1.6, 1.8)
@@ -202,12 +202,15 @@ export function build(w, opts) {
   // the armoury: gun racks either side and the launcher on the table in the middle
   for (const sd of [-1, 1]) { w.box(m.metal, 7, 0, -153 + sd * 6.2, 9, 1.9, .5); for (let x = 3.5; x < 10.5; x += .45) w.box(m.black, x, .3, -153 + sd * 6, .06, 1.2, .14, { collide: false }) }
   // the armoury table: a steel bench on legs with an olive cloth, the launcher laid out on it
-  w.box(m.metal, 7, .86, -153, 2.4, .06, 1.2, { collide: false }); w.box(prop(0x3e4232, { rough: .95, stain: .6 }), 7, .921, -153, 1.6, .004, .8, { collide: false })
+  w.box(m.metal, 7, .86, -153, 2.4, .06, 1.2, { collide: false }); w.box(prop(0x9a8a66, { rough: .95, stain: .6 }), 7, .921, -153, 1.6, .004, .8, { collide: false })
   for (const [dx, dz] of [[-1.1, -.5], [1.1, -.5], [-1.1, .5], [1.1, .5]]) w.box(m.metal, 7 + dx, 0, -153 + dz, .06, .86, .06, { collide: false })
   w.box(m.metal, 7, .25, -153, 2.2, .03, 1, { collide: false }); w.solid(5.8, 0, -153.6, 8.2, .92, -152.4)
   for (const [dx, dz, r] of [[-.6, .2, .1], [.5, -.25, -.2]]) w.box(m.black, 7 + dx, .3, -153 + dz, .5, .2, .3, { rot: r, collide: false })   // ammo cans on the shelf
   pendant(w, m, 7, H - .1, -153, 0xfff0d8, 6); { const L = w.lamp(V(7, H - .3, -152.4), 0xfff2e0, 40, 6, { spot: true, shadow: false }); L.target = V(7, .9, -153); L.angle = .35 } w.lamp(V(4, 2.6, -149), 0xffe0b8, 5, 7)
   halberdCrate(w, 10.6, 0, -149.6, .1); halberdCrate(w, 10.4, 0, -156.4, -.1)
+  sign(w, 'ARMS STORE', 11.68, 2.15, -153, -Math.PI / 2, { w: 1.6, h: .5, bg: '#1e2a1e', fg: '#d8d0a0', size: 52 })
+  for (const sd of [-1, 1]) { const L = w.lamp(V(7, 2.6, -153 + sd * 4.6), 0xffe6c0, 22, 5, { spot: true, shadow: false }); L.target = V(7, .9, -153 + sd * 6.1); L.angle = .7 }
+  for (const [x, z, r] of [[4.3, -149.8, .2], [4.6, -156.2, -.15]]) { crate(w, m, x, 0, z, 1, r); crate(w, m, x + .1, .8, z, .7, r + .3) }
   // the washroom door stays shut
   w.box(m.paintMetal, XC + .02, 0, -168, .06, 2.1, 1, { collide: false })
 
@@ -224,17 +227,23 @@ export function build(w, opts) {
   // the hangar on the right, open to the apron, a light burning inside
   { const hx0 = 22, hx1 = 50, hz0 = -186, hz1 = -232
     w.box(m.rust, hx1, 0, (hz0 + hz1) / 2, .4, 10, hz0 - hz1); w.box(m.rust, (hx0 + hx1) / 2, 0, hz0, hx1 - hx0, 10, .4); w.box(m.rust, (hx0 + hx1) / 2, 0, hz1, hx1 - hx0, 10, .4)
-    const rm = prop(0x6a4a36, { base: 'wall.concrete', rough: .8, metal: .4, stain: 1 }); rm.side = T.DoubleSide
+    const rm = prop(0x8a8276, { base: 'wall.concrete', rough: .7, metal: .4, stain: 1 }); rm.side = T.DoubleSide
     const roof = new T.CylinderGeometry(24, 24, hz0 - hz1, 24, 1, true, -.6, 1.2); roof.rotateX(-Math.PI / 2); roof.translate((hx0 + hx1) / 2, 10 - 24 * Math.cos(.6), (hz0 + hz1) / 2); w.batch(rm, roof)
     w.box(m.rust, hx0, 7, (hz0 + hz1) / 2, .6, 3, hz0 - hz1, { collide: false })
     pendant(w, m, 36, 9, -200, 0xfff0d8, 30); pendant(w, m, 36, 9, -218, 0xfff0d8, 24)
+    // strip lights hung under the arch, a lit back wall and a work lamp inside: the open face reads as a lit shed, not a hole
+    for (let z = -192; z > -230; z -= 6) for (const x of [30, 42]) w.box(emissive(0xe8f0f0, 1.1), x, 11.2, z, .15, .06, 2.2, { collide: false })
+    w.lamp(V(36, 5, -209), 0xe8ecf0, 40, 24); w.lamp(V(47, 3, -209), 0xffd8a0, 14, 12)
+    for (let z = -190; z > -230; z -= 4) w.box(emissive(0x6a6458, .25), hx1 - .22, 4, z, .02, 6, 3.6, { collide: false })
     // the end wall you see from the comms block: a lit side door, a row of grimy windows, a sodium lamp over the door
     for (let x = 25; x < 48; x += 3.2) { w.box(emissive(0xc89a58, .55), x, 3.2, hz0 + .22, 1.8, .9, .02, { collide: false }); w.box(m.black, x, 3.2, hz0 + .23, .06, .9, .02, { collide: false }) }
     w.box(emissive(0xffd8a0, 1.4), 30, 0, hz0 + .22, 1, 2.1, .02, { collide: false }); w.box(m.black, 30, 2.4, hz0 + .4, .5, .2, .3, { collide: false })
     glow(w, V(30, 2.35, hz0 + .6), 0xffa45a, .6); w.lamp(V(30, 2.2, hz0 + 1), 0xffa45a, 24, 14)
     sign(w, 'HANGAR 2', 36, 7.6, hz0 + .23, 0, { w: 3, h: .7, size: 60, bg: '#b8a888', fg: '#2a2a2a' })
     for (const [x, z] of [[30, -196], [40, -224]]) halberdCrate(w, x, 0, z, rr(0, 1))
-    pallet(w, m, 44, 0, -206, 0, 3); drum(w, m, 26, 0, -228) }
+    pallet(w, m, 44, 0, -206, 0, 3); drum(w, m, 26, 0, -228)
+    // two lamp posts on the apron in front of the end wall throw sodium pools onto the ground
+    for (const x of [26, 42]) { w.box(m.metal, x, 0, hz0 + 4, .14, 6, .14, { collide: false }); w.box(m.metal, x, 5.9, hz0 + 3.5, .14, .1, 1.2, { collide: false }); glow(w, V(x, 5.8, hz0 + 3), 0xffa860, .8); w.lamp(V(x, 5.6, hz0 + 3), 0xffa860, 40, 16) } }
   // the fuel bowser parked on the apron: the helicopter comes down on it
   const BOW = V(-7, 0, -236)
   { const tank = prop(0xb8b4a6, { metal: .5, rough: .4, stain: .9 }), cab = prop(0x6a1a14, { rough: .5, stain: .8 })
@@ -261,7 +270,11 @@ export function build(w, opts) {
   w.solid(-4, 0, SZ - .3, 4, 3, SZ)   // the gate is shut until she drives it in
   // the tree line and the hills to the east, black against the dawn
   { const ridge = new T.Shape(); ridge.moveTo(-400, 0); for (let x = -400; x <= 400; x += 20) ridge.lineTo(x, 12 + Math.sin(x * .013) * 9 + Math.sin(x * .041) * 4 + rnd() * 2); ridge.lineTo(400, 0); const g = new T.ShapeGeometry(ridge); g.translate(0, 0, SZ - 50); w.batch(new T.MeshBasicMaterial({ color: 0x07080a }), g) }
-  trees(w, Array.from({ length: 18 }, (_, i) => ({ x: -90 + i * 10 + rr(-3, 3), z: SZ - rr(14, 26), s: rr(.9, 1.4) })), { bark: 0x2a2824, h: 10 })
+  // a wood of pines along the far fence: solid dark crowns standing on the ground, not twigs that dissolve into specks
+  { const pine = new T.MeshStandardMaterial({ color: 0x10120e, roughness: 1 }), trunk = new T.MeshStandardMaterial({ color: 0x1a1612, roughness: 1 })
+    for (let i = 0; i < 46; i++) { const x = -110 + i * 4.8 + rr(-1.5, 1.5), z = SZ - rr(16, 34), hgt = rr(7, 13), r = hgt * rr(.2, .27)
+      for (let j = 0; j < 3; j++) { const g = new T.ConeGeometry(r * (1 - j * .22), hgt * (.55 - j * .08), 9); g.translate(x, hgt * (.42 + j * .2), z); w.batch(pine, g) }
+      const tg = new T.CylinderGeometry(.18, .25, hgt * .3, 6); tg.translate(x, hgt * .15, z); w.batch(trunk, tg) } }
 
   // the first grey in the east: a glow low over the hills beyond the airstrip, the rest of the sky still night
   { const c = document.createElement('canvas'); c.width = 16; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256)

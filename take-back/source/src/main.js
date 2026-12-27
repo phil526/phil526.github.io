@@ -713,6 +713,7 @@ function tick(dt, draw = true) {
     const P = G.player, scn = G.state === 'scene' && G.scn
     G.time += G.state === 'play' ? dt : 0
     matTime.value += dt
+    if (G.subLeft > 0 && (G.subLeft -= dt) <= 0) document.getElementById('sub').classList.remove('on')   // subtitles run on game time, so a pause or a slow frame doesn't eat them
     if (scn) { scn.update(dt); camera.updateMatrixWorld(); P.eye.copy(camera.position); camera.getWorldDirection(P.fwd); P.hurt = Math.max(0, P.hurt - dt * .3); P.jolt = Math.max(0, (P.jolt || 0) - dt * 2) }
     else updatePlayer(dt)
     if (!P.dead && !scn && P.down) { updateObjectives(dt); ui.marker(0, 0, '', false); showCrumbs(false); ui.prompt('') }

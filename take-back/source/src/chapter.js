@@ -130,7 +130,7 @@ export function makeHeli() {
   const glowAt = (c, x, y, z, s) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: c, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.setScalar(s); g.add(sp); return sp }
   const nav = (c, x, y, z) => { const s = new T.Mesh(new T.SphereGeometry(.06, 8, 6), new T.MeshBasicMaterial({ color: c })); s.position.set(x, y, z); g.add(s); return s }
   const beacon = nav(0xff2010, 0, 1.4, -1.2); nav(0xff2010, -2.05, .1, -.1); nav(0x20ff40, 2.05, .1, -1)
-  const bGlow = glowAt(new T.Color(6, .5, .3), 0, 1.4, -1.2, 1.4)
+  const bGlow = glowAt(new T.Color(3, .3, .2), 0, 1.4, -1.2, 1)
   glowAt(new T.Color(3, .3, .2), -2.05, .1, -.1, .7); glowAt(new T.Color(.3, 3, .6), 2.05, .1, -1, .7)
   const strobe = glowAt(new T.Color(9, 9, 9), 0, 1.15, -6.9, 0)
   // rotors: a lit disc with blur rings and four thin blades
@@ -147,7 +147,7 @@ export function makeHeli() {
     g, muzzle, lens, beacon,
     spin(dt, t) {
       blades.rotation.y += dt * 28; tail.rotation.x += dt * 40; drum.rotation.x += dt * (this.firing ? 60 : 0)
-      const on = (t * 1.4 % 1) < .15; beacon.visible = on; bGlow.scale.setScalar(on ? 1.6 : 0)
+      const on = (t * 1.4 % 1) < .15; beacon.visible = on; bGlow.scale.setScalar(on ? 1 : 0)
       strobe.scale.setScalar((t * .9 % 1) < .05 ? 3 : 0)
       flash.scale.setScalar(this.firing && Math.random() < .7 ? .9 + Math.random() * .8 : 0)
     },
@@ -273,7 +273,7 @@ export class Chapter {
     return false
   }
   sub(text, dur = 3.5) {
-    const s = $('sub'); s.textContent = text; s.classList.add('on'); clearTimeout(this.subT); this.subT = setTimeout(() => s.classList.remove('on'), dur * 1000)
+    const s = $('sub'); s.textContent = text; s.classList.add('on'); clearTimeout(this.subT); this.G.subLeft = dur; this.subT = setTimeout(() => { if (!['play', 'scene', 'dead', 'pause'].includes(this.G.state)) s.classList.remove('on') }, dur * 1000)
   }
   fade(k) { $('fade').style.opacity = k }
   quit() { for (const k in MODS) MODS[k].quit?.(this); this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; this.wash?.stop(.2); this.wash = null; this.G.slowT = 0; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }

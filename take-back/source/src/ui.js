@@ -135,8 +135,10 @@ export class UI {
       const tb = $('tbThrow'); if (tb) tb.innerHTML = `${name[P.nade].toUpperCase()} ${P.kit[P.nade]}<small>hold: change</small>`
     }
     $('nvtag').classList.toggle('on', !!P.nv)
-    $('ammoN').textContent = a.ammo; $('ammoR').textContent = '/ ' + a.reserve; const key = G.inputTouch ? 'SWAP' : this.padActive ? 'Y' : 'Q', wk = W.cur + key
-    if (this._wk !== wk) { this._wk = wk; $('wname').innerHTML = `<i class="${W.cur === 'carbine' ? 'on' : ''}">Rifle · 7.62</i><i class="${W.cur === 'pistol' ? 'on' : ''}">Pistol · .45</i><kbd>${key}</kbd>` }
+    const LN = G.launcher && G.launcher.up > .3   // the rocket launcher on the shoulder takes over the ammo readout
+    $('ammoN').textContent = LN ? G.launcher.n : a.ammo; $('ammoR').textContent = LN ? 'ROCKETS' : '/ ' + a.reserve; const key = G.inputTouch ? 'SWAP' : this.padActive ? 'Y' : 'Q', wk = (LN ? 'launcher' : W.cur) + key
+    if (this._wk !== wk && LN) { this._wk = wk; $('wname').innerHTML = `<i class="on">Launcher · 66 mm</i>` }
+    else if (this._wk !== wk) { this._wk = wk; $('wname').innerHTML = `<i class="${W.cur === 'carbine' ? 'on' : ''}">Rifle · 7.62</i><i class="${W.cur === 'pistol' ? 'on' : ''}">Pistol · .45</i><kbd>${key}</kbd>` }
     const show = S.hud || W.t.reload > 0 || a.ammo <= 5
     $('ammo').className = (show ? '' : 'hide') + (a.ammo <= 5 ? ' low' : '')
     $('dot').style.opacity = W.t.ads > .5 || !S.dot ? 0 : .8
