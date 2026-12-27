@@ -50,7 +50,68 @@ window.SPRITE_ATLAS = {
    "body": 240,
    "face": "left",
    "tone": "#d07bff"
+  },
+  "5": {
+   "src": "sprites/hero-5.webp",
+   "w": 352,
+   "h": 254,
+   "ax": 209.9,
+   "ay": 251.3,
+   "body": 240,
+   "face": "left",
+   "tone": "#9dff6a"
+  },
+  "8": {
+   "src": "sprites/hero-8.webp",
+   "w": 403,
+   "h": 278,
+   "ax": 220.0,
+   "ay": 275.4,
+   "body": 240,
+   "face": "left",
+   "tone": "#ff6a5c"
   }
  },
- "monsters": {}
+ "monsters": {
+  "drake": {
+   "src": "sprites/drake.webp",
+   "w": 518,
+   "h": 360,
+   "ax": 245.9,
+   "ay": 356.2,
+   "body": 280,
+   "face": "right",
+   "tone": "#ff7a2f"
+  },
+  "mizuchi": {
+   "src": "sprites/mizuchi.webp",
+   "w": 359,
+   "h": 303,
+   "ax": 181.9,
+   "ay": 298.5,
+   "body": 280,
+   "face": "right",
+   "tone": "#3fe6c4"
+  },
+  "regent": {
+   "src": "sprites/regent.webp",
+   "w": 334,
+   "h": 290,
+   "ax": 175.5,
+   "ay": 287.3,
+   "body": 280,
+   "face": "right",
+   "tone": "#8dff5a"
+  },
+  "titan": {
+   "src": "sprites/titan.webp",
+   "w": 346,
+   "h": 301,
+   "ax": 163.0,
+   "ay": 298.9,
+   "body": 280,
+   "face": "right",
+   "tone": "#7fe6ff"
+  }
+ }
 };

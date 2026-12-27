@@ -177,6 +177,13 @@ const BossFight = (() => {
   }
   // Flame aura, drawn small and scaled up so it reads as pixel art. level 0..1
   // is the strength; burst 0..1 adds the power-up shock rings.
+  // A coloured rim of light hugging the sprite's silhouette.
+  function rim(level, tone, t) {
+    if (level <= 0.01) return '';
+    const pulse = 0.75 + 0.25 * Math.sin(t * 6);
+    const a = Math.round(255 * Math.min(1, level * pulse)).toString(16).padStart(2, '0');
+    return ' drop-shadow(0 0 3rem ' + tone + a + ') drop-shadow(0 0 12rem ' + tone + a + ')';
+  }
   function aura(ctx, t, level, burst, tone) {
     const w = ctx.canvas.width,
       h = ctx.canvas.height;
@@ -193,27 +200,34 @@ const BossFight = (() => {
     ctx.globalAlpha = 0.5 * level;
     ctx.fillStyle = g;
     ctx.fillRect(0, base - h * 0.2, w, h * 0.3);
-    // Rising tongues of flame around the body
-    const tongues = 26;
+    // Rising tongues of flame behind the body: soft teardrops that lick
+    // upward and fade, drawn blurred so they read as heat, not bars.
+    const tongues = 18;
+    ctx.filter = 'blur(' + (w / 90).toFixed(1) + 'px)';
     for (let i = 0; i < tongues; i++) {
       const k = i / (tongues - 1);
       const side = (k - 0.5) * 2;
-      const x = cx + side * w * 0.3 + Math.sin(t * 3 + i * 1.7) * 2;
-      const height = h * (0.42 + 0.3 * (1 - side * side)) * (0.55 + 0.45 * Math.abs(Math.sin(t * (4.2 + (i % 5)) + i)));
-      const width = 3 + (i % 3);
-      const grad = ctx.createLinearGradient(0, base, 0, base - height * level);
-      grad.addColorStop(0, tone + 'ee');
-      grad.addColorStop(0.55, tone + '66');
+      const cycle = (t * (0.9 + (i % 4) * 0.17) + i * 0.381) % 1;
+      const x = cx + side * w * 0.3 + Math.sin(t * 2.3 + i * 1.7) * w * 0.012;
+      const tall = h * (0.36 + 0.34 * (1 - side * side)) * level * (0.6 + 0.4 * Math.sin(cycle * Math.PI));
+      const width = w * (0.035 + 0.02 * (1 - Math.abs(side))) * (1.1 - cycle * 0.5);
+      const lift = cycle * h * 0.08;
+      const grad = ctx.createLinearGradient(0, base - lift, 0, base - lift - tall);
+      grad.addColorStop(0, '#fff1c8cc');
+      grad.addColorStop(0.18, tone + 'dd');
+      grad.addColorStop(0.7, tone + '44');
       grad.addColorStop(1, tone + '00');
-      ctx.globalAlpha = 0.55 * level;
+      ctx.globalAlpha = 0.6 * (1 - cycle * 0.6);
       ctx.fillStyle = grad;
-      const sway = Math.sin(t * 5 + i) * 3 * level;
+      const sway = Math.sin(t * 4 + i) * w * 0.02 * level;
+      const y0 = base - lift;
       ctx.beginPath();
-      ctx.moveTo(x - width, base);
-      ctx.quadraticCurveTo(x + sway, base - height * 0.55 * level, x + sway * 2, base - height * level);
-      ctx.quadraticCurveTo(x + sway, base - height * 0.5 * level, x + width, base);
+      ctx.moveTo(x - width, y0);
+      ctx.bezierCurveTo(x - width * 1.2, y0 - tall * 0.45, x + sway, y0 - tall * 0.7, x + sway * 1.6, y0 - tall);
+      ctx.bezierCurveTo(x + sway, y0 - tall * 0.6, x + width * 1.2, y0 - tall * 0.4, x + width, y0);
       ctx.fill();
     }
+    ctx.filter = 'none';
     // Pixel embers floating up
     ctx.globalAlpha = 0.9 * level;
     for (let i = 0; i < 34; i++) {
@@ -221,7 +235,7 @@ const BossFight = (() => {
       const x = cx + Math.sin(i * 12.9898) * w * 0.34 + Math.sin(t * 2 + i) * 3;
       const y = base - life * h * 0.85;
       ctx.fillStyle = i % 4 ? tone : '#fff3c4';
-      const s = i % 3 ? 1 : 2;
+      const s = (i % 3 ? 1 : 2) * Math.max(1, Math.round(w / 160));
       ctx.globalAlpha = level * (1 - life) * 0.95;
       ctx.fillRect(Math.round(x), Math.round(y), s, s);
     }
@@ -232,7 +246,7 @@ const BossFight = (() => {
         if (q <= 0 || q >= 1) continue;
         ctx.globalAlpha = (1 - q) * 0.9;
         ctx.strokeStyle = r ? tone : '#ffe7a8';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = w / 80;
         ctx.beginPath();
         ctx.ellipse(cx, base, q * w * 0.55, q * h * 0.14, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -240,5 +254,5 @@ const BossFight = (() => {
     }
     ctx.restore();
   }
-  return { begin, rage, frame, advance, skip, overlay, paint, aura, info };
+  return { begin, rage, frame, advance, skip, overlay, paint, aura, rim, info };
 })();
