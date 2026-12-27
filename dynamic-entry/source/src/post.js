@@ -18,13 +18,25 @@ class AOPass extends Pass {
   constructor(camera) {
     super(); this.camera = camera; this.samples = 10
     this.mat = new T.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, projInv: { value: new T.Matrix4() }, py: { value: 1 }, res: { value: new T.Vector2(1, 1) }, radius: { value: .85 }, strength: { value: 2.1 }, N: { value: 10 } },
+      uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, projInv: { value: new T.Matrix4() }, py: { value: 1 }, res: { value: new T.Vector2(1, 1) }, radius: { value: .85 }, strength: { value: 2.1 }, N: { value: 10 },
+        beam: { value: 0 }, beamDir: { value: new T.Vector3(0, 0, -1) }, beamCol: { value: new T.Color(0xdfe6ff) }, air: { value: new T.Color(0x000000) }, time: { value: 0 } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `uniform sampler2D tDiffuse,tDepth;uniform mat4 projInv;uniform vec2 res;uniform float py,radius,strength;uniform int N;varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse,tDepth;uniform mat4 projInv;uniform vec2 res;uniform float py,radius,strength,beam,time;uniform int N;uniform vec3 beamDir,beamCol,air;varying vec2 vUv;
         vec3 vpos(vec2 uv){float d=texture2D(tDepth,uv).x;vec4 v=projInv*vec4(uv*2.-1.,d*2.-1.,1.);return v.xyz/v.w;}
+        float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+        // light scattered by the dusty air between the lens and whatever the ray hits: the torch's beam (the torch rides
+        // just beside the lens, so the angle to its axis is the same all along a ray and the falloff integrates in closed
+        // form) plus a faint room haze that lifts long views out of pure black
+        vec3 scatter(vec3 P,float far){
+          float L=far>0.?30.:min(length(P),30.);vec3 r=normalize(P);float ct=dot(r,beamDir);
+          float I=smoothstep(.86,.985,ct)*.75+smoothstep(.74,.9,ct)*.25;
+          float F=atan(L*.32)/.32;
+          float n=vn2(vUv*vec2(res.x/res.y,1.)*5.+vec2(time*.05,-time*.03))*.6+vn2(vUv*13.+vec2(-time*.08,time*.04))*.4;
+          return beamCol*beam*I*F*(.55+.9*n)+air*(1.-exp(-L*.09))*(.75+.5*n);}
         void main(){
           vec4 c=texture2D(tDiffuse,vUv);float d=texture2D(tDepth,vUv).x;
-          if(d>=.99999){gl_FragColor=c;return;}
+          if(d>=.99999){vec3 Pf=vpos(vUv);gl_FragColor=vec4(c.rgb+scatter(Pf,1.)*.5,c.a);return;}
           vec3 P=vpos(vUv);vec3 n=normalize(cross(dFdx(P),dFdy(P)));if(dot(n,P)>0.)n=-n;
           float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
           float rs=min(.12,radius*py*.5/max(.1,-P.z));float ao=0.;
@@ -34,7 +46,7 @@ class AOPass extends Pass {
             vec3 v=vpos(vUv+o)-P;float vv=dot(v,v);
             ao+=max(0.,dot(v,n)*inversesqrt(vv+1e-4)-.12)*(1.-smoothstep(0.,radius*radius,vv));}
           ao=clamp(ao/float(N)*strength,0.,.8)*smoothstep(45.,12.,-P.z);
-          gl_FragColor=vec4(c.rgb*(1.-ao),c.a);}`,
+          gl_FragColor=vec4(c.rgb*(1.-ao)+scatter(P,0.),c.a);}`,
     })
     this.quad = new FullScreenQuad(this.mat)
   }
@@ -42,6 +54,7 @@ class AOPass extends Pass {
   render(renderer, writeBuffer, readBuffer) {
     const u = this.mat.uniforms
     u.tDiffuse.value = readBuffer.texture; u.tDepth.value = readBuffer.depthTexture
+    u.time.value = performance.now() / 1000
     u.projInv.value.copy(this.camera.projectionMatrixInverse); u.py.value = this.camera.projectionMatrix.elements[5]; u.N.value = this.samples
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad.render(renderer)
   }
