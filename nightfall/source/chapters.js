@@ -4,6 +4,7 @@ import {floors} from './tower'
 import {record,wipe} from './record'
 import {mode} from './mode'
 import {earn,money,bank} from './gear'
+const shots=import.meta.glob('./chapters/*.webp',{eager:true,import:'default'})
 const KEY='nightfall.chapters',RUN='nightfall.run',$=id=>document.getElementById(id)
 // name, kanji, floors in the order he meets them, picture
 export const CHAPTERS=[['Shinjuku, 2099','新宿',[0,6,7]],['Sanei tower','三栄',[1,2,3,4,5]],['Lab breakout','脱出',[8,9,10,11,12]],['The old street','旧新宿',[13,14,15]],['The night train','夜行列車',[16,17,18]],['The spire','尖塔',[19,20,21]],['The owner','御影',[22]]]
@@ -52,7 +53,7 @@ export function list(play){
  const box=$('acts');box.innerHTML=''
  CHAPTERS.forEach(([name,jp,on],i)=>{
   const open=on.filter(reached),b=kept.best[i],el=document.createElement('section');el.className=open.length?'':'shut'
-  el.innerHTML=`<img alt="" src="./chapters/${i+1}.webp" loading="lazy" width="320" height="180"><div><h4><small>${i+1}</small>${name}<span class="k" lang="ja" aria-hidden="true">${jp}</span></h4><p></p></div><strong>${b?.rank||''}</strong>`
+  el.innerHTML=`<img alt="" src="${shots[`./chapters/${i+1}.webp`]}" loading="lazy" width="320" height="180"><div><h4><small>${i+1}</small>${name}<span class="k" lang="ja" aria-hidden="true">${jp}</span></h4><p></p></div><strong>${b?.rank||''}</strong>`
   const p=el.querySelector('p');if(!open.length)p.textContent='Not reached yet'
   for(const n of open){const q=document.createElement('button');q.textContent=floors[n].name;q.onclick=()=>play(n);p.append(q)}
   box.append(el)
