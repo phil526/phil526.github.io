@@ -19,7 +19,7 @@ class AOPass extends Pass {
     super(); this.camera = camera; this.samples = 10
     this.mat = new T.ShaderMaterial({
       uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, projInv: { value: new T.Matrix4() }, py: { value: 1 }, res: { value: new T.Vector2(1, 1) }, radius: { value: .85 }, strength: { value: 2.1 }, N: { value: 10 },
-        beam: { value: 0 }, beamDir: { value: new T.Vector3(0, 0, -1) }, beamCol: { value: new T.Color(0xdfe6ff) }, air: { value: new T.Color(0x000000) }, time: { value: 0 } },
+        beam: { value: 0 }, beamDir: { value: new T.Vector3(0, 0, -1) }, beamCol: { value: new T.Color(0xf4f0ea) }, air: { value: new T.Color(0x000000) }, time: { value: 0 } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `uniform sampler2D tDiffuse,tDepth;uniform mat4 projInv;uniform vec2 res;uniform float py,radius,strength,beam,time;uniform int N;uniform vec3 beamDir,beamCol,air;varying vec2 vUv;
         vec3 vpos(vec2 uv){float d=texture2D(tDepth,uv).x;vec4 v=projInv*vec4(uv*2.-1.,d*2.-1.,1.);return v.xyz/v.w;}
@@ -30,7 +30,7 @@ class AOPass extends Pass {
         // form) plus a faint room haze that lifts long views out of pure black
         vec3 scatter(vec3 P,float far){
           float L=far>0.?30.:min(length(P),30.);vec3 r=normalize(P);float ct=dot(r,beamDir);
-          float I=smoothstep(.86,.985,ct)*.75+smoothstep(.74,.9,ct)*.25;
+          float I=smoothstep(.86,.985,ct)*.8+smoothstep(.76,.9,ct)*.12;
           float F=atan(L*.32)/.32;
           float n=vn2(vUv*vec2(res.x/res.y,1.)*5.+vec2(time*.05,-time*.03))*.6+vn2(vUv*13.+vec2(-time*.08,time*.04))*.4;
           return beamCol*beam*I*F*(.55+.9*n)+air*(1.-exp(-L*.09))*(.75+.5*n);}

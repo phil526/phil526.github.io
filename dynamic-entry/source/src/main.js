@@ -66,7 +66,7 @@ for (let i = 0; i < 3; i++) {
   const l = new T.SpotLight(0xffffff, 0, 30, .7, .6, 2); l.castShadow = i < 2; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.0006; l.shadow.normalBias = .02
   scene.add(l, l.target); spots.push(l)
 }
-const torch = new T.SpotLight(0xf2f4ff, 0, 45, .5, .8, 1.2);
+const torch = new T.SpotLight(0xfff6ea, 0, 45, .5, .8, 1.2);
 // the torch's light pattern: a hot core, a softer body, a faint bright ring at the reflector's edge and a dim spill
 { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128)
   for (const [t, v] of [[0, 1], [.15, .9], [.35, .55], [.55, .3], [.75, .12], [1, 0]]) g.addColorStop(t, `rgb(${v * 255 | 0},${v * 255 | 0},${v * 255 | 0})`)
@@ -489,11 +489,12 @@ function updateLights(dt) {
     torch.position.copy(tp); torch.target.position.copy(camera.position).addScaledVector(P.fwd, dz) }
   // up against a wall the camera's exposure would clamp the hot spot: dim the torch when the beam lands close
   // the torch backs off when something is close in front of it, like a bodycam's exposure would: a wall, or a person
-  const wallHit = G.world.ray(camera.position, P.fwd, 3); let tNear = wallHit ? Math.max(0, wallHit.t) : 3
+  const wallHit = G.world.ray(camera.position, P.fwd, 3); let tNear = wallHit ? Math.max(0, wallHit.t) : 3, byActor = false
   for (const L of [G.enemies, G.civs, G.allies]) for (const a of L || []) { if (a.dead || !a.g) continue
     const dx = a.g.position.x - camera.position.x, dz = a.g.position.z - camera.position.z, d = Math.hypot(dx, dz)
-    if (d < tNear && d > .1 && Math.abs(a.g.position.y + .9 - camera.position.y) < 1.6 && (dx * P.fwd.x + dz * P.fwd.z) / d > .9) tNear = d }
-  const nk = tNear < 3 ? Math.max(.22, Math.pow(tNear / 3, 1.5)) : 1
+    if (d < tNear && d > .1 && Math.abs(a.g.position.y + .9 - camera.position.y) < 1.6 && (dx * P.fwd.x + dz * P.fwd.z) / d > .9) { tNear = d; byActor = true } }
+  // a person up close stays readable (a bodycam meters for faces), a wall right in front backs the light right off
+  const nk = tNear < 3 ? Math.max(byActor ? .55 : .22, Math.pow(tNear / 3, byActor ? 1 : 1.5)) : 1
   G.torchK = (G.torchK ?? 1) + (nk - (G.torchK ?? 1)) * Math.min(1, dt * 8)
   if (!isFinite(G.torchK)) G.torchK = 1
   torch.intensity = P.torch && !P.dead ? 46 * G.torchK : 0; G.fx.torchOn = P.torch && !P.dead
@@ -502,7 +503,7 @@ function updateLights(dt) {
   // the beam you see in the air: torch axis in view space, strength with the torch (backs off near walls too)
   { const au = pipe.ao.mat.uniforms; au.beamDir.value.copy(P.fwd).transformDirection(camera.matrixWorldInverse)
     au.beam.value = torch.intensity / 46 * (G.map.inside ? .0105 : .004) * (G.beamK ?? 1)
-    au.air.value.setRGB(.0013, .0015, .0021).multiplyScalar(G.airK ?? 1) }
+    au.air.value.setRGB(.0006, .0007, .0009).multiplyScalar(G.airK ?? 1) }
   muzzleLight.intensity *= Math.exp(-dt * 40); vmFlash.intensity = muzzleLight.intensity * .08
   boomLight.intensity *= Math.exp(-dt * 9)
 
@@ -667,7 +668,7 @@ function devFrame() {
   if (D.nades && P.kit) for (const k of ['frag', 'flash', 'smoke']) P.kit[k] = Math.max(P.kit[k] || 0, 3)
   if (D.god && !P.dead) P.hp = Math.max(P.hp, 100)
   u.k.value = D.lens ? .14 : 0; u.ring.value = 3; u.dirt.value = D.lens ? 1 : 0
-  u.grain.value = D.grain ? .06 : 0
+  u.grain.value = D.grain ? .085 : 0
   pipe.bloom.strength = (G.map.env.bloom ?? .55) * D.bloom
   // what each enemy is doing, over his head
   const box = document.getElementById('devlabels'); let n = 0

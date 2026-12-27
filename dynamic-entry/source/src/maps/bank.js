@@ -330,12 +330,10 @@ export function build(w, opts) {
   papers(w, -10, -50, 6, -73, 0, 30)
   // what the customers dropped when the robbers came in: bags, a coat, a phone, deposit slips, a coffee cup on its side
   for (const [x, z, r, o] of [[-4.6, -58.4, .7, true], [2.8, -62.2, 2.4, false], [-1.9, -66.7, 4.1, true], [5.1, -57.1, 1.2, false]]) duffel(w, x, 0, z, r, o)
-  w.box(M.fabricGrey, -2.6, 0, -60.8, 1.1, .05, .6, { rot: .5, collide: false })   // coat on the floor
   for (const [x, z, r] of [[.6, -59.3, .4], [-5.2, -63.9, 2.1], [3.9, -66.0, 1.0]]) w.box(M.black, x, 0, z, .075, .01, .15, { rot: r, collide: false })   // phones
   { const g = new T.CylinderGeometry(.04, .035, .11, 10); g.rotateZ(Math.PI / 2); put(w, M.paperWhite, g, 1.4, .04, -61.4, .8) }
   bin(w, -8.2, 0, -56.6, true); bin(w, 7.6, 0, -69.4)
-  // a rope cordon of zip-tied hostages' things: bags, a coat, a phone smashed on the floor
-  w.box(M.fabricBlue, -3.8, 0, -61.5, .5, .08, .7, { rot: .4, collide: false })
+  // a phone smashed on the floor
   w.box(M.plastic, 3.1, .0, -60.7, .08, .01, .16, { rot: 1.1, collide: false })
   // light: emergency bulkheads high on the walls, exit signs over the doors (the street light comes through the windows)
   for (const l of [bulkhead(w, X - .15, 6.8, -58, Math.PI / 2, 4.2), bulkhead(w, X - .15, 6.8, -68, Math.PI / 2, 3.6), bulkhead(w, -X + .3, 6.9, -63.2, -Math.PI / 2, 3)]) l.dist = 15
@@ -507,7 +505,7 @@ export function build(w, opts) {
     { text: 'Secure the vault', clear: [7, 8] },
   ]
 
-  const env = { fog: 0x07080b, fogD: .024, hemi: [0x34405a, 0x0d0b0a, .34], sun: [0x9aaed6, .5, [-.4, 1, .3]], ex: 1.9, exIn: 1.6, wet: .3, sat: .66, motes: [0xd8e0ff, .16], env: .08, bloom: .5 }
+  const env = { fog: 0x07080b, fogD: .024, hemi: [0x3a404c, 0x0f0d0b, .34], sun: [0x9aaed6, .5, [-.4, 1, .3]], ex: 1.9, exIn: 1.6, wet: .3, sat: .66, motes: [0xd8e0ff, .16], env: .08, bloom: .5 }
   return {
     title: 'First Sterling Bank', night: true, env, amb: 'amb-inside', startInside: false,
     sky: nightSky(),

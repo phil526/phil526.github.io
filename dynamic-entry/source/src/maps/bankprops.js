@@ -54,7 +54,7 @@ export function bankMats() {
     black: prop(0x161718, { base: 'wall.concrete', rough: .6, metal: .3, stain: .3 }), amberCase: prop(0x9a6a12, { base: 'wall.concrete', rough: .5, scale: .3, stain: .5 }),
     book0: prop(0x2b3a4f, { rough: .7 }), book1: prop(0x5a2a24, { rough: .7 }), book2: prop(0x3d4a35, { rough: .7 }), book3: prop(0x8a7a5a, { rough: .7 }), book4: prop(0x1d1f22, { rough: .6 }), book5: prop(0x6b6e70, { rough: .6 }), book6: prop(0x4a3a5a, { rough: .7 }),
     redLed: emissive(0xff2010, 10), blueLed: emissive(0x1a3cff, 10), amber: emissive(0xffa020, 8),
-    glass: new T.MeshPhysicalMaterial({ color: 0x9fb4b0, roughness: .04, transparent: true, opacity: .16, depthWrite: false }),
+    glass: new T.MeshPhysicalMaterial({ color: 0x9fb4b0, roughness: .04, transparent: true, opacity: .1, depthWrite: false, envMapIntensity: .45 }),
     frosted: new T.MeshStandardMaterial({ color: 0xdfe6e4, roughness: .35, transparent: true, opacity: .55, depthWrite: false }),
     cash: cashMat(1, 1), cashPallet: cashMat(4, 6),
     duffel: prop(0x141516, { base: 'fabric.burlap', rough: .9, scale: .3, stain: .3 }),
