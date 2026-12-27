@@ -124,10 +124,35 @@ company, does the dirty work; Matthews is branded a traitor and his bodycam card
 - ch3.js + maps/city.js (hidden), Chapter 3 "Dark Network": the news screen, rooftops under two searchlights, the
   night market with a Halberd drone (shootable, `G.targets`), the dead metro (NV), the safe house: Nadia Kerr cracks
   the card while you hold the door for 90 seconds. Checkpoints (`opts.cp`): market, metro, safe house.
+- ch4.js + maps/hollow.js (hidden), Chapter 4 "Hollow Ground" (27 Dec): the dry river under the old bridge, the
+  washed-out gap under the perimeter wire, the motor pool (two floodlight masts you can shoot out, `map.masts` as
+  `G.targets`; a sniper on the water tower), the comms block (server room hold, 90 s from both doors, the files on
+  screen at 40 s), the alarm and OVERWATCH, Richards' and Owens' dog tags from their lockers (`G.items` 'tags'), the
+  launcher from the armoury, then the airstrip at dawn: RAVEN (makeHeli) circles with a searchlight and a door gun,
+  hangs still to fire every 13 s, takes 380 per rocket hit (3 rockets), falls onto the fuel bowser. Spare rockets at
+  the hangar door. Varga's car comes through the gate. Checkpoints: pool, comms, burn (after the upload), strip.
+- The launcher (ch4.js `launcher`): once carried, `G.launcher` is set and the frag button fires it (main.js hook next
+  to the grenade code). The tube rises into view, the rocket steers a little towards the helicopter when it's within
+  ~20° of it, and anything else it hits goes off like a frag.
+- ch5.js + maps/airfield.js (hidden), Chapter 5 "Take Back the Line": the field and the culvert under the
+  embankment, airport security (`faction: 'guard'`, navy, no gear, scripted: they patrol, shout and run for the alarm;
+  a melee hit knocks them out, a bullet kills them and both are counted on the last card), Hangar Three (a cargo
+  plane and the fake team's film set; `faction: 'imposter'` wears TB-07's black kit), their bodycam (`G.items`
+  'fakecam'), the control tower (switchback stairwell, flights with a thin underside so the one above leaves
+  headroom), the cab's 75 s on-air hold with the footage on every console screen, Voss on the roof (900 hp), then
+  Colonel Hale's reveal and the ARREST / END IT choice, each with its own epilogue and the credits card.
+  Checkpoints: hangar, tower, cab, roof. A `reach` objective with `ys: true` also needs the player within 1.6 m of
+  its `y` (the tower cab and roof sit over the same x/z as the ground floor).
+- `fence()` in kit.js takes a base height as its last argument (the airfield fence stands on its embankment).
+- Colonel Hale is `faction: 'colonel'` (olive service green, maroon beret and badge in gear.js). `makeRain` (storykit) now
+  varies streak length, keeps drops off the lens and adds splash flecks round your feet (Chapters 2, 3 and 5).
+- Rockets that hit the helicopter or burst in the air use ch4.js `airburst` (no ground dust or debris left in the sky).
+- `flood()` glows only show from in front of the lamp. Ch5's epilogue lines play over painted stills (ch5.js `still`).
 - Loadout rules a map can set: `loadout: 'pistol' | 'none'`, `ammo`, `kit`, `nv: false`, `torch: false`, `hp`.
   No revive after Chapter 1 (`chapter.noRevive`); squad radio chatter is off after Chapter 1.
 - Factions (actors.js skin + gear.js): `brigade` (desert camo, default enemy), `halberd` (charcoal, NV and plates),
-  `doctor` (teal scrubs, cap, mask), `civ` (plain dark clothes).
+  `doctor` (teal scrubs, cap, mask), `civ` (plain dark clothes), `guard` (airport security, navy), `imposter`
+  (an enemy in TB-07's own black kit).
 - Chapter 1 now ties in: OVERWATCH speaks in the house and in the trap, Halberd crates in the courtyard, the crow on
   the walls, the board of photographs of your team in the trap room, the helicopter repainted matte charcoal with
   Halberd's mark and tail number, the surgeon is Varga, and the end card offers Chapter 2.

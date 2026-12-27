@@ -10,6 +10,9 @@ import { glow, cone, glowTex } from './kit.js'
 import { halberdCrate, crowTag, surveillanceBoard, halberdMark } from './storykit.js'
 import * as CH2 from './ch2.js'
 import * as CH3 from './ch3.js'
+import * as CH4 from './ch4.js'
+import * as CH5 from './ch5.js'
+const MODS = { 2: CH2, 3: CH3, 4: CH4, 5: CH5 }
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const $ = id => document.getElementById(id)
@@ -176,8 +179,7 @@ export class Chapter {
   // the Chapter 1 card on the menu sends us here
   begin(diff, time = 'night', n = 1) {
     this.active = true; this.diff = diff; this.time = time === 'day' ? 'day' : 'night'; this.n = n
-    if (n === 2) return CH2.begin(this, diff)
-    if (n === 3) return CH3.begin(this, diff)
+    if (MODS[n]) return MODS[n].begin(this, diff)
     this.card('CHAPTER 1', 'Take Back',
       `A scientist has been taken from a research site, together with the intel he was carrying. Team TB-07 is sent in ${this.time === 'day' ? 'by day' : 'at night'} to bring both back, with OVERWATCH running the operation from the other end of the radio.<br><br>OVERWATCH puts him in the main house of a compound held by the Vrana Brigade, a militia that sells to whoever pays. Get past the checkpoint, through the courtyard and into the house, then find him.<br><br><small>You are Officer Matthews. With you: Carl Richards and Rick Owens.</small>`,
       'Begin', () => this.h.startMap({ map: 'checkpoint', time: this.time, squad: 2, diff, chapter: 1 }))
@@ -186,8 +188,7 @@ export class Chapter {
   get noRevive() { return this.active && (this.G.last?.chapter || 1) > 1 }
   // a chapter map is built but not sealed yet: lay the chapter's own props, enemies and objectives into it
   prep(w, map, opts) {
-    if (opts.chapter === 2) return CH2.prep(this, w, map, opts)
-    if (opts.chapter === 3) return CH3.prep(this, w, map, opts)
+    if (MODS[opts.chapter]) return MODS[opts.chapter].prep(this, w, map, opts)
     if (opts.map === 'checkpoint') {
       // who supplies the Brigade: Halberd crates stacked by the garages, and the crow sprayed on the walls
       halberdCrate(w, -16.5, 0, -63.5, .1); halberdCrate(w, -16.4, .7, -63.6, .16); halberdCrate(w, -14.8, 0, -64.2, -.2)
@@ -213,8 +214,7 @@ export class Chapter {
   // called by startMap once a chapter map is built
   onStart(map, opts) {
     const G = this.G
-    if (opts.chapter === 2) return CH2.onStart(this, map, opts)
-    if (opts.chapter === 3) return CH3.onStart(this, map, opts)
+    if (MODS[opts.chapter]) return MODS[opts.chapter].onStart(this, map, opts)
     if (opts.map === 'checkpoint') {
       map.objectives[0].text = 'You have been spotted: fight through the checkpoint'
       map.objectives[map.objectives.length - 1].text = 'Get to the main house door'
@@ -228,7 +228,7 @@ export class Chapter {
   }
   // an objective was just completed on a chapter map
   objective(key, i) {
-    if (this.n > 1) return (this.n === 2 ? CH2 : CH3).objective(this, key, i)
+    if (this.n > 1) return MODS[this.n].objective(this, key, i)
     if (key !== 'house') return
     if (i === 2) this.line(`${SQUAD[1]}: Offices are clear. Keep going, next floor.`, 'vo-offices', 4.2)
     if (i === 4) this.line(`${SQUAD[0]}: Top floor. He should be through that door.`, 'vo-topfloor', 3)
@@ -266,7 +266,7 @@ export class Chapter {
   }
   // a map's last objective is done
   done(key) {
-    if (this.n > 1) return (this.n === 2 ? CH2 : CH3).done(this, key)
+    if (this.n > 1) return MODS[this.n].done(this, key)
     if (key === 'checkpoint') { this.stopSiren?.(); this.h.startMap({ ...this.G.last, map: 'house', loadTitle: 'Chapter 1 · The main house' }); return true }
     return false
   }
@@ -274,7 +274,7 @@ export class Chapter {
     const s = $('sub'); s.textContent = text; s.classList.add('on'); clearTimeout(this.subT); this.subT = setTimeout(() => s.classList.remove('on'), dur * 1000)
   }
   fade(k) { $('fade').style.opacity = k }
-  quit() { CH2.quit?.(this); CH3.quit?.(this); this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; this.wash?.stop(.2); this.wash = null; this.G.slowT = 0; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }
+  quit() { for (const k in MODS) MODS[k].quit?.(this); this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; this.wash?.stop(.2); this.wash = null; this.G.slowT = 0; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }
 
   // ----------------------------------------------------------------------------------------- the trap
   trap() {

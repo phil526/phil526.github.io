@@ -522,16 +522,16 @@ export function debris(w, m, area, n, o = {}) {
     pi.receiveShadow = true; w.add(pi)
   }
 }
-export function fence(w, m, x0, z0, x1, z1, h = 2.2) {
+export function fence(w, m, x0, z0, x1, z1, h = 2.2, y = 0) {
   const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0)
   const tx = fenceTex().clone(); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(L / .5, h / .5); tx.needsUpdate = true
   const mesh = new T.Mesh(new T.PlaneGeometry(L, h), new T.MeshStandardMaterial({ map: tx, alphaTest: .4, side: T.DoubleSide, metalness: .6, roughness: .5 }))
-  mesh.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); mesh.rotation.y = -a; w.add(mesh)
+  mesh.position.set((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2); mesh.rotation.y = -a; w.add(mesh)
   const n = Math.ceil(L / 2.5)
-  for (let i = 0; i <= n; i++) { const k = i / n; w.box(m.metal, x0 + (x1 - x0) * k, 0, z0 + (z1 - z0) * k, .06, h + .1, .06) }
+  for (let i = 0; i <= n; i++) { const k = i / n; w.box(m.metal, x0 + (x1 - x0) * k, y, z0 + (z1 - z0) * k, .06, h + .1, .06) }
   // a thin collider along the line
   const steps = Math.ceil(L / .5)
-  for (let i = 0; i < steps; i++) { const k = (i + .5) / steps, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k; w.solid(x - .26, 0, z - .26, x + .26, h, z + .26, true) }
+  for (let i = 0; i < steps; i++) { const k = (i + .5) / steps, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k; w.solid(x - .26, y, z - .26, x + .26, y + h, z + .26, true) }
 }
 // A tall street lamp with a sodium (or LED) head.
 export function streetLamp(w, m, x, z, rot, color = 0xffa45a, power = 30, o = {}) {
@@ -554,7 +554,9 @@ export function flood(w, m, x, z, target, color = 0xf2f6ff, power = 80, o = {}) 
   const head = V(x, h + .15, z), dir = target.clone().sub(head).normalize()
   const box = new T.Mesh(new T.BoxGeometry(.5, .35, .14), m.black); box.position.copy(head); box.lookAt(target); w.add(box)
   const face = new T.Mesh(new T.PlaneGeometry(.44, .29), emissive(color, 22)); face.position.copy(head).addScaledVector(dir, .075); face.lookAt(head.clone().addScaledVector(dir, 2)); w.add(face)
-  glow(w, head.clone().addScaledVector(dir, .1), color, 1.1)
+  // the flare only shows from in front of the lamp: seen from behind, the housing hides it
+  const gl = glow(w, head.clone().addScaledVector(dir, .1), color, 1.1), _v = new T.Vector3()
+  gl.onBeforeRender = (r, sc, cam) => { const k = _v.copy(cam.position).sub(gl.position).normalize().dot(dir); gl.material.opacity = Math.max(0, Math.min(1, (k + .05) * 3)) }
   w.solid(x - .5, 0, z - .5, x + .5, h, z + .5)
   if (o.cone !== false) cone(w, head, o.coneLen || 9, 2.6, color, .012, dir)
   return w.lamp(head.clone().addScaledVector(dir, .2), color, power, o.dist || 30, { spot: true, target: target.clone(), shadow: o.shadow ?? true })
