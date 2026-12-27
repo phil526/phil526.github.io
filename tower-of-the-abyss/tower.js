@@ -351,10 +351,8 @@ const TowerExtras = (() => {
                 .map((s) => '<i>' + s[0] + '</i>')
                 .join('') +
               '</p><em>' +
-              uiIcon('heart') +
               c.hp +
               ' HP · ' +
-              uiIcon('mana') +
               c.mp +
               ' MP</em></div><span class="bless-cost">' +
               (own

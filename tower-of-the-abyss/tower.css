@@ -835,3 +835,108 @@ body[data-scene='ascent'] #game {
   background-image: url(art/recruits.webp);
   background-size: 400% auto;
 }
+/* Heroes for hire: four recruit cards, portrait beside name, class, skills and price. */
+.hire-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 470rem);
+  gap: 16rem 20rem;
+  justify-content: center;
+  margin: 8rem auto 14rem;
+}
+.hire-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 132rem 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 4rem 16rem;
+  height: 236rem;
+  padding: 12rem;
+  text-align: left;
+  background: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--c, #c9a36a) 24%, #20191a), #120e12 78%);
+  box-shadow:
+    inset 0 0 0 4rem #100d0e,
+    inset 0 0 0 5rem #a67c4b80,
+    0 5rem 20rem #07070cbb;
+  border: 1rem solid #cdab73;
+  transition: filter 0.2s, transform 0.2s;
+}
+.hire-card:is(.focus, .hover, :focus-visible) {
+  filter: brightness(1.15);
+  transform: translateY(-2rem);
+}
+.hire-card.locked {
+  filter: saturate(0.4) brightness(0.75);
+}
+.hire-art {
+  position: relative;
+  grid-row: 1 / span 2;
+  overflow: hidden;
+  border: 1rem solid #cdab7399;
+  box-shadow: inset 0 0 18rem #0009;
+}
+.hire-art .face {
+  background-position: var(--image) 12%;
+}
+.hire-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5rem;
+  min-width: 0;
+}
+.hire-text h3 {
+  margin: 4rem 0 0;
+  font: 700 25rem/1.05 Display, serif;
+  color: #ffe6b8;
+}
+.hire-text b {
+  font-size: 15rem;
+  color: var(--c, #e9c98d);
+  letter-spacing: 0.02em;
+}
+.hire-text small {
+  font-size: 13rem;
+  color: #c8b391;
+}
+.hire-text p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5rem;
+  margin: 2rem 0;
+}
+.hire-text p i {
+  font-style: normal;
+  font-size: 12.5rem;
+  padding: 2rem 8rem;
+  border: 1rem solid #cdab7366;
+  background: #0006;
+  color: #f2dfbd;
+}
+.hire-text em {
+  font-style: normal;
+  font-size: 14rem;
+  color: #e8d6b6;
+  display: flex;
+  align-items: center;
+  gap: 5rem;
+}
+.hire-text em svg,
+.hire-text em .ui {
+  width: 16rem;
+  height: 16rem;
+}
+.hire-card .bless-cost {
+  justify-content: flex-start;
+  font-size: 15rem;
+  color: #ffd98e;
+}
+.hire-card.bought .bless-cost {
+  color: #9be59b;
+}
+@media (max-aspect-ratio: 4/5) {
+  .hire-grid {
+    grid-template-columns: 560rem;
+  }
+  .hire-card {
+    height: 200rem;
+  }
+}

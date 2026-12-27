@@ -23,6 +23,17 @@ Click, tap or press a key to start the music. Open **Game menu → Sound setting
 
 The six playable heroes have 67 Japanese battle calls recorded with ElevenLabs. Nayuta voices the Warrior, Ryu the Knight, Kanade the Priest, ClownAK the Thief, amuro the Mage and Minto the Saboteur. The music dips during a call. The soundtrack was composed in ChatGPT: title, prologue, inn, a field theme per realm, four battle and four boss themes, the final boss, a power-up sting and a victory fanfare (music/*.mp3, looped by soundtrack.js). Scenes without a recording fall back to the synth score. Drowned Shrine and Ghost Sakura borrow a sister realm's field theme for now. Audio plays locally, including in the offline build.
 
+## Battle formation
+
+After choosing four heroes, the formation screen places them two in front and two behind, as in the HD-2D reference clip. Pick a hero, then a spot, to swap them; Suggest puts tanks and blades in front and casters behind. Each card shows how well the hero fits that row.
+
+| Row | Advantages | Drawbacks |
+| --- | --- | --- |
+| Front (slots 1-2) | Weapon hits +10% | Foes aim single strikes here about twice as often |
+| Back (slots 3-4) | Takes 25% less damage while a front-row hero stands; spells +10% | Swung weapons -25% (Thief and Saboteur throw, so no loss); cover is lost once both front heroes fall |
+
+The numbers live in `DB.ROW` in model.js. Group attacks still hit everyone.
+
 ## Climbing the tower
 
 Choose the first dungeon in the Lantern Inn or from the party screen. Each floor begins at the Gilded Cart, followed by five rooms and a boss. Pick a path using the map icons and enemy previews. A fountain restores 60% HP and MP. Treasure fights offer gear, elite fights grant rare passives, and an event can lead to a fight. At the Blood Moon Bazaar, more powerful trinkets come with penalties.
@@ -105,6 +116,7 @@ node test-rules/audio.js
 node test-rules/saves.js
 node test-rules/rewards.js
 node test-rules/effects.js
+node test-rules/formation.js
 node test-rules/lodge.js
 node test-rules/realms.js
 node test-rules/tower.js

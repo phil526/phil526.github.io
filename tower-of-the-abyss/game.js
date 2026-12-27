@@ -19,6 +19,9 @@
     muted = Saves.muted(),
     g = null,
     squad = [],
+    arranging = false,
+    formation = [],
+    held = -1,
     dialog = '',
     selected = 0,
     bagKey = '',
@@ -33,7 +36,7 @@
     padStates = {},
     enemyTimer;
   let previewZone = 0;
-  const screen = () => front || g?.screen || 'roster';
+  const screen = () => front || g?.screen || (arranging ? 'formation' : 'roster');
   const activeRun = () => (g && !['victory', 'defeat'].includes(g.screen) ? g : null);
   function store() {
     if (!slot || busy) return;
@@ -89,6 +92,7 @@
     currentBattle = action = slot = g = inn = pending = null;
     data = {};
     squad = [];
+    arranging = false;
     front = 'title';
     render();
   }
@@ -161,6 +165,7 @@
     if (!run && g) {
       g = null;
       squad = [];
+      arranging = false;
     }
     leaveInn();
     if (run?.path.length && run.zone !== i)
@@ -379,6 +384,10 @@
     $('.launch .embark').classList.toggle('ready', squad.length === 4);
     $('.count').textContent = squad.length + ' / 4';
   }
+  function drawFormation() {
+    stage.innerHTML = Formation.view({ formation, held, classes, button, span, uiIcon, corners });
+    hintKeys();
+  }
   function toggleHero(i) {
     if (squad.includes(i)) {
       squad.splice(squad.indexOf(i), 1);
@@ -399,7 +408,16 @@
           (squad.length === 3 ? 'hero' : 'heroes') +
           ' to enter.',
       );
-    g = DB.start(squad, data);
+    if (!arranging) {
+      formation = Formation.recommend(squad);
+      held = -1;
+      arranging = true;
+      music.sfx('pick');
+      render();
+      return;
+    }
+    arranging = false;
+    g = DB.start(formation, data);
     g.screen = 'provisions';
     if (data.heirloom && squad.includes(data.heirloom.id)) delete data.heirloom;
     delete data.tonic;
@@ -457,6 +475,7 @@
     drawHUD();
     if (front) drawFront();
     else if (now === 'roster') drawRoster();
+    else if (now === 'formation') drawFormation();
     else if (now === 'provisions' || now === 'shop')
       stage.innerHTML = Traders.view(g, button, now === 'shop');
     else if (now === 'promotion') stage.innerHTML = TowerExtras.promotion(g, button);
@@ -499,6 +518,8 @@
         return stage.querySelector('[data-default]')?.dataset.act;
       case 'roster':
         return 'hero-0';
+      case 'formation':
+        return 'start';
       case 'ascent':
         return 'zone-' + previewZone;
       case 'shop':
@@ -657,7 +678,7 @@
     }
     if (!dialog && Number(key)) {
       const i = Number(key) - 1,
-        name = { roster: 'hero', reward: 'claim', combat: 'skill', map: 'node' }[screen()];
+        name = { roster: 'hero', formation: 'slot', reward: 'claim', combat: 'skill', map: 'node' }[screen()];
       if (!name) return;
       const id = screen() === 'combat' ? Commands.shortcut(i) : name + '-' + i;
       if (stage.querySelector('[data-act="' + id + '"]')) {
@@ -739,7 +760,16 @@
     else if (front === 'slots') toTitle();
     else if (front === 'prologue') storyControl('skipintro');
     else if (screen() === 'combat' && !busy && Commands.back()) return;
-    else if (!g && squad.length) toggleHero(squad.at(-1));
+    else if (!g && arranging && held >= 0) {
+      held = -1;
+      drawFormation();
+      updateFocus(focusID);
+    } else if (!g && arranging) {
+      arranging = false;
+      music.sfx('remove');
+      render();
+      updateFocus('start');
+    } else if (!g && squad.length) toggleHero(squad.at(-1));
     else activate('menu');
   }
   function activate(id) {
@@ -783,6 +813,30 @@
     if (dialog) return dialogAction(id);
     if (front) return frontAction(id);
     const n = number(id);
+    if (!g && arranging) {
+      if (id === 'start') return start();
+      if (id === 'formback') return back();
+      if (id === 'autoform') {
+        formation = Formation.recommend(formation);
+        held = -1;
+        music.sfx('pick');
+        drawFormation();
+        return updateFocus('autoform');
+      }
+      if (actName(id) === 'slot') {
+        if (held < 0) {
+          held = n;
+          music.sfx('pick');
+        } else {
+          if (held !== n) [formation[held], formation[n]] = [formation[n], formation[held]];
+          held = -1;
+          music.sfx('learn');
+        }
+        drawFormation();
+        updateFocus(id);
+      }
+      return;
+    }
     if (!g) {
       if (id === 'start') return start();
       if (actName(id) === 'hero') {
@@ -896,6 +950,7 @@
     hud.inert = stage.inert = false;
     g = null;
     squad = [];
+    arranging = false;
     dialog = '';
     modal.innerHTML = '';
     busy = false;
@@ -2106,18 +2161,19 @@
       .join('');
   }
   function combatPoints(small) {
+    // Formation: slots 0-1 are the front row (nearer the foes), 2-3 the back row.
     const heros = small
       ? [
-          [530, 250],
-          [544, 342],
-          [513, 436],
-          [532, 535],
+          [452, 318],
+          [474, 500],
+          [552, 270],
+          [572, 452],
         ]
       : [
-          [954, 319],
-          [978, 406],
-          [942, 500],
-          [960, 595],
+          [834, 384],
+          [858, 566],
+          [948, 344],
+          [972, 524],
         ];
     const formations = small
       ? [
