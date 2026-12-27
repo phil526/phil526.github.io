@@ -68,7 +68,7 @@ body[data-scene='combat'] #world {
 /* The stage dims under a spell so its light reads; then a soft colour wash. */
 .grade .dim {
   inset: -400rem -900rem;
-  background: rgba(20, 15, 30, 0.28);
+  background: rgba(30, 22, 40, 0.3);
   mix-blend-mode: multiply;
 }
 /* Spell light washes the whole scene, past the stage edges. */
@@ -92,8 +92,8 @@ body[data-scene='combat'] #world {
 .grade .flash {
   background: radial-gradient(
     circle 820rem at calc(900rem + var(--px, 640rem)) calc(400rem + var(--py, 375rem)),
-    #ffe2a0f2 0,
-    #ffc25ab3 22%,
+    #fff4d0f5 0,
+    #ffd27ac0 18%,
     #ff9a3a55 50%,
     #ff7a2a14 75%,
     transparent 100%
@@ -104,4 +104,16 @@ body[data-scene='combat'] #world {
   .grade .flash {
     display: none !important;
   }
+}
+
+/* A dark purple vignette pulls the eye to the blow while a move plays. */
+.grade .vig {
+  /* Past the stage edge too, so the letterbox strips darken with it. */
+  inset: -40rem -110rem;
+  background: radial-gradient(ellipse 72% 68% at 50% 48%, transparent 40%, #0a0412e6 100%);
+}
+
+/* Damage numbers sit lower while the camera is pushed in, clear of the skill banner. */
+.battleview.animated .float:not(.titlefx) {
+  top: calc(10% + 90rem);
 }

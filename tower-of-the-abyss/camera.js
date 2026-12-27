@@ -103,7 +103,7 @@ const BattleCam = (() => {
   // How long a move plays. Big moves get extra time for the push and swing.
   function stretch(fx, duration, points) {
     const tier = plan(fx, points, duration).tier;
-    return tier === 'big' ? Math.round(duration * 1.38) : duration;
+    return tier === 'big' ? Math.round(duration * 1.6) : duration;
   }
 
   function shake(sh, p) {
@@ -129,23 +129,33 @@ const BattleCam = (() => {
       zoom = 1,
       center = 0, // how far the focus is pulled toward the middle of the frame
       orbit = 0, // -1..1, sideways swing round the focus
+      roll = 0, // degrees of camera roll
       blur = 0,
       grade = 0,
       flash = 0;
-    const cut = 0.84;
+    const cut = 0.8;
     if (sh.tier === 'big') {
-      const push = out3(span(p, 0, 0.22));
+      const push = out3(span(p, 0, 0.13));
       const swing = inOut(span(p, 0.22, 0.48));
       const hold = span(p, 0.48, cut);
       focus = {
         x: mix(sh.source.x, sh.target.x, swing),
         y: mix(sh.source.y, sh.target.y, swing),
       };
-      zoom = 1 + 0.3 * push - 0.08 * swing + 0.04 * hold;
-      center = 0.62 * push;
-      orbit = sh.side * (swing + 0.18 * hold);
+      // A hard push-in like the clip (about 1.6x on the caster), easing back a
+      // little as the camera swings onto the target.
+      // Right in close like the clip: about 2.4x on the caster, still ~2x on
+      // the target after the swing, creeping in while it holds.
+      zoom = 1 + 1.25 * push + 0.15 * span(p, 0.13, 0.22) - 0.2 * swing + 0.12 * hold;
+      center = 0.9 * push;
+      // A slight Dutch roll while held close, like a handheld camera leaning in.
+      roll = sh.side * (2.6 * push - 1.2 * swing + 0.6 * hold);
+      // A smaller swing when this close, so the target never slides out of shot.
+      orbit = sh.side * 0.45 * (swing + 0.18 * hold);
       // Blur follows how fast the camera is moving in.
-      blur = p < 0.22 ? (1 - span(p, 0, 0.22)) ** 1.5 : 0;
+      // Blur follows camera speed: up in a blink, gone once the push settles.
+      blur = 0.85 * sin(PI * span(p, 0, 0.17)) ** 0.7;
+      blur = max(blur, 0.9 * sin(PI * span(p, 0.22, 0.48))); // and through the swing
       grade = 0.75 * span(p, 0, 0.16);
       // A long warm bloom on the blow, like the clip's blown-out highlight.
       flash = p > sh.impact && p < sh.impact + 0.16 ? (1 - span(p, sh.impact, sh.impact + 0.16)) ** 1.6 : 0;
@@ -170,31 +180,50 @@ const BattleCam = (() => {
       grade = 0.3 * k;
     }
     if (sh.tier !== 'calm' && p >= cut) {
-      // Hard cut back to the wide shot once the numbers have shown.
-      focus = c;
-      zoom = 1;
-      center = 0;
-      orbit = 0;
+      // Whip back to the wide shot once the numbers have shown: fast, with a
+      // smear, never a pop.
+      // A near-cut back to wide, like the clip (a long whip smeared badly).
+      const e = inOut(span(p, cut, cut + 0.05));
+      focus = { x: mix(focus.x, c.x, e), y: mix(focus.y, c.y, e) };
+      zoom = mix(zoom, 1, e);
+      center = mix(center, 0, e);
+      orbit = mix(orbit, 0, e);
+      roll = mix(roll, 0, e);
       blur = 0;
       flash = 0;
       grade *= 1 - span(p, cut, 1);
     }
     zoom = 1 + (zoom - 1) * strength;
+    roll *= strength;
     center *= strength;
     orbit *= strength;
     const s = shake(sh, p);
     s.x *= 0.5 + 0.5 * strength;
     s.y *= 0.5 + 0.5 * strength;
     // Screen position the focus is pulled toward, then the pan that puts it there.
-    const sx = c.x + (focus.x - c.x) * (1 - center),
-      sy = c.y + (focus.y - c.y) * (1 - center);
-    const tx = sx - (c.x + (focus.x - c.x) * zoom),
+    // Pulled toward the middle of the open playfield, not the screen: the party
+    // panel covers the right of the frame and the bars the top and bottom.
+    const pc = { x: w * 0.42, y: h * 0.47 };
+    const sx = c.x + (focus.x - c.x) * (1 - center) + (pc.x - c.x) * center,
+      sy = c.y + (focus.y - c.y) * (1 - center) + (pc.y - c.y) * center;
+    let tx = sx - (c.x + (focus.x - c.x) * zoom),
       ty = sy - (c.y + (focus.y - c.y) * zoom);
+    // Once on the target, keep it inside the middle 70% of the frame.
+    if (sh.tier === 'big' && p > 0.3 && sh.target) {
+      const gx = c.x + (sh.target.x - c.x) * zoom + tx,
+        gy = c.y + (sh.target.y - c.y) * zoom + ty;
+      tx += clamp(w * 0.12 - gx, 0, w) - clamp(gx - w * 0.72, 0, w);
+      ty += clamp(h * 0.2 - gy, 0, h) - clamp(gy - h * 0.75, 0, h);
+    }
+    // Never pan past the stage edge: the fighters' and spells' layers end there.
+    tx = clamp(tx, -(w - c.x) * (zoom - 1), c.x * (zoom - 1));
+    ty = clamp(ty, -(h - c.y) * (zoom - 1), c.y * (zoom - 1));
     return {
       zoom,
       tx: tx + s.x,
       ty: ty + s.y,
       orbit,
+      roll,
       blur,
       grade,
       flash,
@@ -207,6 +236,7 @@ const BattleCam = (() => {
         tx: tx * 0.7 + orbit * 26 + s.x,
         ty: ty * 0.7 + s.y,
         yaw: orbit * -5.5,
+        roll: roll * 0.7,
       },
     };
   }

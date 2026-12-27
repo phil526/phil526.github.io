@@ -72,6 +72,21 @@
     ctx.save();
     ctx.globalAlpha *= alpha;
     ctx.translate(x, y);
+    // While the camera whips, echo the frame outward from the focus (a zoom
+    // streak; HD2D sets canvas.streak in canvas pixels).
+    const st = ctx.canvas.streak;
+    if (st && Math.abs(st.x) + Math.abs(st.y) > 1.5) {
+      const base = ctx.globalAlpha;
+      for (let i = 6; i >= 1; i--) {
+        ctx.save();
+        ctx.globalAlpha = base * 0.22 * (1 - i / 7);
+        ctx.translate((st.x * i) / 6, (st.y * i) / 6);
+        ctx.scale(mirror ? -scale : scale, scale);
+        ctx.drawImage(img, f * sw, 0, sw, sh, -info.ax, -info.ay, sw, sh);
+        ctx.restore();
+      }
+      ctx.globalAlpha = base;
+    }
     ctx.scale(mirror ? -scale : scale, scale);
     ctx.drawImage(img, f * sw, 0, sw, sh, -info.ax, -info.ay, sw, sh);
     ctx.restore();
