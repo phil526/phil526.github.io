@@ -13,7 +13,7 @@ function toI16(f) {
 self.onmessage = e => {
   const d = e.data;
   if (d.t === 'render' || d.t === 'analyse') {
-    const t = trackById(d.id);
+    const t = d.track ? { ...(trackById(d.id) || {}), ...d.track } : trackById(d.id);
     // 'analyse' = a recorded track decoded on the main thread; 'render' = synthesise it here
     const res = d.t === 'analyse' ? analyseTrack(t, d.L, d.R, d.sr) : renderTrack(t, 44100, p => self.postMessage({ t: 'progress', id: d.id, p }));
     const L = toI16(res.L), R = toI16(res.R);

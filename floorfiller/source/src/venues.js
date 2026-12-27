@@ -18,6 +18,24 @@ export const VENUES = {
       ball: { x: -0.2, y: 2.45, z: -6.2 },
       spots: [ { x: -1.9, y: 2.6, z: -3.4 }, { x: 1.6, y: 2.6, z: -3.6 }, { x: -1.2, y: 2.65, z: -8.4 }, { x: 1.9, y: 2.65, z: -8.4 } ],
     },
+    // v0.9 video crowd: two Flow stills from behind the booth (quiet room, busy room), three clips each.
+    // The photo's own decks sit below row 556, so the view stops there (texH is the frame's full height).
+    video: {
+      poster: 'video/loft/quiet.jpg', W: 1280, H: 556, texH: 720, f: 950, cx: 640, cy: 248, h: 2.0, cut: 1.4,
+      box: { x0: -4.5, x1: 4.5, z1: -10.5, y1: 3.0 },
+      view: { u: 0.5, hz: 0.36, zoom: 1.0 },
+      clips: {
+        quiet_bored: 'video/loft/quiet_bored.mp4', quiet_groove: 'video/loft/quiet_groove.mp4', quiet_build: 'video/loft/quiet_build.mp4',
+        busy_groove: 'video/loft/busy_groove.mp4', busy_drop: 'video/loft/busy_drop.mp4', busy_singalong: 'video/loft/busy_singalong.mp4',
+      },
+      sets: {
+        quiet: { poster: 'video/loft/quiet.jpg', moods: { bored: 'quiet_bored', groove: 'quiet_groove', steady: 'quiet_groove', build: 'quiet_build', drop: 'quiet_build', singalong: 'quiet_build' } },
+        busy: { poster: 'video/loft/busy.jpg', moods: { groove: 'busy_groove', steady: 'busy_groove', bored: 'busy_groove', build: 'busy_groove', drop: 'busy_drop', singalong: 'busy_singalong' } },
+      },
+      // the six little spots on the beams and the mirror ball, from the still (pixel x, y, height in m)
+      heads: [[257, 67, 2.9], [1042, 67, 2.9], [416, 160, 2.9], [869, 160, 2.9], [470, 197, 2.8], [805, 197, 2.8]],
+      ball: [647, 152, 2.5],
+    },
     acoustics: 'small', energyTarget: [0.25, 0.55],
   },
   box: {
@@ -39,6 +57,21 @@ export const VENUES = {
       ],
       lasers: [[836, 118, 6.3]],
     },
+    // v0.9: the video crowd. One Flow still from behind the booth plus mood clips that start and end on it.
+    // Its own camera (worked out from the still): eye 2.1 m up behind the booth, horizon row 335.
+    video: {
+      poster: 'video/box/plate.jpg', W: 1280, H: 720, f: 1000, cx: 640, cy: 335, h: 2.1,
+      box: { x0: -5.2, x1: 5.4, z1: -17.0, y1: 6.6 },
+      view: { u: 0.5, hz: 0.3, zoom: 1.0 },
+      clips: {
+        groove: 'video/box/groove.mp4', steady: 'video/box/steady.mp4', drop: 'video/box/drop.mp4', build: 'video/box/build.mp4',
+        bored: 'video/box/bored.mp4', wince: 'video/box/wince.mp4', singalong: 'video/box/singalong.mp4', breakdown: 'video/box/breakdown.mp4',
+      },
+      // moods with more than one take: play them in turn
+      alt: { groove: ['steady', 'groove'] },
+      // moving heads on the truss in the still (pixel x, y, height in m)
+      heads: [[395, 102, 5.2], [474, 79, 5.4], [551, 72, 5.5], [650, 76, 5.5], [754, 88, 5.5], [828, 79, 5.4], [917, 66, 5.4]],
+    },
     acoustics: 'main', energyTarget: [0.6, 0.9],
   },
   field: {
@@ -51,6 +84,23 @@ export const VENUES = {
     view: { u: 0.5, hz: 0.5, zoom: 1.0 },
     led: [1.0, 0.55, 0.2], wash: [1, 1, 1],
     lights: {},
+    // v0.9 video crowd: a Flow still from the stage at sunset and the same shot after dark, three clips each.
+    // The stage desk in the photo sits below row 596, so the view stops there.
+    video: {
+      poster: 'video/fest/sunset.jpg', W: 1280, H: 596, texH: 720, f: 1000, cx: 640, cy: 220, h: 3.0, cut: 4.0,
+      box: null,
+      view: { u: 0.5, hz: 0.24, zoom: 1.0 },
+      clips: {
+        sunset_groove: 'video/fest/sunset_groove.mp4', sunset_build: 'video/fest/sunset_build.mp4', sunset_drop: 'video/fest/sunset_drop.mp4',
+        night_groove: 'video/fest/night_groove.mp4', night_drop: 'video/fest/night_drop.mp4', night_singalong: 'video/fest/night_singalong.mp4',
+      },
+      sets: {
+        sunset: { poster: 'video/fest/sunset.jpg', moods: { groove: 'sunset_groove', steady: 'sunset_groove', bored: 'sunset_groove', build: 'sunset_build', drop: 'sunset_drop', singalong: 'sunset_drop' } },
+        night: { poster: 'video/fest/night.jpg', moods: { groove: 'night_groove', steady: 'night_groove', bored: 'night_groove', build: 'night_groove', drop: 'night_drop', singalong: 'night_singalong' } },
+      },
+      // the lamps on the two delay towers (pixel x, y, height in m, 1 = a tower with four heads)
+      heads: [[386, 125, 9.0, 1], [898, 125, 9.0, 1]],
+    },
     acoustics: 'festival', energyTarget: [0.65, 1.0],
   },
 };
