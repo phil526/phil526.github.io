@@ -113,6 +113,16 @@ window.SPRITE_ATLAS = {
    "face": "right",
    "tone": "#ffd27a"
   },
+  "boar": {
+   "src": "sprites/boar.webp",
+   "w": 419,
+   "h": 311,
+   "ax": 193.3,
+   "ay": 305.0,
+   "body": 250,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
   "brute": {
    "src": "sprites/brute.webp",
    "w": 362,
