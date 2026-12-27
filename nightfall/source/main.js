@@ -28,7 +28,7 @@ import {mode,nextMode} from './mode'
 import {assist,help,letGo as unhand,part as struckOn,worth} from './zones'
 import {mark,praise} from './hitmark'
 import {record} from './record'
-import {hush,presence,eyes} from './stealth'
+import {me,hush,presence,eyes} from './stealth'
 import {perk,purse,bounty,counter,shop,onBuy,money,affords} from './gear'
 import * as spares from './supplies'
 import * as chapters from './chapters'
@@ -316,7 +316,7 @@ function enter(n,{car,kind,z,at}={}){
  level.reset();shield.duel=n===5||n===12||!!level.boss
  if(level.vault){level.vault.prepare(renderer);reflect(labEnvironment(renderer));level.vault.on(machinery_)}
  level.broken=pane=>S.at('glass',cam.position,yaw,pane,.8)
- lift.grab=null;muster(data,level,bots,enemies);shift(level,n)
+ lift.grab=null;muster(data,level,bots,enemies);shift(level,n);level.arm?.(enemies,coreGone)
  iron?.clear();if(n===11)walkerReady();if(n===12){iron??=makeWalker(level,Object.assign(arena(),{done(){$('boss').hidden=true}}),renderer);iron.hang()}
  chief?.clear();chief=null;if(level.boss){chief=level.chief??=level.boss(level,arena(),labEnvironment(renderer));chief.clear()}
  emp=0;fight?.clear();if(n===5)(fight??=makeDuel(level,arena())).clear()
@@ -967,6 +967,7 @@ function update(dt){
  touching:q=>enemies.some(e=>e.hp&&!e.dormant&&e.g.visible&&Math.hypot(e.p.x-q.x,e.p.z-q.z)<.55&&Math.abs((e.drone||e.turret?e.p.y:.95)-q.y)<(e.drone||e.turret?.6:.95)),
  clink:g=>{if(g.v.length()>1.5)S.at('clank',cam.position,yaw,g.position,.35)},boom:detonate})
  if(presence(deltaWorld,{low:stanceNow.low,speed:drive.speed,air:drive.air})&&floor)noiseAt(p,7*perk.steps*(cloak.on?perk.ghost:1),field())
+ if(level.veil)me.k*=1-.68*level.veil.k // the fog off the coolant hides him
  battle(deltaWorld,p,worldTime,field())
  eyes(enemies,p,yaw,!cloak.on&&!cine)
  staff(deltaWorld,p,worldTime,{level,hidden:cloak.on||dev.unseen||filming(),clear,yaw,say,shout:at=>noiseAt(at,9,field())})
@@ -1012,6 +1013,23 @@ const lifts={load:(to,car)=>{const from=floor;enter(to,{car});if(car.kind==='tun
  scanned:()=>beep(300,1500,1.5,'sawtooth')}
 // Throwing a relay: he takes the handle and pushes it home, and the floor wakes up.
 let handle=null
+// A relay thrown, a valve opened, a core gone or a copy made: what it opens and who it wakes
+function thrown(r,loud=16){
+ const g=level.grid,j=r.i;g.throw(r);S.overdrive(true)
+ say(g.live?g.words.done:g.words.step+' '+g.on+' / '+g.total+'  //  '+g.words.open,4)
+ if(loud)noiseAt(new V(r.x,1,r.z),loud,field())
+ const cold=level.vented?.(j,enemies);if(cold)S.at('tankFlood',cam.position,yaw,r,.8)
+ // The guns on the ceiling hung on that core
+ if(r.core)for(const e of [...enemies])if(e.turret&&!e.boss&&e.hp&&Math.abs(e.p.z-r.e.p.z)<13)hurt(e,1e6)
+ // The surge trips the vaults on the far side of the wall.
+ const next=level.cabinets.filter(c=>!c.called&&c.z<r.z+(g.live?9:0)&&c.unit?.hp).sort((a,b)=>b.z-a.z).slice(0,2)
+ next.forEach((c,i)=>{c.unit.wakeIn=1.6+i*1.1})
+}
+// A core shot to pieces is heard all over the floor
+function coreGone(r){
+ const at=new V(r.e.p.x,r.e.p.y,r.e.p.z);S.at('robotDie',cam.position,yaw,at,1);S.at('tankFlood',cam.position,yaw,at,.7);kick=Math.max(kick,1.2)
+ blast(at);thrown(r,26)
+}
 function grid(dt,p,use,t){
  const g=level.grid,at=g.near(p)
  level.alive?.here(p)
@@ -1024,16 +1042,19 @@ function grid(dt,p,use,t){
  handle.t+=dt;const t=handle.t,soft=T.MathUtils.smoothstep,down=soft(t,.50,.84)**1.5;lift.busy=true;lift.press=.5*soft(t,0,.3)*(1-soft(t,1.12,1.5))||.001
  handle.r.pull(down);lift.grab={at:handle.r.grip,hold:soft(t,.08,.40)*(1-soft(t,1.06,1.36)),open:t<.26?1:t<.44?1-soft(t,.26,.44):soft(t,1.02,1.12),tilt:-2.08-.5*down};lift.facing=[handle.r.x+.1,1.60-.50*down,handle.r.z-.9]
  const k=1-Math.exp(-dt*7);p.x+=(handle.r.x+.20-p.x)*k;p.z+=(handle.r.z+.26-p.z)*k
- if(!handle.r.on&&handle.t>.80){
- g.throw(handle.r);S.at('liftButton',cam.position,yaw,handle.r,1);S.overdrive(true);kick=Math.max(kick,.9)
- say(g.live?'MAIN POWER ON  //  LIFT VAULT AND STAIRS UNLOCKING':'POWER '+g.on+' / '+g.total+'  //  SHUTTER OPENING',4)
- noiseAt(new V(handle.r.x,1,handle.r.z),16,field())
- // The surge trips the vaults on the far side of the wall.
- const next=level.cabinets.filter(c=>!c.called&&c.z<handle.r.z+(g.live?9:0)&&c.unit?.hp).sort((a,b)=>b.z-a.z).slice(0,2)
- next.forEach((c,i)=>{c.unit.wakeIn=1.6+i*1.1})
+ if(!handle.r.on&&!handle.r.live&&handle.t>.80){
+ S.at('liftButton',cam.position,yaw,handle.r,1);kick=Math.max(kick,.9)
+ if(handle.r.uplink){handle.r.start();say('COPYING  //  STAY INSIDE THE RING',3.4);noiseAt(new V(handle.r.x,1,handle.r.z),9,field())}
+ else thrown(handle.r,handle.r.core?0:16)
  }
  if(handle.t>1.5){handle=null;lift.grab=null}
- }else if(at&&!lift.prompt){lift.prompt='Restore power';if(use)handle={r:at,t:0}}
+ }else if(at&&!lift.prompt){lift.prompt=g.words.take;if(use)handle={r:at,t:0}}
+ const up=g.next
+ if(up?.live){
+  const near=up.copy(dt,p),pct=Math.floor(up.k*100);if(!near&&up.near!==false)say('TOO FAR  //  THE COPY HAS STOPPED',2.6)
+  up.near=near;if(near&&Math.floor(up.k*11)!==up.beat){up.beat=Math.floor(up.k*11);beep(620+30*up.beat,900,.05,'sine')}
+  if(pct>=100){up.near=up.beat=undefined;thrown(up,12)}
+ }
 }
 // ---------------------------------------------------------------- developer mode (dev.js)
 // The key, the View button and the mark on the screen: out of the game onto the page, and back again.
@@ -1130,7 +1151,7 @@ function goal(p,ex,ez){
  const g=level.grid,e=level.exits[0]
  if(g){
  if(level.stairs?.room(p))return [level.stairs.x,level.stairs.top-.6,'Stairs to '+tag(Math.min(5,floor+2))]
- if(!g.live){const r=g.next;return [...toward(p,r),'Restore power '+(g.on+1)+' / '+g.total,Math.hypot(r.x-p.x,r.z-p.z)]}
+ if(!g.live){const r=g.next;if(r.live)return [r.cx,r.cz,'Copying  '+Math.floor(r.k*100)+' %'+(r.near===false?'  /  GO BACK':''),Math.hypot(r.cx-p.x,r.cz-p.z)];return [...toward(p,r),g.words.goal+' '+(g.on+1)+' / '+g.total,Math.hypot(r.x-p.x,r.z-p.z)]}
  return [...toward(p,{x:e.x,z:e.z+2}),tag(floor)+'  /  Lift to '+tag(e.to)+'   •   Side door: stairs to '+tag(Math.min(5,floor+2)),Math.hypot(e.x-p.x,e.z-p.z)]
  }
  return [e.x,e.z,tag(floor)+'  /  '+(e.kind==='service'?'Service lift':'Lift')+' to '+tag(e.to)]
@@ -1158,7 +1179,7 @@ function watched(){
 }
 const roll=()=>{
  const left=k=>enemies.filter(e=>e.hp&&!e.dormant&&k(e)).length
- return [[left(e=>!e.drone&&!e.turret&&!e.android),'soldier'],[left(e=>e.android),'robot'],[left(e=>e.drone),'drone'],[left(e=>e.turret),'turret']]
+ return [[left(e=>!e.drone&&!e.turret&&!e.android),'soldier'],[left(e=>e.android),'robot'],[left(e=>e.drone),'drone'],[left(e=>e.turret&&!e.boss),'turret']]
 }
 const listen=now=>{poll(now,active,()=>stop(),()=>$('start').click(),reload,pulse,slow,aimed=>aimed&&anyoneNear(brawl())?armBlast():(fist.near||fist.act)&&punch());if(pad.view&&dev.on)toolbox()}
 let last=performance.now(),frozen=false
