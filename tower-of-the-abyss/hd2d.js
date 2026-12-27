@@ -66,7 +66,11 @@ const HD2D = (() => {
     lastURL = img.src;
     const amb = document.getElementById('ambience');
     plateCtx.globalAlpha = 1;
-    plateCtx.drawImage(img, 0, 0, plate.width, plate.height);
+    // Match ground.css: the painting is enlarged from its bottom edge.
+    const z = parseFloat(getComputedStyle(document.body).getPropertyValue('--land-zoom')) || 1;
+    const W = plate.width * z,
+      H = plate.height * z;
+    plateCtx.drawImage(img, (plate.width - W) / 2, plate.height - H, W, H);
     if (amb && amb.width) plateCtx.drawImage(amb, 0, 0, plate.width, plate.height);
     dofCtx.clearRect(0, 0, PLATE_W, PLATE_H);
     dofCtx.drawImage(plate, 0, 0, PLATE_W, PLATE_H);
