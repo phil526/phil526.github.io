@@ -24,7 +24,7 @@ export const VENUES = {
     name: 'The Box', sub: 'The Depot, SE1 • main room', night: 'Saturday, 1:15am',
     plate: 'plates/box.jpg', W: 1672, H: 941, f: 650, cx: 836, cy: 470, h: 1.7,
     box: { x0: -14.5, x1: 14.5, z1: -15.8, y1: 9.5 },
-    floor: [[-9.5, -2.4], [9.5, -2.4], [13.2, -15.0], [-13.2, -15.0]],
+    floor: [[-9.8, -2.9], [9.8, -2.9], [13.2, -15.0], [-13.2, -15.0]],
     keepOut: [],
     crowd: { start: 380, max: 520 },
     // balcony along the back wall (rail front at z -15.8, floor 3.45 m, rail top 4.5 m), worked out from the plate

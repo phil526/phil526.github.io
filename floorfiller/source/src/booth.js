@@ -17,7 +17,7 @@ function panelCanvas(wmm, dmm, ppm) { const c = document.createElement('canvas')
 // ---------------------------------------------------------------- layouts (mm from the back-left corner of the top)
 export const PLAYER_LAYOUT = {
   screen: { x: 38, z: 18, w: 244, h: 132 },
-  pads: [0, 1, 2, 3].map(i => ({ id: 'hot' + i, x: 62 + i * 54, z: 170, w: 44, h: 20 })),
+  pads: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 'hot' + i, x: 41 + i * 28.6, z: 170, w: 24, h: 20 })),   // 8 hot cues A-H, like a club player
   loops: [['loop4', 'LOOP 4'], ['loophalf', '1/2X'], ['loopdbl', '2X'], ['loopexit', 'EXIT']].map(([id, lab], i) => ({ id, lab, x: 62 + i * 54, z: 200, w: 44, h: 14 })),
   jog: { x: 160, z: 312, r: 86 },
   cue: { x: 34, z: 338, r: 19 }, play: { x: 34, z: 392, r: 19 },
@@ -133,6 +133,9 @@ export class Booth {
     if (opts.label) {
       const c = document.createElement('canvas'); c.width = 256; c.height = Math.round(256 * (opts.round ? 1 : h / w));
       const x2 = c.getContext('2d'); x2.fillStyle = opts.labelCol || '#e8e8e8'; x2.font = `700 ${opts.round ? 70 : Math.round(c.height * 0.62)}px ${FONT}`; x2.textAlign = 'center'; x2.textBaseline = 'middle';
+      // shrink long words to fit the cap (never spill over the edge)
+      const tw = x2.measureText(opts.label).width, room = opts.round ? 150 : 222;
+      if (tw > room) x2.font = x2.font.replace(/\d+px/, m => Math.floor(parseInt(m) * room / tw) + 'px');
       x2.fillText(opts.label, 128, c.height / 2 + 4);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       const lab = new THREE.Mesh(new THREE.PlaneGeometry((opts.round ? w * 1.4 : w) * MM, (opts.round ? w * 1.4 : h) * MM), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
@@ -183,8 +186,6 @@ export class Booth {
     const L = PLAYER_LAYOUT, { W, D, H } = PLAYER;
     const tex = this.printPanel(W, D, g => {
       g.font = `600 7px ${FONT}`;
-      g.fillText('HOT CUE', 62 + 81, 160);
-      g.fillText('BEAT LOOP', 62 + 81, 192 - 1);
       g.fillText('CUE', L.cue.x, L.cue.z - 25); g.fillText('PLAY/PAUSE', L.play.x, L.play.z - 25);
       g.fillText('TEMPO', L.tempo.x, L.tempo.z0 - 8);
       g.font = `600 6px ${FONT}`;
@@ -200,8 +201,8 @@ export class Booth {
     const u = this.unit(W, D, H, x, tex);
     const p = { u, d };
     p.scr = this.screen(u, L.screen.x, L.screen.z, L.screen.w, L.screen.h);
-    const padCol = [0xff2a5a, 0x2ad1ff, 0x7dff3a, 0xffa21a];
-    L.pads.forEach((pd, i) => this.button(u, `${d}.hot${i}`, pd.x + pd.w / 2 - 22 + 22, pd.z, pd.w, pd.h, padCol[i], { label: 'ABCD'[i], body: 0x141518 }));
+    const padCol = [0xff2a5a, 0x2ad1ff, 0x7dff3a, 0xffa21a, 0xb05cff, 0xff5fd2, 0x21f0b8, 0xffe03a];
+    L.pads.forEach((pd, i) => this.button(u, `${d}.hot${i}`, pd.x + pd.w / 2, pd.z, pd.w, pd.h, padCol[i], { label: 'ABCDEFGH'[i], body: 0x141518 }));
     L.loops.forEach(l => this.button(u, `${d}.${l.id}`, l.x + 22, l.z, l.w, l.h, 0xffb020, { label: l.lab }));
     this.button(u, `${d}.cue`, L.cue.x, L.cue.z, L.cue.r, L.cue.r, 0xff9a10, { round: true, label: 'CUE', hold: true });
     this.button(u, `${d}.play`, L.play.x, L.play.z, L.play.r, L.play.r, 0x22ff55, { round: true, label: '▶/II' });
@@ -226,10 +227,11 @@ export class Booth {
         for (let k = 0; k <= 10; k++) { const zz = L.fader[0] + (L.fader[1] - L.fader[0]) * k / 10; g.fillRect(cx - 14, zz - 0.2, k % 5 ? 3 : 5, 0.4); }
         g.fillText('LP', cx - 16, L.filter + 12); g.fillText('HP', cx + 16, L.filter + 12);
       });
-      g.fillText('HEADPHONES', L.left.x, L.left.phmix - 24); g.fillText('CUE ⟷ MASTER', L.left.x, L.left.phmix - 16); g.fillText('LEVEL', L.left.x, L.left.phlvl - 16);
-      g.fillText('SPLIT', L.left.x, L.left.split - 11); g.fillText('SAMPLER', L.left.x, L.left.horn - 14);
-      g.fillText('BEAT FX', L.right.x, L.right.types[0] - 15); g.fillText('BEATS', L.right.x, L.right.beats[0] - 12);
-      g.fillText('CH', L.right.x, L.right.target[0] - 12); g.fillText('DEPTH', L.right.x, L.right.depth - 16);
+      // side-column captions sit on the near side of each control, where the knobs can't hide them from the DJ
+      g.fillText('PHONES MIX', L.left.x, L.left.phmix + 16); g.fillText('CUE ⟷ MST', L.left.x, L.left.phmix + 23); g.fillText('PHONES LVL', L.left.x, L.left.phlvl + 17);
+      g.fillText('SAMPLER', L.left.x, L.left.rewind + 17);
+      g.fillText('BEAT FX', L.right.x, L.right.types[0] - 19); g.fillText('BEATS', L.right.x, L.right.beats[0] - 15);
+      g.fillText('CH', L.right.x, L.right.target[0] - 14); g.fillText('DEPTH', L.right.x, L.right.depth + 17);
       g.fillText('CROSSFADER', (L.xf.x0 + L.xf.x1) / 2, L.xf.z + 10);
       g.fillStyle = '#5c6068'; g.font = `700 8px ${FONT}`; g.fillText('FF-M2  CLUB MIXER', W / 2, 14);
       // meter windows
@@ -270,17 +272,27 @@ export class Booth {
     return m;
   }
   // ---------------------------------------------------------------- camera fit for the booth viewport
+  // touch screens can zoom onto one deck + the mixer (-1 / +1) so the controls are bigger under a finger
+  setZoom(z) { this.zoom = z; }
+  tickZoom(dt) {
+    const z = this.zoom || 0, v = this.zv || 0;
+    if (Math.abs(z - v) < 1e-3) { if (v !== z) { this.zv = z; this.layout(this.lw, this.lh); } return; }
+    this.zv = v + (z - v) * Math.min(1, dt * 8); this.layout(this.lw, this.lh);
+  }
   layout(w, h) {
+    this.lw = w; this.lh = h;
     const A = w / h; this.aspect = A;
-    const cam = this.camera;
-    cam.position.set(0, 1.72, 0.02);
+    const cam = this.camera, zv = this.zv || 0, za = Math.abs(zv);
+    const cx = zv * (MIXER.W / 2 + GAP + PLAYER.W / 2) / 2 * MM;
+    cam.position.set(cx, 1.72, 0.02);
     // fit the full width of the gear (about 1.05 m) and the depth from the jog wheels' front to the screens
-    const target = new THREE.Vector3(0, DESK_Y + 0.08, -0.53);
-    const span = (PLAYER.W * 2 + MIXER.W + GAP * 2 + 50) * MM / (A > 2.2 ? 0.84 : 0.96);
+    const target = new THREE.Vector3(cx, DESK_Y + 0.08, -0.53 + 0.035 * za);   // zoomed: keep the jog, CUE and PLAY in, trim the screen tops
+    const full = (PLAYER.W * 2 + MIXER.W + GAP * 2 + 50) * MM, half = (PLAYER.W + MIXER.W + GAP + 30) * MM;
+    const span = (full + (half - full) * za) / (A > 2.2 ? 0.84 : 0.96);
     const dist = cam.position.distanceTo(target);
     let hf = 2 * Math.atan(span / 2 / dist);
     let vf = 2 * Math.atan(Math.tan(hf / 2) / A);
-    const needV = 2 * Math.atan(0.2 / dist);
+    const needV = 2 * Math.atan((0.2 - 0.03 * za) / dist);
     if (vf < needV) { vf = needV; }
     cam.fov = vf * 180 / Math.PI; cam.aspect = A; cam.lookAt(target); cam.updateProjectionMatrix();
   }

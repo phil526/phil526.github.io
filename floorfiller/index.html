@@ -8,8 +8,8 @@
   <link rel="icon" href="data:,">
   <title>FLOORFILLER • a London club DJ simulator</title>
   <script src="./fsb.js" defer></script>
-  <script type="module" crossorigin src="./assets/index-btK1iwEe.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BLvUKSRi.css">
+  <script type="module" crossorigin src="./assets/index-B8ecfRrd.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Kfi_FnDR.css">
 </head>
 <body>
   <canvas id="gl"></canvas>
@@ -22,6 +22,7 @@
       <div class="meter"><span class="lab">CROWD</span><span id="epct">0%</span><div class="bar"><i id="energy"></i><b id="emark"></b></div></div>
       <div id="score"><span id="pts">0</span><small id="mult">×1</small></div>
     </div>
+    <div id="zoomTabs"><button data-z="-1">◀ DECK 1</button><button data-z="0" class="on">ALL</button><button data-z="1">DECK 2 ▶</button></div>
     <div id="tbtns"><button id="bCrate" class="tb">CRATE<kbd>C</kbd></button><button id="bCam" class="tb">CROWD<kbd>SPACE</kbd></button><button id="bPause" class="tb">❚❚<kbd>ESC</kbd></button></div>
     <ul id="goals"></ul>
     <div id="pops"></div>
@@ -42,7 +43,7 @@
     <nav id="mainNav"></nav>
     <div id="levelCards" hidden></div>
     <div id="panel" hidden></div>
-    <footer><span id="ver">v0.2</span> · Every record is made live in your browser · Crowd from MakeHuman (CC0) · Rooms made with ChatGPT</footer>
+    <footer><span id="ver">v0.3</span> · Every record is made live in your browser · Crowd from MakeHuman (CC0) · Rooms made with ChatGPT</footer>
   </div>
   <div id="pause" hidden><div class="box"><h2>PAUSED</h2><nav id="pauseNav"></nav></div></div>
   <div id="results" hidden><div class="box" id="resBox"></div></div>

@@ -42,7 +42,7 @@ export class Deck {
     this.track = null; this.data = null;
     this.playing = false; this.cue = 0; this.cueHeld = false;
     this.pitch = 0; this.range = 0.08; this.bend = 0;
-    this.hot = [null, null, null, null];
+    this.hot = [null, null, null, null, null, null, null, null];
     this.loop = { on: false, beats: 4, a: 0, b: 0 };
     this.sync = false; this.scratching = false;
     this.loading = 0;
@@ -52,7 +52,7 @@ export class Deck {
     this.track = track; this.data = data;
     this.node.port.postMessage({ t: 'load', L: data.L, R: data.R, sr: data.sr }, [data.L.buffer, data.R.buffer]);
     data.L = data.R = null; // now owned by the player
-    this.playing = false; this.cue = 0; this.hot = [null, null, null, null]; this.loop.on = false;
+    this.playing = false; this.cue = 0; this.hot = [null, null, null, null, null, null, null, null]; this.loop.on = false;
     this.pitch = 0; this.sendRate(); this.rep = { pos: 0, vel: 0, t: this.e.ctx.currentTime, playing: false };
     this.sync = false;
   }

@@ -13,7 +13,8 @@ import { VENUES } from './venues.js';
 const $ = id => document.getElementById(id);
 const BASE = import.meta.env.BASE_URL || './';
 const IS_XBOX = /\bXbox\b/i.test(navigator.userAgent);
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+// iPad with a keyboard/trackpad reports a fine pointer, so also go by touch points on an iPad (it calls itself a Mac)
+const TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Macintosh|iPad/.test(navigator.userAgent));
 const ARCADE = ['phil526.github.io', 'trocaderoarcade.com', 'www.trocaderoarcade.com'].includes(location.hostname) || /[?&]arcade\b/.test(location.search);
 const Q = new URLSearchParams(location.search);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -32,7 +33,7 @@ let renderer, room, booth, hud, engine, store;
 
 async function boot() {
   if (TOUCH) document.body.classList.add('touch');
-  if (IS_XBOX) document.body.classList.add('xbox');
+  if (IS_XBOX) { document.body.classList.add('xbox'); for (const [id, k] of [['bCrate', 'VIEW'], ['bCam', 'L3+R3'], ['bPause', 'MENU']]) $(id).querySelector('kbd').textContent = k; }
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -72,10 +73,16 @@ export function hudGeo(L) {
 function views() {
   const { W, H, boothFrac } = app.layout;
   // crowd cam slides the booth away so the room fills the screen
-  const bf = boothFrac * (1 - app.camUp);
+  // zoomed onto one deck (touch), the booth takes more of the screen so the controls grow under a finger
+  const bf = (boothFrac + (0.62 - boothFrac) * Math.abs(booth.zv || 0)) * (1 - app.camUp);
   const bh = Math.round(H * bf);
   return { room: { x: 0, y: bh, w: W, h: H - bh }, booth: { x: 0, y: 0, w: W, h: bh } };
 }
+function setBoothZoom(z) {
+  booth.setZoom(z);
+  document.querySelectorAll('#zoomTabs button').forEach(b => b.classList.toggle('on', +b.dataset.z === z));
+}
+document.querySelectorAll('#zoomTabs button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); setBoothZoom(+b.dataset.z); }));
 function placeOverlay() {
   const L = app.layout; if (!L) return;
   const V = views();
@@ -90,6 +97,7 @@ function placeOverlay() {
   $('coach').style.top = top + 'px';
   $('padhint').style.top = top + 'px';
   $('crate').style.top = top + 'px';
+  Object.assign($('zoomTabs').style, { top: Math.max(top, seam - 50) + 'px' });
   $('crate').style.maxHeight = `calc(100vh - ${top + 20}px)`;
 }
 
@@ -618,6 +626,8 @@ function loop(now, fixedDt) {
   const V = views();
   if (!app._lastRoomH || Math.abs(app._lastRoomH - V.room.h) > 0.5 || app._lastW !== V.room.w) { room.layout(V.room, app.layout.waveH); placeOverlay(); booth.layout(V.booth.w, Math.max(1, V.booth.h)); app._lastRoomH = V.room.h; app._lastW = V.room.w; }
   room.update(dt, mi);
+  booth.tickZoom(dt);
+  if (app._pm !== app.mode) { app._pm = app.mode; document.body.classList.toggle('playing', app.mode === 'play'); if (app.mode === 'menu') setBoothZoom(0); }
   // booth visuals
   if (app.mode === 'play' || app.mode === 'pause') {
     const jog = {};
@@ -631,7 +641,7 @@ function loop(now, fixedDt) {
       lit[`${i}.chcue`] = engine.ch[i].cueOn ? 1 : 0;
       lit[`${i}.loop4`] = d.loop.on ? 1 : 0;
       lit[`${i}.range`] = d.range > 0.1 ? 1 : 0.2;
-      for (let k = 0; k < 4; k++) lit[`${i}.hot${k}`] = d.hot[k] != null ? 0.9 : 0.08;
+      for (let k = 0; k < 8; k++) lit[`${i}.hot${k}`] = d.hot[k] != null ? 0.9 : 0.08;
     }
     lit.split = engine.phones.split ? 1 : 0; lit.fxon = engine.fx.on ? 1 : 0;
     for (const t of ['echo', 'reverb', 'flanger']) lit['fx.' + t] = engine.fx.type === t ? 1 : 0.1;
