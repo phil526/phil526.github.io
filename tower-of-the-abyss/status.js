@@ -507,5 +507,101 @@ const StatusFX = (() => {
     badges(ctx, keys, t, top);
     ctx.restore();
   }
-  return { draw, active, keys: Object.keys(painters) };
+  // A boss's second form: a turning rune circle under its feet (drawn behind
+  // the body), power marks orbiting it and pillars of light rising past it.
+  function form(ctx, t, tone, key) {
+    const top = head(ctx, key);
+    const cx = 260,
+      fy = 350;
+    // Light pillars and orbiting marks on top.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const a = t * 0.9 + i * 1.257;
+      const x = cx + Math.cos(a) * 150;
+      const depth = Math.sin(a);
+      if (depth < -0.2) continue;
+      const rise = (t * 0.7 + i * 0.37) % 1;
+      const g = ctx.createLinearGradient(0, fy, 0, top - 30);
+      g.addColorStop(0, tone + '00');
+      g.addColorStop(0.3 + rise * 0.3, tone + '88');
+      g.addColorStop(1, tone + '00');
+      ctx.fillStyle = g;
+      ctx.globalAlpha = 0.45 + 0.35 * depth;
+      ctx.fillRect(x - 7, top - 30, 14, fy - top + 30);
+    }
+    ctx.restore();
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const a = t * 1.6 + (i / 6) * Math.PI * 2;
+      const x = cx + Math.cos(a) * 118;
+      const y = (top + fy) / 2 + Math.sin(a) * 26 - 20 + Math.sin(t * 3 + i) * 8;
+      const s = 9 + 3 * Math.sin(t * 4 + i);
+      ctx.globalAlpha = Math.sin(a) > -0.3 ? 1 : 0.35;
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4 + t);
+      ctx.fillStyle = tone;
+      ctx.shadowColor = tone;
+      ctx.shadowBlur = 14;
+      ctx.fillRect(-s, -s, s * 2, s * 2);
+      ctx.fillStyle = '#fffbe8';
+      ctx.fillRect(-s * 0.45, -s * 0.45, s * 0.9, s * 0.9);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    // Twin horn marks of power above the head.
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 5);
+    ctx.strokeStyle = tone;
+    ctx.lineWidth = 6;
+    ctx.shadowColor = tone;
+    ctx.shadowBlur = 16;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 22, top - 6);
+      ctx.quadraticCurveTo(cx + side * 46, top - 30, cx + side * 34, top - 56);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // The second form's rune circle, drawn on the boss's aura canvas (which sits
+  // behind the body and reaches past it) so the glow never meets a canvas edge.
+  function formGround(ctx, t, tone) {
+    const w = ctx.canvas.width,
+      h = ctx.canvas.height;
+    const r = w * 0.3;
+    ctx.save();
+    ctx.translate(w / 2, h * 0.86);
+    ctx.scale(1, 0.3);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.1);
+    glow.addColorStop(0, tone + 'aa');
+    glow.addColorStop(0.6, tone + '33');
+    glow.addColorStop(1, tone + '00');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.1, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#fff6e0';
+    ctx.lineWidth = 3.4;
+    for (const [k, spin, n] of [
+      [1, 0.5, 12],
+      [0.74, -0.8, 8],
+    ]) {
+      ctx.save();
+      ctx.rotate(t * spin);
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * k, 0, 7);
+      ctx.stroke();
+      for (let i = 0; i < n; i++) {
+        ctx.save();
+        ctx.rotate((i / n) * Math.PI * 2);
+        ctx.translate(r * k - 8, 0);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeRect(-3.5, -3.5, 7, 7);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  return { draw, form, formGround, active, keys: Object.keys(painters) };
 })();

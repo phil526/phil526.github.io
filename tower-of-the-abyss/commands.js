@@ -2,7 +2,7 @@
    moves to the top of the list. Buttons never spend MP or advance a turn. */
 window.Commands = (() => {
   'use strict';
-  const main = ['skill-0', 'skills', 'skill-3', 'supplies'];
+  const main = ['skill-0', 'skills', 'skill-3', 'supplies', 'boost'];
   const strikes = new WeakMap();
   let favourites = {},
     saveFavourites;
@@ -46,6 +46,7 @@ window.Commands = (() => {
     choices = DB.styles(hero);
     if (!choices.includes(style())) strikes.set(hero, choices[0]);
     order = DB.actions(hero).filter((i) => i !== 0 && i !== 3);
+    run.boost = 0;
     return markup();
   }
 
@@ -108,10 +109,35 @@ window.Commands = (() => {
         'supplies',
         hooks.sigil('bag') + 'Items' + '<span class="command-extra">' + total + arrow + '</span>',
         'command',
-      )
+      ) +
+      boostRow()
     );
   }
 
+  // Boost points: one a turn, up to five banked; spend up to three on an action.
+  function boostRow() {
+    const bp = hero.bp || 0,
+      on = run.boost || 0;
+    const pips = [0, 1, 2, 3, 4]
+      .map((i) => '<i class="' + (i < on ? 'spend' : i < bp ? 'full' : '') + '"></i>')
+      .join('');
+    return button(
+      'boost',
+      '<span class="boost-label">Boost' + (on ? ' ×' + on : '') + '</span><span class="boost-pips">' + pips + '</span>',
+      'command boost' + (on ? ' armed' : '') + (bp ? '' : ' low'),
+      'aria-label="Boost, ' + on + ' of ' + bp + ' points set"',
+    );
+  }
+  function cycleBoost() {
+    const most = Math.min(3, hero.bp || 0);
+    if (!most) {
+      music.sfx('error');
+      return;
+    }
+    run.boost = ((run.boost || 0) + 1) % (most + 1);
+    const keep = selected === 'boost' || !panel().querySelector('[data-act="' + selected + '"]') ? 'boost' : selected;
+    redraw(keep, run.boost ? 'pick' : 'back');
+  }
   function skillRow(i, index) {
     const s = skill(i);
     const low = s.cost > hero.mp;
@@ -208,7 +234,12 @@ window.Commands = (() => {
     box
       .querySelectorAll('.command')
       .forEach((el) => el.classList.toggle('pointed', el.dataset.act === current));
-    if (id === 'supplies') {
+    if (id === 'boost') {
+      info.innerHTML =
+        '<h3>Boost <small>' +
+        (hero.bp || 0) +
+        ' points</small></h3><p>Spend up to 3 points on your next action: +50% power each. You gain 1 point every turn.</p>';
+    } else if (id === 'supplies') {
       info.innerHTML = '<h3>Items</h3><p>Use supplies without spending your turn.</p>';
     } else if (id === 'skills' || id === 'skillback') {
       info.innerHTML = '<h3>Skills</h3><p>Star a skill to put it first on this hero’s list.</p>';
@@ -216,8 +247,14 @@ window.Commands = (() => {
       const i = slot(current),
         s = skill(i);
       const hint = s.damage
-        ? s.type + ' · ' + s.damage + ' damage' + (s.good ? ' · Weakness' : s.bad ? ' · Resisted' : '')
-        : s.type;
+        ? s.type +
+          ' · ' +
+          s.damage +
+          ' damage' +
+          (s.good ? ' · Weakness' : s.bad ? ' · Resisted' : '') +
+          (s.combo === 'shatter' ? ' · Shatter' : s.combo === 'spread' ? ' · Spread' : '') +
+          (s.boost ? ' · Boost ×' + s.boost : '')
+        : s.type + (s.boost ? ' · Boost ×' + s.boost : '');
       const state = s.good ? 'good' : s.bad ? 'bad' : '';
       const note = pin
         ? favourites[hero.id] === i
@@ -272,6 +309,7 @@ window.Commands = (() => {
       order = order.slice().sort((a, b) => Number(b === fav) - Number(a === fav) || a - b);
       redraw(key(order[0]), 'pick');
     } else if (id === 'skillback') return back();
+    else if (id === 'boost') cycleBoost();
     else if (id === 'skillpage') {
       const next = (page + 1) % Math.ceil(order.length / count());
       select(key(order[next * count()]), 'move');
@@ -314,5 +352,5 @@ window.Commands = (() => {
     }
     return true;
   }
-  return { profile, list, preview, refresh, navigate, act, back, shortcut, style };
+  return { profile, list, preview, refresh, navigate, act, back, shortcut, style, boost: () => hero && panel() && cycleBoost() };
 })();

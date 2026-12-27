@@ -283,3 +283,38 @@
     font-size: 17rem;
   }
 }
+
+/* Boost points: five pips, armed ones glow. */
+.tactics .command.boost {
+  height: calc(var(--row-size) * 0.8);
+  font-size: 15rem;
+  color: #f1d9a6;
+}
+.tactics .command.boost.low {
+  opacity: 0.55;
+}
+.tactics .boost-pips {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6rem;
+}
+.tactics .boost-pips i {
+  width: 12rem;
+  height: 12rem;
+  transform: rotate(45deg);
+  border: 2rem solid #e4c99488;
+  background: #0006;
+}
+.tactics .boost-pips i.full {
+  background: #e9b55c;
+  border-color: #ffe0a0;
+}
+.tactics .boost-pips i.spend {
+  background: #fff3d0;
+  border-color: #fff;
+  box-shadow: 0 0 10rem 3rem #ffc35f;
+}
+.tactics .command.boost.armed .boost-label {
+  color: #fff3d0;
+  text-shadow: 0 0 8rem #ffb43c;
+}

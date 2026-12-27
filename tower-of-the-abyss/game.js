@@ -36,6 +36,22 @@
     padStates = {},
     enemyTimer;
   let previewZone = 0;
+  // Battle speed (1x / 2x) and auto battle are kept per device.
+  const prefs = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('abyss-battle') || '{}');
+    } catch {
+      return {};
+    }
+  })();
+  let speed = prefs.speed === 2 ? 2 : 1,
+    autoBattle = !!prefs.auto,
+    autoTimer = 0;
+  function savePrefs() {
+    try {
+      localStorage.setItem('abyss-battle', JSON.stringify({ speed, auto: autoBattle }));
+    } catch {}
+  }
   const screen = () => front || g?.screen || (arranging ? 'formation' : 'roster');
   const activeRun = () => (g && !['victory', 'defeat'].includes(g.screen) ? g : null);
   function store() {
@@ -307,6 +323,10 @@
         button('bag', uiIcon('bag') + 'Bag', 'tool btn') +
           button('party', uiIcon('party') + 'Party', 'tool btn') +
           (['map', 'shop', 'provisions'].includes(screen()) ? innButton() : '') +
+          (screen() === 'combat'
+            ? button('speed', '<b>' + speed + '×</b>Speed', 'tool btn pace' + (speed > 1 ? ' on' : '')) +
+              button('auto', '<b>' + (autoBattle ? 'On' : 'Off') + '</b>Auto', 'tool btn pace' + (autoBattle ? ' on' : ''))
+            : '') +
           showGold(g.gold),
       );
     }
@@ -704,7 +724,7 @@
     if (e.target.matches('button,a') && !keyboard && (key === 'enter' || key === ' ')) return;
     if (
       !dir &&
-      ![' ', 'enter', 'escape', 'm', 'i', '?', 'h', '1', '2', '3', '4', '5', '6', '7', '8'].includes(key)
+      ![' ', 'enter', 'escape', 'm', 'i', '?', 'h', 'b', 'f', 'u', '1', '2', '3', '4', '5', '6', '7', '8'].includes(key)
     )
       return;
     e.preventDefault();
@@ -716,6 +736,8 @@
     if (key === 'h' && !dialog) return activate('inn');
     if (key === '?' && !dialog && front !== 'prologue') return activate('guide');
     if (key === 'i' && !dialog && g) return activate('bag');
+    if (g && !dialog && screen() === 'combat' && ['b', 'f', 'u'].includes(key))
+      return activate({ b: 'boost', f: 'speed', u: 'auto' }[key]);
     if (!dialog && front === 'slots' && Number(key)) {
       const el = stage.querySelectorAll('.file-button')[Number(key) - 1];
       if (el) activate(el.dataset.act);
@@ -769,6 +791,9 @@
       guide: b(3),
       inn: b(4),
       target: b(5),
+      view: b(8),
+      stick: b(10),
+      rstick: b(11),
     };
     for (const [k, on] of Object.entries(keys)) {
       if (!on) {
@@ -793,7 +818,9 @@
         DB.current(g)
       )
         cycleTarget(k === 'inn' ? -1 : 1);
-      else if (k === 'back') back();
+      else if (['view', 'stick', 'rstick'].includes(k)) {
+        if (g && !dialog && screen() === 'combat') activate({ view: 'boost', stick: 'speed', rstick: 'auto' }[k]);
+      } else if (k === 'back') back();
       else if (k === 'ok') activate(focusID || defaultFocus());
       else if (k === 'start')
         dialog
@@ -835,6 +862,20 @@
       drawHUD();
       if (dialog) drawDialog();
       updateFocus(focusID);
+      return;
+    }
+    if (id === 'speed' || id === 'auto') {
+      if (id === 'speed') speed = speed > 1 ? 1 : 2;
+      else autoBattle = !autoBattle;
+      savePrefs();
+      music.sfx('pick');
+      tip(id === 'speed' ? 'Battle speed ' + speed + '×' : 'Auto battle ' + (autoBattle ? 'on' : 'off'));
+      drawHUD();
+      updateFocus(focusID);
+      return;
+    }
+    if (id === 'boost') {
+      if (g && screen() === 'combat' && !busy && !dialog && DB.current(g)) Commands.act('boost');
       return;
     }
     if (id === 'full') {
@@ -2153,7 +2194,20 @@
   const ease = (x) => x * x * (3 - 2 * x);
   const meter = (v, max, cls = 'hp') =>
     '<span class="thread ' + cls + '"><i style="width:' + clamp(v / max) * 100 + '%"></i></span>';
+  // Break shield pips: weakness hits knock one out; at zero the foe is broken.
+  const shieldline = (e) =>
+    !e.maxShield
+      ? ''
+      : e.broken
+        ? '<span class="shieldline broken">Break</span>'
+        : '<span class="shieldline" aria-label="Shield ' +
+          e.shield +
+          '">' +
+          Array.from({ length: e.maxShield }, (_, i) => '<i class="' + (i < e.shield ? 'up' : '') + '"></i>').join('') +
+          '</span>';
   const foresight = (slot) => {
+    const e = g.enemies[slot - 4];
+    if (e?.broken) return 'Broken · loses its next turn';
     const move = DB.intent(g, slot);
     return (
       move.name +
@@ -2352,6 +2406,7 @@
       name +
       '</span>' +
       meter(who.hp, who.maxhp, 'foehp') +
+      shieldline(who) +
       weakness +
       span(badges(who), 'foeeffects');
     return button(
@@ -2534,7 +2589,11 @@
       shake = 0;
     if (beat.kind === 'enter') zoom = 1.55 - 0.15 * p;
     else if (beat.kind === 'line') zoom = beat.hero ? 1.32 : show.rage ? 1.22 : 1.4;
-    else {
+    else if (beat.kind === 'form') {
+      // Hold wide on the new form while its title card lands.
+      zoom = 1.1 - 0.1 * p;
+      shake = 5 * (1 - p);
+    } else {
       zoom = (show.rage ? 1.22 : 1.4) - (show.rage ? 0.22 : 0.4) * Math.min(1, Math.max(0, (p - 0.4) / 0.5));
       shake = p < 0.45 ? p * 5 : p < 0.6 ? 14 : 14 * (1 - (p - 0.6) / 0.4);
       root?.classList.toggle('early', p < 0.42);
@@ -2576,8 +2635,36 @@
       () => {
         if (!dialog && !busy && screen() === 'combat' && !DB.current(g)) runFX(DB.enemyAct(g));
       },
-      reduced.matches ? 250 : 550,
+      (reduced.matches ? 250 : 550) / speed,
     );
+  }
+  // Auto battle: heal a hurt ally if possible, otherwise use the hardest-hitting
+  // skill the hero can afford (area skills count every foe they reach).
+  function autoPick() {
+    const h = DB.current(g);
+    if (!h) return -1;
+    const style = Commands.style();
+    const alive = g.enemies.filter((e) => e.hp).length;
+    const hurt = g.heroes.some((a) => a.hp && a.hp < a.maxhp * 0.4);
+    let best = 0,
+      score = -1;
+    for (const n of DB.actions(h)) {
+      const s = DB.skill(g, n, style);
+      if (s.cost > h.mp) continue;
+      let v = (s.damage || 0) * (s.area ? alive : 1);
+      if (hurt && s.heal) v += 1000 + s.heal;
+      if (n === 3) v = -1;
+      if (v > score) (score = v), (best = n);
+    }
+    return best;
+  }
+  function autoStep() {
+    autoTimer = 0;
+    if (!autoBattle || busy || dialog || show || screen() !== 'combat' || !DB.current(g)) return;
+    const n = autoPick();
+    if (n < 0) return;
+    const fx = DB.act(g, n, Commands.style());
+    if (fx) runFX(fx);
   }
   function finishAction(fx) {
     busy = false;
@@ -2589,8 +2676,14 @@
       document.body.dataset.boss === 'boss'
     ) {
       music.sfx('phase');
-      tip('Half HP · ' + realm().phase + ' Weak to ' + DB.weak(g.enemy).join(' and ') + '.');
-      if (!reduced.matches) show = BossFight.rage({ id: g.enemy.id, name: foes[g.enemy.id][0] });
+      const second = g.enemy.form === 2;
+      tip(
+        (second ? 'Second form! Stronger attacks and a tougher shield. ' : 'Half HP · ' + realm().phase + ' ') +
+          'Weak to ' +
+          DB.weak(g.enemy).join(' and ') +
+          '.',
+      );
+      if (!reduced.matches) show = BossFight.rage({ id: g.enemy.id, name: foes[g.enemy.id][0], form: second });
     }
     if (fx.result === 'won') {
       DB.reward(g, data);
@@ -2635,6 +2728,10 @@
     const pose = fx.name === 'Defend' ? 'defend' : melee ? 'attack' : 'cast';
     // Big moves get extra time for the HD-2D push-in and swing (camera.js).
     if (!reduced.matches) duration = BattleCam.stretch(fx, duration, points);
+    duration = Math.round(duration / speed);
+    if (fx.boost) fx.hits.push([fx.source, 'Boost ×' + fx.boost, 'boost']);
+    // A full three-point boost opens with a white flash.
+    if (fx.boost === 3 && !reduced.matches) HD2D.flash?.(0.55);
     const shot = BattleCam.plan(fx, points, duration);
     shot.melee = melee; // a melee hero is already beside the target: no foreground double
     action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
@@ -2642,8 +2739,12 @@
     $('.callout').textContent = fx.name;
     $('#announce').textContent = g.log;
     if (!reduced.matches) {
+      const stack = {};
       for (const [slot, txt, kind] of fx.hits) {
         const point = points[slot];
+        if (!point) continue;
+        // Extra words on one fighter (Break!, Shatter!) rise in a column above the number.
+        const tier = (stack[slot] = (stack[slot] ?? -1) + 1);
         const label = document.createElement('div');
         label.className = 'hitlabel ' + kind;
         const word = txt.split(' ');
@@ -2652,10 +2753,12 @@
           'left:' +
           point.x +
           'rem;top:' +
-          Math.max(137, point.foot - point.h) +
+          Math.max(137 - tier * 40, point.foot - point.h - tier * 40) +
           'rem;--wait:' +
           // On a big move the number waits for the white flash to clear.
-          (duration * (shot.tier === 'big' ? 0.62 : 0.54) + 60 * fx.hits.findIndex(([s]) => s === slot)) +
+          (duration * (shot.tier === 'big' ? 0.62 : 0.54) +
+            60 * fx.hits.findIndex(([s]) => s === slot) +
+            130 * tier) +
           'ms;--life:' +
           duration * 0.56 +
           'ms';
@@ -2677,6 +2780,8 @@
   function playBattle(t) {
     const scene = currentBattle;
     if (!scene) return;
+    if (autoBattle && !autoTimer && !busy && !dialog && !show && screen() === 'combat' && DB.current(g))
+      autoTimer = setTimeout(autoStep, 450 / speed);
     const motion = action && !reduced.matches ? action : null;
     const p = motion ? clamp((t - motion.start) / motion.duration) : 0;
     if (!motion && !show && t - (scene.lastPaint || -100) < 55) return;
@@ -2695,11 +2800,12 @@
       const { id, hero, point, body, ink, el } = f;
       if (f.aura) {
         // The boss's aura: full blaze during the power-up, a steady burn once enraged.
-        const boss = body.enraged ? 0.55 : 0;
+        const boss = body.form === 2 ? 0.95 : body.enraged ? 0.55 : 0;
         const lift = staged && staged.beat.kind === 'aura' ? Math.min(1, staged.p * 2.2) : staged?.aura || 0;
         const burst = staged && staged.beat.kind === 'aura' ? Math.max(0, (staged.p - 0.45) / 0.55) : 0;
         const tone = BossFight.info(body.id).tone;
         BossFight.aura(f.aura, time, Math.max(boss, lift), burst, tone);
+        if (body.form === 2 && body.hp) StatusFX.formGround(f.aura, time, tone);
         f.glow = BossFight.rim(Math.max(boss * 0.7, lift), tone, time);
       }
       const source = fx?.source === id;
@@ -2763,7 +2869,8 @@
         // Emerges from shadow during the entrance, then burns with a rim of light.
         const dark = staged && staged.beat.kind === 'enter' && !show.rage;
         ink.canvas.style.filter =
-          'drop-shadow(0 2rem 2rem #21161751) saturate(0.88)' +
+          'drop-shadow(0 2rem 2rem #21161751) ' +
+          (body.form === 2 ? 'saturate(1.35) contrast(1.1) hue-rotate(-14deg)' : 'saturate(0.88)') +
           (dark ? ' brightness(' + Math.max(0, Math.min(1, staged.p * 1.6 - 0.2)).toFixed(2) + ')' : '') +
           (f.glow || '');
       }
@@ -2773,8 +2880,11 @@
         ink.save();
         ink.translate(520, 0);
         ink.scale(-1, 1);
-        drawMonster(ink, body.id, 260, 354, 200, time + id * 0.33, pose, phase);
+        // A second form stands a little taller.
+        drawMonster(ink, body.id, 260, 354, body.form === 2 ? 214 : 200, time + id * 0.33, pose, phase);
         ink.restore();
+        if (body.form === 2 && body.hp && pose !== 'fallen')
+          StatusFX.form(ink, time, BossFight.info(body.id).tone, 'f' + body.id);
       }
       // Burn, chill, poison, hex and the rest show on the body itself.
       if (body.hp && pose !== 'fallen') StatusFX.draw(ink, body.buffs, time + id * 0.21, (hero ? 'h' : 'm') + body.id);
@@ -2871,6 +2981,10 @@
       'Matching a weakness deals 50% more damage. A resisted attack deals 30% less. The action menu shows the final damage. Defend halves the next hit and restores 4 MP.',
     ],
     [
+      'Break, boost and combos',
+      'Weakness hits knock out a foe’s shield pips. At zero it breaks: it loses its next turn and takes 50% more damage. Each hero gains a boost point per turn (up to 5); press B or View to spend up to 3 on one action for +50% power each. Burn meets ice to Shatter; poison on an exposed foe Spreads. F or L3 toggles 2× speed, U or R3 auto battle. From the third realm, bosses take a second form at half HP.',
+    ],
+    [
       'Claim a reward',
       'Each hero can take a reward effect once per climb. Skip for healing. Bosses grant crystals, levels and skills. Summit picks carry over once. Shops rotate trinkets on each visit.',
     ],
@@ -2904,7 +3018,7 @@
     ],
     [
       'Controller',
-      'D-pad or left stick to move, A to select, B to go back. Bumpers target foes. Left and right change attack type. Start enters the dungeon or opens the menu. X opens the bag. Y opens this guide. LB visits the inn between rooms.',
+      'D-pad or left stick to move, A to select, B to go back. Bumpers target foes. Left and right change attack type. Start enters the dungeon or opens the menu. X opens the bag. Y opens this guide. LB visits the inn between rooms. In battle, View boosts, L3 toggles speed and R3 auto battle.',
     ],
     [
       'Lasting bonuses',

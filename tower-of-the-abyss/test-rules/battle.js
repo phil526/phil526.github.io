@@ -1,0 +1,154 @@
+// Run with "node test-rules/battle.js": break shields, boost points, status
+// combos and bosses' second forms.
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const source = fs.readFileSync(__dirname + '/../model.js', 'utf8');
+const traders = fs.readFileSync(__dirname + '/../traders.js', 'utf8');
+const math = Object.create(Math);
+const { DB } = Function('Math', source + '\n' + traders + '\nreturn { DB, Traders };')(math);
+let passed = 0;
+const errors = [];
+function check(label, test) {
+  try {
+    test();
+    passed++;
+    console.log('OK', label);
+  } catch (err) {
+    errors.push(label);
+    console.error('FAIL', label, err.stack);
+  }
+}
+// A fight against chosen foes in a chosen realm, with the hero order fixed.
+function battle(foes, type = 'battle', zone = 0) {
+  math.random = () => 0.4;
+  const g = DB.start([0, 1, 4, 3], { clears: [1, 1, 1, 1, 1, 1, 1, 1] });
+  g.zone = zone;
+  g.grid[0] = [{ i: 0, j: 0, type, foe: true, foes }];
+  DB.enter(g, 0);
+  assert.equal(g.screen, 'combat');
+  g.order = [0, ...g.order.filter((i) => i !== 0)];
+  return g;
+}
+const hero = (g) => DB.current(g);
+// The first hero (by slot) with an affordable skill of one of these types.
+function caster(g, types) {
+  for (let i = 0; i < 4; i++) {
+    g.order = [i];
+    const h = hero(g);
+    h.mp = h.maxmp;
+    const n = DB.actions(h).find((k) => types.includes(DB.skill(g, k).type));
+    if (n !== undefined) return { i, h, n };
+  }
+  throw new Error('no hero casts ' + types);
+}
+check('Every foe starts with a break shield; bosses carry more', () => {
+  const g = battle(['bat', 'bat']);
+  for (const e of g.enemies) assert(e.shield >= 2 && e.shield === e.maxShield);
+  const b = battle([DB.zones[0].boss], 'boss');
+  assert(b.enemy.shield > g.enemy.shield);
+});
+check('Weakness hits chip the shield; at zero the foe breaks and loses its turn', () => {
+  const g = battle(['bat']);
+  const e = g.enemy;
+  e.hp = e.maxhp = 99999;
+  const { i: slot, h, n } = caster(g, DB.weak(e));
+  const start = e.shield;
+  for (let i = 0; i < start; i++) {
+    g.order = [slot];
+    h.mp = h.maxmp;
+    assert(DB.act(g, n, DB.styles(h)[0]));
+  }
+  assert.equal(e.shield, 0);
+  assert.equal(e.broken, 1);
+  // Broken damage is half again, and the preview agrees with the hit.
+  g.order = [slot];
+  h.mp = h.maxmp;
+  const preview = DB.skill(g, n).damage;
+  const before = e.hp;
+  DB.act(g, n, DB.styles(h)[0]);
+  assert.equal(before - e.hp, preview);
+  // Its own turn is lost, then the shield comes back.
+  const hp = g.heroes.map((x) => x.hp);
+  g.order = [4];
+  const fx = DB.enemyAct(g);
+  assert.equal(fx.name, 'Broken');
+  assert.deepEqual(
+    g.heroes.map((x) => x.hp),
+    hp,
+  );
+  assert.equal(e.broken, 0);
+  assert.equal(e.shield, e.maxShield);
+});
+check('Boost points: one a turn, max five; each spent point adds 50% power', () => {
+  const g = battle(['bat']);
+  const h = hero(g);
+  g.enemy.hp = g.enemy.maxhp = 99999;
+  assert.equal(h.bp, 1);
+  const plain = DB.skill(g, 0).damage;
+  h.bp = 3;
+  g.boost = 2;
+  const boosted = DB.skill(g, 0);
+  assert.equal(boosted.boost, 2);
+  assert.equal(boosted.damage, Math.round(plain * 2));
+  const before = g.enemy.hp;
+  DB.act(g, 0, DB.styles(h)[0]);
+  assert.equal(before - g.enemy.hp, boosted.damage);
+  assert.equal(h.bp, 2, 'spent 2, gained 1 at turn end');
+  assert.equal(g.boost, 0);
+  for (let i = 0; i < 8; i++) {
+    g.order = [0];
+    DB.act(g, 3);
+  }
+  assert.equal(h.bp, 5);
+  g.boost = 3;
+  h.bp = 1;
+  assert.equal(DB.skill(g, 0).boost, 1, 'cannot spend points you do not have');
+});
+check('Burn meets ice: Shatter adds damage and clears both', () => {
+  const g = battle(['bat']);
+  g.enemy.hp = g.enemy.maxhp = 99999;
+  const { i: slot, h, n } = caster(g, ['Ice']);
+  g.order = [slot];
+  const cold = DB.skill(g, n).damage;
+  g.enemy.buffs.burn = 5;
+  g.enemy.burnTurns = 2;
+  const s = DB.skill(g, n);
+  assert.equal(s.combo, 'shatter');
+  assert(s.damage > cold);
+  h.mp = h.maxmp;
+  g.order = [slot];
+  const fx = DB.act(g, n, DB.styles(h)[0]);
+  assert(fx.hits.some(([, t]) => t === 'Shatter!'));
+  assert(!g.enemy.buffs.burn && !g.enemy.buffs.chill);
+});
+check('Poison on an exposed foe spreads to the pack', () => {
+  const g = battle(['bat', 'bat', 'bat']);
+  for (const e of g.enemies) e.hp = e.maxhp = 99999;
+  g.enemy.buffs.poison = 6;
+  g.enemy.buffs.expose = 1;
+  const fx = DB.act(g, 0, DB.styles(hero(g))[0]);
+  assert(fx.hits.some(([, t]) => t === 'Spread'));
+  for (const e of g.enemies.slice(1)) assert.equal(e.buffs.poison, 6);
+});
+check('Bosses from the third realm on take a second form at half HP', () => {
+  for (const zone of [0, 1, 2, 5, 7]) {
+    const g = battle([DB.zones[zone].boss], 'boss', zone);
+    const e = g.enemy;
+    const atk = e.atk;
+    e.hp = Math.ceil(e.maxhp / 2) + 1;
+    g.order = [0];
+    hero(g).mp = 0;
+    DB.act(g, 0, DB.styles(hero(g))[0]);
+    assert(e.enraged, 'zone ' + zone + ' enraged');
+    if (zone >= 2) {
+      assert.equal(e.form, 2);
+      assert(e.atk > atk);
+      assert(e.hp > e.maxhp / 2, 'it recovers a little');
+      assert.equal(e.shield, e.maxShield);
+      assert(/Second form/.test(g.log));
+    } else assert(!e.form);
+  }
+});
+console.log(passed + ' passed, ' + errors.length + ' failed');
+if (errors.length) process.exit(1);
