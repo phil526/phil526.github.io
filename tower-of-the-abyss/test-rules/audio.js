@@ -21,8 +21,9 @@ for (const [, file] of src('index.html').matchAll(/<script src="(audio\/[\w-]+\.
     },
   });
 }
-assert.equal(cast.length, DB.classes.length);
+assert.equal(cast.length, DB.classes.filter((c) => !c.recruit).length);
 for (const [id, hero] of DB.classes.entries()) {
+  if (hero.recruit) continue;
   const styles = DB.styles({ id });
   const cues = cast[id];
   assert.equal(cues.length, hero.skills.length + styles.length - 1);

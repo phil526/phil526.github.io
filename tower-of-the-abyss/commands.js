@@ -88,7 +88,7 @@ window.Commands = (() => {
 
   function primary() {
     const total = Object.values(run.items).reduce((sum, n) => sum + n, 0);
-    const heading = '<h2>' + DB.classes[hero.id].name + '</h2>';
+    const heading = '<h2>' + DB.classes[hero.id].given + '<small> ' + DB.classes[hero.id].name + '</small></h2>';
     return (
       heading +
       attack() +

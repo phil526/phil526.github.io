@@ -8,7 +8,7 @@ Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const parties = [];
-const ids = DB.classes.map((_, id) => id);
+const ids = [0, 1, 2, 3, 4, 5];
 for (const a of ids)
   for (const b of ids) if (a < b) parties.push(ids.filter((id) => id !== a && id !== b));
 const foes = [
@@ -16,8 +16,12 @@ const foes = [
   ['cap', 'hornet', 'boar'],
   ['wolf', 'owl', 'guard'],
   ['shade', 'eye', 'hound'],
+  ['crab', 'monk', 'jelly'],
+  ['hawk', 'brute', 'spark'],
+  ['lantern', 'samurai', 'fox'],
+  ['voidknight', 'maw', 'wraith'],
 ];
-const bosses = ['drake', 'regent', 'titan', 'seraph'];
+const bosses = ['drake', 'regent', 'titan', 'seraph', 'mizuchi', 'raikou', 'kuzunoha', 'sovereign'];
 const all = DB.zones.map((_, index) => index);
 let passed = 0;
 function check(name, f) {
@@ -31,9 +35,9 @@ function boss(zone) {
   DB.enter(g, 0);
   return g;
 }
-check('Four distinct maps, same accessible five-room structure, escalating encounters', () => {
-  assert.equal(DB.zones.length, 4);
-  assert.equal(new Set(DB.zones.map((z) => JSON.stringify(z.rooms))).size, 4);
+check('Eight distinct maps, same accessible five-room structure, escalating encounters', () => {
+  assert.equal(DB.zones.length, 8);
+  assert.equal(new Set(DB.zones.map((z) => JSON.stringify(z.rooms))).size, 8);
   for (const zone of all) {
     const z = DB.zones[zone];
     assert.deepEqual(z.foes, foes[zone]);
@@ -178,34 +182,36 @@ check('Boss phases shift vulnerabilities and enable distinct mechanics at half h
     g.order = [4, 0, 1, 2, 3];
     g.round = 2;
     const next = DB.intent(g);
-    assert.equal(next.aoe, zone === 3);
+    assert.equal(next.aoe, zone === 3 || !!z.rage?.area);
     const fx = DB.enemyAct(g);
     assert.equal(fx.name, next.name);
     if (zone === 1) {
       assert.equal(e.hp, after + 8);
       assert(fx.hits.some(([slot, text]) => slot === 4 && text === '+8'));
     }
-    if (zone === 3) assert.equal(fx.hits.length, 4);
+    if (zone === 3 || z.rage?.area) assert.equal(fx.hits.filter(([slot]) => slot < 4).length, 4);
+    if (z.rage?.regrow) assert(fx.hits.some(([slot, text]) => slot === 4 && text === '+' + z.rage.regrow));
     const resumed = DB.restore(clone(g));
     assert.equal(resumed.enemy.enraged, true);
     assert.deepEqual(DB.weak(resumed.enemy), DB.weak(e));
   }
 });
-check('Sixty-seven tradeable items with distinct regional weapon tiers and boss treasures', () => {
-  assert.equal(DB.catalog.length, 67);
-  assert.equal(DB.catalog.filter((item) => item.zone === 0).length, 22);
-  assert.equal(new Set(DB.catalog.map((i) => i.id)).size, 67);
+check('Tradeable items with distinct regional weapon tiers and boss treasures', () => {
+  const owners = DB.classes.length;
+  assert.equal(DB.catalog.length, 34 + 7 * (2 * owners + 3));
+  assert.equal(DB.catalog.filter((item) => item.zone === 0).length, 3 * owners + 4);
+  assert.equal(new Set(DB.catalog.map((i) => i.id)).size, DB.catalog.length);
   for (const zone of all.slice(1)) {
-    assert.equal(DB.catalog.filter((item) => item.zone===zone && item.base).length,6);
+    assert.equal(DB.catalog.filter((item) => item.zone===zone && item.base).length, owners);
     const items = DB.catalog.filter((item) => item.zone === zone && !item.base);
-    assert.equal(items.length, 9);
+    assert.equal(items.length, owners + 3);
     for (const [key, item] of items.entries()) {
       const data = { zone },
         home = DB.lodge(data);
       home.gold = item.price;
-      assert.equal(item.id, 'z' + zone + (key < 6 ? 'w' + key : 't' + (key - 6)));
+      assert.equal(item.id, 'z' + zone + (key < owners ? 'w' + key : 't' + (key - owners)));
       assert.equal(DB.trade(data, null, item.id, 'buy'), '');
-      if (key < 6) {
+      if (key < owners) {
         assert.equal(item.power, zone + 4);
         assert.equal(item.owner, key);
         assert.equal(DB.trade(data, null, item.id, 'equip'), '');

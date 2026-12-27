@@ -177,5 +177,5 @@ for (let id = 0; id < DB.classes.length; id++) {
   assert.notEqual(transferred.boon, slots[0].boon);
   for (const [stat, n] of Object.entries(item.stats)) assert.equal(friend[stat], n);
 }
-assert.equal(boons.size, 24);
-console.log('OK 24 class bonuses, regular and cursed equipment, swaps and free transfers');
+assert.equal(boons.size, 27); // recruits add Dark, MP-skill and boss boons
+console.log('OK ' + boons.size + ' class bonuses, regular and cursed equipment, swaps and free transfers');

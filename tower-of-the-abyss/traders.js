@@ -38,6 +38,15 @@ const Traders = (() => {
       'Toxic Dart inflicts 2 extra poison',
       'Detonate deals 4× poison damage',
     ],
+    ['+4 Piercing damage', 'Take 3 less damage below half HP', '+3 damage with MP skills', '+5 damage against bosses'],
+    [
+      '+4 Light damage',
+      'Take 4 less damage when guarding or taunting',
+      '+3 damage with MP skills',
+      '+5 damage against bosses',
+    ],
+    ['+4 Fire damage', 'Take 3 less damage below half HP', '+3 damage with MP skills', '+5 damage against bosses'],
+    ['+4 Dark damage', 'Take 4 less damage from area attacks', '+3 damage with MP skills', '+5 damage against bosses'],
   ];
   // Each row of four follows the slot order in the shop. The two markets
   // share motifs but have distinct prices, effects and silhouettes.

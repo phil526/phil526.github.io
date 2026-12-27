@@ -221,7 +221,7 @@
     '" aria-hidden="true" style="--image:' +
     id * 25 +
     '%"></i>';
-  const heroName = (h) => classes[h.id].name;
+  const heroName = (h) => classes[h.id].given;
   const showGold = (n) => span(icon('gold') + ' ' + n, 'money');
   const lit = (content, color) => '<span style="color:' + color + '">' + content + '</span>';
   const makeInn = () =>
@@ -292,7 +292,7 @@
           [hp, mp] = DB.values(profile);
         const heir = data.heirloom?.id === i;
         const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff', 'Leaf'][i];
-        const label = '<h2>' + c.name + '</h2>' + span(c.role, 'role');
+        const label = '<h2>' + c.hero + '</h2>' + span(c.name + ' · ' + c.role, 'role');
         const art = face(i) + span(uiIcon(role), 'classseal');
         const guide = TowerExtras.guests[data.companion];
         const stats = row(
@@ -353,7 +353,7 @@
     refreshRoster();
     hintKeys();
     if (data.heirloom)
-      tip(classes[data.heirloom.id].name + ' starts with ' + data.heirloom.perk.name + '.');
+      tip(classes[data.heirloom.id].given + ' starts with ' + data.heirloom.perk.name + '.');
     if (data.tonic) tip('An extra potion awaits your next party.');
   }
 
