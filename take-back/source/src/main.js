@@ -134,7 +134,7 @@ async function startMap(opts) {
   const world = new World(scene); G.world = world
   const map = MAPS[opts.map].build(world, opts); G.map = map
   // a story chapter can re-dress the map before it is sealed: its own enemies, objectives, props and lighting
-  G.factionWar = false; G.wound = null; G.rail = null; G.targets = []
+  G.factionWar = false; G.wound = null; G.rail = null; G.targets = []; G.launcher = null
   if (opts.chapter && G.chapter.active) G.chapter.prep?.(world, map, opts)
   if (!opts.scene) { autoDoors(world); G.facades = dressFacades(world) }
   world.finish()
@@ -488,7 +488,7 @@ function updateObjectives(dt) {
   let done = false
   if (ob.clear) done = G.enemies.filter(e => ob.clear === true || ob.clear.includes(e.group)).every(e => e.dead)
   if (ob.cond) { done = !!ob.cond(G, dt) || !!G.devForce; G.devForce = false }
-  if (ob.reach) { const p = G.player.pos, b = ob.reach; done = p.x > b[0] && p.x < b[2] && p.z > b[1] && p.z < b[3] && (!ob.after || G.enemies.filter(e => ob.after.includes(e.group)).every(e => e.dead)) }
+  if (ob.reach) { const p = G.player.pos, b = ob.reach; done = p.x > b[0] && p.x < b[2] && p.z > b[1] && p.z < b[3] && (!ob.ys || Math.abs(p.y - ob.y) < 1.6) && (!ob.after || G.enemies.filter(e => ob.after.includes(e.group)).every(e => e.dead)) }
   if (done && ob.trap && G.last?.chapter && G.chapter.active) { G.obj++; G.chapter.trap(); return }
   if (done) {
     if (ob.onDone) ob.onDone(G)
@@ -676,7 +676,7 @@ G.devJump = (n, map) => {
   if (G.state !== 'menu') C.quit()
   Object.assign(C, { active: true, diff, time, n, ended: false })
   G.scn = null
-  const titles = { checkpoint: 'Chapter 1 · The checkpoint', house: 'Chapter 1 · The main house', wards: 'Chapter 2 · Critical Condition', basement: 'Chapter 2 · Lights Out', hospital: 'Chapter 2 · Code Black', road: 'Chapter 2 · Out the back gate', docks: 'Chapter 2 · The river', city: 'Chapter 3 · Across the river' }
+  const titles = { checkpoint: 'Chapter 1 · The checkpoint', house: 'Chapter 1 · The main house', wards: 'Chapter 2 · Critical Condition', basement: 'Chapter 2 · Lights Out', hospital: 'Chapter 2 · Code Black', road: 'Chapter 2 · Out the back gate', docks: 'Chapter 2 · The river', city: 'Chapter 3 · Across the river', hollow: 'Chapter 4 · Hollow Ground', airfield: 'Chapter 5 · Varek Airfield' }
   startMap({ map, time, squad: n === 1 ? 2 : 0, diff, chapter: n, loadTitle: titles[map] || '' })
 }
 function finish() {
@@ -753,6 +753,8 @@ function tick(dt, draw = true) {
         if (P.kit[P.nade] <= 0) { const k = KINDS.find(k => P.kit[k] > 0); if (k) P.nade = k }
         I.pressed.add(P.nade)
       }
+      // Chapter 4 on: once you carry the launcher, the frag button fires it instead
+      if (G.launcher && G.launcher.n > 0 && W.lock !== 'none' && (I.pressed.has('frag') || (I.pressed.has('throw') && P.nade === 'frag'))) { G.launcher.fire(); I.pressed.delete('frag'); I.pressed.delete('throw') }
       for (const kind of KINDS) if (I.pressed.has(kind)) P.nade = kind
       for (const kind of KINDS) if (I.pressed.has(kind) && P.throwT <= 0 && W.t.reload <= 0 && W.lock !== 'none') {
         if (P.kit[kind] <= 0) { A.play('dry', { vol: .4 }); continue }

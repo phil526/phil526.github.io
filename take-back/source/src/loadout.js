@@ -141,6 +141,11 @@ function storyItems(G) {
   if (n === 2 && m === 'wards' && it.has('kit') && !it.has('card')) out.push(["Varga's note", '"Office. Safe. Zero four one nine."'])
   if (n > 2 || m !== 'wards' || it.has('card')) out.push(['Bodycam card', 'everything your camera saw at the house: the proof'])
   if (n === 3) out.push(['Phone number', 'Nadia Kerr, the analyst who can read the card'])
+  if (n >= 4) out.push(['Radio', 'Nadia Kerr in your ear; Dr Varga waiting with the car'])
+  if (n >= 5 || it.has('tags')) out.push(['Dog tags', 'Carl Richards and Rick Owens. You are taking them home'])
+  if (n === 4 && it.has('launcher')) out.push(['Launcher', 'from the Hollow Ground armoury: your grenade button fires it'])
+  if (n === 5) out.push(['The Varek files', 'the order for tonight, signed SHEPHERD'])
+  if (n === 5 && it.has('fakecam')) out.push(["Their bodycam", "the fake team's own footage of the lie"])
   return out
 }
 

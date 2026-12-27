@@ -93,15 +93,24 @@ export function makeRain(scene, n = 1600) {
   const R = 14
   const reset = (i, cx, cy, cz, top) => {
     const x = cx + (Math.random() - .5) * R * 2, z = cz + (Math.random() - .5) * R * 2, y = top ? cy + 8 + Math.random() * 4 : cy - 4 + Math.random() * 14
-    pos.set([x, y, z, x + .02, y + .45, z + .05], i * 6); vel[i] = 13 + Math.random() * 5
+    const len = .28 + Math.random() * .42   // streaks of different lengths read as depth
+    if (Math.hypot(x - cx, z - cz) < 1.4) { pos.set([cx + 99, -999, cz, cx + 99, -999, cz], i * 6); vel[i] = 0; return }   // none right in front of the lens
+    pos.set([x, y, z, x + .02, y + len, z + .05], i * 6); vel[i] = 12 + Math.random() * 6
   }
   for (let i = 0; i < n; i++) reset(i, 0, 0, 0)
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3))
-  const m = new T.LineBasicMaterial({ color: 0x8a96a8, transparent: true, opacity: .32, depthWrite: false })
-  const ls = new T.LineSegments(g, m); ls.frustumCulled = false; scene.add(ls)
+  const m = new T.LineBasicMaterial({ color: 0x8a96a8, transparent: true, opacity: .2, depthWrite: false })
+  const ls = new T.LineSegments(g, m); ls.frustumCulled = false
+  // splashes on the ground round your feet: tiny flecks that flash and fade where drops land
+  const ns = 220, sp = new Float32Array(ns * 3), sc = new Float32Array(ns * 3), life = new Float32Array(ns)
+  for (let i = 0; i < ns; i++) life[i] = Math.random()
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(sp, 3)); sg.setAttribute('color', new T.BufferAttribute(sc, 3))
+  const sm = new T.PointsMaterial({ size: .045, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true })
+  const pts = new T.Points(sg, sm); pts.frustumCulled = false
+  const grp = new T.Group(); grp.add(ls, pts); scene.add(grp)
   return {
-    obj: ls,
-    update(dt, cam) {
+    obj: grp,
+    update(dt, cam, ground) {
       const c = cam.position
       for (let i = 0; i < n; i++) {
         const k = i * 6, d = vel[i] * dt
@@ -109,8 +118,15 @@ export function makeRain(scene, n = 1600) {
         if (pos[k + 1] < c.y - 5 || Math.abs(pos[k] - c.x) > R || Math.abs(pos[k + 2] - c.z) > R) reset(i, c.x, c.y, c.z, pos[k + 1] < c.y - 5)
       }
       g.attributes.position.needsUpdate = true
+      const fy = c.y - 1.6
+      for (let i = 0; i < ns; i++) {
+        life[i] -= dt * 5
+        if (life[i] <= 0) { life[i] = 1; const a = Math.random() * 6.283, r = .6 + Math.random() * 7; const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; sp[i * 3] = x; sp[i * 3 + 1] = (ground ? ground(x, z, fy) : fy) + .02; sp[i * 3 + 2] = z }
+        const k = life[i] * life[i] * .35; sc[i * 3] = k * .8; sc[i * 3 + 1] = k * .88; sc[i * 3 + 2] = k
+      }
+      sg.attributes.position.needsUpdate = true; sg.attributes.color.needsUpdate = true
     },
-    dispose() { scene.remove(ls); g.dispose(); m.dispose() },
+    dispose() { scene.remove(grp); g.dispose(); m.dispose(); sg.dispose(); sm.dispose() },
   }
 }
 // The building loses its power: every lamp, bulb, light shaft and glow dies with a clunk (a few flicker first)

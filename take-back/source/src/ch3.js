@@ -250,6 +250,6 @@ function end(ch) {
   ch.fade(0); clearTimeout(ch.subT); $('sub').classList.remove('on')
   G.state = 'menu'
   ch.card('CHAPTER 3 COMPLETE', 'Dark Network',
-    `The card is real. The order that sent Team TB-07 to the compound named no scientist and expected no one back, and it was signed by SHEPHERD, someone high enough to have OVERWATCH answer to them.<br><br>Every copy of the order went through one machine: a server at Hollow Ground, a forward base nobody was supposed to be using any more. If it is still running, it holds the proof. Halberd will be guarding it.<br><br><small>Chapter 4: Hollow Ground. Coming next.</small>`,
-    'Back to menu', () => { ch.active = false; ch.h.toMenu() })
+    `The card is real. The order that sent Team TB-07 to the compound named no scientist and expected no one back, and it was signed by SHEPHERD, someone high enough to have OVERWATCH answer to them.<br><br>Every copy of the order went through one machine: a server at Hollow Ground, a forward base nobody was supposed to be using any more. If it is still running, it holds the proof. Halberd will be guarding it.<br><br><small>Chapter 4: Hollow Ground.</small>`,
+    'Continue to Chapter 4', () => { ch.n = 4; G.chapter.begin(ch.diff, 'night', 4) }, ['Back to menu', () => { ch.active = false; ch.h.toMenu() }])
 }
