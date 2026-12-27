@@ -10,7 +10,7 @@ const HD2D = (() => {
     PLATE_H = 135; // 1/4 of the 960 × 540 composition the paintings use
   const images = new Map();
   let world, dof, dofCtx, zoom, zoomCtx, plate, plateCtx;
-  let glow, glowCtx, spell, spellLight, grade, tint, pool, flash;
+  let glow, glowCtx, spell, spellLight, grade, dim, tint, pool, flash;
   let lastPlate = -1e9,
     lastURL = '';
 
@@ -87,9 +87,9 @@ const HD2D = (() => {
     spellplane.after(glow);
     grade = document.createElement('div');
     grade.className = 'grade';
-    grade.innerHTML = '<i class="tint"></i><i class="pool"></i><i class="flash"></i>';
+    grade.innerHTML = '<i class="dim"></i><i class="tint"></i><i class="pool"></i><i class="flash"></i>';
     lens.after(grade);
-    [tint, pool, flash] = grade.children;
+    [dim, tint, pool, flash] = grade.children;
     world.classList.add('hd2d');
     lastPlate = -1e9;
     idle();
@@ -97,6 +97,7 @@ const HD2D = (() => {
 
   function idle() {
     if (!grade) return;
+    dim.style.opacity = 0;
     tint.style.opacity = 0;
     pool.style.opacity = 0;
     flash.style.opacity = 0;
@@ -170,14 +171,16 @@ const HD2D = (() => {
     zoomBlur(cam, w, h);
     bloom();
     tint.style.background = cam.color;
-    tint.style.opacity = (cam.grade * 0.32).toFixed(3);
+    tint.style.opacity = (cam.grade * 0.22).toFixed(3);
+    // The field darkens a touch so the spell carries the light (as in the clip).
+    dim.style.opacity = (cam.grade * 0.9).toFixed(3);
     // The light sits where the focus lands on screen (stage units).
     const fx = (w / 2 + (cam.focus.x - w / 2) * cam.zoom + cam.tx).toFixed(1) + 'rem',
       fy = (h / 2 + (cam.focus.y - h / 2) * cam.zoom + cam.ty).toFixed(1) + 'rem';
     pool.style.setProperty('--px', fx);
     pool.style.setProperty('--py', fy);
     pool.style.setProperty('--pc', cam.color);
-    pool.style.opacity = (cam.grade * 0.6).toFixed(3);
+    pool.style.opacity = (cam.grade * 0.28).toFixed(3);
     flash.style.setProperty('--px', fx);
     flash.style.setProperty('--py', fy);
     flash.style.opacity = cam.flash.toFixed(3);

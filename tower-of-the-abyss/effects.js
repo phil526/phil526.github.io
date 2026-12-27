@@ -42,6 +42,8 @@
   const hues = {
     ...zoneSpells,
     'Blood Edge': ruby,
+    Sunder: gold,
+    Cleave: sun,
     Earthsplitter: ['#522737', '#ae533e', '#e69c56', '#fff1af'],
     'Aegis Blow': ice,
     Judgment: sun,
@@ -216,8 +218,8 @@
     if (!u || u === 1) return;
     const flash = swell * (1 - at(t, 0.54, 0.69)) ** 2;
     // Philip's rule: small gold hit stars, never a big white comic burst.
-    halo(p, r * 1.1, col[1], flash * 0.5);
-    halo(p, r * 0.36, gold[1], flash * 0.6);
+    halo(p, r * 0.6, gold[1], flash * 0.45);
+    halo(p, r * 0.3, '#ffc94a', flash * 0.5);
     star(p, 0.5 * r, gold[1], flash, -0.41, 0.64);
     star(p, 0.34 * r, gold[3], flash, 0.36, 0.68);
     const shock = ease(u * 1.7) * r;
@@ -389,7 +391,7 @@
   }
 
   function fireOrb(p, radius, col, alpha) {
-    halo(p, radius * 3.2, col[1], alpha * 0.83);
+    halo(p, radius * 2.2, col[1], alpha * 0.6);
     disk(p, radius, col[0], alpha);
     disk(add(p, 0, -radius * 0.13), radius * 0.91, col[1], alpha);
     disk(add(p, 0, radius * 0.13), radius * 0.77, col[2], alpha);
@@ -425,7 +427,7 @@
     if (t < 0.19 || t > end + 0.18) return;
     const k = at(t, 0.19, end),
       u = k * (0.35 + 0.65 * k);
-    const fade = 1 - at(t, end, end + 0.16);
+    const fade = 1 - at(t, end, end + 0.07);
     const point = (f) => add(between(a, b, f), 0, -sin(PI * f) * (45 + offset * 800) * scale);
     const head = point(u);
     const size = (16 + ease(k) * 11) * scale;
@@ -552,7 +554,7 @@
       alpha = sin(PI * u);
     const floor = add(p, 0, r * 0.72);
     const shield = ['Defend', 'Bulwark', 'Block', 'Intercept'].includes(name);
-    halo(p, r * (shield ? 0.9 : 1.2), col[1], alpha * (shield ? 0.25 : 0.4));
+    halo(p, r * (shield ? 0.7 : 1), col[1], alpha * (shield ? 0.12 : 0.25));
     if (!shield) {
       const radius = r * (0.39 + 0.54 * ease(u));
       under(() => {
@@ -578,8 +580,9 @@
       const radius = r * 0.62 * (0.6 + 0.4 * back) * (pop > 0 ? 1 : 0);
       const life = sin(PI * at(t, 0.14 + delay, 0.92));
       lit(() => {
-        disk(p, radius, col[1], life * 0.12, radius * 1.18);
-        disk(p, radius, col[2], life * 0.8, radius * 1.18, 2);
+        disk(p, radius * 1.25, col[1], life * 0.06, radius * 1.4);
+        disk(p, radius * 1.25, col[2], life * 0.6, radius * 1.4, 1.5, -PI / 2, PI * 0.5);
+        disk(p, radius * 1.25, col[2], life * 0.25, radius * 1.4, 1);
       });
       under(() => disk(add(p, 0, r * 0.78), radius * 1.1, col[2], life * 0.7, radius * 1.1 * ground, 2));
       const center = add(p, -r * 0.42, (0.72 - u) * r * 0.5 - r * 0.2);
@@ -626,7 +629,7 @@
       foot = add(p, 0, r * 0.77);
     seal(foot, r * 0.85 * ease(f), col, alpha, t * 4, 0.28);
     const landing = between(top, foot, f * f);
-    const radius = r * (0.08 + 0.39 * at(t, 0.45, 0.55)) * (big ? 1 : 0.55);
+    const radius = r * (0.3 + 0.25 * at(t, 0.45, 0.55)) * (big ? 1 : 0.7);
     // A soft shaft from the sky: warm edges, a gold core, no white slab.
     lit(() => {
       for (let i = 0; i < 3; i++) {
@@ -719,7 +722,7 @@
   function physical(p, r, col, t, name) {
     if (name === 'Cleave' || name === 'Sunder') {
       slash(p, r * 1.52, 2.46, col, t, 52);
-      if (name === 'Sunder') slash(p, r * 1.55, 3.94, ruby, t - 0.067, -64);
+      if (name === 'Sunder') slash(p, r * 1.55, 3.94, sun, t - 0.067, -64);
     } else if (name === 'Strike' || name === 'Soul Rend') {
       for (let j = -1; j <= 1; j++)
         slash(add(p, j * 16, -j * 12), r * 1.22, 0.88 + j * 0.15, col, t + j * 0.015, 21, 0.49);

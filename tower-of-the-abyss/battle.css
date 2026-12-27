@@ -742,7 +742,7 @@ body[data-scene='combat'] #hud {
   opacity: 0;
   white-space: nowrap;
   font:
-    700 39rem/1.02 Display,
+    700 32rem/1.02 Display,
     serif;
   color: #ffefd8;
   text-shadow:

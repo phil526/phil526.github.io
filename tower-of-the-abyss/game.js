@@ -2515,7 +2515,7 @@
           'rem;top:' +
           Math.max(137, point.foot - point.h) +
           'rem;--wait:' +
-          duration * 0.46 +
+          (duration * 0.54 + 60 * fx.hits.findIndex(([s]) => s === slot)) +
           'ms;--life:' +
           duration * 0.56 +
           'ms';

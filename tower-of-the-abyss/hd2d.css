@@ -65,6 +65,12 @@ body[data-scene='combat'] #world {
   inset: 0;
   opacity: 0;
 }
+/* The stage dims under a spell so its light reads; then a soft colour wash. */
+.grade .dim {
+  inset: -400rem -900rem;
+  background: rgba(20, 15, 30, 0.28);
+  mix-blend-mode: multiply;
+}
 /* Spell light washes the whole scene, past the stage edges. */
 .grade .tint {
   inset: -400rem -900rem;
