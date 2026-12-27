@@ -4,6 +4,7 @@ import {roadX} from './route'
 import {release,siren} from './battle'
 import {burst,fork} from './sparks'
 import {meeting,rising,taking,morning} from './reunion'
+import {torches} from './stealth'
 
 // After the laboratory: the old street, the night train, the spire and the owner. breakout.js runs the
 // clock, the doors and the checkpoints; here is what is particular to each of these places: who comes
@@ -22,20 +23,6 @@ export const talking=st=>!!(st.did.lines?.length||st.did.pause>0)
 function speech(dt,st,ctx){
  const d=st.did;if((d.pause=(d.pause||0)-dt)>0||!d.lines?.length)return
  const [text,secs,act]=d.lines.shift();if(text)ctx.say(text,secs+.3);d.pause=secs;act?.()
-}
-// Lamps on their guns. A cone of light each; on a drone it hangs from the eye.
-const coneGeo=new T.CylinderGeometry(.05,1.25,8,20,1,true).translate(0,-4,0).rotateX(-Math.PI/2)
-const coneMat=color=>new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{c:{value:new T.Color(color)}},
- vertexShader:'varying float a;varying vec3 e,n;void main(){a=uv.y;vec4 q=modelViewMatrix*vec4(position,1.);e=-q.xyz;n=normalMatrix*normal;gl_Position=projectionMatrix*q;}',
- fragmentShader:'varying float a;varying vec3 e,n;uniform vec3 c;void main(){float f=pow(abs(dot(normalize(e),normalize(n))),1.5);gl_FragColor=vec4(c*f*(.02+.36*a*a*a)*smoothstep(.4,2.4,length(e)),1.);}'})
-const white=coneMat(0xcfe9ff),red=coneMat(0xff5a34)
-export function torches(enemies,level){
- for(const e of enemies){
-  if(e.boss||e.turret)continue
-  if(!level?.torches){if(e.torch)e.torch.visible=false;continue}
-  if(!e.torch){e.torch=new T.Mesh(coneGeo,e.drone||e.android?red:white);e.g.add(e.torch);if(e.drone){e.torch.position.set(0,-.2,.2);e.torch.rotation.x=.32}else{e.torch.position.set(-.1,1.42,.35);e.torch.rotation.x=.09}}
-  e.torch.visible=!!e.hp&&!(e.android&&e.dormant)
- }
 }
 // Down on a rope out of the dark
 const FALL=.95
@@ -59,7 +46,7 @@ const alive=(st,...n)=>n.some(i=>st.foes[i]?.hp)
 const waders=[]
 function wade(p,ctx){waders.length=0;waders.push({x:p.x,z:p.z,k:ctx.moving?1:.15});for(const e of ctx.enemies)if(waders.length<6&&e.hp&&!e.held&&!e.drone&&!e.turret&&!e.dormant&&Math.hypot(e.p.x-p.x,e.p.z-p.z)<14)waders.push({x:e.p.x,z:e.p.z,k:e.travel>.004?.8:.12});return waders}
 export function always(dt,p,st,ctx){
- speech(dt,st,ctx);ropes(dt,p,st,ctx);hatches(dt,p,st);torches(ctx.enemies,st.level);if(st.level.pool)st.level.pool.ripple(wade(p,ctx));st.level.folk?.tick(ctx.time,dt,p,!!st.did.fright)
+ speech(dt,st,ctx);ropes(dt,p,st,ctx);hatches(dt,p,st);if(st.level.pool)st.level.pool.ripple(wade(p,ctx));st.level.folk?.tick(ctx.time,dt,p,!!st.did.fright)
 }
 // The nearest of those who are after him
 const hunt=(p,ctxFoes,x,z)=>{let best=[x,z],d=1e9;for(const e of ctxFoes)if(e.hp&&!e.held){const q=near2(e.p,p);if(q<d){d=q;best=[e.p.x,e.p.z]}}return best}

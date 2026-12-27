@@ -37,7 +37,7 @@ const BattleCam = (() => {
     Judgment: '#ffc95a',
     Sanctuary: '#ffd27a',
     Starfall: '#9d8cff',
-    Slash: '#ffc260',
+    Slash: '#ff6a4a', // hot steel red, so blades don't share the Light gold
     'Gold Rush': '#ffc95a',
     Stampede: '#ffb44a',
     Dark: '#b24cff',
@@ -103,7 +103,7 @@ const BattleCam = (() => {
   // How long a move plays. Big moves get extra time for the push and swing.
   function stretch(fx, duration, points) {
     const tier = plan(fx, points, duration).tier;
-    return tier === 'big' ? Math.round(duration * 1.6) : duration;
+    return tier === 'big' ? Math.round(duration * 2.1) : duration;
   }
 
   function shake(sh, p) {
@@ -132,33 +132,59 @@ const BattleCam = (() => {
       roll = 0, // degrees of camera roll
       blur = 0,
       grade = 0,
-      flash = 0;
+      flash = 0,
+      white = 0, // near-white impact sphere, 0..1
+      whiteGrow = 0,
+      fg = 0,
+      rays = 0, // light rays / speed lines from the caster, 0..1
+      angle = 0; // 1 = the reverse-angle backdrop
     const cut = 0.8;
     if (sh.tier === 'big') {
-      const push = out3(span(p, 0, 0.13));
-      const swing = inOut(span(p, 0.22, 0.48));
+      // A five-shot mini film like the clip: push in on the caster, hold the
+      // close-up while the power gathers, whip to a new angle on the target,
+      // a white flash on the blow, then the impact shot, then a hard cut wide.
+      const push = out3(span(p, 0, 0.1));
+      const gather = span(p, 0.1, 0.3);
+      const swing = inOut(span(p, 0.3, 0.48));
       const hold = span(p, 0.48, cut);
+      // A melee hero has already dashed most of the way in by the cut, so the
+      // swing starts from there, not from the empty spot they left.
+      // A spell's camera rides along with the bolt (effects.js comet timing:
+      // 0.19 -> 0.53), so the reverse shot never waits on an idle target.
+      const bolt = span(p, 0.19, 0.53);
+      const from = sh.melee
+        ? p > 0.3
+          ? 0.55 + 0.45 * swing
+          : swing
+        : p > 0.3
+          ? Math.min(1, bolt * (0.35 + 0.65 * bolt) + 0.12) // lead the bolt a little
+          : 0;
       focus = {
-        x: mix(sh.source.x, sh.target.x, swing),
-        y: mix(sh.source.y, sh.target.y, swing),
+        x: mix(sh.source.x, sh.target.x, from),
+        y: mix(sh.source.y, sh.target.y, from),
       };
-      // A hard push-in like the clip (about 1.6x on the caster), easing back a
-      // little as the camera swings onto the target.
-      // Right in close like the clip: about 2.4x on the caster, still ~2x on
-      // the target after the swing, creeping in while it holds.
-      zoom = 1 + 1.25 * push + 0.15 * span(p, 0.13, 0.22) - 0.2 * swing + 0.12 * hold;
-      center = 0.9 * push;
-      // A slight Dutch roll while held close, like a handheld camera leaning in.
-      roll = sh.side * (2.6 * push - 1.2 * swing + 0.6 * hold);
-      // A smaller swing when this close, so the target never slides out of shot.
-      orbit = sh.side * 0.45 * (swing + 0.18 * hold);
-      // Blur follows how fast the camera is moving in.
-      // Blur follows camera speed: up in a blink, gone once the push settles.
-      blur = 0.85 * sin(PI * span(p, 0, 0.17)) ** 0.7;
-      blur = max(blur, 0.9 * sin(PI * span(p, 0.22, 0.48))); // and through the swing
-      grade = 0.75 * span(p, 0, 0.16);
-      // A long warm bloom on the blow, like the clip's blown-out highlight.
-      flash = p > sh.impact && p < sh.impact + 0.16 ? (1 - span(p, sh.impact, sh.impact + 0.16)) ** 1.6 : 0;
+      zoom = 1 + 0.95 * push + 0.12 * gather - 0.12 * swing + 0.12 * hold;
+      center = push;
+      roll = sh.side * (2.6 * push + 0.8 * gather - 2.4 * swing + 0.7 * hold);
+      orbit = sh.side * (0.25 * gather + 0.55 * swing + 0.12 * hold);
+      // Zoom blur rides the camera's speed: the push and the whip.
+      blur = 0.9 * sin(PI * span(p, 0, 0.13)) ** 0.7;
+      blur = max(blur, 0.5 * sin(PI * span(p, 0.3, 0.4)));
+      grade = 0.8 * span(p, 0, 0.14);
+      // Light rays and speed lines burst from the caster while it gathers power.
+      rays = span(p, 0.08, 0.15) * (1 - span(p, 0.27, 0.33));
+      // Mid-whip, hidden by the blur, the set switches to the reverse angle.
+      // A hard cut at the end of the gather: the whole swing then plays from
+      // the reverse side, so nobody changes sides mid-move.
+      angle = p > 0.3 ? 1 : 0;
+      // Over-the-shoulder: the hero's own silhouette in the near foreground of
+      // the reverse shot, so it reads as the camera having turned round.
+      fg = sh.hero && !sh.melee ? span(p, 0.4, 0.46) : 0;
+      // The clip's white-out: a near-white sphere for a beat, then a long glow.
+      // A hard-rimmed sphere that grows fast, holds a beat, then goes (about 0.15 s).
+      white = p > sh.impact - 0.01 ? (1 - span(p, sh.impact + 0.05, sh.impact + 0.12)) ** 1.5 : 0;
+      whiteGrow = span(p, sh.impact - 0.01, sh.impact + 0.03);
+      flash = p > sh.impact && p < sh.impact + 0.24 ? (1 - span(p, sh.impact, sh.impact + 0.24)) ** 1.2 : 0;
     } else if (sh.tier === 'hit') {
       const push = out3(span(p, 0, 0.3));
       focus = {
@@ -191,6 +217,10 @@ const BattleCam = (() => {
       roll = mix(roll, 0, e);
       blur = 0;
       flash = 0;
+      white = 0;
+      rays = 0;
+      fg = 0;
+      angle = e < 0.5 ? angle : 0;
       grade *= 1 - span(p, cut, 1);
     }
     zoom = 1 + (zoom - 1) * strength;
@@ -203,20 +233,38 @@ const BattleCam = (() => {
     // Screen position the focus is pulled toward, then the pan that puts it there.
     // Pulled toward the middle of the open playfield, not the screen: the party
     // panel covers the right of the frame and the bars the top and bottom.
-    const pc = { x: w * 0.42, y: h * 0.47 };
+    // Reverse angle: the fighters are seen from the other side, so the whole
+    // lens is mirrored (game.js) and the camera aims at the mirrored focus.
+    // The mirror line runs through the target, so the target keeps its place on
+    // screen (clear of the party panel) and the caster swings round behind it.
+    const mirror = sh.tier === 'big' && angle > 0;
+    const axis = mirror && sh.target ? sh.target.x : w / 2;
+    if (mirror) focus = { x: 2 * axis - focus.x, y: focus.y };
+    const aim = sh.target && mirror ? { x: 2 * axis - sh.target.x, y: sh.target.y } : sh.target;
+    // On a big skill the subject sits a little lower, so the back row's heads
+    // stay clear of the top bar in the close-up.
+    const pc = { x: w * 0.42, y: h * (sh.tier === 'big' ? 0.53 : 0.47) };
     const sx = c.x + (focus.x - c.x) * (1 - center) + (pc.x - c.x) * center,
       sy = c.y + (focus.y - c.y) * (1 - center) + (pc.y - c.y) * center;
     let tx = sx - (c.x + (focus.x - c.x) * zoom),
       ty = sy - (c.y + (focus.y - c.y) * zoom);
     // Once on the target, keep it inside the middle 70% of the frame.
-    if (sh.tier === 'big' && p > 0.3 && sh.target) {
-      const gx = c.x + (sh.target.x - c.x) * zoom + tx,
-        gy = c.y + (sh.target.y - c.y) * zoom + ty;
-      tx += clamp(w * 0.12 - gx, 0, w) - clamp(gx - w * 0.72, 0, w);
+    if (sh.tier === 'big' && p > (sh.melee ? 0.3 : 0.47) && aim) {
+      const gx = c.x + (aim.x - c.x) * zoom + tx,
+        gy = c.y + (aim.y - c.y) * zoom + ty;
+      // On the reverse angle the target lands on the right, next to the party
+      // panel: hold it nearer the middle so the blow is not jammed against it.
+      const right = mirror ? 0.6 : 0.72;
+      tx += clamp(w * 0.12 - gx, 0, w) - clamp(gx - w * right, 0, w);
       ty += clamp(h * 0.2 - gy, 0, h) - clamp(gy - h * 0.75, 0, h);
     }
     // Never pan past the stage edge: the fighters' and spells' layers end there.
-    tx = clamp(tx, -(w - c.x) * (zoom - 1), c.x * (zoom - 1));
+    // (Mirrored, the layers span 2·axis − w … 2·axis instead of 0 … w.)
+    // Mirrored, allow a little past the far edge so the target can sit in the
+    // open middle; the backdrop is overscanned and the effects fade before it.
+    const L = mirror ? 2 * axis - w : 0,
+      R = L + w + (mirror ? 220 : 0);
+    tx = clamp(tx, w - c.x - (R - c.x) * zoom, -c.x - (L - c.x) * zoom);
     ty = clamp(ty, -(h - c.y) * (zoom - 1), c.y * (zoom - 1));
     return {
       zoom,
@@ -227,6 +275,13 @@ const BattleCam = (() => {
       blur,
       grade,
       flash,
+      white,
+      whiteGrow,
+      fg,
+      rays,
+      angle,
+      mirror,
+      axis,
       focus,
       color: sh.color,
       // The painted set sits behind the fighters, so it moves less and swings

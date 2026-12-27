@@ -358,6 +358,36 @@
     });
   }
 
+  // The clip's big blows throw hundreds of tiny hot sparks that fly out fast,
+  // slow down, then drift upward and wink out at different times.
+  function emberStorm(p, r, col, t, n = 220) {
+    const u = at(t, 0.49, 1);
+    if (!u || u === 1) return;
+    // Tongues of flame and light thrown outward first: they fill the frame
+    // for a beat the way the clip's fire does, then the sparks take over.
+    for (let i = 0; i < 16; i++) {
+      const k = clamp(u / (0.32 + 0.25 * rand(i + 51)));
+      if (k >= 1) continue;
+      const ang = i * 2.39996 + 0.4;
+      const pt = add(ray(p, ang, r * (0.3 + 2.1 * rand(i + 13)) * (1 - (1 - k) ** 2)), 0, -r * 0.4 * k);
+      halo(pt, r * (0.45 + 0.5 * rand(i + 17)) * (0.6 + 0.6 * k), i % 3 ? col[1] : col[2], (1 - k) ** 1.5 * 0.75);
+    }
+    lit(() => {
+      for (let i = 0; i < n; i++) {
+        const life = 0.3 + 0.7 * rand(i + 31);
+        const k = clamp(u / life);
+        if (k >= 1) continue;
+        const ang = i * 2.39996 + rand(i) * 0.6;
+        const fly = r * (0.5 + 3.6 * rand(i + 5)) * (1 - (1 - k) ** 3);
+        const pt = add(ray(p, ang, fly), sin(i * 3 + k * 7) * 5, -r * (0.2 + 0.8 * rand(i + 9)) * k * k);
+        const fade = (1 - k) ** 1.4 * (0.6 + 0.4 * sin(i * 7 + u * 40) ** 2);
+        const hot = i % 4 === 0 ? '#fffaf0' : col[2 + (i % 2)];
+        if (k < 0.35) streak(ray(pt, ang + PI, r * 0.9 * (0.35 - k)), pt, 2 + 2 * rand(i + 4), hot, fade);
+        else disk(pt, 1.6 + rand(i + 2) * 2.6, hot, fade);
+      }
+    });
+  }
+
   function smoke(p, r, t, start = 0.55, tint = '#2b2026') {
     const u = at(t, start, 1);
     if (!u || u === 1) return;
@@ -1112,6 +1142,8 @@
       // reference clip); plain attacks keep their tight hit.
       const field = min(p.h * 0.56, 94) * (skill ? 1.45 : grand ? 1.35 : 1);
       if ((skill || grand) && (kind === 'hurt' || kind === 'crit')) overexpose(p, field, col, t - i * 0.01);
+      if ((skill || grand) && (kind === 'hurt' || kind === 'crit'))
+        emberStorm(p, field, col, t - i * 0.01, max(90, round(320 / max(1, targets.length))));
       if (kind === 'dot') {
         impact(p, field * 0.67, venom, t);
         continue;
@@ -1203,9 +1235,10 @@
     if (!all.length) return;
     const unit = max(0.48, min(1.6, (points.slice(0, 4).find(Boolean)?.h || 120) / 120));
     const pad = 660 * unit; // room for the big blooms (overexpose)
-    const left = Math.floor(max(0, min(...all.map((p) => p.x)) - pad));
+    const ox = +ctx.canvas.dataset.ox || 0; // canvas x of stage x = 0
+    const left = Math.floor(max(-ox, min(...all.map((p) => p.x)) - pad));
     const top = Math.floor(max(0, min(...all.map((p) => p.y)) - pad));
-    const w = Math.ceil(min(ctx.canvas.width, max(...all.map((p) => p.x)) + pad) - left);
+    const w = Math.ceil(min(ctx.canvas.width - ox, max(...all.map((p) => p.x)) + pad) - left);
     const h = Math.ceil(min(ctx.canvas.height, max(...all.map((p) => p.y)) + pad) - top);
     if (w <= 0 || h <= 0) return;
     if (!body) (body = layer()), (light = layer()), (floor = layer());
@@ -1221,16 +1254,16 @@
     floor.globalCompositeOperation = 'lighter';
     c = body;
     const relative = points.map((p) => p && { x: (p.x - left) / unit, y: (p.y - top) / unit, h: p.h / unit });
-    edge = { l: -left / unit, t: -top / unit, r: (ctx.canvas.width - left) / unit, b: (ctx.canvas.height - top) / unit };
+    edge = { l: (-ox - left) / unit, t: -top / unit, r: (ctx.canvas.width - ox - left) / unit, b: (ctx.canvas.height - top) / unit };
     render(fx, relative, phase);
     ctx.save();
     ctx.globalAlpha = 1;
-    ctx.drawImage(body.canvas, 0, 0, w, h, left, top, w, h);
-    (floorCtx || glowCtx || ctx).drawImage(floor.canvas, 0, 0, w, h, left, top, w, h);
-    if (glowCtx) glowCtx.drawImage(light.canvas, 0, 0, w, h, left, top, w, h);
+    ctx.drawImage(body.canvas, 0, 0, w, h, left + ox, top, w, h);
+    (floorCtx || glowCtx || ctx).drawImage(floor.canvas, 0, 0, w, h, left + ox, top, w, h);
+    if (glowCtx) glowCtx.drawImage(light.canvas, 0, 0, w, h, left + ox, top, w, h);
     else {
       ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(light.canvas, 0, 0, w, h, left, top, w, h);
+      ctx.drawImage(light.canvas, 0, 0, w, h, left + ox, top, w, h);
     }
     ctx.restore();
   };

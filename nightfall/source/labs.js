@@ -246,23 +246,8 @@ export function buildLabs(n,f,helpers){
  }else for(let k=0;k<3;k++)b_(x+(k-1)*w*.3,h*.55,z+d/2+.012,w*.24,h*.5,.03,bone)
  }
  const cabinets=(f.vaults||[]).map(([x,z])=>floorVault(k_,x,z))
- // Far end: skyline window over the lift vault
- const end=-HALF,up=Math.min(5,n+2),sx=10.2
- const wide=new T.Mesh(new T.PlaneGeometry(11.4*GROW,2.5*GROW),skyPane);wide.position.set(0,5.55*GROW,end+.16);root.add(wide)
- for(let k=0;k<=6;k++)block(-5.7+k*1.9,5.55,end+.2,.09,2.5,.1,ink)
- block(0,5.55,end+.2,11.4,.08,.1,ink);block(0,4.2,end+.18,13,.2,.3,white)
- // Open where the lift stands (5.4 m wide and 3.7 m high, as in every wall) and at the foot of the stairs
- const HX=STAIR.half,SX=STAIR.x
- for(const [a,b] of [[-SIDE,LIFT-2.7],[LIFT+2.7,SX-HX]]){b_((a+b)/2,2.8,end,b-a,5.6,.3,white,{seam:1});w_(a,b,0,TOP,end-.15,end+.15)}
- w_(LIFT-2.7,LIFT+2.7,3.7,TOP,end-.15,end+.15);b_(LIFT,4.65,end,5.4,1.9,.3,white,{seam:1});block(0,5.6,end,13.4,3.6,.24,white,{seam:1})
- b_((SIDE+SX+HX)/2,2.6,end,SIDE-SX-HX,5.2,.3,white,{seam:1});w_(SX+HX,SIDE,0,TOP,end-.15,end+.15)
- w_(SX-HX,SX+HX,4.6,TOP,end-.15,end+.15)
- glow(root,LIFT,3.9,end+1.2,6,1.8,c).material.opacity=.35
- stairwell(k_,{root,skyPane,sign,c,up})
- // The opening for the lift you arrived in
- for(const s of [-1,1]){b_(s*(2.7+SIDE)/2,2.8,HALF,SIDE-2.7,5.6,.3,white,{seam:1});w_(s*2.7,s*SIDE,0,TOP,HALF-.15,HALF+.15)}
- w_(-2.7,2.7,3.7,TOP,HALF-.15,HALF+.15);b_(0,4.65,HALF,5.4,1.9,.3,white,{seam:1});block(0,5.5,HALF,13,3.6,.3,white,{seam:1})
- sign(0,7.6,HALF-.2,9,1.7,'0'+n+'  '+f.name.toUpperCase(),c,Math.PI)
+ const end=-HALF,up=Math.min(5,n+2)
+ ends(k_,{n,f,root,skyPane,sign})
  for(const s of [-1,1])for(const i of [1,4]){
  sign(s*8.86,4.05,edge(i),.9,.36,'0'+n+' / '+f.jp,c,-s*Math.PI/2)
  }
@@ -285,6 +270,32 @@ export function buildLabs(n,f,helpers){
  update(t,dt,at){rainTime.value=t;fog.time.value=t;alive.tick(t,dt,this.alarmed());sill.visible=alive.near(end,12);this.tick(t,dt,at)}})
 }
 
+// The walls at both ends of a research floor: the lift he came in by, the one he leaves by with the skyline
+// over it, and the stairs beside that.
+export function ends(k,{n,f,root,skyPane,sign,wall:paint=white}){
+ const c=f.color,big=grown(k,GROW),{block}=big,{block:b_,wall:w_}=k
+ // Far end: skyline window over the lift vault
+ const end=-HALF,up=Math.min(5,n+2),sx=10.2
+ const wide=new T.Mesh(new T.PlaneGeometry(11.4*GROW,2.5*GROW),skyPane);wide.position.set(0,5.55*GROW,end+.16);root.add(wide)
+ for(let k=0;k<=6;k++)block(-5.7+k*1.9,5.55,end+.2,.09,2.5,.1,ink)
+ block(0,5.55,end+.2,11.4,.08,.1,ink);block(0,4.2,end+.18,13,.2,.3,white)
+ // Open where the lift stands (5.4 m wide and 3.7 m high, as in every wall) and at the foot of the stairs
+ const HX=STAIR.half,SX=STAIR.x
+ for(const [a,b] of [[-SIDE,LIFT-2.7],[LIFT+2.7,SX-HX]]){b_((a+b)/2,2.8,end,b-a,5.6,.3,paint,{seam:1});w_(a,b,0,TOP,end-.15,end+.15)}
+ w_(LIFT-2.7,LIFT+2.7,3.7,TOP,end-.15,end+.15);b_(LIFT,4.65,end,5.4,1.9,.3,paint,{seam:1});block(0,5.6,end,13.4,3.6,.24,paint,{seam:1})
+ b_((SIDE+SX+HX)/2,2.6,end,SIDE-SX-HX,5.2,.3,paint,{seam:1});w_(SX+HX,SIDE,0,TOP,end-.15,end+.15)
+ w_(SX-HX,SX+HX,4.6,TOP,end-.15,end+.15)
+ glow(root,LIFT,3.9,end+1.2,6,1.8,c).material.opacity=.35
+ stairwell(k,{root,skyPane,sign,c,up})
+ // The opening for the lift you arrived in
+ for(const s of [-1,1]){b_(s*(2.7+SIDE)/2,2.8,HALF,SIDE-2.7,5.6,.3,paint,{seam:1});w_(s*2.7,s*SIDE,0,TOP,HALF-.15,HALF+.15)}
+ w_(-2.7,2.7,3.7,TOP,HALF-.15,HALF+.15);b_(0,4.65,HALF,5.4,1.9,.3,paint,{seam:1});block(0,5.5,HALF,13,3.6,.3,paint,{seam:1})
+ sign(0,7.6,HALF-.2,9,1.7,'0'+n+'  '+f.name.toUpperCase(),c,Math.PI)
+}
+// The turrets hang on masts let down from the ceiling
+export function masts({block,sticker},f){
+ for(const [x,z] of f.turrets||[]){block(x,8.7,z,.16,4.4,.16,0x59646b,{coat:STEEL});block(x,6.55,z,.42,.12,.42,steel);for(const q of [-1,1])block(x+q*.13,8.6,z,.03,4.2,.03,q>0?0x9a3324:0x1b1f22);for(let q=0;q<4;q++)block(x,7.2+q*.9,z,.24,.05,.24,0x3a444b,{coat:STEEL});sticker('stripes',x,6.95,z+.083,.16,.16)}
+}
 // The stair room: the last bay on the right, finished like the corridor, and the flight
 // that leaves it through the end wall.
 function stairwell(k,{root,skyPane,sign:sign_,c,up}){
@@ -377,8 +388,7 @@ function clutter(k,n,f,rand,doorBay,landing,gated){
  for(const x of [-1.95,1.95]){block(x,10.2,z,.05,.4,.05,0xc9cfd0);block(x,9.98,z,.18,.03,.18,0xc9cfd0);block(x,10.2,z+4,.05,.4,.05,0xc9cfd0);block(x,9.98,z+4,.18,.03,.18,0xc9cfd0)}
  for(const s of [-1,1]){block(s*7.3,10.1,z+3,.07,.07,9.9,0x1b1f22);block(s*7.5,10.16,z+3,.5,.05,9.9,0x4a545a,{coat:STEEL});grille(i%2?'fan':'louvre',s*4.8,10.17,z+1,1.6,.6,Math.PI/2,-1)}
  }
- // The turrets hang on masts let down from the ceiling
- for(const [x,z] of f.turrets||[]){block(x,8.7,z,.16,4.4,.16,0x59646b,{coat:STEEL});block(x,6.55,z,.42,.12,.42,steel);for(const q of [-1,1])block(x+q*.13,8.6,z,.03,4.2,.03,q>0?0x9a3324:0x1b1f22);for(let q=0;q<4;q++)block(x,7.2+q*.9,z,.24,.05,.24,0x3a444b,{coat:STEEL});sticker('stripes',x,6.95,z+.083,.16,.16)}
+ masts(k,f)
  plan.sticker('badge',-9.4,2,-HALF+.16,1.7,1.7);sticker('evac',4.4,1.8,-HALF+.16,1.1,1.1);sticker('keep',-4.4,1.9,-HALF+.16,.7,.7);grille('louvre',-6.6,3.6,-HALF+.17,1.8,.6);grille('fan',7.0,3.6,-HALF+.17,2,1)
  for(const s of [-1,1]){sticker('evac',s*4.6,1.8,HALF-.17,1.1,1.1,Math.PI);grille('fan',s*6.6,3.7,HALF-.17,2,1,Math.PI);sticker('drip',s*5,4.4,HALF-.16,3,2.4,Math.PI)}
 }

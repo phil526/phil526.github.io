@@ -90,11 +90,29 @@ export class Mission {
     // hands up and pleading when an officer is close and in sight; back to cowering otherwise
     const near = d < 5.5 && Math.abs(c.g.position.y - P.pos.y) < 1.5
     if (near) {
-      c.play(c.shy && d > 2.2 ? 'cower' : 'yield', .3)
+      // stay down on the knees and show the hands (elbows bent, palms by the head) instead of the standing yield clip,
+      // which read as mannequins stretching
+      c.play('cower', .3)
       c.face(P.pos, dt, 2.5)
       if (c.pleaT <= 0 && d < 4) { c.pleaT = 7 + Math.random() * 5; c.talk = 1.2; if (Math.random() < .6) this.sub(`HOSTAGE: ${PLEAS[Math.random() * PLEAS.length | 0]}`, 1.8) }
     } else c.play('cower', .5)
-    if (!near || (c.shy && d > 2.2)) { c.mixer.update(0); this.kneel(c); if (!c.shy) this.armsPose(c, 'head') }
+    c.mixer.update(0); this.kneel(c)
+    if (near && !(c.shy && d > 2.2)) this.armsPose(c, 'show', c.tremble = (c.tremble ?? Math.random() * 9) + dt)
+    else if (!c.shy) this.armsPose(c, 'head', c.tremble = (c.tremble ?? Math.random() * 9) + dt)
+    // the cower clip buries the face in the chest; lift it so you see who you're saving: up to the officer when he's
+    // close, eyes half-down otherwise. Eased so the head doesn't snap.
+    c.lookK = (c.lookK ?? 0) + ((near ? 1 : 0) - (c.lookK ?? 0)) * Math.min(1, dt * 3)
+    this.liftHead(c, .28 + .42 * c.lookK)
+  }
+  // tip the neck and head back by `a` radians about the body's side axis (world space, after the clip has posed them)
+  liftHead(s, a) {
+    if (!s.neck || !s.head) return
+    const side = V(Math.cos(s.yaw), 0, -Math.sin(s.yaw))
+    s.g.updateMatrixWorld(true)
+    for (const [b, k] of [[s.neck, .45], [s.head, .55]]) {
+      _q.setFromAxisAngle(side, -a * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq)
+      b.quaternion.copy(_pq.invert().multiply(_q).multiply(_wq)); b.updateMatrixWorld(true)
+    }
   }
   // the cower clip crouches on its heels as if on a low stool; put the knees and shins on the floor instead,
   // hips back over the heels, the way people kneel when they're told to get down
@@ -233,14 +251,20 @@ export class Mission {
     this.armsPose(s, s.cuffed ? 'behind' : 'up')
   }
   // bend the arms after the clip has posed him: aim each bone of the arm at a direction in the world
-  armsPose(s, how) {
+  armsPose(s, how, t = 0) {
     s.g.updateMatrixWorld(true)
     const fwd = V(Math.sin(s.yaw), 0, Math.cos(s.yaw)), side = V(Math.cos(s.yaw), 0, -Math.sin(s.yaw)), up = V(0, 1, 0)
+    // a frightened person's hands never hold still: a slow sway and a little shake
+    const sway = Math.sin(t * 1.3) * .06, shake = Math.sin(t * 17) * .012
     for (const sd of ['l', 'r']) {
       const sg = sd === 'l' ? 1 : -1, ua = s.bones['upperarm_' + sd], la = s.bones['lowerarm_' + sd], ha = s.bones['hand_' + sd]
       if (!ua || !la || !ha) continue
+      if (how === 'show') {   // hands up by the head, elbows bent and a little forward, palms toward you
+        aimBone(ua, la, up.clone().multiplyScalar(.05 + sway).addScaledVector(side, sg * .8).addScaledVector(fwd, .38).normalize())
+        aimBone(la, ha, up.clone().addScaledVector(fwd, .18 + shake).addScaledVector(side, sg * (.12 + shake)).normalize()); continue
+      }
       if (how === 'head') {   // fingers laced on the head: elbows out to the sides, forearms folded in over the crown
-        aimBone(ua, la, up.clone().multiplyScalar(.5).addScaledVector(side, sg * .85).addScaledVector(fwd, .1).normalize())
+        aimBone(ua, la, up.clone().multiplyScalar(.5 + sway * .5).addScaledVector(side, sg * .85).addScaledVector(fwd, .1).normalize())
         aimBone(la, ha, side.clone().multiplyScalar(-sg).addScaledVector(up, .45).addScaledVector(fwd, .05).normalize()); continue
       }
       const wantU = how === 'up' ? up.clone().multiplyScalar(.35).addScaledVector(side, sg * .9).addScaledVector(fwd, .15) : up.clone().multiplyScalar(-.9).addScaledVector(fwd, -.35).addScaledVector(side, sg * .15)

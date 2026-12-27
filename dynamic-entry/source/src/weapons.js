@@ -16,9 +16,25 @@ function bakedMat(set) {
   const tl = new T.TextureLoader()
   const load = (n, srgb) => { const t = tl.load(file(`${set}_${n}.webp`)); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t }
   const orm = load('orm')
-  const m = new T.MeshStandardMaterial({ map: load('base', true), normalMap: load('normal'), aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 1, envMapIntensity: .55 })
-  // no mirror-like spots up close: keep a little roughness everywhere
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor*1.1,.46);') }
+  const m = new T.MeshStandardMaterial({ map: load('base', true), normalMap: load('normal'), aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 1 })
+  const gun = set !== 'arms'
+  // Metal finish (guns only). The baked metalness map says which parts are steel or aluminium and which are polymer.
+  // Metal parts get a lighter specular colour (gunmetal, not black), a tighter sheen and stronger room reflections;
+  // their bevelled edges, found from the baked normal map, are worn through the finish to bright bare steel.
+  // Polymer grips and furniture stay matte and part dielectric so the rifle still reads in a dark room.
+  m.onBeforeCompile = s => {
+    s.fragmentShader = 'float gM=0.,gE=0.;\n' + s.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor*1.1,' + (gun ? '.3' : '.46') + ');')
+      .replace('#include <metalnessmap_fragment>', gun ? `#include <metalnessmap_fragment>
+        gM=smoothstep(.12,.42,metalnessFactor);
+        {vec3 nt=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;gE=smoothstep(.45,.8,length(nt.xy))*gM;}
+        metalnessFactor=mix(metalnessFactor*.55,.85,gM);
+        diffuseColor.rgb=mix(diffuseColor.rgb,max(diffuseColor.rgb*1.25,vec3(.07,.072,.078)),gM);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.4,.4,.38),gE*.55);
+        roughnessFactor=mix(roughnessFactor,roughnessFactor*.72,gM);roughnessFactor=mix(roughnessFactor,.24,gE);` : '#include <metalnessmap_fragment>\nmetalnessFactor*=.6;')
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + (gun ? 'radiance*=mix(1.,1.9,gM);' : ''))
+  }
+  m.customProgramCacheKey = () => 'vm-' + (gun ? 'gun' : 'arms')
   return m
 }
 // holographic sight reticle: a red 65 MOA ring and centre dot, drawn once into a canvas and laid on the rear
@@ -193,7 +209,7 @@ export class Weapons {
     this.casingGeo = new T.CylinderGeometry(.0045, .0045, .022, 8); this.casingGeo.rotateZ(Math.PI / 2)
     this.torchOn = false
     // where the weapon sits: at the hip and aimed (z of the aimed eyepiece), tilt at the hip
-    this.pose = { cHip: V(.15, -.16, -.35), cAimZ: -.045, sHip: V(.13, -.158, -.315), sAimZ: -.115, cTilt: V(-.17, -.04, -.05), lHip: V(0, 0, 0), sTilt: V(-.07, -.05, -.07), sHand: V(0, -.016, 0) }
+    this.pose = { cHip: V(.124, -.14, -.272), cAimZ: -.095, sHip: V(.108, -.14, -.245), sAimZ: -.115, cTilt: V(-.17, -.04, -.05), lHip: V(0, 0, 0), sTilt: V(-.07, -.05, -.07), sHand: V(0, -.016, 0) }
     this.loadModels()
   }
   loadModels() {

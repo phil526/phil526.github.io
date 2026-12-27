@@ -37,5 +37,14 @@ shell-by-shell reloads), actors.js (soldier rig for robbers and your team, hosta
 - Soldier rig and motion clips: from the Nightfall pipeline in this repo.
 - Sounds: ElevenLabs effects from Philip's own account, carried over from Take Back (public/audio/CREDITS.txt).
   The shotgun is the carbine recording pitched down for now.
-- Props are modelled in code; NVIDIA's SimReady library was checked first and had nothing that fits a bank
-  interior at browser size, so no NVIDIA assets are used yet.
+- Furniture: NVIDIA SimReady Assets (huggingface.co/datasets/nvidia/simready-assets), CC BY 4.0 — office and
+  visitor chairs, desk, monitor, keyboard, PC tower, pedal bin, wet-floor sign, sofa, staff lockers, potted plant.
+  Simplified to about 9,000 triangles and re-baked onto one texture for Dynamic Entry (src/maps/srprops.js,
+  models/srprops.glb; pipeline in the project's tools/simready).
+- Cash holdall, rooftop condenser units, teller counter and vault door: our own models, concept sheets made in ChatGPT, turned into 3D with
+  the free Tripo (local TripoSG, MIT licence) on Philip's PC, textures re-saved as JPEG and packed with gltfpack
+  (models/tp_*.glb). Everything else is modelled in code.
+- Photo surfaces: ambientCG.com (CC0) — PaintedPlaster017, Carpet016, Tiles074, Tiles078, OfficeCeiling001,
+  Concrete031, Concrete034, Facade021A, Facade024A (textures/acg.*.webp). Drawn by surface kind 7 in src/mats.js
+  (clean photo finish, tinted paint/carpet, two-tone walls split at the dado). The skyline's night windows are
+  made from the facade photos' glass masks (Roughness map) with a random lit-floor pattern.

@@ -46,7 +46,7 @@ const pipe = makePipeline(renderer, scene, vmScene, camera)
 const Q = { scale: 1, auto: true, quality: params.get('q') || localStorage.getItem('tb.q') || (isXbox || /iPad|iPhone|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'low' : 'high') }
 function resize() {
   const w = innerWidth, h = innerHeight
-  const dpr = Math.min(devicePixelRatio || 1, Q.quality === 'high' ? 1.5 : 1) * Q.scale
+  const dpr = Math.min(devicePixelRatio || 1, Q.quality === 'high' ? 1.5 : Q.quality === 'fast' ? .8 : 1) * Q.scale
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false)
   camera.aspect = w / h; camera.updateProjectionMatrix()
   pipe.setSize(Math.round(w * dpr), Math.round(h * dpr))
@@ -86,7 +86,7 @@ const G = { hemi,
 }
 G.camera = camera; if (DEBUG) G.vmScene = vmScene
 G.gore = new Gore(G, scene)
-window.__tb = G; G.I = I; G.pipe = pipe; if (DEBUG) G.T = T; G.pause = () => pause()
+window.__tb = G; G.I = I; G.pipe = pipe; if (DEBUG) { G.T = T; G.Soldier = Soldier } G.pause = () => pause()
 const DIFF = {
   easy: { react: .9, pause: 1.1, acc: .28, dmg: 9, ally: .45, flank: 1, label: 'Easy' },
   normal: { react: .65, pause: .9, acc: .36, dmg: 12, ally: .38, flank: 1, label: 'Normal' },
@@ -98,6 +98,7 @@ vmRoot.add(W.rig)
 G.weapons = W
 setSpecs(loadLoadout())
 const ui = new UI(G, { start: startMap, resume, quit: toMenu, inv: openInv, retry: () => startMap(G.last), next: nextMap, diff: k => { G.diff = DIFF[k] || DIFF.easy; if (G.last) G.last.diff = k }, chapter: (d, t, n) => G.chapter.begin(d, t, n) })
+if (DEBUG) G.ui = ui
 G.chapter = new Chapter(G, { startMap, toMenu, ui, camera, pipe, W })
 
 try { Object.assign(G.settings, JSON.parse(localStorage.getItem('tb.settings') || '{}')) } catch (e) { }
@@ -106,11 +107,15 @@ function applySettings() { I.sens = G.settings.sens; I.padSens = G.settings.padS
 applySettings()
 G.setQuality = q => { Q.quality = q; localStorage.setItem('tb.q', q); Q.scale = 1; applyQuality(); resize() }
 function applyQuality() {
-  const hi = Q.quality === 'high'
-  sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
+  // Sharp (PC): big shadow maps, full AO. Smooth (Xbox / iPad default): smaller maps, lighter AO.
+  // Fast: for a struggling console or tablet: lower resolution, no lamp or torch shadows, no AO, lighter rain.
+  const hi = Q.quality === 'high', fast = Q.quality === 'fast', ms = hi ? 2048 : fast ? 512 : 1024
+  sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
+  torch.castShadow = !fast; sun.castShadow = !fast   // each shadow-casting light draws the scene again
   pipe.bloom.enabled = true
-  pipe.ao.samples = hi ? 10 : 6
-  W.scopeRT.setSize(hi ? 384 : 256, hi ? 384 : 256)
+  pipe.ao.enabled = !fast; pipe.ao.samples = hi ? 10 : 6
+  W.scopeRT.setSize(hi ? 384 : fast ? 192 : 256, hi ? 384 : fast ? 192 : 256)
+  G.fast = fast
 }
 applyQuality()
 
@@ -211,7 +216,9 @@ G.onKill = (s, head) => {
 }
 G.alertNear = (p, r, who) => { if (!G.contact) setTimeout(() => G.comms('any', 'contact'), 500); G.contact = true; for (const e of G.enemies) if (!e.dead && e !== who && e.g.position.distanceTo(p) < r && !e.alert) { e.alert = 1; e.react = G.diff.react * (1 + Math.random()); e.lastSeen = G.player.pos.clone() } }
 G.hurtPlayer = (n, from) => {
-  const P = G.player; if (P.dead || DEBUG && params.has('god') || G.dev.god) return
+  const P = G.player
+  if (DEBUG) { const k = G.map?.objectives?.[G.obj]?.id || G.obj; G.dmgLog ??= {}; G.dmgLog[k] = (G.dmgLog[k] || 0) + n * (G.armour?.dmg ?? 1) }   // test drivers read what you'd have taken, even in god mode
+  if (P.dead || DEBUG && params.has('god') || G.dev.god) return
   n *= G.dev.dmg * (G.armour?.dmg ?? 1)
   if (P.down) { P.downT -= n / 5; P.hurt = Math.min(1, P.hurt + .3); return }
   P.hp -= n; P.hurt = Math.min(1, P.hurt + .45 + n / 30); P.regen = 4.5
@@ -463,7 +470,7 @@ function updateLights(dt) {
     if (!l) { L.intensity = 0; continue }
     L.position.copy(l.p); L.color.copy(l.color); L.intensity = l.power; L.distance = l.dist
     L.target.position.copy(l.target || l.p.clone().add(V(0, -5, 0))); L.angle = l.angle || (l.target ? .55 : .85); L.penumbra = .7
-    L.castShadow = i < 2 && l.shadow !== false
+    L.castShadow = i < 2 && l.shadow !== false && !G.fast
   }
   // sun / moon follows the player so its shadows stay sharp nearby
   sun.position.copy(P.pos).addScaledVector(G.sunDir, 60); sun.target.position.copy(P.pos)
@@ -508,6 +515,7 @@ function updateObjectives(dt) {
 // hostile still standing. Also counts the hostiles left on a clear objective.
 const _wp = new T.Vector3(), _wq = new T.Vector3(), _eye = new T.Vector3()
 const RT = { obj: -1, map: null, pts: [], rem: [], k: 0, losT: 0, best: 1e9, bestT: 0, showT: 0, navT: 0, local: false }
+G.rtReset = () => { RT.obj = -1 }   // a script that moves an objective's goal asks for the route to be worked out again
 const crumbs = (() => {
   const sh = new T.Shape(); sh.moveTo(-.26, -.12); sh.lineTo(0, .12); sh.lineTo(.26, -.12); sh.lineTo(.26, -.24); sh.lineTo(0, -.02); sh.lineTo(-.26, -.24); sh.closePath()
   const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2)
@@ -628,7 +636,7 @@ let fpsS = 60, fpsShowT = 0
 function devFps(dt) {
   if (dt > 0) fpsS += (1 / dt - fpsS) * .05
   const el = document.getElementById('devfps'); if (!el) return
-  el.hidden = !G.dev.fps || !['play', 'pause', 'devS'].includes(G.state)
+  el.hidden = !(G.dev.fps || G.settings.fps) || !['play', 'pause', 'devS'].includes(G.state)
   if (!el.hidden && (fpsShowT -= dt) <= 0) { fpsShowT = .25; el.textContent = `${Math.round(fpsS)} fps · ${Math.round(Q.scale * 100)}% res` }
 }
 function devFrame() {

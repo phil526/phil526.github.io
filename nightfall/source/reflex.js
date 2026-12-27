@@ -3,6 +3,8 @@ import {glow,V} from './city'
 import {tag} from './keybinds'
 import {tile} from './hud'
 import {dev} from './dev'
+import {mode} from './mode'
+import {perk} from './gear'
 
 export const reflex={left:0,cool:0,clock:0,mix:0}
 const bolts=[],axis=new V(0,0,1),ray=new T.Ray(),point=new V()
@@ -12,7 +14,7 @@ export function resetReflex(){
 }
 export function engage(){
  if(reflex.cool>0)return false
- reflex.left=4;reflex.cool=12
+ reflex.left=4*perk.nerve;reflex.cool=12
  return true
 }
 // pinch: a landed punch slows the world further still.
@@ -21,7 +23,7 @@ export function step(dt,controller,pinch=1){
  const slow=Math.min(dt,r.left)
  r.left=Math.max(0,r.left-dt);r.cool=Math.max(0,r.cool-dt)
  r.mix=T.MathUtils.damp(r.mix,r.left?1:0,12,dt)
- tile('slow',controller?'RB':matchMedia('(pointer:coarse)').matches?'':tag('slow'),'Slow',{value:r.left?r.left.toFixed(1)+'s':r.cool?Math.ceil(r.cool)+'s':'',meter:r.left?r.left/4:1-r.cool/8,on:!!r.left,off:!r.left&&!!r.cool})
+ tile('slow',controller?'RB':matchMedia('(pointer:coarse)').matches?'':tag('slow'),'Slow',{value:r.left?r.left.toFixed(1)+'s':r.cool?Math.ceil(r.cool)+'s':'',meter:r.left?r.left/4/perk.nerve:1-r.cool/8,on:!!r.left,off:!r.left&&!!r.cool})
  const delta=Math.min(dt-.75*slow,dt*pinch)
  r.clock+=delta
  return delta
@@ -36,14 +38,15 @@ function bolt(){
 }
 // spread is in metres at the target.
 export function launch(root,e,p,spread=0){
- spread/=dev.foeAim
+ launch.n=(launch.n||0)+1
+ spread/=dev.foeAim*(e.boss?1:mode.aim)
  const b=bolts.find(o=>!o.visible)||bolt()
  root.add(b);b.visible=true
  b.position.copy((e.drone&&!e.turret?e.aura:e.pulse).getWorldPosition(point))
  root.worldToLocal(b.position)
  b.dir=new V((Math.random()-.5)*spread,(Math.random()-.5)*spread*.6,(Math.random()-.5)*spread).add(p).sub(b.position).normalize()
  b.quaternion.setFromUnitVectors(axis,b.dir)
- b.damage=e.power||(e.drone?6:9);b.life=1.25/dev.bolt
+ b.damage=(e.power||(e.drone?6:9))*(e.boss?mode.boss:mode.bite);b.life=1.25/dev.bolt
 }
 // Resolve the entire segment each tick, including shots that cross the target in one frame.
 export function incoming(dt,p,walls,glass){

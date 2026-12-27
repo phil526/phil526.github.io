@@ -11,19 +11,39 @@ export const LOOK = {
 }
 
 export function sky(night, o = {}) {
+  // o.dawn: the sun is coming up in the east (direction o.sunDir); uniforms.dawn 0..1 is how far (a chapter can raise
+  // it as it goes). Clouds pick up warm light on their undersides near the sun. o.storm: a low, heavy deck of rolling
+  // cloud; uniforms.flash lights it from inside for a lightning strike.
   const m = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { night: { value: night ? 1 : 0 }, top: { value: new T.Color(o.top ?? (night ? 0x0a0f18 : 0x8e9496)) }, hor: { value: new T.Color(o.hor ?? (night ? 0x1a1f28 : 0xb4b8b6)) }, moon: { value: new T.Vector3(-.35, .55, -.7).normalize() } },
+    uniforms: { night: { value: night ? 1 : 0 }, top: { value: new T.Color(o.top ?? (night ? 0x0a0f18 : 0x8e9496)) }, hor: { value: new T.Color(o.hor ?? (night ? 0x1a1f28 : 0xb4b8b6)) }, moon: { value: new T.Vector3(-.35, .55, -.7).normalize() },
+      dawn: { value: o.dawn ?? 0 }, sun: { value: (o.sunDir || new T.Vector3(0, 0, -1)).clone().normalize() }, storm: { value: o.storm ? 1 : 0 }, flash: { value: 0 }, t: { value: 0 } },
     vertexShader: 'varying vec3 vD;void main(){vD=normalize(position);vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `uniform float night;uniform vec3 top,hor,moon;varying vec3 vD;${NOISE}
-      void main(){float y=max(vD.y,0.);vec3 c=mix(hor,top,pow(y,.55));
-        float cl=fbm(vec3(vD.xz/(vD.y+.15)*1.6,1.));c=mix(c,c*(night>.5?1.6:1.08),smoothstep(.45,.8,cl)*.8);
-        c*=mix(1.,.85,smoothstep(.55,.9,fbm(vec3(vD.xz/(vD.y+.2)*4.,3.))));
-        if(night>.5){float md=max(dot(vD,moon),0.);c+=vec3(.12,.14,.18)*pow(md,300.)*.5;}
-        if(vD.y<0.)c=hor*.5;
+    fragmentShader: `uniform float night,dawn,storm,flash,t;uniform vec3 top,hor,moon,sun;varying vec3 vD;${NOISE}
+      void main(){float y=max(vD.y,0.);
+        float toSun=max(dot(normalize(vec3(vD.x,0.,vD.z)),normalize(vec3(sun.x,0.,sun.z))),0.);
+        // dawn: the top lifts from black to deep blue, a band of orange and rose builds along the horizon under the sun
+        vec3 tp=mix(top,vec3(.035,.06,.13),dawn*.8),hz=mix(hor,mix(vec3(.14,.1,.13),vec3(.62,.27,.11),pow(toSun,3.)),dawn*(.4+.6*pow(toSun,1.5)));
+        vec3 c=mix(hz,tp,pow(y,mix(.55,.35,dawn)));c=mix(c,c*.45,storm);
+        c+=vec3(1.,.5,.2)*dawn*pow(toSun,8.)*exp(-y*10.)*.7;
+        // cloud: streaky bands at dawn, a thick rolling deck in a storm, thin and dim otherwise
+        vec2 uv=vD.xz/(vD.y+.12);
+        float cl=fbm(vec3(uv*vec2(1.2,2.6)+vec2(t*.004,0.),1.))*.65+fbm(vec3(uv*4.+vec2(t*.01,t*.003),3.))*.35;
+        float cover=mix(mix(.62,.55,dawn),.32,storm);
+        float k=smoothstep(cover,cover+.22,cl)*smoothstep(-.02,.12,vD.y);
+        vec3 under=mix(vec3(.04,.045,.055),vec3(.07,.065,.07),night<.5?1.:0.);
+        under=mix(under,mix(vec3(.05,.045,.06),vec3(.5,.22,.1)*(1.-y)*(1.-y),pow(toSun,2.5)),dawn*(.5+.5*toSun));
+        under=mix(under,vec3(.03,.028,.03)+hor*1.15,storm);   // a storm deck lit from below by the airport's sodium lamps: lighter than the gaps
+        float edge=smoothstep(cover+.1,cover+.3,cl);
+        c=mix(c,under*(1.1-.4*edge),k*mix(mix(.65,.85,dawn),.92,storm));
+        c+=vec3(.55,.6,.75)*flash*(k*.9+.15)*(1.-y*.5);
+        if(night>.5&&dawn<.5){float md=max(dot(vD,moon),0.);c+=vec3(.12,.14,.18)*pow(md,300.)*.5*(1.-k);}
+        c*=mix(1.,.5,dawn)*mix(1.,.55,storm);float lm=dot(c,vec3(.3,.55,.15));c=max(vec3(0.),mix(vec3(lm),c,1.+dawn*.5));   // the bodycam grade lifts it: keep dawn deep and coloured
+        if(vD.y<0.)c=hz*.5;
         gl_FragColor=vec4(c*(night>.5?1.:1.25),1.);}`,
   })
   const s = new T.Mesh(new T.SphereGeometry(400, 32, 16), m); s.renderOrder = -10; s.frustumCulled = false
+  s.onBeforeRender = () => { m.uniforms.t.value = performance.now() / 1000 }   // flash is faded by whoever sets it, on game time
   return s
 }
 // A flat slab (floor or ceiling). top = height of its upper face.

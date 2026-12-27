@@ -157,6 +157,9 @@ export function say(name, o = {}) {
   if (o.low) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.low; node.connect(f); node = f }
   node.connect(g); g.connect(vo); src.start(ctx.currentTime + (o.delay || 0))
   lastLine = src
+  // duck the ambience (rain, wind, rotor beds) under the line so the words sit on top, then let it back up
+  const t0 = ctx.currentTime + (o.delay || 0), t1 = t0 + src.buffer.duration
+  amb.gain.cancelScheduledValues(ctx.currentTime); amb.gain.setTargetAtTime(.3, t0, .08); amb.gain.setTargetAtTime(.55, t1, .35)
   return src
 }
 export function hush() { try { lastLine?.stop() } catch (e) { } lastLine = null }

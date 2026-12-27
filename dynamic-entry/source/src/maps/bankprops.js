@@ -3,7 +3,8 @@
 // door, the robbers' thermal drill and cash bags, ceiling grid and light panels, emergency bulkheads, exit signs,
 // CCTV domes, rooftop plant (air handlers, vents, ducts, water tank), police cars for the street outside.
 import * as T from 'three'
-import { prop, emissive } from '../mats.js'
+import { prop, emissive, surface } from '../mats.js'
+import { sr, srMat, srSize, srMesh } from './srprops.js'
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 export const put = (w, mat, g, x, y, z, rot = 0) => { g.rotateY(rot); g.translate(x, y, z); w.batch(mat, g); return g }
@@ -12,6 +13,22 @@ export const rotXZ = (dx, dz, rot) => [dx * Math.cos(rot) + dz * Math.sin(rot), 
 const box = (wd, h, d, ox = 0, oy = 0, oz = 0) => { const g = new T.BoxGeometry(wd, h, d); g.translate(ox, oy + h / 2, oz); return g }
 const cyl = (r0, r1, h, seg = 12, ox = 0, oy = 0, oz = 0) => { const g = new T.CylinderGeometry(r0, r1, h, seg); g.translate(ox, oy + h / 2, oz); return g }
 
+// banded notes: a canvas of cols x rows strapped bundles (note edges, a paper band, a little dirt), so a stack or a
+// shrink-wrapped pallet reads as money instead of a green block
+function cashMat(cols, rows) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d')
+  const bw = 256 / cols, bh = 256 / rows
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const X = i * bw, Y = j * bh, t = (i * 7 + j * 3) % 5
+    x.fillStyle = `rgb(${92 + t * 4},${108 + t * 3},${86 + t * 2})`; x.fillRect(X, Y, bw, bh)
+    for (let k = 0; k < bh; k += 2) { x.fillStyle = `rgba(${k % 4 ? 220 : 40},${k % 4 ? 226 : 50},${k % 4 ? 210 : 40},.18)`; x.fillRect(X, Y + k, bw, 1) }   // note edges
+    x.fillStyle = '#d8cfb4'; x.fillRect(X + bw * .42, Y, bw * .16, bh)                                   // paper band
+    x.fillStyle = 'rgba(80,60,30,.35)'; x.fillRect(X + bw * .42, Y + bh * .35, bw * .16, bh * .1)        // band print
+    x.strokeStyle = 'rgba(10,14,10,.7)'; x.lineWidth = 2; x.strokeRect(X + 1, Y + 1, bw - 2, bh - 2)
+  }
+  const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4
+  return new T.MeshStandardMaterial({ map: tx, roughness: .85 })
+}
 let bm
 export function bankMats() {
   if (bm) return bm
@@ -33,13 +50,13 @@ export function bankMats() {
     leather: prop(0x1a1412, { base: 'wall.plaster-white', rough: .5, scale: .35, stain: .3 }),
     belt: new T.MeshStandardMaterial({ color: 0x5a0d12, roughness: .55 }),
     screen: emissive(0x3b6db0, 1.6), screenOff: new T.MeshStandardMaterial({ color: 0x050607, roughness: .12, metalness: .3 }),
-    atmScreen: emissive(0x2ea0d8, 2.4), exitSign: emissive(0x18ff6a, 6), bulkhead: emissive(0xe8f2ff, 4.5), panel: emissive(0xeef3ff, 5), panelDead: new T.MeshStandardMaterial({ color: 0x6e7274, roughness: .7 }),
+    atmScreen: emissive(0x2ea0d8, 2.4), exitSign: emissive(0x18ff6a, 6), bulkhead: emissive(0xe8f2ff, 4.5), panel: emissive(0xeef3ff, 5), panelDead: new T.MeshStandardMaterial({ color: 0x8e9294, roughness: .5 }),   // a dead diffuser is still pale plastic
     black: prop(0x161718, { base: 'wall.concrete', rough: .6, metal: .3, stain: .3 }), amberCase: prop(0x9a6a12, { base: 'wall.concrete', rough: .5, scale: .3, stain: .5 }),
     book0: prop(0x2b3a4f, { rough: .7 }), book1: prop(0x5a2a24, { rough: .7 }), book2: prop(0x3d4a35, { rough: .7 }), book3: prop(0x8a7a5a, { rough: .7 }), book4: prop(0x1d1f22, { rough: .6 }), book5: prop(0x6b6e70, { rough: .6 }), book6: prop(0x4a3a5a, { rough: .7 }),
     redLed: emissive(0xff2010, 10), blueLed: emissive(0x1a3cff, 10), amber: emissive(0xffa020, 8),
-    glass: new T.MeshPhysicalMaterial({ color: 0x9fb4b0, roughness: .04, transparent: true, opacity: .16, depthWrite: false }),
+    glass: new T.MeshPhysicalMaterial({ color: 0x9fb4b0, roughness: .04, transparent: true, opacity: .1, depthWrite: false, envMapIntensity: .45 }),
     frosted: new T.MeshStandardMaterial({ color: 0xdfe6e4, roughness: .35, transparent: true, opacity: .55, depthWrite: false }),
-    cash: prop(0x5c7a52, { base: 'wall.plaster-white', rough: .9, scale: .2, stain: .2 }),
+    cash: cashMat(1, 1), cashPallet: cashMat(4, 6),
     duffel: prop(0x141516, { base: 'fabric.burlap', rough: .9, scale: .3, stain: .3 }),
     paperWhite: new T.MeshStandardMaterial({ color: 0x8a8780, roughness: .92 }),
     soil: prop(0x241c14, { base: 'wall.concrete', rough: 1, scale: .4 }),
@@ -61,11 +78,20 @@ export function bankMats() {
 // under each window, and the desks behind. Runs along z from z0 to z1 at x; the customer side faces -side*x.
 export function tellerLine(w, x, z0, z1, side, y = 0) {
   const M = bankMats(), L = Math.abs(z1 - z0), zc = (z0 + z1) / 2
+  const [cw, ch, cd] = srSize('counter')
+  if (cw) {
+    // our free-Tripo counter sections (walnut doors, granite top), one per window, cut off at the top
+    const n = Math.round(L / 1.8), sw = L / n, k = 1.08 / ch
+    for (let i = 0; i < n; i++) sr(w, 'counter', x - side * .04, y, Math.min(z0, z1) + sw * (i + .5), side > 0 ? Math.PI / 2 : -Math.PI / 2, { sx: sw / cw * 1.005, sy: k, sz: .84 / cd })
+    w.box(M.darkMarble, x - side * .06, y + 1.08, zc, .92, .05, L + .04, { collide: false })
+    w.solid(x - .42, y, Math.min(z0, z1), x + .42, y + 1.13, Math.max(z0, z1))
+  } else {
   w.box(M.walnut, x, y, zc, .7, 1.08, L)
   w.box(M.marble, x - side * .06, y + 1.08, zc, .86, .05, L + .04, { collide: false })
   w.box(M.darkMarble, x - side * .37, y, zc, .06, .12, L, { collide: false })   // kick plinth
   // panels on the customer face
   for (let z = Math.min(z0, z1) + .9; z < Math.max(z0, z1) - .4; z += 1.8) w.box(M.walnut, x - side * .36, y + .2, z, .02, .7, 1.5, { collide: false })
+  }
   // glass screen to the ceiling of the counter run, brass posts, a speaking grille and a slot at each window
   const top = 2.45
   for (let z = Math.min(z0, z1); z <= Math.max(z0, z1) + .01; z += 1.8) w.box(M.brass, x, y + 1.13, z, .05, top - 1.13, .05, { collide: false })
@@ -88,8 +114,17 @@ export function tellerLine(w, x, z0, z1, side, y = 0) {
     if (Math.random() < .6) cashStack(w, dx - side * .1, y + .76, z - .4, Math.random() * 3)
   }
 }
+export const SCREEN = { x: .008, y: .243, z: -.03 }   // where NVIDIA's monitor has its glass
 export function monitor(w, x, y, z, rot = 0, on = false) {
   const M = bankMats()
+  if (srMat()) {
+    // NVIDIA's monitor and keyboard; our own screen plane over its glass so it can be off, or lit on the UPS
+    sr(w, 'monitor', x, y, z, rot); const [kx, kz] = rotXZ(0, -.25, rot); sr(w, 'keyboard', x + kx, y, z + kz, rot + (Math.random() - .5) * .3)
+    const sc = new T.Mesh(new T.PlaneGeometry(.53, .31), on ? M.screen : M.screenOff)
+    const [dx, dz] = rotXZ(SCREEN.x, SCREEN.z, rot); sc.position.set(x + dx, y + SCREEN.y, z + dz); sc.rotation.y = rot + Math.PI; w.add(sc)
+    if (on) w.lamp(V(x + dx * 20, y + .35, z + dz * 20), 0x5a86d0, .25, 2.2)
+    return
+  }
   put(w, M.plastic, box(.22, .015, .16), x, y, z, rot)
   put(w, M.plastic, box(.04, .3, .03, 0, 0, .04), x, y, z, rot)
   put(w, M.plastic, box(.52, .32, .03, 0, .16, 0), x, y, z, rot)
@@ -98,8 +133,14 @@ export function monitor(w, x, y, z, rot = 0, on = false) {
   put(w, M.plastic, box(.42, .02, .14, 0, 0, -.25), x, y, z, rot)   // keyboard
   if (on) w.lamp(V(x + dx * 20, y + .35, z + dz * 20), 0x5a86d0, .25, 2.2)
 }
-export function officeChair(w, x, y, z, rot = 0, tipped = false) {
+export function officeChair(w, x, y, z, rot = 0, tipped = false, o = {}) {
   const M = bankMats()
+  if (srMat()) {
+    const kind = o.visitor ? 'chairV' : 'chairM'
+    if (tipped) sr(w, kind, x, y, z, rot, { tip: -Math.PI / 2, lift: .33 })
+    else { sr(w, kind, x, y, z, rot); foot(w, x, y, z, .55, .9, .55, rot) }
+    return
+  }
   if (tipped) { put(w, M.fabricGrey, box(.5, .5, .08, 0, 0, 0), x, y + .05, z, rot); put(w, M.fabricGrey, box(.5, .08, .48, 0, .05, .3), x, y, z, rot); return }
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, g = box(.3, .03, .04, .15, 0, 0); g.rotateY(a); put(w, M.plastic, g, x, y + .05, z, 0) }
   put(w, M.darkSteel, cyl(.025, .025, .36, 8), x, y + .07, z)
@@ -109,10 +150,17 @@ export function officeChair(w, x, y, z, rot = 0, tipped = false) {
 }
 export function deskOffice(w, x, y, z, rot = 0, o = {}) {
   const M = bankMats(), L = o.len || 1.6
+  if (srMat() && (!o.mat || o.mat === M.laminate)) {
+    // NVIDIA's sit-stand desk stretched to length, our drawer pedestal, a PC tower on the floor
+    sr(w, 'desk', x, y, z, rot, { sx: L / 1.8, sy: .755 / .758 })
+    put(w, M.greyLam, box(.42, .6, .62, -L / 2 + .3, 0, 0), x, y, z, rot)
+    const [tx, tz] = rotXZ(L / 2 - .3, .05, rot); sr(w, 'tower', x + tx, y, z + tz, rot + Math.PI / 2)
+  } else {
   put(w, o.mat || M.laminate, box(L, .035, .8, 0, .72, 0), x, y, z, rot)
   for (const s of [-1, 1]) put(w, M.darkSteel, box(.04, .72, .7, s * (L / 2 - .04), 0, 0), x, y, z, rot)
   put(w, M.greyLam, box(.42, .6, .62, -L / 2 + .3, 0, 0), x, y, z, rot)   // drawer pedestal
   put(w, M.greyLam, box(L - .1, .35, .02, 0, .3, .38), x, y, z, rot)       // modesty panel
+  }
   foot(w, x, y, z, L, .76, .8, rot)
   if (o.monitor !== false) { const [dx, dz] = rotXZ(.1, .15, rot); monitor(w, x + dx, y + .755, z + dz, rot, o.on) }
   if (o.chair !== false) { const [dx, dz] = rotXZ(0, -.65, rot); officeChair(w, x + dx, y, z + dz, rot + Math.PI + (Math.random() - .5) * .9, o.tipped) }
@@ -162,6 +210,7 @@ export function atm(w, x, y, z, rot = 0) {
 }
 export function plant(w, x, y, z, s = 1) {
   const M = bankMats()
+  if (srMat()) { sr(w, 'plant', x, y, z, Math.random() * 6.3, { s: 1.75 * s }); foot(w, x, y, z, .48 * s, 1, .48 * s); return }
   put(w, M.pot, cyl(.24 * s, .2 * s, .55 * s, 16), x, y, z); put(w, M.soil, cyl(.22 * s, .22 * s, .02, 14), x, y + .52 * s, z)
   for (let i = 0; i < 14; i++) {
     const a = i * 2.4, h = (.9 + (i % 5) * .18) * s, g = new T.PlaneGeometry(.16 * s, h); g.translate(0, h / 2, 0); g.rotateX(-.2 - (i % 3) * .15); g.rotateY(a)
@@ -171,6 +220,7 @@ export function plant(w, x, y, z, s = 1) {
 }
 export function bench(w, x, y, z, rot = 0, L = 2) {
   const M = bankMats()
+  if (srMat()) { sr(w, 'couch', x, y, z, rot, { sx: L / 2.27 }); foot(w, x, y, z, L, .8, .85, rot); return }
   put(w, M.leather, box(L, .12, .5, 0, .38, 0), x, y, z, rot); put(w, M.leather, box(L, .45, .1, 0, .48, .22), x, y, z, rot)
   for (const s of [-1, 1]) put(w, M.steel, box(.05, .38, .45, s * (L / 2 - .1), 0, 0), x, y, z, rot)
   foot(w, x, y, z, L, .9, .55, rot)
@@ -192,6 +242,10 @@ export function cashStack(w, x, y, z, rot = 0, n = 3) {
 }
 export function duffel(w, x, y, z, rot = 0, open = false) {
   const M = bankMats()
+  if (sr(w, 'duffel', x, y, z, rot, { s: 1.05 })) {   // our free-Tripo holdall, a few bundles spilled beside the open ones
+    if (open) for (let i = 0; i < 3; i++) { const [dx, dz] = rotXZ((Math.random() - .5) * .5, -.3 - Math.random() * .2, rot); cashStack(w, x + dx, y, z + dz, Math.random() * 3, 1) }
+    foot(w, x, y, z, .62, .38, .32, rot); return
+  }
   const g = new T.CapsuleGeometry(.2, .5, 4, 10); g.rotateZ(Math.PI / 2); g.scale(1, .75, 1); g.translate(0, .15, 0); put(w, M.duffel, g, x, y, z, rot)
   if (open) for (let i = 0; i < 5; i++) cashStack(w, x + (Math.random() - .5) * .3, y + .26, z + (Math.random() - .5) * .15, Math.random() * 3, 2)
   put(w, M.darkSteel, box(.04, .02, .5, 0, .3, 0), x, y, z, rot + Math.PI / 2)
@@ -214,12 +268,22 @@ export function vaultDoor(w, x, y, z, open = 1.9) {
   // the frame ring in the wall
   const ring = new T.TorusGeometry(R + .08, .12, 10, 40); ring.translate(x, y + R + .1, z); w.batch(M.vaultSteel, ring)
   const g = new T.Group(); g.position.set(x - R - .1, y + R + .1, z); g.rotation.y = -open; w.add(g)
+  const tp = srMesh('vaultdoor')
+  if (tp) {
+    // our free-Tripo vault door (wheel, dial, bolts, hinge) hung from the same arm
+    const b = tp.geometry.boundingBox, H = b.max.y - b.min.y, k = 2.62 / H
+    // wheel side out (-Z here, like the old door) and mirrored so the hinge sits on this arm's side
+    const c = b
+    tp.scale.set(-k, k, k); tp.position.set(c.max.x * k - .15, -H * k / 2, -.4 - (c.min.z + c.max.z) / 2 * k)
+    tp.castShadow = tp.receiveShadow = true; g.add(tp)
+  } else {
   const d = new T.Mesh(new T.CylinderGeometry(R, R, .75, 48), M.vaultSteel); d.rotation.x = Math.PI / 2; d.position.set(R + .1, 0, -.4); d.castShadow = d.receiveShadow = true; g.add(d)
   const face = new T.Mesh(new T.CylinderGeometry(R * .55, R * .55, .05, 40), M.steel); face.rotation.x = Math.PI / 2; face.position.set(R + .1, 0, -.8); g.add(face)
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, b = new T.Mesh(new T.CylinderGeometry(.06, .06, .3, 10), M.steel); b.position.set(R + .1 + Math.cos(a) * (R + .1), Math.sin(a) * (R + .1), -.4); b.rotation.z = a + Math.PI / 2; g.add(b) }
   const hub = new T.Mesh(new T.CylinderGeometry(.14, .14, .2, 16), M.brass); hub.rotation.x = Math.PI / 2; hub.position.set(R + .1, 0, -.9); g.add(hub)
   for (let i = 0; i < 3; i++) { const sp = new T.Mesh(new T.CylinderGeometry(.025, .025, 1.1, 8), M.steel); sp.position.set(R + .1, 0, -.95); sp.rotation.z = i / 3 * Math.PI; g.add(sp) }
   const arm = new T.Mesh(new T.BoxGeometry(.25, .5, .25), M.darkSteel); arm.position.set(.05, 0, -.4); g.add(arm)
+  }
   // the door blocks the floor where it stands
   const ex = Math.sin(open) * (R + .1), ez = Math.cos(open) * (R + .1)
   const cx = x - R - .1 + ex, cz = z - ez * -1 - .4
@@ -239,12 +303,12 @@ export function drillRig(w, x, y, z, rot = 0) {
   put(w, M.steel, cyl(.03, .03, .4, 8, 0, .8, -.25), x + dx, y, z + dz, rot)
 }
 // suspended ceiling grid with 600 x 1200 tiles and light panels (dead or lit)
+let ceilTile
 export function ceilingGrid(w, x0, z0, x1, z1, y, lit = () => false) {
   const M = bankMats()
-  const tile = prop(0xc9c8c2, { base: 'wall.plaster-white', rough: .9, scale: .5, stain: .6 })
-  w.box(tile, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.abs(x1 - x0), .02, Math.abs(z1 - z0), { collide: false })
-  for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x += .6) w.box(M.steel, x, y - .012, (z0 + z1) / 2, .02, .012, Math.abs(z1 - z0), { collide: false })
-  for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z += 1.2) w.box(M.steel, (x0 + x1) / 2, y - .012, z, Math.abs(x1 - x0), .012, .02, { collide: false })
+  // photographed suspended-ceiling tiles (ambientCG OfficeCeiling001, CC0): the grid is in the photo
+  ceilTile ||= surface({ kind: 7, base: 'acg.ceiling', bump: 'acg.ceiling', tileA: 0xd2cec4, scale: 3.6, rough: .95, dirt: 0, det: 0 })
+  w.box(ceilTile, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.abs(x1 - x0), .02, Math.abs(z1 - z0), { collide: false })
   const out = []
   for (let x = Math.min(x0, x1) + 1.5; x < Math.max(x0, x1) - .5; x += 3) for (let z = Math.min(z0, z1) + 1.8; z < Math.max(z0, z1) - .5; z += 3.6) {
     const on = lit(x, z)
@@ -298,6 +362,7 @@ export function bookcase(w, x, y, z, rot = 0, L = 1.6, H = 2.0) {
 }
 // waste bin, overturned or not
 export function bin(w, x, y, z, over = false) {
+  if (srMat()) { if (over) sr(w, 'bin', x, y, z, Math.random() * 6.3, { tip: Math.PI / 2, lift: .12, s: 1.15 }); else sr(w, 'bin', x, y, z, Math.random() * 6.3, { s: 1.15 }); return }
   const M = bankMats(), g = cyl(.14, .12, .32, 14); if (over) { g.translate(0, -.16, 0); g.rotateZ(Math.PI / 2); g.translate(0, .14, 0) }
   put(w, M.darkSteel, g, x, y, z)
 }
@@ -327,6 +392,11 @@ export function cctv(w, x, y, z) {
 // ------------------------------------------------------------------------------------------------ the roof
 export function airHandler(w, x, y, z, rot = 0, L = 3) {
   const M = bankMats()
+  if (srMat()) {   // a row of our free-Tripo condenser units on a steel skid instead of one big box
+    const n = Math.max(1, Math.round(L / 1.5)), sc = 1.2
+    for (let i = 0; i < n; i++) { const [dx, dz] = rotXZ((i - (n - 1) / 2) * (L / n), 0, rot); sr(w, 'aircon', x + dx, y + .1, z + dz, rot + (Math.random() - .5) * .06, { s: sc }) }
+    put(w, M.darkSteel, box(L + .2, .1, 1.5, 0, 0, 0), x, y, z, rot); foot(w, x, y, z, L, 1.4, 1.4, rot); return
+  }
   put(w, M.hvac, box(L, 1.4, 1.5), x, y, z, rot); foot(w, x, y, z, L, 1.4, 1.5, rot)
   for (let i = 0; i < 2; i++) { const [dx, dz] = rotXZ(-L / 4 + i * L / 2, 0, rot); const g = cyl(.5, .5, .06, 24); put(w, M.darkSteel, g, x + dx, y + 1.4, z + dz); for (let k = 0; k < 6; k++) { const b = box(.9, .01, .05); b.rotateY(k / 6 * Math.PI); put(w, M.darkSteel, b, x + dx, y + 1.41, z + dz) } }
   for (let k = 0; k < 10; k++) put(w, M.darkSteel, box(.02, 1, 1.3, -L / 2 + .2 + k * (L - .4) / 9, .2, 0), x, y, z, rot)

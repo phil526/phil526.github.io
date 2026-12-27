@@ -6,8 +6,9 @@
 // Every stage sits further along -z than the one before, so stairs and doors are always ahead (no doubling back).
 import * as T from 'three'
 import { V, kitMats, window_, glow, rnd, streetLamp, sign } from '../kit.js'
-import { prop, emissive, surface } from '../mats.js'
+import { prop, emissive, surface, tex as mtex } from '../mats.js'
 import { slab, stairs, mats } from './common.js'
+import { sr } from './srprops.js'
 import {
   bankMats, put, foot, tellerLine, monitor, officeChair, deskOffice, fileCabinet, queuePosts, islandDesk, atm, plant,
   bench, boardTable, cashStack, duffel, depositWall, vaultDoor, drillRig, ceilingGrid, exitSign, workLight, bookcase, bin, frame, bulkhead, cctv,
@@ -28,16 +29,22 @@ export function build(w, opts) {
   const paint = (lower, upper, dado, o = {}) => surface({ kind: 0, base: 'wall.plaster-white', bump: 'wall.plaster-white', lower, upper, dado, peel: 0, brick: 0, stain: o.stain ?? .05, dirt: o.dirt ?? .12, det: o.det ?? .1, scale: 1.6, storey: o.storey ?? 3.3, floor: o.floor ?? 0 })
   const flr = (base, tint, scale, o = {}) => surface({ kind: 2, base, bump: base, tint, scale, dirt: o.dirt ?? .25, det: o.det ?? .35, rough: o.rough ?? .7 })
   const facade = prop(0xb9b0a0, { base: 'wall.stone', rough: .8, scale: 1.4, stain: .6 })
-  const officeWall = paint(0x8f8d86, 0xd8d4ca, 1.0)
-  const boardWall = paint(0x3d2b20, 0xc4b9a4, 1.0)
-  const hallWall = paint(0x7d6c58, 0xdcd2bd, 1.3, { storey: 8.4 })
-  const baseWall = paint(0x4d524f, 0xb0b2aa, 1.2, { stain: .3, dirt: .4, det: .22 })
-  const vaultWall = prop(0x8f918c, { base: 'wall.concrete', rough: .7, scale: 1, stain: .5 })
-  const ceil = surface({ kind: 5, base: 'wall.plaster-white', tint: 0xd0ccc0, stain: .2, scale: 2, det: .3, dirt: .2 })
-  const carpet = flr('fabric.burlap', 0x3b424c, .6, { rough: 1 })
-  const boardCarpet = flr('fabric.burlap', 0x4d2c27, .6, { rough: 1 })
-  const vinyl = surface({ kind: 3, base: 'floor.concrete', bump: 'floor.tile', tileA: 0xa09a8e, tileB: 0x968f84, tile: .45, dirt: .25, det: .35, rough: .45 })
-  const marbleF = surface({ kind: 3, base: 'floor.terrazzo', bump: 'floor.tile', tileA: 0xbabcb8, tileB: 0xb0b2ae, tile: .9, dirt: .12, det: .12, rough: .2 })
+  // photographed CC0 finishes from ambientCG: tinted plaster, carpet, marble, terrazzo, ceiling tiles, concrete
+  const clean = (base, o = {}) => surface({ kind: 7, base, bump: base, tile: o.tint ? 1 : 0, tileA: o.tint ?? o.col ?? 0xffffff, lower: o.lower ?? 0, upper: o.upper ?? 0, dado: o.dado ?? 0,
+    storey: o.storey ?? 3.3, floor: o.floor ?? 0, scale: o.scale ?? 2.5, rough: o.rough ?? .9, dirt: o.dirt ?? .5, det: o.bump ?? 1, peel: 0, brick: 0, stain: 0 })
+  const wallP = (lower, upper, dado, o = {}) => clean('acg.paint', { tint: upper, lower, upper, dado, scale: 2.2, bump: .3, ...o })
+  const officeWall = wallP(0x5a5f5b, 0xb4b1a6, 1.0, { floor: Y.first, storey: 3.0 })
+  const boardWall = wallP(0x3d2b20, 0xb8ad98, 1.0, { floor: Y.first, storey: 3.0 })
+  const hallWall = wallP(0x6d5e4c, 0xbfb6a2, 1.3, { storey: 8.4 })
+  const baseWall = wallP(0x484d4b, 0xa9aba3, 1.2, { dirt: 1, floor: Y.base, storey: 3.4 })
+  const vaultWall = clean('acg.concrete', { col: 0xb4b4ae, scale: 3, rough: .8 })
+  const ceil = clean('acg.ceiling', { col: 0xd6d2c8, scale: 3.6, rough: .95, dirt: 0 })
+  const plasterCeil = clean('acg.paint', { tint: 0xc9c3b4, scale: 3, dirt: 0, bump: .3 })
+  const carpet = clean('acg.carpet', { tint: 0x454c56, scale: 1.4, rough: 1 })
+  const boardCarpet = clean('acg.carpet', { tint: 0x5a302a, scale: 1.4, rough: 1 })
+  const vinyl = clean('acg.marble', { col: 0xc8c2b8, scale: 3.2, rough: .4, dirt: .6 })
+  const marbleF = clean('acg.marble-check', { col: 0xe0ddd6, scale: 4.8, rough: .35, dirt: .4 })
+  const baseFloor = clean('acg.concrete-tile', { col: 0xbdbab2, scale: 6, rough: .75, dirt: .8 })
   const conc = mats.floor({ tint: 0x6f6c66 })
   const roofDeck = M.gravel
   const street = mats.asphalt({ tint: 0x3d3d3f, dirt: .5 })
@@ -155,7 +162,7 @@ export function build(w, opts) {
   sign(w, 'MANAGER', -1.36, Y1 + 1.75, -33.4, Math.PI / 2, { w: .3, h: .09, size: 26, bg: '#2a2622', fg: '#c9b27a' })
   sign(w, 'OFFICE 1A', 1.36, Y1 + 1.75, -42.0, -Math.PI / 2, { w: .3, h: .09, size: 26, bg: '#2a2622', fg: '#c9b27a' })
   officeChair(w, -.7, Y1, -37.2, 2.2, true)
-  { const g = new T.ConeGeometry(.2, .62, 4, 1, true); g.translate(0, .31, 0); put(w, prop(0xc9a21a, { rough: .45 }), g, .8, Y1, -43.5) }
+  if (!sr(w, 'wetsign', .8, Y1, -43.5, .6)) { const g = new T.ConeGeometry(.2, .62, 4, 1, true); g.translate(0, .31, 0); put(w, prop(0xc9a21a, { rough: .45 }), g, .8, Y1, -43.5) }
 
   // --- manager's office (west, front): exec desk, cabinets, a safe hauled open, papers everywhere
   deskOffice(w, -7, Y1, -33.6, Math.PI / 2, { len: 2.0, mat: M.walnut, monitor: true, on: true, chair: true })
@@ -256,7 +263,7 @@ export function build(w, opts) {
   // ===================================================================================== BANKING HALL
   const HH = 8.4
   slab(w, marbleF, -X, -45, X, -74, 0, .3)
-  slab(w, ceil, -X, -49.5, X, -74, HH + .3, .3)
+  slab(w, plasterCeil, -X, -49.5, X, -74, HH + .3, .3)
   slab(w, ceil, -X, -45, X, -49.5, Y1 - .5, .05)    // underside of the mezzanine
   // coffered ceiling: deep beams on a 3 m grid, a dead brass chandelier in each bay
   for (let x = -9; x <= 9; x += 6) w.box(hallWall, x, HH - .45, -61.75, .5, .45, 24.5, { collide: false })
@@ -311,8 +318,9 @@ export function build(w, opts) {
   // the teller line (customers face west), with lit monitors on the UPS and drawers pulled out
   tellerLine(w, 7.6, -51, -71, 1, 0)
   for (let z = -52; z > -70.5; z -= 1.8) {
-    w.box(M.laminate, 9.1, 0, z, .8, .76, 1.4)
-    monitor(w, 9.1, .76, z, -Math.PI / 2, rnd() < .6)
+    // the teller's own desk behind the glass, screen turned to the stool
+    if (!sr(w, 'desk', 9.1, 0, z, Math.PI / 2, { sx: 1.4 / 1.8, sy: .755 / .758, solid: true })) w.box(M.laminate, 9.1, 0, z, .8, .76, 1.4)
+    monitor(w, 9.1, .76, z, Math.PI / 2, rnd() < .3)
     officeChair(w, 8.5, 0, z + (rnd() - .5) * .4, -Math.PI / 2 + (rnd() - .5), rnd() < .2)
     if (rnd() < .5) w.box(M.walnut, 8.3, .45, z + .3, .5, .18, .5, { collide: false })   // drawer pulled out
   }
@@ -328,12 +336,10 @@ export function build(w, opts) {
   papers(w, -10, -50, 6, -73, 0, 30)
   // what the customers dropped when the robbers came in: bags, a coat, a phone, deposit slips, a coffee cup on its side
   for (const [x, z, r, o] of [[-4.6, -58.4, .7, true], [2.8, -62.2, 2.4, false], [-1.9, -66.7, 4.1, true], [5.1, -57.1, 1.2, false]]) duffel(w, x, 0, z, r, o)
-  w.box(M.fabricGrey, -2.6, 0, -60.8, 1.1, .05, .6, { rot: .5, collide: false })   // coat on the floor
   for (const [x, z, r] of [[.6, -59.3, .4], [-5.2, -63.9, 2.1], [3.9, -66.0, 1.0]]) w.box(M.black, x, 0, z, .075, .01, .15, { rot: r, collide: false })   // phones
   { const g = new T.CylinderGeometry(.04, .035, .11, 10); g.rotateZ(Math.PI / 2); put(w, M.paperWhite, g, 1.4, .04, -61.4, .8) }
   bin(w, -8.2, 0, -56.6, true); bin(w, 7.6, 0, -69.4)
-  // a rope cordon of zip-tied hostages' things: bags, a coat, a phone smashed on the floor
-  w.box(M.fabricBlue, -3.8, 0, -61.5, .5, .08, .7, { rot: .4, collide: false })
+  // a phone smashed on the floor
   w.box(M.plastic, 3.1, .0, -60.7, .08, .01, .16, { rot: 1.1, collide: false })
   // light: emergency bulkheads high on the walls, exit signs over the doors (the street light comes through the windows)
   for (const l of [bulkhead(w, X - .15, 6.8, -58, Math.PI / 2, 4.2), bulkhead(w, X - .15, 6.8, -68, Math.PI / 2, 3.6), bulkhead(w, -X + .3, 6.9, -63.2, -Math.PI / 2, 3)]) l.dist = 15
@@ -389,7 +395,7 @@ export function build(w, opts) {
   slab(w, ceil, -1.6, -74, 1.6, -80.5, 3.2, .3)
   bulkhead(w, 1.38, 1.0, -77.5, Math.PI / 2, 1.6)
   // corridor, offices either side, the antechamber, the vault
-  slab(w, conc, -8, -80.5, 8, -93, YB, .3)
+  slab(w, baseFloor, -8, -80.5, 8, -93, YB, .3)
   slab(w, ceil, -8, -80.5, 8, -93, YB + HB + .3, .3)
   w.wall(baseWall, 'x', -8, 8, -80.5, YB, HB, .2, [{ at: 0, w: 2.8, y0: 0, y1: 3.0, open: true }])
   w.wall(baseWall, 'z', -90, -80.5, -2, YB, HB, .2, [{ at: -84.5, w: 1.0, y0: 0, y1: 2.15 }])
@@ -403,13 +409,13 @@ export function build(w, opts) {
     for (const y of [.15, 1.25, 2.4]) { const b = new T.Mesh(new T.BoxGeometry(1.8, .04, .04), M.darkSteel); b.position.set(1, y, 0); g.add(b) } }
   w.box(M.darkSteel, 0, YB + 2.6, -90, 4, .1, .1, { collide: false })
   for (const sd of [-1, 1]) w.wall(vaultWall, 'z', -93, -90, sd * 3, YB, HB, .3)
-  slab(w, conc, -3, -90, 3, -93, YB, .3)
+  slab(w, baseFloor, -3, -90, 3, -93, YB, .3)
   bulkhead(w, 0, YB + 3.0, -90.25, Math.PI, 1.4)
   // vault wall (thick) with the round door standing open
   w.wall(vaultWall, 'x', -5.5, 5.5, -93.4, YB, HB, .8, [{ at: 0, w: 2.3, y0: 0, y1: 2.5, open: true }])
   vaultDoor(w, 0, YB, -93.0, 1.85)
   // vault room: deposit walls on three sides, an inner cash cage with its gate under the lance
-  slab(w, conc, -5, -93.8, 5, -101, YB, .3)
+  slab(w, baseFloor, -5, -93.8, 5, -101, YB, .3)
   slab(w, vaultWall, -5.5, -93.4, 5.5, -101.4, YB + HB + .3, .3)
   w.wall(vaultWall, 'z', -101.4, -93.4, -5.2, YB, HB, .4); w.wall(vaultWall, 'z', -101.4, -93.4, 5.2, YB, HB, .4)
   w.wall(vaultWall, 'x', -5.5, 5.5, -101.2, YB, HB, .4)
@@ -417,7 +423,7 @@ export function build(w, opts) {
   for (let x = -2.4; x <= 2.41; x += .2) w.box(M.darkSteel, x, YB, -98.6, .03, 2.8, .03, { collide: false })
   w.solid(-2.5, YB, -98.7, 2.5, YB + 2.8, -98.5)
   for (const y of [.1, 1.4, 2.7]) w.box(M.darkSteel, 0, YB + y, -98.6, 5, .05, .05, { collide: false })
-  for (let i = 0; i < 6; i++) { w.box(M.cash, -1.8 + (i % 3) * 1.2, YB, -99.6 - Math.floor(i / 3) * .9, .9, .5 + (i % 2) * .3, .6, { collide: false }) }
+  for (let i = 0; i < 6; i++) { w.box(M.cashPallet, -1.8 + (i % 3) * 1.2, YB, -99.6 - Math.floor(i / 3) * .9, .9, .5 + (i % 2) * .3, .6, { collide: false }) }
   drillRig(w, .8, YB, -97.0, 0)
   { // the lance's sparks: a hot flickering light at the cage and a glow that jumps about
     const L = w.lamp(V(.8, YB + .9, -98.2), 0xffa040, 4, 6, { flicker: .9 })
@@ -431,7 +437,7 @@ export function build(w, opts) {
     const g = new T.CylinderGeometry(r, r, 11, 10); g.rotateX(Math.PI / 2); put(w, m, g, x, y, -86.5) }
   w.box(M.darkSteel, .5, YB + 3.02, -86.5, .3, .04, 11, { collide: false })
   for (let z = -81.5; z > -92; z -= 1.5) w.box(M.darkSteel, .5, YB + 3.04, z, .02, .3, .02, { collide: false })
-  for (let i = 0; i < 2; i++) { w.box(M.cash, 2.7 + i * .5, YB + .9, -95.4, .4, .25, .3, { collide: false }) }   // bags on the cash cart
+  for (let i = 0; i < 2; i++) { w.box(M.cashPallet, 2.7 + i * .5, YB + .9, -95.4, .4, .25, .3, { collide: false }) }   // bags on the cash cart
   // security office (west): the CCTV wall still running on its battery, a desk, lockers
   slab(w, vinyl, -8, -80.5, -2, -90, YB + .01, .01)
   for (let i = 0; i < 8; i++) {
@@ -440,7 +446,7 @@ export function build(w, opts) {
   }
   w.lamp(V(-7.2, YB + 1.6, -83.1), 0x7c9cc8, 1.2, 4.5)
   w.box(M.laminate, -6.8, YB, -83.1, .9, .74, 2.6); officeChair(w, -6.0, YB, -83.2, Math.PI / 2 + .3)
-  for (let i = 0; i < 4; i++) w.box(M.darkSteel, -2.5 - i * .5, YB, -89.65, .48, 1.9, .5)
+  if (!(sr(w, 'locker', -2.85, YB, -89.62, Math.PI, { solid: true }) && sr(w, 'locker', -3.9, YB, -89.62, Math.PI, { solid: true }))) for (let i = 0; i < 4; i++) w.box(M.darkSteel, -2.5 - i * .5, YB, -89.65, .48, 1.9, .5)
   // deposit-box room (east): two walls of boxes, a table where they were emptying them
   depositWall(w, 'x', 2.3, 7.7, -80.72, YB, -1, 2.4); depositWall(w, 'z', -81, -89.6, 7.78, YB, -1, 2.4)
   w.box(M.steel, 5, YB, -85.2, 1.8, .9, .9)
@@ -505,7 +511,7 @@ export function build(w, opts) {
     { text: 'Secure the vault', clear: [7, 8] },
   ]
 
-  const env = { fog: 0x07080b, fogD: .024, hemi: [0x34405a, 0x0d0b0a, .34], sun: [0x9aaed6, .5, [-.4, 1, .3]], ex: 1.9, exIn: 1.6, wet: .3, sat: .66, motes: [0xd8e0ff, .16], env: .08, bloom: .5 }
+  const env = { fog: 0x07080b, fogD: .024, hemi: [0x3a404c, 0x0f0d0b, .34], sun: [0x9aaed6, .5, [-.4, 1, .3]], ex: 1.9, exIn: 1.6, wet: .3, sat: .66, motes: [0xd8e0ff, .16], env: .08, bloom: .5 }
   return {
     title: 'First Sterling Bank', night: true, env, amb: 'amb-inside', startInside: false,
     sky: nightSky(),
@@ -546,27 +552,12 @@ function cctvMat() {
 // a scatter of lit windows. Only seen from the roof and through the windows, so the blocks are simple boxes with
 // a window texture.
 function skyline(w) {
-  const tex = (seed, warm) => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d')
-    g.fillStyle = '#07080a'; g.fillRect(0, 0, 256, 512)
-    let s = seed; const R = () => (s = (s * 16807) % 2147483647) / 2147483647
-    // office blocks at 2 am: most floors dark, a few with a lit run of windows, blinds half down, mostly warm,
-    // the odd cold screen-lit room; mullions and floor slabs between, so it never reads as a clean grid
-    for (let y = 8; y < 504; y += 24) {
-      const floorOn = R() < .3, runA = R() * 240, runB = runA + 30 + R() * 120
-      for (let xx = 8; xx < 248; xx += 20) {
-        const lit = (floorOn && xx > runA && xx < runB && R() < .8) || R() < .03, b = .22 + R() * .5
-        const cold = R() < .08, blind = lit && R() < .45 ? 4 + R() * 9 : 0
-        g.fillStyle = lit ? (warm && !cold ? `rgba(255,${170 + R() * 50 | 0},${95 + R() * 50 | 0},${b})` : `rgba(170,200,240,${b * .7})`) : `rgba(${12 + R() * 6 | 0},${13 + R() * 6 | 0},${15 + R() * 6 | 0},${.5 + R() * .4})`
-        g.fillRect(xx, y + blind, 13, 15 - blind)
-        if (blind) { g.fillStyle = 'rgba(40,36,32,.9)'; g.fillRect(xx, y, 13, blind) }
-      }
-      g.fillStyle = 'rgba(14,15,17,1)'; g.fillRect(0, y + 17, 256, 4)
-    }
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t
-  }
-  const mk = (seed, warm) => { const t = tex(seed, warm); return new T.MeshStandardMaterial({ color: 0x0a0b0d, roughness: .9, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.15, map: t }) }
-  const mA = mk(7, true), mB = mk(13, false), mC = mk(29, true)
+  // photographed office facades (ambientCG Facade024A / 021A, CC0) with their glass turned into a 2 am window pattern:
+  // a few floors lit in runs, the odd cold screen-lit room. One texture repeat is 42 m (12 storeys).
+  const mk = (n, k = 1) => new T.MeshStandardMaterial({ color: 0xffffff, roughness: .85, map: mtex('acg.night' + n + '_base', true),
+    emissive: 0xffffff, emissiveMap: mtex('acg.night' + n + '_emit', true), emissiveIntensity: 1.05 * k })
+  const mA = mk(1), mB = mk(3, .9), mC = mk(2)
+  const roofM = new T.MeshStandardMaterial({ color: 0x0b0c0e, roughness: .9 })
   const blocks = [
     // across the street (west)
     [-34, -20, 14, 22, 18, mA], [-35, -46, 14, 16, 30, mB], [-33, -68, 12, 22, 22, mC], [-36, -92, 16, 20, 40, mA],
@@ -577,8 +568,13 @@ function skyline(w) {
   for (const [x, z, wd, d, h, mat] of blocks) {
     const g = new T.BoxGeometry(wd, h, d), uv = g.attributes.uv
     // repeat the window pattern by face size so the windows stay the same size on every block
-    for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4), ax = f < 2 ? d : wd; uv.setXY(i, uv.getX(i) * ax / 12, uv.getY(i) * h / 24) }
+    for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4), ax = f < 2 ? d : wd; uv.setXY(i, uv.getX(i) * ax / 42 + x * .013, uv.getY(i) * h / 42 + (z % 7) * .02) }
     const ms = new T.Mesh(g, mat); ms.position.set(x, h / 2 - .02, z); w.add(ms)
+    // a parapet lip, and a plant room and a mast or two on the roof, so the tops don't end in a clean box edge
+    const top = new T.Mesh(new T.BoxGeometry(wd + .5, 1.1, d + .5), roofM); top.position.set(x, h + .5, z); w.add(top)
+    const pr = new T.Mesh(new T.BoxGeometry(wd * .35, 3.2, d * .3), roofM); pr.position.set(x + wd * .15, h + 1.6, z - d * .1); w.add(pr)
+    if (h > 28) { const ma = new T.Mesh(new T.CylinderGeometry(.12, .12, 9, 5), roofM); ma.position.set(x - wd * .25, h + 4.5, z + d * .2); w.add(ma)
+      const bl = new T.Mesh(new T.SphereGeometry(.25, 6, 4), new T.MeshBasicMaterial({ color: 0xff2010 })); bl.position.set(x - wd * .25, h + 9.1, z + d * .2); w.add(bl) }
   }
 }
 
@@ -587,7 +583,7 @@ function nightSky() {
     side: T.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD;void main(){vD=normalize(position);vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
     fragmentShader: `varying vec3 vD;void main(){float y=max(vD.y,0.);
-      vec3 c=mix(vec3(.030,.030,.033),vec3(.005,.007,.012),pow(y,.35));
+      vec3 c=mix(vec3(.030,.030,.033),vec3(.005,.007,.012),pow(y,.35));c+=vec3(.05,.026,.009)*exp(-y*9.);   // sodium city glow low on the horizon
       gl_FragColor=vec4(c,1.);}`,
   })
   const s = new T.Mesh(new T.SphereGeometry(400, 32, 16), m); s.renderOrder = -10; s.frustumCulled = false

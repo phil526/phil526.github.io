@@ -2164,6 +2164,7 @@
   // Where each painting's walkable floor begins (fraction of its height) and how
   // much it is enlarged from the bottom edge in battle (ground.css). Fighters'
   // feet are kept below that line so nobody stands against the sky.
+  const SPELL_OX = 320; // rem the spell canvases extend past each stage edge
   const GROUND = {
     keep: [0.42, 1],
     garden: [0.42, 1],
@@ -2393,19 +2394,12 @@
     const field =
       '<div class="lens">' +
       points.map(actorView).join('') +
-      '<canvas class="spellplane" width="' +
-      w +
-      '" height="' +
-      h +
-      '"></canvas><canvas class="spellfloor" width="' +
-      w +
-      '" height="' +
-      h +
-      '"></canvas><canvas class="spelllight" width="' +
-      w +
-      '" height="' +
-      h +
-      '"></canvas></div>';
+      // The spell layers run SPELL_OX past each side of the stage, so a camera
+      // pan (or the mirrored reverse shot) never shows their edge.
+      ['spellplane', 'spellfloor', 'spelllight']
+        .map((k) => '<canvas class="' + k + '" data-ox="' + SPELL_OX + '" width="' + (w + 2 * SPELL_OX) + '" height="' + h + '"></canvas>')
+        .join('') +
+      '</div>';
     const hint =
       who && g.enemies.filter((e) => e.hp).length > 1
         ? button('cycle', '<span>‹</span> Change target <span>›</span>', 'cycle')
@@ -2524,6 +2518,7 @@
     busy = false;
     $('.bossshow')?.remove();
     currentBattle.lens.style.transform = '';
+    currentBattle.lens.classList.remove('mirror');
     if (DB.current(g)) Commands.preview('skill-0');
     else if (!dialog) scheduleEnemy();
   }
@@ -2593,6 +2588,7 @@
     // Big moves get extra time for the HD-2D push-in and swing (camera.js).
     if (!reduced.matches) duration = BattleCam.stretch(fx, duration, points);
     const shot = BattleCam.plan(fx, points, duration);
+    shot.melee = melee; // a melee hero is already beside the target: no foreground double
     action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
     $('.battleview').classList.add('animated');
     $('.callout').textContent = fx.name;
@@ -2610,7 +2606,8 @@
           'rem;top:' +
           Math.max(137, point.foot - point.h) +
           'rem;--wait:' +
-          (duration * 0.54 + 60 * fx.hits.findIndex(([s]) => s === slot)) +
+          // On a big move the number waits for the white flash to clear.
+          (duration * (shot.tier === 'big' ? 0.62 : 0.54) + 60 * fx.hits.findIndex(([s]) => s === slot)) +
           'ms;--life:' +
           duration * 0.56 +
           'ms';
@@ -2735,9 +2732,9 @@
     if (show && !staged) endShow();
     if (!motion) return;
     const { w, h, lens, effect, light, floor } = scene;
-    effect.clearRect(0, 0, w, h);
-    light.clearRect(0, 0, w, h);
-    floor.clearRect(0, 0, w, h);
+    effect.clearRect(0, 0, w + 2 * SPELL_OX, h);
+    light.clearRect(0, 0, w + 2 * SPELL_OX, h);
+    floor.clearRect(0, 0, w + 2 * SPELL_OX, h);
     drawSpell(effect, fx, points, p, light, floor);
     // HD-2D camera (camera.js): push in on the caster, swing to the target, shake
     // on the blow, hard cut back to the wide shot. The interface stays anchored.
@@ -2750,7 +2747,9 @@
       cam.zoom.toFixed(4) +
       ') rotate(' +
       (cam.roll || 0).toFixed(3) +
-      'deg)';
+      'deg)' +
+      (cam.mirror ? ' translateX(' + (2 * cam.axis - w).toFixed(2) + 'rem) scaleX(-1)' : '');
+    lens.classList.toggle('mirror', !!cam.mirror);
     const view = cam.world,
       remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1,
       vw = innerWidth / remPx,

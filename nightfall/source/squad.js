@@ -1,4 +1,5 @@
 import {Vector3} from 'three'
+import {mode} from './mode'
 import {settle,want,along,carry,straight,WALK,MARCH,STALK,JOG,RUN} from './stride'
 
 // Mercenaries on the research floors fight as a squad. Some pin the hunter down
@@ -16,7 +17,7 @@ const DUTIES=['walk','radio','walk','rest','stand','walk']
 export function recruit(e,i,post=[]){
  Object.assign(e,{role:ROLES[i%ROLES.length],side:i%2?1:-1,memory:0,path:null,spot:null,hold:0,shots:0,think:.15*i,stun:0,seen:false,anchorX:e.p.x,anchorZ:e.p.z,searched:0,
  duty:post[2]||DUTIES[i%DUTIES.length],beat:post[3]?[[e.p.x,e.p.z],...post[3]]:null,leg:0,pause:1+i%3,way:null,heat:0,mood:'calm',heard:null,idle:'idle',gait:i%3===1?'march':'patrol',mate:null,home:post[4]??null})
- e.lastSeen=new Vector3();e.g.rotation.y=e.gaze=post[4]??(i*2.4)%6.28;e.react=0;e.shy=0;e.rounds=18;e.tread=.94+.12*((i*.618)%1);settle(e)
+ e.lastSeen=new Vector3();e.g.rotation.y=e.gaze=post[4]??(i*2.4)%6.28;e.react=0;e.shy=0;e.callIn=0;e.finds=null;e.found=false;e.rounds=18;e.tread=.94+.12*((i*.618)%1);settle(e)
 }
 // Men set to talk pair off with whoever stands nearest.
 export function pairUp(men){
@@ -37,17 +38,9 @@ export function hear(enemies,at,reach){
  for(const e of enemies){
  if(!e.hp||e.drone||e.turret||e.android||e.memory>0)continue
  const d=Math.hypot(e.p.x-at.x,e.p.z-at.z);if(d>reach)continue
- if(d<reach*.4){e.memory=5;e.lastSeen.copy(at);e.heat=1}
+ if(d<reach*.3){e.memory=5;e.lastSeen.copy(at);e.heat=1}
  else{e.heard={x:at.x,z:at.z,left:9,wait:.25+.5*Math.random()};e.way=null;e.heat=Math.max(e.heat,.45)}
  }
-}
-// How quickly an unsuspecting man takes in what he sees: a glance up close, a
-// second or more across the hall, longer still if the hunter keeps low.
-export function notice(e,seen,d,dt,p){
- if(!seen){e.heat=Math.max(0,e.heat-dt*(e.heard?.05:.22));return false}
- e.heat+=dt*(d<4?6:d<9?2.6:d<16?1.35:.8)*(p.y<1.2?.55:1)
- if(e.heat<1){e.heard={x:p.x,z:p.z,left:5,wait:.7};e.way=null;return false}
- e.heat=1;return true
 }
 // Walk a planned way at a given pace; true once he is there.
 function follow(e,target,pace,ctx){
@@ -143,14 +136,16 @@ export function squad(e,p,visible,dt,ctx){
  want(e,0,0);e.reload=Math.max(0,(e.reload||0)-dt);e.shy=Math.max(0,e.shy-dt)
  if(e.stun>0){e.stun-=dt;e.path=null;e.vx=e.vz=e.travel=0;e.want=0;return null}
  e.memory=Math.max(0,e.memory-dt);e.think-=dt
- let shot=null,down=0
+ let shot=null,down=0;e.wild=1
  const gap=Math.hypot(p.x-e.p.x,p.z-e.p.z)
  if(visible){
  // The first sight of him costs a heartbeat before anyone moves.
- if(!e.wary)e.react=.22+.4*Math.random()
- if((e.react-=dt)<=0)order(e,ctx)
- if(e.memory<7)alert(ctx.enemies,e.p,level.hall>6?11:14,p);e.memory=8;e.lastSeen.copy(p);e.searched=0
+ if(!e.wary){e.react=(.22+.4*Math.random())/mode.wits;e.timer=.2;if(Math.random()<.65)e.think=1.2;e.callIn=ctx.loud?.01:1.15/mode.wits}
+ if((e.react-=dt)<=0&&!(e.callIn>0))order(e,ctx)
+ if(!(e.callIn>0)&&e.memory<7)alert(ctx.enemies,e.p,level.hall>6?11:14,p);e.memory=8;e.lastSeen.copy(p);e.searched=0
  }
+ // Until he has got it out over the radio, nobody else knows.
+ if(e.callIn>0){e.signal=Math.max(e.signal||0,.2);if((e.callIn-=dt)<=0){e.callIn=0;ctx.call(e)}}
  if(!e.memory){
  if(e.wary){e.wary=false;e.heard={x:e.lastSeen.x,z:e.lastSeen.z,left:8,wait:.4};e.heat=.5;e.path=e.spot=null}
  e.aimed=!!e.heard;routine(e,dt,ctx);carry(e,dt,ctx);e.want=0
@@ -160,11 +155,11 @@ export function squad(e,p,visible,dt,ctx){
  e.gaze=Math.atan2(e.lastSeen.x-e.p.x,e.lastSeen.z-e.p.z)
  if(e.react>0){carry(e,dt,ctx);e.want=0;return null}
  // A hit sends him down behind whatever is there, or makes him flinch away.
- if(e.flinch>.2)e.shy=Math.max(e.shy,.7+Math.random()*.7)
+ if(e.flinch>.1&&!e.stung){e.stung=true;if(Math.random()<.45/mode.wits)e.shy=Math.max(e.shy,.7+Math.random()*.7)}else if(e.flinch<=0)e.stung=false
  if(e.rounds<=0&&!e.reload){e.reload=1.7;e.rounds=18+Math.floor(Math.random()*8)}
  if(!e.path&&!e.spot&&e.think<=0){
  e.think=.5+Math.random()*.5
- const s=choose(e,e.lastSeen,ctx),near=s&&Math.hypot(s.x-e.p.x,s.z-e.p.z)<3,route=s&&(near||crossing(e,ctx)<2)&&level.route(e.p,s)
+ const s=choose(e,e.lastSeen,ctx),near=s&&Math.hypot(s.x-e.p.x,s.z-e.p.z)<3,route=s&&(near||crossing(e,ctx)<mode.pack)&&level.route(e.p,s)
  if(route){e.spot=s;e.path=route;e.hold=0}
  else if(!visible){
  // Nobody has eyes on him: walk to the last place he was seen.
@@ -176,15 +171,15 @@ export function squad(e,p,visible,dt,ctx){
  const n=e.path.at(-1),left=Math.hypot(n.x-e.p.x,n.z-e.p.z),run=e.spot&&(left>2.2||e.running)
  e.running=run;e.aimed=!run
  const pace=(e.flinch>0?1.5:!e.spot?STALK:run?(e.role==='pin'&&left<6?JOG:RUN):STALK)*e.tread
- if(along(e,e.path,pace,level)){e.path=null;e.running=false;e.hold=0;e.shots=3;e.timer=.5+Math.random()*.35;if(!e.spot)e.think=.8}
+ if(along(e,e.path,pace,level)){e.path=null;e.running=false;e.hold=0;e.shots=mode.burst;e.timer=(.4+Math.random()*.3)/mode.tempo;if(!e.spot)e.think=.8}
  else if(e.blocked>.5){e.path=e.spot=null;e.think=.2;e.blocked=0}
- else if(run)e.gaze=Math.atan2(e.wx,e.wz)
- else if(visible&&gap<17)shot=burst(e,dt,.55)
+ else if(run&&!(visible&&gap<15&&mode.level))e.gaze=Math.atan2(e.wx,e.wz)
+ else if(visible&&gap<17){shot=burst(e,dt,.4);if(shot&&run)e.wild=1.7}
  }else if(e.spot){
  e.path=null;e.running=false;e.hold+=dt
- const beat=(e.role==='pin'?3.6:3)+.8*Math.sin(e.seed),cycle=e.hold%beat,hiding=cycle<(e.role==='pin'?1.05:.8)||e.shy>0||e.reload>0
+ const beat=(e.role==='pin'?3.6:3)+.8*Math.sin(e.seed),cycle=e.hold%beat,hiding=cycle<(e.role==='pin'?1.05:.8)/mode.tempo||e.shy>0||e.reload>0
  down=hiding&&e.spot.low?.77:0
- if(hiding){e.timer=.35+.3*Math.random();e.shots=e.role==='pin'?4:3}
+ if(hiding){e.timer=.35+.3*Math.random();e.shots=mode.burst+(e.role==='pin'?1:0)}
  else if(visible)shot=burst(e,dt,.35)
  const exposed=hiding&&ctx.clear(crouch.set(e.p.x,.72,e.p.z),p)&&visible
  if(e.hold>(e.role==='pin'?9.3:6.2)+(ctx.fodder.length&&e.role!=='flank'?5:0)||(exposed&&gap<6)||(!visible&&e.hold>3.4)){e.spot=null;e.think=.1;e.side*=-1;if(Math.random()<.4)e.role=e.role==='pin'?'flank':'pin'}
@@ -206,7 +201,7 @@ function burst(e,dt,wait){
  if(e.flinch>0||e.reload>0)return null
  e.timer-=dt
  if(e.timer>0)return null
- if(e.shots<=0)e.shots=3
- e.shots--;e.rounds--;e.timer=e.shots>0?.15+.05*Math.random():wait+1+Math.random()*.7
+ if(e.shots<=0)e.shots=mode.burst+(Math.random()<.4?1:0)
+ e.shots--;e.rounds--;e.timer=e.shots>0?.15+.05*Math.random():wait*.6+(.75+Math.random()*.6)/mode.tempo
  return 'fire'
 }
