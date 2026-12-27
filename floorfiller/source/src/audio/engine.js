@@ -103,6 +103,7 @@ export class Deck {
   beatJump(beats) { if (this.data) this.seek(Math.max(0, this.pos() + beats * this.data.spb)); }
   scratchStart() { this.scratching = true; this.node.port.postMessage({ t: 'scratch', on: true }); }
   scratchVel(v) { this.node.port.postMessage({ t: 'scratchVel', v }); }
+  setMotor(vinyl) { this.vinyl = vinyl; this.node.port.postMessage({ t: 'motor', vinyl }); }
   scratchEnd() { this.scratching = false; this.node.port.postMessage({ t: 'scratch', on: false }); }
   // match tempo and line the beat (and the bar) up with the other player
   syncTo(o, bar = true) {

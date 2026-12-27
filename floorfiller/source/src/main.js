@@ -24,7 +24,7 @@ window.addEventListener('error', e => { const el = $('err'); if (el) el.textCont
 window.addEventListener('unhandledrejection', e => { const el = $('err'); if (el) el.textContent += 'Promise: ' + (e.reason?.message || e.reason) + '\n'; });
 
 const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
-save.stars ??= {}; save.assist ??= 'tempo'; save.best ??= {}; save.flash ??= 'reduced';
+save.stars ??= {}; save.assist ??= 'tempo'; save.best ??= {}; save.flash ??= 'reduced'; save.decks ??= 'cdj';
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
 
 // ------------------------------------------------------------ app state
@@ -33,7 +33,7 @@ let renderer, room, booth, hud, engine, store;
 
 async function boot() {
   if (TOUCH) document.body.classList.add('touch');
-  if (IS_XBOX) { document.body.classList.add('xbox'); for (const [id, k] of [['bCrate', 'VIEW'], ['bCam', 'L3+R3'], ['bPause', 'MENU']]) $(id).querySelector('kbd').textContent = k; }
+  if (IS_XBOX) { document.body.classList.add('xbox'); for (const [id, k] of [['bCrate', 'VIEW'], ['bCam', 'L3+R3'], ['bDecks', 'LB+RB'], ['bPause', 'MENU']]) $(id).querySelector('kbd').textContent = k; }
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -51,6 +51,7 @@ async function boot() {
   for (const id of LEVELS.loft.start) store.request(id);
   resize(); addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 300));
   setupInput(); setupMenus();
+  if (save.decks === 'vinyl' || Q.get('decks') === 'vinyl') setDecks('vinyl', false);
   $('boot').hidden = true;
   showMenu();
   history.pushState({ ff: 1 }, ''); addEventListener('popstate', () => { history.pushState({ ff: 1 }, ''); back(); });
@@ -119,6 +120,11 @@ function act(id, phase, v) {
   const isDeck = a === '0' || a === '1';
   if (isDeck) {
     const d = engine.decks[+a], ch = +a;
+    if (booth.mode === 'vinyl') {
+      // a turntable: the cue is your hand on the record (it stops while held and runs up to speed when let go)
+      if (b === 'cue') { if (phase === 'down' && d.data) { d.scratchStart(); d.scratchVel(0); } else if (phase === 'up' && d.scratching) d.scratchEnd(); return; }
+      if ((b === 'sync' || b.startsWith('hot') || b.startsWith('loop')) && phase === 'down') { if (s) s.toast('VINYL', 'info', 'no sync or cues on a turntable: match it by ear'); return; }
+    }
     switch (b) {
       case 'play': if (phase === 'down') { if (!d.playing) assistOnPlay(d); d.toggle(); coachStep('play', d); } break;
       case 'cue': if (phase === 'down') d.cueDown(); else if (phase === 'up') d.cueUp(); break;
@@ -160,6 +166,14 @@ function act(id, phase, v) {
       if (id.startsWith('fxb.') && phase === 'down') { const B = [0.5, 0.75, 1, 2], i = B.indexOf(engine.fx.beats); engine.setFx({ beats: B[clamp((i < 0 ? 1 : i) + (id === 'fxb.up' ? 1 : -1), 0, 3)] }); }
       if (id.startsWith('fxt.') && phase === 'down') engine.setFx({ target: ['A', 'M', 'B'][+id[4]] });
   }
+}
+// CDJs or vinyl: the booth swaps its gear, the players get a turntable motor, and the choice is remembered
+function setDecks(mode, keep = true) {
+  if (keep) { save.decks = mode; persist(); }
+  booth.setDeckMode(mode);
+  engine.decks.forEach(d => { d.setMotor(mode === 'vinyl'); if (d.scratching) d.scratchEnd(); });
+  const b = $('bDecks'); if (b) b.firstChild.textContent = mode === 'vinyl' ? 'CDJ' : 'VINYL';
+  if (app.session && app.mode === 'play') app.session.toast(mode === 'vinyl' ? 'VINYL' : 'CDJS', 'info', mode === 'vinyl' ? 'grab the record to hold or scratch it, push the platter edge to nudge' : 'hot cues, loops and sync are back');
 }
 function phonesUpdate() {
   const any = engine.ch.some(c => c.cueOn);
@@ -212,7 +226,7 @@ function setupInput() {
         const lp = booth.planePoint(new THREE.Vector2(nb.x, nb.y), c.unit);
         const cx = (c.x - c.unit.userData.W / 2) / 1000, cz = (c.z - c.unit.userData.D / 2) / 1000;
         const dx = lp ? lp.x - cx : 0, dz = lp ? lp.z - cz : 0;
-        dr.ang = Math.atan2(dz, dx); dr.top = Math.hypot(dx, dz) < c.r / 1000 * 0.78; dr.lt = performance.now();
+        dr.ang = Math.atan2(dz, dx); dr.top = Math.hypot(dx, dz) < c.r / 1000 * (c.topR ?? 0.78); dr.lt = performance.now();
         const d = engine.decks[+c.id[0]];
         if (dr.top) { d.scratchStart(); d.scratchVel(0); }
       } else if (c.type === 'knob' && performance.now() - (c.lastTap || 0) < 320 && c.center) { act(c.id, 'move', 0.5); }
@@ -284,7 +298,7 @@ const KEYS = {
   Digit1: () => tap('0.hot0'), Digit2: () => tap('0.hot1'), Digit3: () => tap('0.hot2'), Digit4: () => tap('0.hot3'),
   Digit7: () => tap('1.hot0'), Digit8: () => tap('1.hot1'), Digit9: () => tap('1.hot2'), Digit0: () => tap('1.hot3'),
   KeyR: () => tap('0.loop4'), KeyU: () => tap('1.loop4'), KeyF: () => tap('0.chcue'), KeyJ: () => tap('1.chcue'),
-  KeyH: () => tap('horn'), KeyC: () => toggleCrate(), Space: () => toggleCam(), Escape: () => pause(), KeyB: () => tap('rewind'),
+  KeyH: () => tap('horn'), KeyC: () => toggleCrate(), KeyV: () => setDecks(booth.mode === 'vinyl' ? 'cdj' : 'vinyl'), Space: () => toggleCam(), Escape: () => pause(), KeyB: () => tap('rewind'),
 };
 const KEYS_UP = {
   KeyW: () => { booth.byId['0.cue'].pressed = false; act('0.cue', 'up'); }, KeyO: () => { booth.byId['1.cue'].pressed = false; act('1.cue', 'up'); },
@@ -311,11 +325,12 @@ function pollPad(dt) {
   const B = i => p.buttons[i] && p.buttons[i].pressed, V = i => p.buttons[i] ? p.buttons[i].value : 0, ax = i => { const v = p.axes[i] || 0; return Math.abs(v) < 0.16 ? 0 : v; };
   const now = {}; for (let i = 0; i < 17; i++) now[i] = B(i);
   const pressed = i => now[i] && !padPrev[i], released = i => !now[i] && padPrev[i];
-  if (Object.values(now).some(Boolean) || p.axes.some(a => Math.abs(a) > 0.4)) { if (!app.padUsed) { app.padUsed = true; document.body.classList.add('hasPad'); $('bCrate').querySelector('kbd').textContent = 'VIEW'; $('bCam').querySelector('kbd').textContent = 'L3+R3'; $('bPause').querySelector('kbd').textContent = 'MENU'; showPadHint(); } engine.resume(); }
+  if (Object.values(now).some(Boolean) || p.axes.some(a => Math.abs(a) > 0.4)) { if (!app.padUsed) { app.padUsed = true; document.body.classList.add('hasPad'); $('bCrate').querySelector('kbd').textContent = 'VIEW'; $('bCam').querySelector('kbd').textContent = 'L3+R3'; $('bDecks').querySelector('kbd').textContent = 'LB+RB'; $('bPause').querySelector('kbd').textContent = 'MENU'; showPadHint(); } engine.resume(); }
   if (app.mode === 'menu' || app.mode === 'results' || app.mode === 'pause' || app.mode === 'soundcheck') { padMenu(pressed, ax); Object.assign(padPrev, now); return; }
   if (app.mode !== 'play') { Object.assign(padPrev, now); return; }
   if (app.crateOpen) { padCrate(pressed, ax, dt); Object.assign(padPrev, now); return; }
   const fd = app.focusDeck, d = engine.decks[fd];
+  if (now[4] && now[5] && (pressed(4) || pressed(5))) { setDecks(booth.mode === 'vinyl' ? 'cdj' : 'vinyl'); Object.assign(padPrev, now); return; }
   if (pressed(4)) app.focusDeck = 0; if (pressed(5)) app.focusDeck = 1;
   if (pressed(0)) tap(`${fd}.play`);
   if (pressed(2)) { booth.byId[`${fd}.cue`].pressed = true; act(`${fd}.cue`, 'down'); } if (released(2)) { booth.byId[`${fd}.cue`].pressed = false; act(`${fd}.cue`, 'up'); }
@@ -342,7 +357,7 @@ function pollPad(dt) {
 }
 function showPadHint() {
   const el = $('padhint');
-  el.innerHTML = '<b>PAD</b> · LB/RB pick deck · A play · X cue · Y sync · B headphones<br>LT/RT nudge · L-stick ↕ fader · ↔ filter · R-stick ↔ crossfader · ↕ tempo<br>D-pad ↕ pick EQ · ↔ turn it · R3 kill · L3 loop · VIEW crate · MENU pause';
+  el.innerHTML = '<b>PAD</b> · LB/RB pick deck · A play · X cue · Y sync · B headphones<br>LT/RT nudge · L-stick ↕ fader · ↔ filter · R-stick ↔ crossfader · ↕ tempo<br>D-pad ↕ pick EQ · ↔ turn it · R3 kill · L3 loop · LB+RB vinyl/CDJ · VIEW crate · MENU pause';
   el.hidden = app.mode !== 'play'; clearTimeout(app._ph); app._ph = setTimeout(() => el.hidden = true, 14000);
 }
 
@@ -467,7 +482,7 @@ function padMenu(pressed, ax) {
 }
 function setupMenus() {
   $('bCrate').onclick = () => toggleCrate(); $('crateX').onclick = () => toggleCrate(false);
-  $('bCam').onclick = () => toggleCam(); $('bPause').onclick = () => pause();
+  $('bCam').onclick = () => toggleCam(); $('bDecks').onclick = () => setDecks(booth.mode === 'vinyl' ? 'cdj' : 'vinyl'); $('bPause').onclick = () => pause();
   $('scGo').onclick = () => startSet();
   if (window.FSB) { window.FSB.style({ bg: 'rgba(8,8,10,.8)', fg: '#ff2a3a', border: '1px solid rgba(255,42,58,.8)', radius: '0px' }); window.FSB.when(() => app.mode === 'menu'); }
 }
@@ -518,9 +533,11 @@ function showSettings() {
   p.innerHTML = `<h2>SETTINGS</h2><div class="opt"><b>Mixing help</b>${opts.map(([k, l]) => `<button data-a="${k}" class="${save.assist === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <p>Off: you match tempo and beats yourself (score bonus). Tempo: the incoming record's tempo is matched for you; you still have to start it on the beat. Tempo + beat: it also starts in time.</p>
   <div class="opt"><b>Flashing lights</b>${fl.map(([k, l]) => `<button data-f="${k}" class="${save.flash === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="opt"><b>Decks</b>${[['cdj', 'CDJs'], ['vinyl', 'Vinyl']].map(([k, l]) => `<button data-d="${k}" class="${save.decks === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <p>CDJs have hot cues, loops and sync. Vinyl is two direct-drive turntables: grab the record to hold or scratch it, push the platter edge to nudge it, and match the tempo by ear. Switch any time with V, the VINYL button, or LB+RB together on a pad.</p>
   <p>Reduced keeps the strobe to one short flash per beat at most. Full adds the fast strobe chase on drops. It may affect people with photosensitive epilepsy.</p>`;
   navItems = [...p.querySelectorAll('button')];
-  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
+  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } if (b.dataset.d) setDecks(b.dataset.d); persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
   navI = Math.max(0, opts.findIndex(o => o[0] === save.assist)); markNav();
   app.back = showMenu;
 }
@@ -533,7 +550,7 @@ const HOWTO = `<h2>HOW TO PLAY</h2>
 <tr><td>Deck 1</td><td>Q play · W cue · E sync · A/S nudge · Z/X tempo · 1–4 hot cues · R loop · F headphones · D/G fader</td></tr>
 <tr><td>Deck 2</td><td>P play · O cue · I sync · K/L nudge · , . tempo · 7–0 hot cues · U loop · J headphones · ; ' fader</td></tr>
 <tr><td>Mixer FX</td><td>Turn or tap FX SELECT for echo, reverb or flanger · ◀ ▶ beat length · 1 / M / 2 channel · DEPTH · ON. MASTER sets the overall level</td></tr>
-<tr><td>Mixer</td><td>← → crossfader · H air horn · B rewind · C crate · Space crowd cam · Esc pause</td></tr></table>
+<tr><td>Mixer</td><td>← → crossfader · H air horn · B rewind · C crate · V vinyl/CDJs · Space crowd cam · Esc pause</td></tr></table>
 <h3>CONTROLLER</h3><table>
 <tr><td>LB / RB</td><td>pick deck 1 / deck 2</td></tr><tr><td>A · X · Y · B</td><td>play · cue (hold) · sync · headphones</td></tr>
 <tr><td>LT / RT</td><td>nudge slower / faster</td></tr><tr><td>Left stick</td><td>↕ channel fader · ↔ filter</td></tr>
@@ -660,6 +677,7 @@ function loop(now, fixedDt) {
       lit[`${i}.loop4`] = d.loop.on ? 1 : 0;
       lit[`${i}.range`] = d.range > 0.1 ? 1 : 0.2;
       for (let k = 0; k < 8; k++) lit[`${i}.hot${k}`] = d.hot[k] != null ? 0.9 : 0.08;
+      lit[`${i}.rpm33`] = d.data ? 0.9 : 0.15; lit[`${i}.rpm45`] = 0.05;
     }
     lit.split = engine.phones.split ? 1 : 0; lit.fxon = engine.fx.on ? 1 : 0;
     lit['fxb.dn'] = lit['fxb.up'] = 0.35;
@@ -667,12 +685,12 @@ function loop(now, fixedDt) {
     lit.horn = 0.3; lit.rewind = 0.3;
     const meters = [0, 1].map(i => Math.min(1, engine.level(engine.ch[i].an) * 1.15));
     const sp = room.bgU ? room.bgU.uLed.value : new THREE.Color(1, 0, 0);
-    booth.sync({ values, lit, jog, meters, spill: sp, spillI: mi.energy || 0, strobe: room.bgU ? room.bgU.uStrobe.value : 0 }, dt);
+    booth.sync({ decks: engine.decks, values, lit, jog, meters, spill: sp, spillI: mi.energy || 0, strobe: room.bgU ? room.bgU.uStrobe.value : 0 }, dt);
     screenT += dt;
     if (screenT > 1 / 15) {
       screenT = 0;
       const m = engine.masterDeck();
-      engine.decks.forEach((d, i) => { drawPlayerScreen(booth.players[i].scr, d, i, m === d); drawJog(booth.players[i].jog.canvas, booth.players[i].jog.tex, d, jog[`${i}.jog`]); });
+      if (booth.mode !== 'vinyl') engine.decks.forEach((d, i) => { drawPlayerScreen(booth.players[i].scr, d, i, m === d); drawJog(booth.players[i].jog.canvas, booth.players[i].jog.tex, d, jog[`${i}.jog`]); });
       if (booth.mixer.fxScr) drawFxScreen(booth.mixer.fxScr, engine.fx, engine.masterBpm());
     }
   }
