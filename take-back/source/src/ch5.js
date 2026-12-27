@@ -63,10 +63,10 @@ export function onStart(ch, map, opts) {
   w.update.push(dt => { if (!S.rain) return; const c = cam.position, inside = map.zone(c); S.rain.obj.visible = !inside; if (!inside) S.rain.update(dt, cam) })
   for (const e of G.enemies) if (e.faction === 'guard') guard(ch, e)
   const once = {}, at = (k, test, fn) => w.update.push(() => { if (!once[k] && G.state === 'play' && test(P.pos)) { once[k] = 1; fn() } })
-  at('culvert', p => p.z < -4, () => ch.line('MATTHEWS: Fence is lit and wired. Then I go under.', null, 2.8))
-  at('guards', p => p.z < -23, () => ch.line('NADIA KERR (RADIO): That\'s airport security, not Halberd. Don\'t hurt them if you can help it.', null, 4.4))
+  at('culvert', p => p.z < -4, () => ch.line('MATTHEWS: Fence is lit and wired. Then I go under.', 'v5-matthe1', 2.8))
+  at('guards', p => p.z < -23, () => ch.line('NADIA KERR (RADIO): That\'s airport security, not Halberd. Don\'t hurt them if you can help it.', 'v5-kerr1', 4.4))
   at('hangar', p => p.z < -47 && p.z > HZ1, () => setPiece(ch))
-  at('stairs', p => p.y > FLOOR * .8 && p.z < -120, () => ch.line('RADIO, VOSS: He\'s in the tower. Lock the stairwell. Hold the cab.', null, 3.6))
+  at('stairs', p => p.y > FLOOR * .8 && p.z < -120, () => ch.line('RADIO, VOSS: He\'s in the tower. Lock the stairwell. Hold the cab.', 'v5-voss1', 3.6))
   at('car', p => p.y > FLOOR * 2.6 && p.z < -120, () => arrival(ch))
   if (!opts.cp) opening(ch)
   if (opts.cp === 'roof') S.aired = true
@@ -76,19 +76,19 @@ function opening(ch) {
   ch.fade(1)
   let t = 0
   G.world.update.push(dt => { if (t < 3) { t += dt; ch.fade(Math.max(0, 1 - t / 2.4)) } })
-  later(G, .8, () => ch.line('DR VARGA (RADIO): You came back for me at the hospital. I\'m coming back for you. East gate, engine running.', null, 5.6))
-  later(G, 7, () => ch.line('NADIA KERR (RADIO): Tower uplink, top floor. Get me onto it and the whole country sees what you saw.', null, 5))
+  later(G, .8, () => ch.line('DR VARGA (RADIO): You came back for me at the hospital. I\'m coming back for you. East gate, engine running.', 'v5-varga1', 5.6))
+  later(G, 7.2, () => ch.line('NADIA KERR (RADIO): Tower uplink, top floor. Get me onto it and the whole country sees what you saw.', 'v5-kerr2', 5))
 }
 
 // ---------------------------------------------------------------------------------------------- objectives
 export function objective(ch, key, i) {
   const G = ch.G, S = ch.c5, id = G.map.objectives[i]?.id
   if (id === 'airside') G.last.cp = 'hangar'
-  if (id === 'hangar') ch.line('MATTHEWS: Set\'s down. Where\'s their camera?', null, 2.4)
+  if (id === 'hangar') ch.line('MATTHEWS: Set\'s down. Where\'s their camera?', 'v5-matthe2', 2.4)
   if (id === 'cam') {
     G.last.cp = 'tower'; G.items?.add('fakecam'); A.play('reload', { vol: .4 }); S.camProp && (S.camProp.visible = false)
     ch.h.ui.toast('Their bodycam: their own footage of the lie')
-    ch.line('NADIA KERR (RADIO): That\'s their lie on tape. Put it next to your truth and nobody can look away.', null, 4.6)
+    ch.line('NADIA KERR (RADIO): That\'s their lie on tape. Put it next to your truth and nobody can look away.', 'v5-kerr3', 4.6)
   }
   if (id === 'stairs') { G.last.cp = 'cab'; onAir(ch) }
   if (id === 'onair') G.last.cp = 'roof'
@@ -115,7 +115,7 @@ function guard(ch, s) {
       return
     }
     hurt(n, head, from, info)
-    if (s.dead) { S.killed++; if (S.killed === 1) later(G, .6, () => ch.line('NADIA KERR (RADIO): Matthews... he was just a guard.', null, 2.6)) }
+    if (s.dead) { S.killed++; if (S.killed === 1) later(G, .6, () => ch.line('NADIA KERR (RADIO): Matthews... he was just a guard.', 'v5-kerr4', 2.6)) }
   }
   s.script = (dt, me) => {
     const sp = me.g.position
@@ -142,7 +142,7 @@ function guard(ch, s) {
 function alarm(ch) {
   const G = ch.G, S = ch.c5
   S.alarm = true; S.alarmStop = A.siren(18, .05)
-  ch.line('RADIO, HALBERD: Alarm at Hangar Three. Get out there.', null, 2.8)
+  ch.line('RADIO, HALBERD: Alarm at Hangar Three. Get out there.', 'v5-halber1', 2.8)
   for (let i = 0; i < 3; i++) { const s = spawn(G, { p: V(-2 + i * 2, 0, HZ0 + 1.5), yaw: 0, faction: 'halberd', look: ['rifleman', 'scout', 'officer'][i], group: 7 }); s.alert = 1; s.react = 1 + i * .4; s.lastSeen = G.player.pos.clone() }
 }
 
@@ -150,10 +150,10 @@ function alarm(ch) {
 function setPiece(ch) {
   const G = ch.G
   if (G.last.cp === 'tower') return
-  ch.line('FAKE TEAM LEADER: Rolling. Remember: say his name, loud and clear.', null, 3.6)
-  later(G, 3.8, () => ch.line('FAKE TEAM: This is for Matthews! TB-07!', null, 2.4))
-  later(G, 6.6, () => ch.line('MATTHEWS: They\'re wearing Carl\'s patch.', null, 2.4))
-  later(G, 9.4, () => ch.line('RADIO, VOSS: He\'s in the hangar. Burn it if you have to.', null, 3))
+  ch.line('FAKE TEAM LEADER: Rolling. Remember: say his name, loud and clear.', 'v5-leader1', 3.6)
+  later(G, 4.5, () => ch.line('FAKE TEAM: This is for Matthews! TB-07!', 'v5-team1', 2.4))
+  later(G, 8, () => ch.line('MATTHEWS: They\'re wearing Carl\'s patch.', 'v5-matthe3', 2.4))
+  later(G, 9.8, () => ch.line('RADIO, VOSS: He\'s in the hangar. Burn it if you have to.', 'v5-voss2', 3))
 }
 
 // ------------------------------------------------------------------------------------ the screens in the cab
@@ -236,14 +236,14 @@ function arrival(ch) {
   const w = G.world, L = w.lamp(V(-12, 1, -108), 0xfff0d8, 0, 30, { spot: true, shadow: false }); L.target = V(0, 4, -124)
   let t = 0
   w.update.push(dt => { if (S.dead || t > 6) return; t += dt; L.power = t < 4 ? Math.min(200, t * 200) : Math.max(0, 200 - (t - 4) * 100); L.p.set(-12 + t * 3, 1, -108 - t * 1.5) })
-  later(G, 1.5, () => ch.line('NADIA KERR (RADIO): A car\'s just pulled up at the bottom of the tower. Someone\'s just arrived. Not Halberd.', null, 4.4))
+  later(G, 1.5, () => ch.line('NADIA KERR (RADIO): A car\'s just pulled up at the bottom of the tower. Someone\'s just arrived. Not Halberd.', 'v5-kerr5', 4.4))
 }
 
 // ---------------------------------------------------------------------------------------------- on air
 function onAir(ch) {
   const G = ch.G, S = ch.c5, ui = ch.h.ui
   const ob = G.map.objectives.find(o => o.id === 'onair')
-  ch.line('NADIA KERR (RADIO): I see the uplink. Plug me in... got it. Seventy-five seconds and it\'s out. Hold that room.', null, 5)
+  ch.line('NADIA KERR (RADIO): I see the uplink. Plug me in... got it. Seventy-five seconds and it\'s out. Hold that room.', 'v5-kerr6', 5)
   let t = -5, shown = '', tick = 0
   const wave = n => {
     for (let i = 0; i < n; i++) {
@@ -254,22 +254,22 @@ function onAir(ch) {
   const waves = [[6, 2], [22, 3], [40, 2], [56, 3]]
   ob.cond = (G, dt) => {
     t += dt
-    for (const wv of waves) if (!wv.done && t > wv[0]) { wv.done = true; wave(wv[1]); if (wv === waves[0]) ch.line('MATTHEWS: Coming up the stairs.', null, 1.8) }
+    for (const wv of waves) if (!wv.done && t > wv[0]) { wv.done = true; wave(wv[1]); if (wv === waves[0]) ch.line('MATTHEWS: Coming up the stairs.', 'v5-matthe4', 1.8) }
     // the screens: off, then his footage, then both side by side once he plugs theirs in
     tick -= dt
     if (tick <= 0 && t > 0) {
       tick = .5
       S.scr.forEach((s, i) => { const which = t < 4 ? 'off' : S.both && i % 2 ? 'theirs' : 'his'; S.draw(s, which, t + i * 7); s.t.needsUpdate = true })
     }
-    if (t > 26 && !S.hale1) { S.hale1 = true; ch.line('OVERWATCH (RADIO): Nobody will believe a dead man\'s camera, Matthews.', null, 3.6, { vol: 1.1 }) }
-    if (t > 30.5 && !S.both) { S.both = true; ch.line('MATTHEWS: They\'ll believe yours.', null, 2); A.play('cock', { vol: .4 }); ui.toast('Their bodycam is plugged in: both tapes are going out') }
-    if (t > 58 && !S.news) { S.news = true; ch.line('NEWSREADER (ON EVERY SCREEN): ...footage we are receiving now appears to show the attack at Varek being staged, by men wearing the uniform of the unit Officer Matthews served in...', null, 7, { low: 4200 }) }
+    if (t > 26 && !S.hale1) { S.hale1 = true; ch.line('OVERWATCH (RADIO): Nobody will believe a dead man\'s camera, Matthews.', 'v5-overwa1', 3.6, { vol: 1.1 }) }
+    if (t > 31.8 && !S.both) { S.both = true; ch.line('MATTHEWS: They\'ll believe yours.', 'v5-matthe5', 2); A.play('cock', { vol: .4 }); ui.toast('Their bodycam is plugged in: both tapes are going out') }
+    if (t > 58 && !S.news) { S.news = true; ch.line('NEWSREADER (ON EVERY SCREEN): ...footage we are receiving now appears to show the attack at Varek being staged, by men wearing the uniform of the unit Officer Matthews served in...', 'v5-screen1', 7, { low: 4200 }) }
     const k = Math.max(0, Math.min(1, t / 75)), alive = G.enemies.filter(e => e.group === 5 && !e.dead).length
     const text = t < 0 ? 'Put the footage on air' : k < 1 ? `On air · uploading ${Math.floor(k * 100)}%` : `It's out · finish them · ${alive} left`
     if (text !== shown) { shown = text; ui.objective(text) }
     if (k >= 1) for (const e of G.enemies) if (e.group === 5 && !e.dead) e.lastSeen = G.player.pos.clone()
     const fin = t >= 75 && waves.every(w => w.done) && alive === 0
-    if (fin && !S.aired) { S.aired = true; ch.line('NADIA KERR (RADIO): It\'s out. Every channel. You can\'t pull it back now. Nobody can.', null, 4.4); later(G, 5, () => ch.line('RADIO, VOSS: Roof. I\'ll be waiting, Matthews.', null, 2.6)) }
+    if (fin && !S.aired) { S.aired = true; ch.line('NADIA KERR (RADIO): It\'s out. Every channel. You can\'t pull it back now. Nobody can.', 'v5-kerr7', 4.4); later(G, 5, () => ch.line('RADIO, VOSS: Roof. I\'ll be waiting, Matthews.', 'v5-voss3', 2.6)) }
     return fin
   }
 }
@@ -281,8 +281,8 @@ function voss(ch) {
   const v = spawn(G, { p: V(-3, ROOF, -131.2), yaw: 0, faction: 'halberd', look: 'officer', group: 8 })
   v.hp = 900; v.alert = 1; v.react = .6; v.lastSeen = P.pos.clone(); S.voss = v
   for (const [x, z, look] of [[-5.4, -119, 'scout'], [3.2, -132, 'rifleman']]) { const s = spawn(G, { p: V(x, ROOF, z), yaw: 0, faction: 'halberd', look, group: 8 }); s.alert = 1; s.react = 1.2; s.lastSeen = P.pos.clone() }
-  ch.line('VOSS: Nothing personal, Matthews. I was paid to finish this.', null, 3.4)
-  later(G, 4, () => ch.line('MATTHEWS: You were paid to kill my team.', null, 2.4))
+  ch.line('VOSS: Nothing personal, Matthews. I was paid to finish this.', 'v5-voss4', 3.4)
+  later(G, 4, () => ch.line('MATTHEWS: You were paid to kill my team.', 'v5-matthe6', 2.4))
   let shown = ''
   ob.cond = () => {
     const left = G.enemies.filter(e => e.group === 8 && !e.dead).length
@@ -330,14 +330,14 @@ function reveal(ch) {
       // lightning over the airfield as he turns: two quick flashes that show him whole, the thunder a beat later
       if (G.hemi) { G.scn.h0 ??= G.hemi.intensity; const f = (t > 4.6 && t < 4.8) || (t > 4.94 && t < 5.04) || (t > 9.4 && t < 9.5) ? 24 : 1; G.hemi.intensity = G.scn.h0 * f; if (f > 1 && G.pipe) G.pipe.u.flash.value = 6; if (G.map.sky) { const fu = G.map.sky.material.uniforms.flash; fu.value = f > 1 ? 1 : fu.value * Math.exp(-dt * 14) } strike.power = f > 1 ? 900 : 0; bolt.visible = f > 1 && t < 9; if (bolt.visible) { const c = ch.h.camera, fw = V(0, 0, -1).applyQuaternion(c.quaternion), rt = V(1, 0, 0).applyQuaternion(c.quaternion); fw.y = 0; fw.normalize(); bolt.position.copy(c.position).addScaledVector(fw, 300).addScaledVector(rt, -95); bolt.position.y = c.position.y + 85 }
         if (t > 5.7 && !G.scn.th) { G.scn.th = 1; A.play('frag', { vol: .5, rate: .35 }) } }
-      if (t > 1.2 && !G.scn.a) { G.scn.a = 1; ch.line('HALE: Hello, Matthews.', null, 2); hale.talk = 1.4 }
-      if (t > 3.6 && !G.scn.b) { G.scn.b = 1; ch.line('MATTHEWS: Colonel Hale. OVERWATCH. SHEPHERD. All of it, you.', null, 3.6) }
-      if (t > 7.6 && !G.scn.c) { G.scn.c = 1; ch.line('HALE: Every war needs a reason, Matthews. A rogue officer, a massacre on camera... I gave them one. Three men was a small price.', null, 6.4, { vol: 1.1 }); hale.talk = 6; hale.gestT = { point: 1 } }
-      if (t > 12.2 && G.scn.c === 1) { G.scn.c = 2; hale.gestT = { point: 0 } }
-      if (t > 14.4 && !G.scn.d) { G.scn.d = 1; ch.line('MATTHEWS: They were my men. You sent them to die and wrote my name on it.', null, 4.4) }
-      if (t > 19.2 && !G.scn.e) { G.scn.e = 1; ch.line('HALE: It\'s on every screen now. So go on. Shoot me, and you really are the man on the news.', null, 5.4, { vol: 1.1 }); hale.talk = 5; hale.gestT = { open: 0 } }
-      if (t > 21.4 && G.scn.e === 1) { G.scn.e = 2; hale.gestT = { open: 1 } }
-      if (t > 25 && !G.scn.f) { G.scn.f = 1; choice(ch) }
+      if (t > 1.2 && !G.scn.a) { G.scn.a = 1; ch.line('HALE: Hello, Matthews.', 'v5-hale1', 2); hale.talk = 1.4 }
+      if (t > 3.6 && !G.scn.b) { G.scn.b = 1; ch.line('MATTHEWS: Colonel Hale. OVERWATCH. SHEPHERD. All of it, you.', 'v5-matthe7', 3.6) }
+      if (t > 7.6 && !G.scn.c) { G.scn.c = 1; ch.line('HALE: Every war needs a reason, Matthews. A rogue officer, a massacre on camera... I gave them one. Three men was a small price.', 'v5-hale2', 6.4, { vol: 1.1 }); hale.talk = 10.4; hale.gestT = { point: 1 } }
+      if (t > 15 && G.scn.c === 1) { G.scn.c = 2; hale.gestT = { point: 0 } }
+      if (t > 18.6 && !G.scn.d) { G.scn.d = 1; ch.line('MATTHEWS: They were my men. You sent them to die and wrote my name on it.', 'v5-matthe8', 4.4) }
+      if (t > 23.4 && !G.scn.e) { G.scn.e = 1; ch.line('HALE: It\'s on every screen now. So go on. Shoot me, and you really are the man on the news.', 'v5-hale3', 5.4, { vol: 1.1 }); hale.talk = 8.3; hale.gestT = { open: 0 } }
+      if (t > 26 && G.scn.e === 1) { G.scn.e = 2; hale.gestT = { open: 1 } }
+      if (t > 32.4 && !G.scn.f) { G.scn.f = 1; choice(ch) }
     },
   }
 }
@@ -404,7 +404,7 @@ function ending(ch, kind) {
   const G = ch.G, S = ch.c5, ui = ch.h.ui
   ui.show('scene'); G.state = 'scene'
   let t = 0
-  const say = (at, k, text, dur, o) => { if (t > at && !G.scn[k]) { G.scn[k] = 1; ch.line(text, null, dur, o) } }
+  const say = (at, k, text, dur, vo) => { if (t > at && !G.scn[k]) { G.scn[k] = 1; ch.line(text, vo || null, dur) } }
   if (kind === 'end') { A.gunshot('pistol', false); ch.fade(1) }
   else A.siren(20, .04)
   G.scn = {
@@ -413,8 +413,8 @@ function ending(ch, kind) {
       t += dt
       if (kind === 'arrest') {
         ch.fade(ease((t - 9) / 1.6))
-        say(.4, 'a', 'MATTHEWS: Hands behind your head, Colonel. You\'re going to stand in front of everyone you lied to.', 4.8)
-        say(5.6, 'b', 'HALE: ...You\'ll regret this.', 2.4)
+        say(.4, 'a', 'MATTHEWS: Hands behind your head, Colonel. You\'re going to stand in front of everyone you lied to.', 4.8, 'v5-end-m1')
+        say(5.6, 'b', 'HALE: ...You\'ll regret this.', 2.4, 'v5-end-hale')
         if (t > 10.6 && !G.scn.s) { G.scn.s = 1; still('cemetery') }
         say(11, 'c', 'Three weeks later. A cemetery outside the town where Carl Richards grew up.', 4.4)
         say(15.8, 'd', 'MATTHEWS: I brought you home. Both of you. We\'re home.', 4)
@@ -423,8 +423,8 @@ function ending(ch, kind) {
         say(1.6, 'a', 'One shot. Then only the rain.', 3)
         if (t > 5.2 && !G.scn.s) { G.scn.s = 1; still('ferry') }
         say(5.6, 'b', 'A week later. A night ferry, somewhere out on dark water.', 3.8)
-        say(10, 'c', 'NADIA KERR (PHONE): The tapes are everywhere. They\'re calling you a whistleblower now, and a murderer. Where will you go?', 6)
-        say(16.4, 'd', 'MATTHEWS: Somewhere they can\'t find on a map.', 3)
+        say(10, 'c', 'NADIA KERR (PHONE): The tapes are everywhere. They\'re calling you a whistleblower now, and a murderer. Where will you go?', 6, 'v5-end-kerr')
+        say(16.4, 'd', 'MATTHEWS: Somewhere they can\'t find on a map.', 3, 'v5-end-m3')
         if (t > 20.5 && !G.scn.z) { G.scn.z = 1; credits(ch, kind) }
       }
     },
@@ -439,6 +439,6 @@ function credits(ch, kind) {
   ch.card('THE END', kind === 'arrest' ? 'Take Back the Line' : 'Off the Map',
     `${kind === 'arrest'
       ? 'Colonel Simon Hale was taken off the tower roof in handcuffs, live on the same channels that had called Matthews a traitor. Operation Varek never happened. Halberd Group\'s contracts were frozen within the week.'
-      : 'Colonel Simon Hale died on the roof of the Varek tower. The footage went out anyway, both tapes, side by side. The man on the news is still the man on the news: only now nobody is sure which way to tell it.'}<br><br>The bodycam ran until the end. Timecode 04:19:22, the night it all started, to the last frame.<br><br>Security guards knocked out: ${ko}. Killed: ${killed}.<br><br><small>TAKE BACK · story, levels and code made with Claude for Philip · voices by ElevenLabs · Chapters 4 and 5 subtitled · props: NVIDIA SimReady Assets (huggingface.co/datasets/nvidia/simready-assets), CC BY 4.0, simplified and re-textured for TAKE BACK. In memory of Carl Richards and Rick Owens, TB-07.</small>`,
+      : 'Colonel Simon Hale died on the roof of the Varek tower. The footage went out anyway, both tapes, side by side. The man on the news is still the man on the news: only now nobody is sure which way to tell it.'}<br><br>The bodycam ran until the end. Timecode 04:19:22, the night it all started, to the last frame.<br><br>Security guards knocked out: ${ko}. Killed: ${killed}.<br><br><small>TAKE BACK · story, levels and code made with Claude for Philip · voices by ElevenLabs (Chapters 1-3) and ChatGPT (Chapters 4 and 5) · props: NVIDIA SimReady Assets (huggingface.co/datasets/nvidia/simready-assets), CC BY 4.0, simplified and re-textured for TAKE BACK. In memory of Carl Richards and Rick Owens, TB-07.</small>`,
     'Back to menu', () => { ch.active = false; ch.h.toMenu() })
 }
