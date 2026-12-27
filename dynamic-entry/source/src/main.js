@@ -11,6 +11,7 @@ import { FX } from './fx.js'
 import { World, autoDoors, dressFacades } from './kit.js'
 import { matTime, matWet } from './mats.js'
 import { MAPS } from './maps/index.js'
+import { srReady } from './maps/srprops.js'
 import { UI } from './ui.js'
 import { Mission } from './mission.js'
 import { buildCover } from './cover.js'
@@ -133,6 +134,7 @@ async function startMap(opts) {
   if (!opts.keepFade) G.chapter.fade(0)
   await soldiersReady
   await staffReady()   // the hostages (civilian bodies on the soldiers' rig)
+  await srReady()      // NVIDIA's furniture, so the map can place it as it builds
   await new Promise(r => setTimeout(r, 30))
   clearMap()
   const world = new World(scene); G.world = world

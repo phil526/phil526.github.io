@@ -8,6 +8,7 @@ import * as T from 'three'
 import { V, kitMats, window_, glow, rnd, streetLamp, sign } from '../kit.js'
 import { prop, emissive, surface } from '../mats.js'
 import { slab, stairs, mats } from './common.js'
+import { sr } from './srprops.js'
 import {
   bankMats, put, foot, tellerLine, monitor, officeChair, deskOffice, fileCabinet, queuePosts, islandDesk, atm, plant,
   bench, boardTable, cashStack, duffel, depositWall, vaultDoor, drillRig, ceilingGrid, exitSign, workLight, bookcase, bin, frame, bulkhead, cctv,
@@ -155,7 +156,7 @@ export function build(w, opts) {
   sign(w, 'MANAGER', -1.36, Y1 + 1.75, -33.4, Math.PI / 2, { w: .3, h: .09, size: 26, bg: '#2a2622', fg: '#c9b27a' })
   sign(w, 'OFFICE 1A', 1.36, Y1 + 1.75, -42.0, -Math.PI / 2, { w: .3, h: .09, size: 26, bg: '#2a2622', fg: '#c9b27a' })
   officeChair(w, -.7, Y1, -37.2, 2.2, true)
-  { const g = new T.ConeGeometry(.2, .62, 4, 1, true); g.translate(0, .31, 0); put(w, prop(0xc9a21a, { rough: .45 }), g, .8, Y1, -43.5) }
+  if (!sr(w, 'wetsign', .8, Y1, -43.5, .6)) { const g = new T.ConeGeometry(.2, .62, 4, 1, true); g.translate(0, .31, 0); put(w, prop(0xc9a21a, { rough: .45 }), g, .8, Y1, -43.5) }
 
   // --- manager's office (west, front): exec desk, cabinets, a safe hauled open, papers everywhere
   deskOffice(w, -7, Y1, -33.6, Math.PI / 2, { len: 2.0, mat: M.walnut, monitor: true, on: true, chair: true })
@@ -311,8 +312,9 @@ export function build(w, opts) {
   // the teller line (customers face west), with lit monitors on the UPS and drawers pulled out
   tellerLine(w, 7.6, -51, -71, 1, 0)
   for (let z = -52; z > -70.5; z -= 1.8) {
-    w.box(M.laminate, 9.1, 0, z, .8, .76, 1.4)
-    monitor(w, 9.1, .76, z, -Math.PI / 2, rnd() < .6)
+    // the teller's own desk behind the glass, screen turned to the stool
+    if (!sr(w, 'desk', 9.1, 0, z, Math.PI / 2, { sx: 1.4 / 1.8, sy: .755 / .758, solid: true })) w.box(M.laminate, 9.1, 0, z, .8, .76, 1.4)
+    monitor(w, 9.1, .76, z, Math.PI / 2, rnd() < .6)
     officeChair(w, 8.5, 0, z + (rnd() - .5) * .4, -Math.PI / 2 + (rnd() - .5), rnd() < .2)
     if (rnd() < .5) w.box(M.walnut, 8.3, .45, z + .3, .5, .18, .5, { collide: false })   // drawer pulled out
   }
@@ -440,7 +442,7 @@ export function build(w, opts) {
   }
   w.lamp(V(-7.2, YB + 1.6, -83.1), 0x7c9cc8, 1.2, 4.5)
   w.box(M.laminate, -6.8, YB, -83.1, .9, .74, 2.6); officeChair(w, -6.0, YB, -83.2, Math.PI / 2 + .3)
-  for (let i = 0; i < 4; i++) w.box(M.darkSteel, -2.5 - i * .5, YB, -89.65, .48, 1.9, .5)
+  if (!(sr(w, 'locker', -2.85, YB, -89.62, Math.PI, { solid: true }) && sr(w, 'locker', -3.9, YB, -89.62, Math.PI, { solid: true }))) for (let i = 0; i < 4; i++) w.box(M.darkSteel, -2.5 - i * .5, YB, -89.65, .48, 1.9, .5)
   // deposit-box room (east): two walls of boxes, a table where they were emptying them
   depositWall(w, 'x', 2.3, 7.7, -80.72, YB, -1, 2.4); depositWall(w, 'z', -81, -89.6, 7.78, YB, -1, 2.4)
   w.box(M.steel, 5, YB, -85.2, 1.8, .9, .9)
