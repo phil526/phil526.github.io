@@ -95,6 +95,8 @@ armL_hand (has the 'open' shape key), armR, parmL, parmR.
 Textures: CC0 Poly Haven finishes (via npm fitout-assets). Grime detail: three Nano Banana images made in
 ElevenLabs (flow 87d9Jj52zrYtrxZIAYTD), turned into tileable high-pass detail maps. Soldiers and carbine sounds copied from Nightfall.
 New sounds: ElevenLabs, see public/audio/CREDITS.txt.
+Props: NVIDIA SimReady Assets (huggingface.co/datasets/nvidia/simready-assets), CC BY 4.0. Simplified and re-textured for TAKE BACK
+(models/nvidia_props.glb, placed with src/simready.js; the credit is also on the end card).
 
 ### Round 4b: textures and simpler controls (26 Dec 2026)
 - `mats.js` surfaces now use each finish's ORM map (AO in crevices, roughness break-up), plus plaster hairline cracks, aged/cracked tiles with grimy edges, scuffed and dusty floors, road repair patches, cracks, sealant lines and oil stains, and leak tide-marks on ceilings. The house carpet and gallery runner use the burlap weave.
@@ -119,15 +121,40 @@ company, does the dirty work; Matthews is branded a traitor and his bodycam card
   gate hold; Varga brings the ambulance to the gate) -> road (9 trucks over ~2 minutes; a roadblock rams the
   ambulance off the road) -> maps/docks.js (hidden; rain, the crash at the dock gate, container yard under the
   crane's searchlight, warehouse, then hold the jetty against waves and the helicopter while Varga starts the boat).
-  New lines in these parts are subtitles only (ElevenLabs credits ran out on 26 Dec).
+  All of Chapter 2 was re-voiced with ChatGPT on 27 Dec (tools/voice-lines-ch2.md); the ElevenLabs takes are in public/audio/elevenlabs-ch2/.
   Lamps with power 0 no longer take a slot in the light pool (main.js updateLights).
 - ch3.js + maps/city.js (hidden), Chapter 3 "Dark Network": the news screen, rooftops under two searchlights, the
   night market with a Halberd drone (shootable, `G.targets`), the dead metro (NV), the safe house: Nadia Kerr cracks
   the card while you hold the door for 90 seconds. Checkpoints (`opts.cp`): market, metro, safe house.
+- ch4.js + maps/hollow.js (hidden), Chapter 4 "Hollow Ground" (27 Dec): the dry river under the old bridge, the
+  washed-out gap under the perimeter wire, the motor pool (two floodlight masts you can shoot out, `map.masts` as
+  `G.targets`; a sniper on the water tower), the comms block (server room hold, 90 s from both doors, the files on
+  screen at 40 s), the alarm and OVERWATCH, Richards' and Owens' dog tags from their lockers (`G.items` 'tags'), the
+  launcher from the armoury, then the airstrip at dawn: RAVEN (makeHeli) circles with a searchlight and a door gun,
+  hangs still to fire every 13 s, takes 380 per rocket hit (3 rockets), falls onto the fuel bowser. Spare rockets at
+  the hangar door. Varga's car comes through the gate. Checkpoints: pool, comms, burn (after the upload), strip.
+- The launcher (ch4.js `launcher`): once carried, `G.launcher` is set and the frag button fires it (main.js hook next
+  to the grenade code). The tube rises into view, the rocket steers a little towards the helicopter when it's within
+  ~20° of it, and anything else it hits goes off like a frag.
+- ch5.js + maps/airfield.js (hidden), Chapter 5 "Take Back the Line": the field and the culvert under the
+  embankment, airport security (`faction: 'guard'`, navy, no gear, scripted: they patrol, shout and run for the alarm;
+  a melee hit knocks them out, a bullet kills them and both are counted on the last card), Hangar Three (a cargo
+  plane and the fake team's film set; `faction: 'imposter'` wears TB-07's black kit), their bodycam (`G.items`
+  'fakecam'), the control tower (switchback stairwell, flights with a thin underside so the one above leaves
+  headroom), the cab's 75 s on-air hold with the footage on every console screen, Voss on the roof (900 hp), then
+  Colonel Hale's reveal and the ARREST / END IT choice, each with its own epilogue and the credits card.
+  Checkpoints: hangar, tower, cab, roof. A `reach` objective with `ys: true` also needs the player within 1.6 m of
+  its `y` (the tower cab and roof sit over the same x/z as the ground floor).
+- `fence()` in kit.js takes a base height as its last argument (the airfield fence stands on its embankment).
+- Colonel Hale is `faction: 'colonel'` (olive service green, maroon beret and badge in gear.js). `makeRain` (storykit) now
+  varies streak length, keeps drops off the lens and adds splash flecks round your feet (Chapters 2, 3 and 5).
+- Rockets that hit the helicopter or burst in the air use ch4.js `airburst` (no ground dust or debris left in the sky).
+- `flood()` glows only show from in front of the lamp. Ch5's epilogue lines play over painted stills (ch5.js `still`).
 - Loadout rules a map can set: `loadout: 'pistol' | 'none'`, `ammo`, `kit`, `nv: false`, `torch: false`, `hp`.
   No revive after Chapter 1 (`chapter.noRevive`); squad radio chatter is off after Chapter 1.
 - Factions (actors.js skin + gear.js): `brigade` (desert camo, default enemy), `halberd` (charcoal, NV and plates),
-  `doctor` (teal scrubs, cap, mask), `civ` (plain dark clothes).
+  `doctor` (teal scrubs, cap, mask), `civ` (plain dark clothes), `guard` (airport security, navy), `imposter`
+  (an enemy in TB-07's own black kit).
 - Chapter 1 now ties in: OVERWATCH speaks in the house and in the trap, Halberd crates in the courtyard, the crow on
   the walls, the board of photographs of your team in the trap room, the helicopter repainted matte charcoal with
   Halberd's mark and tail number, the surgeon is Varga, and the end card offers Chapter 2.
@@ -212,3 +239,19 @@ Options > Blood and gore: Full / Blood only (no limbs off) / Off. Developer > "L
 - Test drivers (not in the repo): one enemy at a time, frame sequences at 0-4 s plus close-ups; a motion check for
   pops, back-and-forth jitter and bodies that never settle. Hide `G.crumbs` (the floor route arrows) in test shots or
   they show up as a white glow on the ground.
+
+## Ten improvements (27 Dec)
+- RAVEN makes low passes straight over you (camera shake), the crash fireball lights the ground, and Varga's car drives in to pick you up (ch4.js).
+- Blender models: tools/make_plane.py (cargo plane, VAREK CARGO livery drawn on a canvas in maps/airfield.js), tools/make_launcher.py (the launcher).
+  Pack with `npx gltfpack -i tools/raw/... -o models/... -cc -kn -km -kv -vtf` (without -kv -vtf the UVs are dropped). Packed meshes load as
+  mesh_N under a named node, so name them by the parent.
+- The tower cab glass leans out like a real control tower; rain runs down it.
+- Hale: grey hair, a fuller beret, his mouth moves on his lines and Soldier.gesture() turns his arms for an explaining hand and open hands.
+- Skies (maps/common.js sky): `dawn` (0..1, raised through Chapter 4 and by the RAVEN fight) and `storm` (a cloud deck lit from below; `flash` for lightning, faded on game time by whoever sets it). Chapter 5 throws lightning and thunder every 20-40 s.
+- Wet world (src/wet.js): lamps smear streaks of light across wet ground towards the camera; rain rings round your feet.
+- Voices: all 54 Chapter 2 lines (tools/voice-lines-ch2.md) and all 56 Chapter 4-5 lines and four of the five spoken ending lines are voiced with ChatGPT speech (27 Dec), listed with keys in tools/voice-lines-ch45.md. Voiced lines duck the ambience bed (audio.js say()), and chapter.js line() keeps a subtitle up for at least the length of its recording.
+- Graphics: Options > Graphics Fast / Smooth / Sharp (Fast: 0.8 resolution cap, no shadows, no AO, lighter rain), Options > Frame rate.
+  Measured in Chapters 4-5: Smooth 880-1,270 draw calls and 1.4-2.3 M triangles a frame; Fast 260-715 and about 0.5 M.
+- Dead men drop their rifles (actors.js dropGun: the rifle triangles are the islands of the soldier mesh moved only by hand_r; the dead
+  man gets a copy of the mesh without them, sharing the vertex buffers). Stumps have skin and fat, muscle fibres, a broken bone with marrow, torn flaps.
+- Debug only: G.dmgLog counts the damage you'd have taken per objective (even in god mode), for difficulty runs.

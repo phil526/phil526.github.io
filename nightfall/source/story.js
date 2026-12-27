@@ -4,6 +4,8 @@
 // A / Enter / Space / click shows the next line; B / Esc / Start skips the whole scene.
 import s09 from './story/s09.webp'
 import s10 from './story/s10.webp'
+import {sayLine,hushLine} from './sound'
+import {lasts} from './spoken'
 
 const BOSS='The Benefactor'
 export const SCENES={
@@ -17,6 +19,14 @@ export const SCENES={
    ['System','Subject K. Gene fusion with alien tissue: 61 percent. Vital signs rising.'],
    ['Lab technician','He is waking up. That is not possible.']]},
   {card:'NIGHTFALL',sub:'Prelude complete',lines:[['','']],hold:5}
+ ],
+ // After the last scene of all
+ credits:[
+  {card:'NIGHTFALL',sub:'ナイトフォール',lines:[['','']],hold:5},
+  {card:'2099 – 2149',sub:'One night, and fifty years',lines:[['','']],hold:4},
+  {card:'THE HUNTER',sub:'Went down for noodles',lines:[['','']],hold:4},
+  {card:'TROCADERO ARCADE',sub:'Everyday objects from the NVIDIA SimReady library, CC BY 4.0',lines:[['','']],hold:4.4},
+  {card:'THE END',sub:'Thank you for playing',lines:[['','']],hold:5}
  ]
 }
 
@@ -119,11 +129,18 @@ function titles(dt){
  root.lead.classList.toggle('on',!!words&&part>.06&&part<.76)
  if(s.ready&&s.wait>.45&&(!words||part>.95||part<.06)){root.lead.classList.remove('on');s.go=true;document.body.className='filming'}
 }
+// A film was timed to be read. A line whose recording takes longer than that stays until just before the next one,
+// and where even that is too short the picture slows down until it has been said.
+function speaking(subs,t){
+ const i=subs.findIndex((q,n)=>t>=q[0]&&t<stays(subs,n));if(i<0)return null
+ const q=subs[i],long=lasts(q[3],q[2]);return{q,pace:long?Math.min(1,(stays(subs,i)-q[0])/(long+.1)):1}
+}
+function stays(subs,i){const q=subs[i],long=lasts(q[3],q[2]);return long<=q[1]-q[0]?q[1]:Math.min(q[0]+long+.1,(subs[i+1]?.[0]??q[1]+.7)-.1)}
 function tickFilm(dt){
  if(!state.go){titles(dt);return}
- state.t+=dt
- const t=state.t,s=state.film.subs.find(q=>t>=q[0]&&t<q[1])||null
- if(s!==state.sub){state.sub=s;root.who.textContent=s?s[2]:'';root.line.textContent=s?s[3]:''}
+ dt*=speaking(state.film.subs,state.t)?.pace??1;state.t+=dt
+ const t=state.t,s=speaking(state.film.subs,t)?.q||null
+ if(s!==state.sub){state.sub=s;root.who.textContent=s?s[2]:'';root.line.textContent=s?s[3]:'';if(s)sayLine(s[3],s[2])}
  // The black bars open as he stands in the street.
  root.classList.toggle('open',state.film.length-t<1.3)
  if(t>=state.film.length){finish();return}
@@ -155,7 +172,8 @@ function shot(i){
 function showLine(){
  const s=state.shots[state.shot],[who,text]=s.lines[state.line]
  root.who.textContent=who;root.line.textContent=text;state.lineT=0
- state.lineDur=s.hold||Math.max(2.6,1.2+text.length*.055)
+ state.lineDur=s.hold||Math.max(2.6,1.2+text.length*.055,lasts(text)+.6)
+ sayLine(text)
  if(text)state.hooks.sfx?.('tick')
 }
 function next(){
@@ -165,6 +183,7 @@ function next(){
  shot(state.shot+1)
 }
 function finish(){
+ hushLine()
  if(!state)return
  const done=state.hooks.done
  if(state.film){

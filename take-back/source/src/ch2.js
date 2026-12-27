@@ -262,7 +262,7 @@ export function objective(ch, key, i) {
       let k = 0; w.update.push(dt => { if (k < 1) { k = Math.min(1, k + dt * 1.6); S.safe.rotation.y = -ease(k) * 1.9 } })
       A.play('cock', { vol: .6, rate: .7 })
       later(G, .5, () => ch.line('MATTHEWS: Got it. Everything my camera saw is on this card.', 'v2-matt5', 3.4))
-      later(G, 4.2, () => ch.line('DR VARGA (RADIO): Matthews! The east stairs, then the back corridor. I have an ambulance. Go!', 'v2-varga7', 4.7))
+      later(G, 5.0, () => ch.line('DR VARGA (RADIO): Matthews! The east stairs, then the back corridor. I have an ambulance. Go!', 'v2-varga7', 4.7))
     }
   }
   if (key === 'hospital') {
@@ -297,19 +297,20 @@ function triage(ch, map) {
   const varga = G.allies.find(a => a.faction === 'doctor'), capt = G.enemies[0], mate = G.enemies[1]
   const [anaes, scrub, nurse] = S.staff
   const head = TH.head.clone(), lampP = V(TH.table.x + .05, 2.3, TH.table.z + .25), door = TH.door.clone()
-  let t = 0
+  let t = 0, st = 0
   // who is speaking when: their mouths move for the length of the line
+  // times are on the speech clock (st); the picture runs on t, which holds twice (36.4 and 42.2) so the ChatGPT takes, which run longer, finish before the next beat
   const SAY = [
-    [1.2, 6.7, varga, 'DR VARGA: Easy. Easy... don\'t sit up. We\'ve only just closed you up. Two bullets, and you\'re still here.', 'v2-varga1'],
-    [8.4, 2.9, null, 'MATTHEWS: Where am I? ...Where\'s my team?', 'v2-matt1'],
+    [1.2, 6.9, varga, 'DR VARGA: Easy. Easy... don\'t sit up. We\'ve only just closed you up. Two bullets, and you\'re still here.', 'v2-varga1'],
+    [8.4, 3.1, null, 'MATTHEWS: Where am I? ...Where\'s my team?', 'v2-matt1'],
     [11.6, 6.8, varga, 'DR VARGA: Saint Brannoc\'s. I\'m sorry... you were the only one they brought in alive.', 'v2-varga2'],
     [18.8, 3.0, nurse, 'NURSE: Pressure\'s holding, doctor. Ninety over sixty.', 'v2-nurse1'],
-    [22.2, 7.3, varga, 'DR VARGA: This theatre is the last clean room in the building. They keep it running for their own wounded. Everything past those doors is theirs.', 'v2-varga15'],
-    [29.9, 6.4, varga, 'DR VARGA: The Vrana Brigade took this hospital a week ago. Their captain thinks you\'re a spy... and he\'s coming to ask you questions.', 'v2-varga3'],
-    [36.7, 5.1, varga, 'DR VARGA: Take this. It\'s all I could find. Your kit is in the records room, at the end of the corridor.', 'v2-varga4'],
-    [42.3, 3.2, nurse, 'NURSE: Doctor... torches. In the corridor.', 'v2-nurse2'],
-    [45.7, 3.2, varga, 'DR VARGA: Someone\'s coming. Stay down. Don\'t move.', 'v2-varga5'],
-    [50.2, 4.6, capt, 'CAPTAIN: The prisoner wakes up tonight... or the doctor stops being useful.', 'v2-capt1'],
+    [22.2, 7.9, varga, 'DR VARGA: This theatre is the last clean room in the building. They keep it running for their own wounded. Everything past those doors is theirs.', 'v2-varga15'],
+    [30.2, 7.9, varga, 'DR VARGA: The Vrana Brigade took this hospital a week ago. Their captain thinks you\'re a spy... and he\'s coming to ask you questions.', 'v2-varga3'],
+    [38.3, 6.9, varga, 'DR VARGA: Take this. It\'s all I could find. Your kit is in the records room, at the end of the corridor.', 'v2-varga4'],
+    [45.3, 3.2, nurse, 'NURSE: Doctor... torches. In the corridor.', 'v2-nurse2'],
+    [48.7, 3.2, varga, 'DR VARGA: Someone\'s coming. Stay down. Don\'t move.', 'v2-varga5'],
+    [53.2, 4.6, capt, 'CAPTAIN: The prisoner wakes up tonight... or the doctor stops being useful.', 'v2-capt1'],
   ]
   const said = {}
   // the pistol she hands you, held out in her right hand while she tells you where your kit is
@@ -343,10 +344,11 @@ function triage(ch, map) {
   G.scn = {
     sat: .7, dark: 0, ko: .3, lid: 1, heart: .5, breath: .35, glare: .15,
     update: dt => {
-      t += dt
+      st += dt
+      t = st < 36.4 ? st : st < 38 ? 36.4 : st < 43.8 ? st - 1.6 : st < 45.2 ? 42.2 : st - 3
       for (const [at, dur, who, text, vo] of SAY) {
-        if (t >= at && !said[at]) { said[at] = 1; ch.line(text, vo, dur) }
-        if (who && t >= at && t < at + dur - .2) who.talk = .1
+        if (st >= at && !said[at]) { said[at] = 1; ch.line(text, vo, dur) }
+        if (who && st >= at && st < at + dur - .2) who.talk = .1
       }
       // where the eyes go: the lamp, Varga, the nurse when she speaks, the gun in Varga's hand, the door when the torchlight comes
       hand.getWorldPosition(hp)
@@ -511,13 +513,13 @@ function chase(ch, map) {
     for (const wv of S.waves) if (!wv.done && t > wv[0]) { wv.done = true; for (let i = 0; i < wv[1]; i++) S.trucks.push(truck(ch, z + 70 + i * 22, i % 2 ? 2.2 : -2.2)) }
     for (const tr of S.trucks) tr.update(dt, z, speed)
     say(2.2, 'DR VARGA: Hold on! They\'re right behind us!', 2.4, 'v2-varga11')
-    say(9.5, 'DR VARGA: Shoot the drivers! Take out the trucks!', 2.8, 'v2-varga12')
+    say(9.5, 'DR VARGA: Aim for the drivers! Stop those trucks!', 2.8, 'v2-varga12')
     say(28.5, 'DR VARGA: Another one! Coming up fast!', 2.4, 'v2-varga13')
     say(43, 'RADIO, HALBERD: All units: the ambulance. Do not let it reach the river.', 3.8, 'v2-voss3')
     say(73.5, 'DR VARGA: Another one! Coming up fast!', 2.4, 'v2-varga13')
-    say(80, 'MATTHEWS: How far to the river?', 2.4)
-    say(83, 'DR VARGA: Two kilometres! Keep them off us!', 2.6)
-    say(93.5, 'DR VARGA: Two of them! Both sides!', 2.4)
+    say(80, 'MATTHEWS: How far to the river?', 2.4, 'v2-matt6')
+    say(83, 'DR VARGA: Two kilometres! Keep them off us!', 2.6, 'v2-varga16')
+    say(93.5, 'DR VARGA: Two of them! Both sides!', 2.4, 'v2-varga17')
     say(115.5, 'DR VARGA: Hold on! They\'re right behind us!', 2.4, 'v2-varga11')
     const alive = S.trucks.filter(tr => !tr.dead).length
     if (!S.endT && t > 120 && S.waves.every(w => w.done) && alive === 0) {
@@ -525,9 +527,9 @@ function chase(ch, map) {
       later(G, 1.5, () => ch.line('DR VARGA: We\'re clear... I think we\'re clear.', 'v2-varga14', 2.6))
       later(G, 5, () => ch.line('OVERWATCH: Let him run. Burn him on every channel. By morning, he\'s the traitor. Make him the story.', 'v2-ow1', 7.2, { vol: 1.1 }))
       // the last truck was never chasing: it was waiting on the dock road. It rams the ambulance off the road
-      later(G, 12.8, () => ch.line('DR VARGA: Lights ahead! They\'ve blocked the road! Hold on!', null, 2.4))
-      later(G, 14.6, () => { A.play('crash', { vol: 1.6 }); S.crashT = t })
-      later(G, 15.6, () => { S.over = true })
+      later(G, 12.6, () => ch.line('DR VARGA: Lights ahead! They\'ve blocked the road! Hold on!', 'v2-varga18', 2.4))
+      later(G, 15.4, () => { A.play('crash', { vol: 1.6 }); S.crashT = t })
+      later(G, 16.4, () => { S.over = true })
     }
     if (S.crashT) { const k = t - S.crashT; amb.g.rotation.z = Math.min(.5, k * 1.4); ch.fade(Math.min(1, k * 1.3)) }
   })
@@ -647,12 +649,12 @@ function truck(ch, z0, lane) {
 function gateHold(ch) {
   const G = ch.G, S = ch.c2, w = G.world, P = G.player
   const varga = G.allies.find(a => a.faction === 'doctor')
-  ch.line('DR VARGA: The gate\'s ours! Keep them out of the bay, I\'ll bring the ambulance round!', null, 3.6)
+  ch.line('DR VARGA: The gate\'s ours! Keep them out of the bay, I\'ll bring the ambulance round!', 'v2-varga19', 3.6)
   if (varga) { varga.script = (dt, s) => { const goal = V(6.8, 0, -51.5), to = goal.clone().sub(s.g.position); to.y = 0; if (to.length() > .5) { s.face(goal, dt, 6); s.move(to.normalize(), 4.2, dt); s.play('jog', .25) } else s.g.visible = false } }
   // headlights swing in beyond the gate: the lorry
   const hl = w.lamp(V(1.4, 1.3, -86), 0xfff0d8, 0, 30, { spot: true, target: V(0, 0, -70) })
   let t = 0; w.update.push(dt => { if (S.dead) return; t += dt; hl.power = Math.min(60, t * 30) })
-  later(G, 2.4, () => ch.line('MATTHEWS: Truck at the gate! More of them!', null, 2.6))
+  later(G, 5.6, () => ch.line('MATTHEWS: Truck at the gate! More of them!', 'v2-matt7', 2.6))
   const pts = [V(-1.2, 0, -84.5), V(1.4, 0, -85), V(3, 0, -86), V(-2.8, 0, -85.8), V(0, 0, -87), V(2.2, 0, -88)]
   pts.forEach((p, i) => later(G, 3 + i * 1.3, () => {
     const s = spawn(G, { p, yaw: 0, faction: 'halberd', look: ['rifleman', 'scout', 'rifleman', 'officer', 'rifleman', 'scout'][i], group: 6 })
@@ -665,7 +667,7 @@ function ambulanceArrives(ch) {
   const amb = ambulance(); amb.g.position.set(0, 0, -76.6); G.scene.add(amb.g); S.objs.push(amb.g)
   let t = 0; w.update.push(dt => { if (S.dead) return; t += dt; amb.update(dt, t + 40) })
   const eng = A.hum('amb-engine', .45, 1); eng.set(1); S.loops.push(eng)
-  ch.line('DR VARGA: Get in! Get in the back!', null, 2.4)
+  ch.line('DR VARGA: Get in! Get in the back!', 'v2-varga20', 2.4)
 }
 
 // ------------------------------------------------------------------------------------ Part B: the lower ground
@@ -717,20 +719,20 @@ function basementStart(ch, map) {
   // she is hiding behind the drawers until you find her
   varga.hp = 1e9; varga.damage = () => { varga.flinch = .3 }; varga.civ = true
   varga.script = (dt, s) => { s.play('cower', .4); s.face(V(-3, 0, -70), dt, 2) }
-  later(G, 1.6, () => ch.line('DR VARGA (RADIO): Matthews... I\'m in the basement. They came down after me. I\'m hiding in the morgue.', null, 5))
-  later(G, 7.2, () => ch.line('DR VARGA (RADIO): The power cut locked the back corridor. The generator is past the plant rooms. The lift needs it.', null, 5.2))
-  later(G, 13, () => ch.line('MATTHEWS: Hold on. I\'m coming down.', null, 2.2))
+  later(G, 1.6, () => ch.line('DR VARGA (RADIO): Matthews... I\'m in the basement. They came down after me. I\'m hiding in the morgue.', 'v2-varga21', 5))
+  later(G, 7.6, () => ch.line('DR VARGA (RADIO): The power cut locked the back corridor. The generator is past the plant rooms. The lift needs it.', 'v2-varga22', 5.2))
+  later(G, 14.4, () => ch.line('MATTHEWS: Hold on. I\'m coming down.', 'v2-matt8', 2.2))
 }
 function basementObjective(ch, i) {
   const G = ch.G, S = ch.c2, w = G.world, P = G.player, map = G.map
-  if (i === 0) ch.line('MATTHEWS: They were cleaning the place out. Morphine, antibiotics... anything they can sell.', null, 4)
-  if (i === 2) ch.line('RADIO, HALBERD: Team two, no contact in the plant rooms... Team two, respond.', null, 3.8)
+  if (i === 0) ch.line('MATTHEWS: They were cleaning the place out. Morphine, antibiotics... anything they can sell.', 'v2-matt9', 4)
+  if (i === 2) ch.line('RADIO, HALBERD: Team two, no contact in the plant rooms... Team two, respond.', 'v2-voss4', 3.8)
   if (i === 4) {
     // the handle comes down: the generators cough, catch and roar; every light in the basement comes on
     A.play('powerdown', { vol: 1, rate: .6 }); map.gen.on()
     const hum = A.hum('amb-engine', .38, 3); hum.set(1); S.loops.push(hum)
-    later(G, 1.2, () => ch.line('MATTHEWS: Lights. Now everyone knows exactly where I am.', null, 3))
-    later(G, 4.6, () => ch.line('RADIO, HALBERD: Power\'s back on in the basement. He\'s at the generator. Move!', null, 3.6))
+    later(G, 1.2, () => ch.line('MATTHEWS: Lights. Now everyone knows exactly where I am.', 'v2-matt10', 3))
+    later(G, 4.9, () => ch.line('RADIO, HALBERD: Power\'s back on in the basement. He\'s at the generator. Move!', 'v2-voss5', 3.6))
     let t = 0
     const wave = (at, pts) => pts.forEach((p, k) => later(G, at + k * 1.1, () => {
       const s = spawn(G, { p, yaw: 0, faction: 'halberd', look: ['rifleman', 'scout', 'officer', 'rifleman'][k % 4], group: 4, torch: k % 2 === 0 })
@@ -739,13 +741,13 @@ function basementObjective(ch, i) {
     wave(5, [V(15.6, 0, -55), V(14.4, 0, -54.6), V(16.2, 0, -55.4), V(13.4, 0, -55.2)])      // the east passage
     wave(22, [V(0, 0, -66), V(-2.4, 0, -67.6), V(2.6, 0, -68), V(0, 0, -70)])               // up from the morgue
     wave(34, [V(15.6, 0, -55), V(14.2, 0, -54.6), V(0, 0, -66.4)])
-    w.update.push(dt => { if (S.genDone || S.dead) return; t += dt; if (t > 40 && G.enemies.filter(e => e.group === 4).length >= 11 && G.enemies.filter(e => e.group === 4).every(e => e.dead)) { S.genDone = true; ch.line('MATTHEWS: The lift should have power now.', null, 2.6) } })
+    w.update.push(dt => { if (S.genDone || S.dead) return; t += dt; if (t > 40 && G.enemies.filter(e => e.group === 4).length >= 11 && G.enemies.filter(e => e.group === 4).every(e => e.dead)) { S.genDone = true; ch.line('MATTHEWS: The lift should have power now.', 'v2-matt11', 2.6) } })
   }
-  if (i === 6) ch.line('MATTHEWS: Dr Varga? It\'s Matthews. They\'re down.', null, 2.8)
+  if (i === 6) ch.line('MATTHEWS: Dr Varga? It\'s Matthews. They\'re down.', 'v2-matt12', 2.8)
   if (i === 7) {
     const varga = G.allies.find(a => a.faction === 'doctor')
     follower(G, varga, { gap: 2.2 })
-    ch.line('DR VARGA: Matthews... I thought they had you. The lift comes up in the back corridor. From there it\'s the ambulance.', null, 5.2)
+    ch.line('DR VARGA: Matthews... I thought they had you. The lift comes up in the back corridor. From there it\'s the ambulance.', 'v2-varga23', 5.2)
   }
 }
 
@@ -795,29 +797,29 @@ function docksStart(ch, map) {
   // the ambulance, slewed into a bollard, its back doors burst open and its lights still going
   const amb = ambulance(), wr = map.wreck; amb.g.position.set(wr.x, .05, wr.z); amb.g.rotation.set(.03, wr.r, .07); G.scene.add(amb.g); S.objs.push(amb.g)
   let at = 0; w.update.push(dt => { if (S.dead) return; at += dt; amb.update(dt, at) })
-  S.rain = makeRain(G.scene, 1400); S.objs.push(S.rain.obj)
+  S.rain = makeRain(G.scene, G.fast ? 650 : 1400); S.objs.push(S.rain.obj)
   w.update.push(dt => { if (!S.rain || S.dead) return; const cam = ch.h.camera, inside = map.zone(cam.position); S.rain.obj.visible = !inside; if (!inside) S.rain.update(dt, cam) })
   ch.fade(1); let ft = 0; w.update.push(dt => { if (ft < 2) { ft += dt; ch.fade(Math.max(0, 1 - ft / 1.6)) } })
-  later(G, 1.4, () => ch.line('MATTHEWS: Varga... Varga, are you hurt?', null, 2.4))
-  later(G, 4.2, () => ch.line('DR VARGA: Just cut. I\'m fine. There are boats on the quay past the warehouse. We can go by the river.', null, 5))
+  later(G, 1.4, () => ch.line('MATTHEWS: Varga... Varga, are you hurt?', 'v2-matt13', 2.4))
+  later(G, 4.2, () => ch.line('DR VARGA: Just cut. I\'m fine. There are boats on the quay past the warehouse. We can go by the river.', 'v2-varga24', 5))
   // the crane's searchlight sweeps the yard; let it hold you and the yard knows where you are
   searchlight(G, {
     src: () => map.craneLamp, power: 900, dist: 60, angle: .16, len: 20, r: 3.6,
     sweep: tt => V(Math.sin(tt * .35) * 13, 0, -38 + Math.sin(tt * .27) * 14),
-    onLit: (s) => { if (s.lit > .7 && !s.hunting) { s.hunting = true; G.alertNear(G.player.pos, 34); ch.line('RADIO, HALBERD: Crane has him! Yard, east side!', null, 2.6) } if (s.hunting && s.lit <= 0) s.hunting = false },
+    onLit: (s) => { if (s.lit > .7 && !s.hunting) { s.hunting = true; G.alertNear(G.player.pos, 34); ch.line('RADIO, HALBERD: Crane has him! Yard, east side!', 'v2-voss6', 2.6) } if (s.hunting && s.lit <= 0) s.hunting = false },
   })
 }
 function docksObjective(ch, i) {
   const G = ch.G, S = ch.c2, w = G.world, P = G.player, map = G.map
-  if (i === 0) ch.line('DR VARGA: The containers... keep to the lanes, that light is on the crane.', null, 3.6)
-  if (i === 1) ch.line('RADIO, HALBERD: Yard team is down. Warehouse, he\'s coming to you. Kill the doctor too.', null, 4)
-  if (i === 2) ch.line('DR VARGA: There! The launch at the end of the jetty!', null, 2.6)
+  if (i === 0) ch.line('DR VARGA: The containers... keep to the lanes, that light is on the crane.', 'v2-varga25', 3.6)
+  if (i === 1) ch.line('RADIO, HALBERD: Yard team is down. Warehouse, he\'s coming to you. Kill the doctor too.', 'v2-voss7', 4)
+  if (i === 2) ch.line('DR VARGA: There! The launch at the end of the jetty!', 'v2-varga26', 2.6)
   if (i === 3) {
     // Varga goes aboard and works on the engine; you hold the quay
     const varga = G.allies.find(a => a.faction === 'doctor')
     varga.script = (dt, s) => { const goal = V(0, 0, -111.6), to = goal.clone().sub(s.g.position); to.y = 0; if (to.length() > .4) { s.face(goal, dt, 6); s.move(to.normalize(), 3.6, dt); s.play('jog', .25) } else { s.face(V(map.boat.x, 0, map.boat.z), dt, 4); s.play('type', .4) } }
-    ch.line('DR VARGA: Give me a minute with the engine! Don\'t let them reach the jetty!', null, 3.4)
-    later(G, 4, () => ch.line('MATTHEWS: Rotors. They brought the helicopter.', null, 2.6))
+    ch.line('DR VARGA: Give me a minute with the engine! Don\'t let them reach the jetty!', 'v2-varga27', 3.4)
+    later(G, 4.6, () => ch.line('MATTHEWS: Rotors. They brought the helicopter.', 'v2-matt14', 2.6))
     later(G, 3, () => { heli(ch, { home: V(-6, 18, -96), sweep: [0, -94, 12, 6], quiet: true }) })
     const pts = [[6, [V(-2, 0, -86), V(2.4, 0, -86.4), V(0, 0, -84.4)]], [18, [V(-19, 0, -94), V(-18, 0, -91.6), V(19, 0, -93.4)]], [30, [V(2, 0, -85.4), V(-2.6, 0, -85), V(18.4, 0, -91.4), V(-18.6, 0, -95)]]]
     let n = 0
@@ -826,7 +828,7 @@ function docksObjective(ch, i) {
       if (t > 44 && G.enemies.filter(e => e.group === 4).length >= n && G.enemies.filter(e => e.group === 4).every(e => e.dead)) {
         S.boatReady = true; map.boat.lamp.power = 6
         const eng = A.hum('amb-engine', .4, 1.5); eng.set(1); S.loops.push(eng)
-        ch.line('DR VARGA: It\'s running! Matthews, get on!', null, 2.6)
+        ch.line('DR VARGA: It\'s running! Matthews, get on!', 'v2-varga28', 2.6)
       }
     })
   }

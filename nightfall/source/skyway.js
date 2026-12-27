@@ -7,7 +7,7 @@ import {skyline} from './tower'
 import {detailMaps} from './kit'
 import modelURL from './models/city.glb?url'
 import advertURL from '../assets/advert-BbnsHMdX.webp'
-import marketURL from '../assets/market-DRZ64UfT.webp'
+import marketURL from './textures/market.webp'
 
 // Neo Tokyo from the air: a canyon of concrete towers with a lantern-lit market street far
 // below. Whole fronts are covered with modelled window bays (tools/make_city.py); every window

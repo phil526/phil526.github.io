@@ -47,7 +47,7 @@ export function onStart(ch, map, opts) {
   nadia.damage = () => { }; nadia.hp = 1e9
   nadia.script = (dt, s) => { if (S.turn) { s.face(P.pos, dt, 3); s.play('idle', .4) } else { s.face(V(-16, 1.2, -320), dt, 3); s.play('rest', .5) } }
   // rain everywhere except underground and indoors
-  S.rain = makeRain(G.scene, 1500)
+  S.rain = makeRain(G.scene, G.fast ? 700 : 1500)
   w.update.push(dt => { if (!S.rain) return; const c = cam.position, inside = map.zone(c); S.rain.obj.visible = !inside; if (!inside) S.rain.update(dt, cam) })
   towerLights(ch)
   drone(ch)
@@ -250,6 +250,6 @@ function end(ch) {
   ch.fade(0); clearTimeout(ch.subT); $('sub').classList.remove('on')
   G.state = 'menu'
   ch.card('CHAPTER 3 COMPLETE', 'Dark Network',
-    `The card is real. The order that sent Team TB-07 to the compound named no scientist and expected no one back, and it was signed by SHEPHERD, someone high enough to have OVERWATCH answer to them.<br><br>Every copy of the order went through one machine: a server at Hollow Ground, a forward base nobody was supposed to be using any more. If it is still running, it holds the proof. Halberd will be guarding it.<br><br><small>Chapter 4: Hollow Ground. Coming next.</small>`,
-    'Back to menu', () => { ch.active = false; ch.h.toMenu() })
+    `The card is real. The order that sent Team TB-07 to the compound named no scientist and expected no one back, and it was signed by SHEPHERD, someone high enough to have OVERWATCH answer to them.<br><br>Every copy of the order went through one machine: a server at Hollow Ground, a forward base nobody was supposed to be using any more. If it is still running, it holds the proof. Halberd will be guarding it.<br><br><small>Chapter 4: Hollow Ground.</small>`,
+    'Continue to Chapter 4', () => { ch.n = 4; G.chapter.begin(ch.diff, 'night', 4) }, ['Back to menu', () => { ch.active = false; ch.h.toMenu() }])
 }

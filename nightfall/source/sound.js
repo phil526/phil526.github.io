@@ -1,6 +1,8 @@
 // Recorded sound: gunshots from The Dons of London, ElevenLabs rain, thunder,
-// a driving synth score that builds into the fight, metal drone clanks, metallic robot hits and failures, and the HACHI-36 submachine gun. Files live in public/audio
+// metal drone clanks, metallic robot hits and failures, and the HACHI-36 submachine gun. Files live in public/audio
 // (copied to ../audio by the build) and are fetched once on first use.
+import {makeScore,levelPiece,bossPiece} from './score'
+import {recordingOf,neededOn} from './spoken'
 const V='?v=7'
 const FILES={
  carbine:['carbine1','carbine2','carbine3'],carbineStreet:['carbine-street'],carbineRoom:['carbine-room'],
@@ -11,7 +13,7 @@ const FILES={
  droidAlert:['droid-alert1','droid-alert2','droid-alert3','droid-alert4'],droidScan:['droid-scan1','droid-scan2'],droneAlert:['drone-alert1','drone-alert2','drone-alert3'],
  droidStep:['droid-step1','droid-step2','droid-step3','droid-step4'],droidSwing:['droid-swing1','droid-swing2'],
  reload:['reload'],reloadDone:['reload-done'],dry:['dry'],
- thunder:['thunder1','thunder2'],rain:['rain'],music:['music'],musicBuild:['music-build'],
+ thunder:['thunder1','thunder2'],rain:['rain'],
  hover:['drone-hover'],clank:['drone-clank1','drone-clank2','drone-clank3','drone-clank4'],
  glass:['glass'],serviceDoor:['service-door'],serviceRide:['service-ride'],mainDoor:['main-door'],mainRide:['main-ride'],liftButton:['lift-button'],blastDoor:['blast-door'],overdrive:['overdrive'],overdriveOff:['overdrive-off'],caller1:['caller-1'],caller2:['caller-2'],caller3:['caller-3'],caller4:['caller-4'],caller5:['caller-5'],caller6:['caller-6'],hunter1:['hunter-1'],hunter2:['hunter-2'],hunter3:['hunter-3'],hunter4:['hunter-4'],cock:['cock'],android:['android'],cannon:['cannon'],dash:['dash'],shieldBreak:['shield-break'],frag:['frag'],shock:['shock'],cloak:['cloak'],
  tankHit:['tank-hit'],tankFlood:['tank-flood'],tankBreath:['tank-breath'],
@@ -21,6 +23,8 @@ const FILES={
  smg:['smg1','smg2','smg3','smg4'],smgTailStreet:['smg-tail-street1','smg-tail-street2'],smgTailRoom:['smg-tail-room1','smg-tail-room2'],
  walkerStep:['walker-step1','walker-step2','walker-step3'],walkerHorn:['walker-horn'],walkerSpin:['walker-spin'],walkerVent:['walker-vent'],walkerRocket:['walker-rocket'],walkerDie:['walker-die'],walkerBeep:['walker-beep'],walkerSlam:['walker-slam'],walkerGroan:['walker-groan'],walkerClamp:['walker-clamp'],walkerSweep:['walker-sweep'],walkerArc:['walker-arc'],
  smgOut:['smg-mag-out'],smgIn:['smg-mag-in'],smgBolt:['smg-bolt'],
+ markHead:['mark-head'],markKill:['mark-kill'],takedown:['takedown'],ammo:['ammo'],unlock:['unlock'],rank:['rank'],hostile:['hostile'],
+ sniperShot:['sniper-shot'],huskCry:['husk-cry'],huskStep:['husk-step'],
  robotHit:['robot-hit1','robot-hit2','robot-hit3','robot-hit4'],robotDie:['robot-die1','robot-die2','robot-die3']
 }
 const buf={},turn={}
@@ -37,7 +41,7 @@ export function startSound(audio,master,musicLevel){
  rainGain=ctx.createGain();rainGain.gain.value=0;rainRise=ctx.createGain();rainRise.gain.value=0;rainTone.connect(rainGain).connect(rainRise).connect(out)
  musicTone=ctx.createBiquadFilter();musicTone.type='lowpass';musicTone.frequency.value=18000
  musicGain=ctx.createGain();musicGain.gain.value=0;musicTone.connect(musicGain).connect(out)
- setMusic(musicLevel)
+ setMusic(musicLevel);score=makeScore(ctx,musicTone,V);score.play(pieceOf||'street')
  // Each group starts as soon as it decodes, so the rain and gun are ready
  // before the larger music file has finished.
  for(const [key,names] of Object.entries(FILES)){
@@ -48,23 +52,39 @@ export function startSound(audio,master,musicLevel){
  buf[key].push(await ctx.decodeAudioData(await r.arrayBuffer()))
  }catch(e){console.warn('Sound unavailable',n,e.message)}
  if(key==='rain')loop('rain',rainTone)
- if(key==='music'||key==='musicBuild')restartMusic()
  })()
  }
 }
-let musicLevel=.4,score=[]
+let musicLevel=.4,score=null
 export function setMusic(level){musicLevel=level}
-// The score plays its build-up once, then loops the full-energy section.
-// Called again on each fresh deployment so every run starts with the build.
-export function restartMusic(){
- if(!ctx||!buf.music?.length||!buf.musicBuild?.length)return
- for(const s of score)try{s.stop()}catch{}
- const t=ctx.currentTime+.05,build=ctx.createBufferSource(),body=ctx.createBufferSource()
- build.buffer=buf.musicBuild[0];body.buffer=buf.music[0];body.loop=true
- build.connect(musicTone);body.connect(musicTone)
- build.start(t);body.start(t+build.buffer.duration)
- score=[build,body]
+// Lines spoken over the game, one at a time: fetched a floor ahead, decoded when they are wanted. The music and the shots make room.
+const takes=new Map()
+let speaker=null
+export function fetchSpoken(floor){
+ for(const key of neededOn(floor))if(!takes.has(key))takes.set(key,fetch('audio/'+key+'.mp3'+V).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null))
 }
+export function hushLine(){if(speaker){const {s,g}=speaker;speaker=null;g.gain.setTargetAtTime(0,ctx.currentTime,.04);try{s?.stop(ctx.currentTime+.2)}catch{}}}
+export async function sayLine(text,who){
+ const key=ctx&&recordingOf(text,who);if(!key)return
+ hushLine();if(!takes.has(key))fetchSpoken(99)
+ const mine=speaker={s:null,g:ctx.createGain()},raw=await takes.get(key);if(!raw||speaker!==mine)return
+ const b=await ctx.decodeAudioData(raw.slice(0));if(speaker!==mine)return
+ const s=mine.s=ctx.createBufferSource();s.buffer=b;mine.g.gain.value=1.25;s.connect(mine.g).connect(out);s.onended=()=>{if(speaker===mine)speaker=null};s.start()
+}
+const room=()=>speaker?.s?.55:1
+// Which piece is playing is in score.js. Every fresh deployment starts it from the top.
+export const restartMusic=()=>score?.restart()
+// floor: where he is, boss: its own piece while it fights, tense: somebody is after him.
+let pieceOf=''
+export function music(floor,boss,tense,dt){
+ if(!score)return
+ const want=boss&&bossPiece(floor)||levelPiece(floor)
+ if(want!==pieceOf){pieceOf=want;score.play(want,boss?.5:2.4)}
+ score.tense(tense||!!boss,dt)
+ const next=levelPiece(floor+1)
+ score.ahead(!boss&&bossPiece(floor)||(next!==want?next:''))
+}
+export const playing=()=>({...score?.now,line:speaker?.s?'on':speaker?'soon':''})
 function loop(key,dest){
  const b=buf[key]?.[0];if(!b)return
  const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.connect(dest);s.start()
@@ -117,6 +137,10 @@ export function at(key,p,yaw,q,gain=.7,fall=.06,rate=1){
  return play(key,{gain:gain/(1+d*fall),pan,rate:rate*jitter(),tone:17000/(1+d*.04)})
 }
 export const cannon=()=>play('cannon',{gain:.95,rate:jitter()})
+// What he hit, told to him alone: a ring for a weak point, a low knock for a kill.
+export const markHead=()=>play('markHead',{gain:.42,rate:.98+Math.random()*.04})
+export const markKill=()=>play('markKill',{gain:.5,rate:jitter()})
+export const own=(key,gain=.6)=>play(key,{gain})
 export const dash=()=>play('dash',{gain:.42,rate:.92+Math.random()*.2})
 // His own arm: straight down the middle, never panned.
 export const arm=(key,gain)=>play(key,{gain,rate:jitter()})
@@ -232,10 +256,23 @@ export function ambience(outdoors,floor,slow){
  // Coming out of a story scene the street's rain closes in slowly
  rainGain.gain.setTargetAtTime(outdoors?.42:floor?.05:.16,t,outdoors&&t-told<12?3.5:.6)
  rainTone.frequency.setTargetAtTime(outdoors?(slow?2400:18000):floor?700:1300,t,.4)
- musicGain.gain.setTargetAtTime(.42*musicLevel*(outdoors?1:.85),t,.8)
- musicTone.frequency.setTargetAtTime(slow?1800:outdoors?18000:5200,t,.5)
+ musicGain.gain.setTargetAtTime(.42*musicLevel*room(),t,speaker?.2:.8);fx.gain.setTargetAtTime(speaker?.s?.6:1,t,speaker?.05:.3)
+ musicTone.frequency.setTargetAtTime(slow?1800:18000,t,.5)
+}
+// Wheels on the rails, 0 to 1, louder in the open: a low roar with two joints going by in every bar. Made once.
+let rails=null
+export function rumble(on,open){
+ if(!ctx||!rails&&!on)return
+ if(!rails){
+  const rate=ctx.sampleRate,n=Math.round(rate*2.52),buf=ctx.createBuffer(1,n,rate),d=buf.getChannelData(0);let low=0,mid=0
+  for(let i=0;i<n;i++){const t=i/rate,w=Math.random()*2-1;low+=(w-low)*.018;mid+=(w-mid)*.12;let v=low*3.4+mid*.10;for(const at of [.10,.24,1.36,1.50]){const s=t-at;if(s>0&&s<.2)v+=(Math.sin(s*2*Math.PI*(92-190*s))*.75+w*.32)*Math.exp(-s*34)}d[i]=v*.55}
+  for(let i=0;i<900;i++){const k=i/900;d[n-900+i]=d[n-900+i]*(1-k)+d[0]*k}
+  const src=ctx.createBufferSource(),tone=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buf;src.loop=true;tone.type='lowpass';gain.gain.value=0;src.connect(tone).connect(gain).connect(fx);src.start();rails={src,tone,gain}
+ }
+ const t=ctx.currentTime;rails.gain.gain.setTargetAtTime(inStory?0:on*(open?.62:.40),t,.5);rails.tone.frequency.setTargetAtTime(open?3400:620,t,.4);rails.src.playbackRate.setTargetAtTime(.35+.65*on,t,.3)
 }
 export function menuAmbience(){
+ rails?.gain.gain.setTargetAtTime(0,ctx.currentTime,.3)
  if(!ctx||!rainGain||inStory)return
  const t=ctx.currentTime
  rainGain.gain.setTargetAtTime(.22,t,.6);rainTone.frequency.setTargetAtTime(3000,t,.4)

@@ -35,10 +35,12 @@ function skinOf(name){
 // Kurogane (tools/make_boss.py) is painted the way the hunter's gun is: his own full set of maps for skin and for
 // metal, a room to reflect in his armour, hair cards, and red lamps that burn as hard as he is fighting.
 const PAINTED=['kurogane','owner'],coats={}
+// Models whose materials are made elsewhere, a fresh set for every body: name -> () => ({material name: material}).
+export const tailors={}
 // The doctors (tools/make_doctors.py): one full set of maps for skin and clothes, one sheet for hair, brows and
 // lashes, and two shapes the face can make: mouth open and eyes shut.
 export const DOCTORS=['mori','ishii','voss','tanaka','okoro']
-const CLINIC={body:['.02,.01,.01','.05,.06,.07','.17,.18,.19',.30],hair:['.02,.01,.01','.10,.11,.12','.16,.17,.18',.30]},own=n=>PAINTED.includes(n)||DOCTORS.includes(n)
+const CLINIC={body:['.02,.01,.01','.05,.06,.07','.17,.18,.19',.30],hair:['.02,.01,.01','.10,.11,.12','.16,.17,.18',.30]},own=n=>PAINTED.includes(n)||DOCTORS.includes(n)||!!tailors[n]
 // red: the edge light from the alarm; cold: the one from above; fill: what the room gives back; own: how much of the
 // red light on them is taken back out so their own colours show.
 const LIT={kurogane:{body:['.36,.04,.05','.10,.15,.20','.16,.17,.19',.72],gear:['.40,.04,.05','.20,.28,.36','.62,.64,.68',.6],hair:['.30,.03,.04','.12,.15,.18','.15,.16,.18',.6],env:1.7},
@@ -96,7 +98,9 @@ const dress=(rest,edge)=>s=>{
 
 const src={}
 let ready=false
-const pending=[],gait={},MOVING={patrol:1,march:1,search:1,aimWalk:1,jog:1,sprint:1,back:1,crouchWalk:1,strafeL:1,strafeR:1}
+const pending=[]
+export const gait={}
+const MOVING={patrol:1,march:1,search:1,aimWalk:1,jog:1,sprint:1,back:1,crouchWalk:1,strafeL:1,strafeR:1}
 const bone=(root,n)=>{let f;root.traverse(o=>{if(!f&&o.isBone&&(o.name===n||new RegExp('^'+n+'_\\d+$').test(o.name)))f=o});return f}
 const node=(root,n)=>{let f;root.traverse(o=>{if(!f&&(o.name===n||new RegExp('^'+n+'_\\d+$').test(o.name)))f=o});return f}
 
@@ -111,7 +115,7 @@ export const troopsReady=call.then(()=>Promise.all(CAST.map(n=>loader.loadAsync(
 
 function rig(name){
  const root=skClone(src[name].scene.getObjectByName(name))
- const mine=own(name)&&coat(name),faces=[]
+ const mine=tailors[name]?tailors[name]():own(name)&&coat(name),faces=[]
  root.traverse(o=>{if(o.isMesh){if(o.morphTargetInfluences)faces.push(o);o.material=mine?mine[o.material.name]||mine.p_gear:skinOf(name);o.frustumCulled=false;o.castShadow=false}})
  // Drawn only when in view: a ball big enough for any pose, lying down included.
  root.updateMatrixWorld(true)
@@ -140,7 +144,7 @@ function steady(clips){
  }
 }
 export function cast(name){
- return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;steady(g.animations);if(!own(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name)}).catch(e=>console.warn(name,e))
+ return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;steady(g.animations);if(!own(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name);for(let i=pending.length;i--;)if(pending[i].look===name)attach(pending.splice(i,1)[0])}).catch(e=>console.warn(name,e))
 }
 export function actor(name){
  const g=new T.Group(),shade=blob();g.add(shade)
@@ -271,7 +275,7 @@ function standIn(android){
  return new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.6}))
 }
 
-function wrapper(name){
+export function wrapper(name){
  const android=name==='android'
  const g=new T.Group(),body=new T.Group();g.add(body);g.add(blob())
  const head=new T.Object3D(),pulse=muzzle(android),aura=auraMesh(android),stand=standIn(android)
@@ -350,7 +354,7 @@ export function animateTroop(e,dt,travel,t){
  e.body.rotation.set(0,0,0);e.body.position.set(0,0,0)
  const speed=travel/Math.max(dt,1e-4),W={},A=m.actions
  let lock=null,lockTime=0
- if(dead){lock=e.android&&!A[e.die]?'die1':e.die;lockTime=Math.min(1,e.down)}
+ if(dead){lock=A[e.die]?e.die:'die1';lockTime=Math.min(1,e.down)}
  else if(e.dormant)W.dormant=1
  else if(e.strike>0&&A.slam){lock='slam';lockTime=Math.min(1,Math.max(0,(.5-e.strike)/.5))}
  else if(e.stun>0)W.stunned=1

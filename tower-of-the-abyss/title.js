@@ -17,6 +17,7 @@ function uiIcon(id) {
     close: 'm5 5 14 14M5 19 19 5',
     arrow: 'M3 12h18m-7-7 7 7-7 7',
     tick: 'M3 13l6 6L21 5',
+    lock: 'M6 11V7a6 6 0 0 1 12 0v4M4 11h16v11H4zM12 15v3',
     Fire: 'M12 22C-1 21 5 9 8 7c0 4 2 5 2 5-2-5 5-7 3-11 6 4 10 20-1 21ZM12 21c-5 0-1-5 1-7 2 4 3 7-1 7Z',
     Slash: 'M6 14 17 3l5-1-1 5-11 11M3 12l9 9m-4-5-5 5m-1-2 3 3M11 13l7-7',
     Blunt: 'M3 20l9-10 3 3-10 9zM6 5l4-4 13 11-4 5L6 5Zm3 0 3-2m4 11 4-4',
@@ -72,5 +73,7 @@ function sigil(type) {
 }
 function face(id) {
   if (id === 5) return '<span aria-hidden="true" class="face alchemist"></span>';
+  if (id > 5)
+    return '<span aria-hidden="true" class="face recruit" style="--image:' + (id - 6) * 33.333 + '%"></span>';
   return '<span aria-hidden="true" class="face" style="--image:' + id * 25 + '%"></span>';
 }

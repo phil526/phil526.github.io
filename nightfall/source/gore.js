@@ -20,8 +20,8 @@ let wet,at,ax,ay,ink,bit,sort,parent,height=()=>0,walls=[],dropTurn=0,markTurn=0
 // A switch in Settings, for playing with the family about.
 const wanted=()=>$('gore')?.checked!==false
 
-export const machine=e=>!!(e.android||e.drone||e.turret)
-export const bleeds=e=>!machine(e)&&!e.boss&&wanted()
+export const machine=e=>!!(e.android||e.drone||e.turret||e.metal)
+export const bleeds=e=>!machine(e)&&!e.boss&&!e.sap&&wanted()
 
 // ---------------------------------------------------------------- blood
 // Four marks on one sheet: spatter, a burst with rays, a pool, a smear that runs down.
@@ -206,13 +206,13 @@ function sever(e,part,dir,speed=4){
 function mend(e){for(const p of e.gone||[])if(PARTS[p]){const o=e.model&&named(e.model.root,PARTS[p][0]);if(o)o.scale.setScalar(1)}e.gone=null;e.torn=0;e.smashed=false}
 
 // ---------------------------------------------------------------- what happens to them
-const TINT={rifleman:0x565c52,heavy:0x3c4146,scout:0x5b5a4c,officer:0x33383f,android:0xaab0b6}
+const TINT={sniper:0x23272d,blade:0x1d2026,breaker:0x33352f,rifleman:0x565c52,heavy:0x3c4146,scout:0x5b5a4c,officer:0x33383f,android:0xaab0b6}
 const tint=e=>TINT[e.look]??(e.drone||e.turret?0x4a5157:0x50565c)
 const facing=(e,o=d)=>o.set(Math.sin(e.g.rotation.y),0,Math.cos(e.g.rotation.y))
 const chestOf=(e,o)=>o.set(e.p.x,e.drone||e.turret?e.p.y:e.p.y+1.18-(e.duck||0)*.8,e.p.z)
 // Hit, but still on his feet: a soldier's armour chips and he bleeds; a machine loses a panel, sometimes a forearm.
 export function graze(e,where,dir,power=1){
- if(!wet||e.boss)return
+ if(!wet||e.boss||e.sap)return
  const from=where?a.copy(where).clone():chestOf(e,new V()),back=dir?c.copy(dir).negate().setY(.3).normalize().clone():facing(e,c).clone()
  if(machine(e)){
   shed([SHARD,CABLE,PLATE,GEAR],from,back,{count:power>1?4:2,speed:2.8,color:tint(e)})
@@ -230,12 +230,12 @@ export function graze(e,where,dir,power=1){
 const LEFT=['forearmL','armL','shinL','shinR','forearmR','legL','armR'],WORST=['legL','legR','armL','armR','head']
 // Dead. how: what did it.
 export function ruin(e,where,dir,how=''){
- if(!wet||e.boss||how==='shock'&&!machine(e))return
+ if(!wet||e.boss||e.sap||(how==='shock'||how==='silent')&&!machine(e))return
  const from=where?a.copy(where).clone():chestOf(e,new V()),away=dir?c.copy(dir).clone():facing(e,c).negate().clone(),big=/heavy|cannon|blast/.test(how),color=tint(e)
  if(how==='blast'){away.y=.55;away.normalize()}
  if(machine(e)){
   shed([PLATE,PLATE,SHARD,GEAR,STRUT,CABLE],from,away,{count:e.smashed?4:big?16:e.drone||e.turret?12:9,speed:big?6:3.6,spread:big?2.6:1.9,color,size:e.drone||e.turret?1.25:1.1})
-  if(e.android&&!e.smashed)for(let i=0,n=big?3:1+(Math.random()<.5);i<n;i++)sever(e,any(big?WORST:[...LEFT,'head']),away,big?6:3.4)
+  if(e.android&&!e.smashed)for(let i=0,n=big?3:1+(Math.random()<.5);i<n;i++)sever(e,/head/.test(how)&&!i?'head':any(big?WORST:[...LEFT,'head']),away,big?6:3.4)
   return
  }
  shed([PLATE,SHARD,SHARD,CABLE],from,away,{count:big?7:4,speed:big?5:3,color})
@@ -252,7 +252,7 @@ export function ruin(e,where,dir,how=''){
 }
 // Into a wall. A soldier bursts his armour on it and slides down through his own blood; a machine flies to bits.
 export function smash(e,where,normal){
- if(!wet||e.boss)return
+ if(!wet||e.boss||e.sap)return
  e.smashed=true;cut.add(e);const color=tint(e),from=a.copy(where).addScaledVector(normal,.1).clone(),n=normal.clone(),flat=Math.abs(n.y)<.5
  if(machine(e)){
   shed([PLATE,PLATE,PLATE,SHARD,GEAR,STRUT,CABLE,CABLE],from,n,{count:20,speed:4.6,spread:2.8,color,size:1.05})

@@ -1,5 +1,5 @@
 // Sound: recorded gunshots with a room or street tail, distance and direction for everything in the world,
-// an ambience bed per map. Every sound is a recording (ElevenLabs sound effects); nothing is synthesised.
+// an ambience bed per map. Every sound is a recording (ElevenLabs sound effects, ChatGPT voices for Chapters 4-5); nothing is synthesised.
 const base = (import.meta.env.BASE_URL || './') + 'audio/'
 let ctx, master, dull, sfx, amb, vo, buffers = {}, ambNode = null, unlocked = false
 const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-street', 'guard1', 'guard2', 'guard3', 'guard-far', 'reload', 'reload-done', 'dry', 'cock', 'glass',
@@ -15,7 +15,16 @@ const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-stre
   'heart', 'smoke', 'blowout', 'breath', 'heli-close', 'debris',
   // Chapters 2 and 3 (and the Chapter 1 tie-ins): voice lines and the sounds of the hospital escape, the chase and the city
   'v2-varga1', 'v2-varga15', 'v2-nurse1', 'v2-nurse2', 'v2-matt1', 'v2-varga2', 'v2-varga3', 'v2-varga4', 'v2-varga5', 'v2-capt1', 'v2-matt2', 'v2-varga6', 'v2-capt2', 'v2-voss1', 'v2-matt3', 'v2-matt4', 'v2-matt5', 'v2-varga7', 'v2-varga8', 'v2-voss2', 'v2-varga9', 'v2-varga10', 'v2-varga11', 'v2-varga12', 'v2-varga13', 'v2-voss3', 'v2-varga14', 'v2-ow1', 'v3-news1', 'v3-varga1', 'v3-matt1', 'v3-matt2', 'v3-varga2', 'v3-varga3', 'v3-nadia1', 'v3-matt4', 'v3-nadia2', 'v3-voss4', 'v3-nadia3', 'v3-nadia4', 'v3-matt5', 'vo-sold2', 'vo-ow-house', 'v3-matt3',
-  'amb-rain', 'drone', 'amb-engine', 'truck', 'powerdown', 'crash', 'rope', 'drone-die']
+  // Chapter 2 lines that were subtitle-only until it was re-voiced with ChatGPT (27 Dec 2026). All v2- files are ChatGPT now;
+  // the original ElevenLabs takes of v2-varga1..15, v2-matt1..5, v2-voss1..3, v2-nurse, v2-capt and v2-ow1 are kept in public/audio/elevenlabs-ch2/
+  'v2-matt6', 'v2-varga16', 'v2-varga17', 'v2-varga18', 'v2-varga19', 'v2-matt7', 'v2-varga20', 'v2-varga21', 'v2-varga22', 'v2-matt8', 'v2-matt9', 'v2-voss4', 'v2-matt10', 'v2-voss5', 'v2-matt11', 'v2-matt12', 'v2-varga23', 'v2-matt13', 'v2-varga24', 'v2-voss6', 'v2-varga25', 'v2-voss7', 'v2-varga26', 'v2-varga27', 'v2-matt14', 'v2-varga28',
+  'amb-rain', 'drone', 'amb-engine', 'truck', 'powerdown', 'crash', 'rope', 'drone-die',
+  // Chapters 4 and 5 voice lines (ChatGPT speech, 27 Dec 2026; see tools/voice-lines-ch45.md)
+  'v4-kerr1', 'v4-kerr2', 'v4-matthe1', 'v4-matthe2', 'v4-halber1', 'v4-kerr3', 'v4-varga1', 'v4-matthe3', 'v4-matthe4', 'v4-kerr4', 'v4-matthe5', 'v4-halber2', 'v4-kerr5', 'v4-kerr6', 'v4-kerr7',
+  'v4-overwa1', 'v4-matthe6', 'v4-matthe7', 'v4-matthe8', 'v4-matthe9', 'v4-kerr8', 'v4-kerr9', 'v4-matthe10', 'v4-matthe11', 'v4-kerr10', 'v4-varga2', 'v4-interc1', 'v4-interc2', 'v5-matthe1',
+  'v5-kerr1', 'v5-voss1', 'v5-varga1', 'v5-kerr2', 'v5-matthe2', 'v5-kerr3', 'v5-kerr4', 'v5-halber1', 'v5-leader1', 'v5-team1', 'v5-matthe3', 'v5-voss2', 'v5-kerr5', 'v5-kerr6', 'v5-matthe4',
+  'v5-overwa1', 'v5-matthe5', 'v5-screen1', 'v5-kerr7', 'v5-voss3', 'v5-voss4', 'v5-matthe6', 'v5-hale1', 'v5-matthe7', 'v5-hale2', 'v5-matthe8', 'v5-hale3',
+  'v5-end-m1', 'v5-end-hale', 'v5-end-kerr', 'v5-end-m3']
 export const S = { vol: .9, ready: false }
 
 export function unlock() {
@@ -157,6 +166,9 @@ export function say(name, o = {}) {
   if (o.low) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.low; node.connect(f); node = f }
   node.connect(g); g.connect(vo); src.start(ctx.currentTime + (o.delay || 0))
   lastLine = src
+  // duck the ambience (rain, wind, rotor beds) under the line so the words sit on top, then let it back up
+  const t0 = ctx.currentTime + (o.delay || 0), t1 = t0 + src.buffer.duration
+  amb.gain.cancelScheduledValues(ctx.currentTime); amb.gain.setTargetAtTime(.3, t0, .08); amb.gain.setTargetAtTime(.55, t1, .35)
   return src
 }
 export function hush() { try { lastLine?.stop() } catch (e) { } lastLine = null }

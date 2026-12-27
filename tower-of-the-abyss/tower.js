@@ -317,6 +317,72 @@ const TowerExtras = (() => {
     if (i === 3) d.saboteur = true;
     return '';
   }
+  // Heroes for hire: four inn recruits whose skills sit between two founders.
+  const hirelings = () => DB.classes.map((c, id) => ({ c, id })).filter((o) => o.c.recruit);
+  const hired = (d, id) => Array.isArray(d.recruits) && d.recruits.includes(id);
+  const met = (d, c) => (d.clears?.[c.recruit.unlock] || 0) > 0;
+  function hireView(d, b) {
+    return (
+      '<div class="guest-hint">Travellers wait by the hearth. Pay them in crystals and they join your roster for good.</div>' +
+      '<div class="hire-grid">' +
+      hirelings()
+        .map(({ c, id }) => {
+          const own = hired(d, id),
+            known = met(d, c),
+            [a, z] = c.parents.map((p) => DB.classes[p].name);
+          return b(
+            'hire-' + id,
+            corners() +
+              '<div class="hire-art">' +
+              face(id) +
+              '</div><div class="hire-text"><h3>' +
+              c.hero +
+              '</h3><b>' +
+              c.name +
+              ' · ' +
+              c.role +
+              '</b><small>Between the ' +
+              a +
+              ' and the ' +
+              z +
+              '</small><p>' +
+              c.skills
+                .slice(0, 3)
+                .map((s) => '<i>' + s[0] + '</i>')
+                .join('') +
+              '</p><em>' +
+              c.hp +
+              ' HP · ' +
+              c.mp +
+              ' MP</em></div><span class="bless-cost">' +
+              (own
+                ? uiIcon('tick') + ' In your roster'
+                : known
+                  ? gem() + c.recruit.cost + ' crystals'
+                  : 'Beat the ' + DB.zones[c.recruit.unlock].name + ' boss') +
+              '</span>',
+            'hire-card ' + (own ? 'bought' : known ? '' : 'locked'),
+            'style="--c:' + c.color + '" aria-disabled="' + (own || !known || d.crystals < c.recruit.cost) + '"',
+          );
+        })
+        .join('') +
+      '</div><div class="shrine-footer">' +
+      gem() +
+      d.crystals +
+      ' crystals available</div>'
+    );
+  }
+  function hire(d, id) {
+    const c = DB.classes[id];
+    if (!c?.recruit) return 'Nobody by that name.';
+    if (hired(d, id)) return c.given + ' already travels with you.';
+    if (!met(d, c)) return 'Beat the ' + DB.zones[c.recruit.unlock].name + ' boss to meet ' + c.given + '.';
+    if (d.crystals < c.recruit.cost)
+      return 'Earn ' + (c.recruit.cost - d.crystals) + ' more crystals from bosses.';
+    d.crystals -= c.recruit.cost;
+    d.recruits = [...(Array.isArray(d.recruits) ? d.recruits : []), id];
+    return '';
+  }
   function promotion(g, b) {
     const i = g.promoting,
       h = g.heroes[i],
@@ -390,6 +456,10 @@ const TowerExtras = (() => {
     talk,
     shrineView,
     buy,
+    hireView,
+    hire,
+    hirelings,
+    hiredCount: (d) => hirelings().filter(({ id }) => hired(d, id)).length,
     promotion,
     count: (d) => guests.filter((a, i) => present(d, i)).length,
     portrait,

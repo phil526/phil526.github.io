@@ -1,0 +1,13 @@
+/* Ground line: each painting is enlarged from its bottom edge (--land-zoom, set
+   per backdrop in game.js) so its walkable floor reaches up to where the
+   fighters stand. Loaded last so it wins over the older backdrop rules. */
+body[data-scene='combat'] #world {
+  background-size: calc(100% * var(--land-zoom, 1)) calc(100% * var(--land-zoom, 1));
+  background-position: 50% 100%;
+}
+@media (max-aspect-ratio: 9/10) {
+  body[data-scene='combat'] #world {
+    background-size: auto calc(800rem * var(--land-zoom, 1));
+    background-position: 50% calc(50% - 145rem - 400rem * (var(--land-zoom, 1) - 1));
+  }
+}

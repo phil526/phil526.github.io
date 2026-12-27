@@ -38,6 +38,15 @@ const Traders = (() => {
       'Toxic Dart inflicts 2 extra poison',
       'Detonate deals 4× poison damage',
     ],
+    ['+4 Piercing damage', 'Take 3 less damage below half HP', '+3 damage with MP skills', '+5 damage against bosses'],
+    [
+      '+4 Light damage',
+      'Take 4 less damage when guarding or taunting',
+      '+3 damage with MP skills',
+      '+5 damage against bosses',
+    ],
+    ['+4 Fire damage', 'Take 3 less damage below half HP', '+3 damage with MP skills', '+5 damage against bosses'],
+    ['+4 Dark damage', 'Take 4 less damage from area attacks', '+3 damage with MP skills', '+5 damage against bosses'],
   ];
   // Each row of four follows the slot order in the shop. The two markets
   // share motifs but have distinct prices, effects and silhouettes.
@@ -77,6 +86,7 @@ const Traders = (() => {
     '#ffd27a',
     '#7eea9f',
   ];
+  const extraTints = ['#ff6a2a', '#ffcc55', '#a8ecff', '#ffb25a', '#e9f3ff', '#9be37c', '#b8a6ff', '#ff9a4a'];
   const regular = [
     ['ember', 'Ember Fang', 12, { flame: 3 }, '+3 Fire damage on every hit.'],
     ['bastion', 'Oak Guard', 14, { armor: 2 }, '+2 armor against every hit.'],
@@ -94,6 +104,15 @@ const Traders = (() => {
     ['hide', 'Frost Hide', 16, { armor: 1, ice: 15 }, '+1 armor and +15% Ice damage.'],
     ['bell', 'Bellflower', 14, { healing: 2, fortify: 2 }, '+2 healing. Party starts with 2 shield.'],
     ['coil', 'Coil Ring', 18, { flame: 1, toxic: 1 }, '+1 Fire damage and 1 poison per hit.'],
+    // Debuffs on hit and buffs at the start of battle (27 Dec).
+    ['cinder', 'Cinder Brand', 18, { scorch: 3 }, 'Hits set the foe burning: 3 a turn for 2 turns.'],
+    ['lion', 'Lion Crest', 16, { goad: 1, armor: 1 }, 'Start each battle taunting, so foes aim at you. +1 armor.'],
+    ['rime', 'Rime Charm', 18, { frost: 20 }, 'Hits chill the foe: its next attack deals 20% less.'],
+    ['horn', 'War Horn', 16, { valor: 30 }, 'Start each battle with Power: your first hit deals 30% more.'],
+    ['shatter', 'Shatter Fang', 20, { sunder: 1 }, 'MP skills expose the foe: it takes 25% more damage.'],
+    ['moss', 'Moss Mail', 16, { mend: 3, armor: 1 }, 'Start each battle with Regen 3 for 3 turns. +1 armor.'],
+    ['sap', 'Sapping Thorn', 18, { sap: 1 }, 'Basic attacks weaken the foe: it deals 35% less.'],
+    ['kindle', 'Kindle Bell', 18, { scorch: 2, valor: 15 }, 'Hits burn 2 a turn. First hit each battle +15%.'],
   ];
   const cursed = [
     ['hellfire', 'Hellfire', 20, { flame: 8, armor: -2 }, '+8 Fire damage on every hit.'],
@@ -142,6 +161,14 @@ const Traders = (() => {
       { flame: 4, toxic: 2, power: -2 },
       '+4 Fire damage and 2 poison per hit.',
     ],
+    ['pyre', 'Pyre Brand', 24, { scorch: 7, hexed: -1 }, 'Hits burn 7 a turn for 2 turns.'],
+    ['martyr', 'Martyr Plate', 24, { goad: 1, armor: 4, frail: -1 }, 'Start each battle taunting. +4 armor.'],
+    ['glacier', 'Glacier Heart', 24, { frost: 45, regen: -1 }, 'Hits chill the foe: its next attack deals 45% less.'],
+    ['bloodhorn', 'Blood Horn', 24, { valor: 70, frail: -1 }, 'Start each battle with Power: first hit +70%.'],
+    ['ruin', 'Ruin Edge', 26, { sunder: 1, power: 2, hexed: -1 }, 'MP skills expose the foe. +2 base damage.'],
+    ['gravemoss', 'Grave Moss', 24, { mend: 7, power: -2 }, 'Start each battle with Regen 7 for 3 turns.'],
+    ['wither', 'Wither Root', 24, { sap: 1, toxic: 2, armor: -2 }, 'Basic attacks weaken the foe. 2 poison per hit.'],
+    ['emberskull', 'Ember Skull', 26, { scorch: 4, frost: 25, frail: -1 }, 'Hits burn 4 a turn and chill the foe 25%.'],
   ];
   const charms = [regular, cursed].flatMap((rows, tier) =>
     rows.map(([id, name, price, stats, desc], i) => ({
@@ -152,8 +179,8 @@ const Traders = (() => {
       desc,
       slot: i % slots.length,
       cursed: tier === 1,
-      symbol: symbols[i],
-      tint: tints[i],
+      symbol: symbols[i % symbols.length],
+      tint: tints[i] || extraTints[(i - tints.length) % extraTints.length],
     })),
   );
   const find = (id) => charms.find((c) => c.id === id);
@@ -201,6 +228,49 @@ const Traders = (() => {
     return shelf;
   }
   const stored = (g) => charms.filter((c) => g.charmBag?.[c.id] > 0);
+  // Trinket sets: two or more pieces of one set worn by the same hero add a
+  // bonus, and a third piece adds more.
+  const sets = {
+    ember: { name: 'Ember', ids: ['ember', 'cinder', 'coal', 'kindle', 'pyre', 'hellfire'], two: { flame: 2 }, three: { scorch: 2 } },
+    frost: { name: 'Frost', ids: ['hide', 'rime', 'wyrm', 'glacier', 'emberskull'], two: { armor: 1, frost: 15 }, three: { ice: 20 } },
+    wild: { name: 'Wildwood', ids: ['claw', 'rose', 'petal', 'seed', 'moss'], two: { power: 1, healing: 2 }, three: { leech: 2 } },
+    dawn: { name: 'Dawn', ids: ['bastion', 'dawn', 'bell', 'lantern', 'lion'], two: { fortify: 3 }, three: { armor: 2 } },
+    serpent: { name: 'Serpent', ids: ['asp', 'adder', 'coil', 'sap', 'venom', 'wither'], two: { toxic: 2 }, three: { power: 2 } },
+    blood: { name: 'Blood Moon', ids: ['fury', 'fang', 'vile', 'bloodhorn', 'talon', 'ruin'], two: { leech: 3 }, three: { power: 3 } },
+  };
+  const setOf = (id) => Object.values(sets).find((s) => s.ids.includes(id));
+  function setsOf(h) {
+    const count = {};
+    for (let i = 0; i < slots.length; i++) {
+      const s = setOf(worn(h, i)?.id);
+      if (s) count[s.name] = (count[s.name] || 0) + 1;
+    }
+    return Object.values(sets)
+      .filter((s) => count[s.name] >= 2)
+      .map((s) => ({ set: s, count: count[s.name], text: s.name + ' set ' + count[s.name] + ': ' + concise({ stats: setStats(s, count[s.name]) }) }));
+  }
+  function setStats(s, n) {
+    const out = { ...s.two };
+    if (n >= 3) for (const [k, v] of Object.entries(s.three)) out[k] = (out[k] || 0) + v;
+    return out;
+  }
+  // The forge raises a worn trinket's level (max 2): each level adds half its
+  // good stats again. Switches (sunder, sap, goad) and curses stay as they are.
+  const switches = ['sunder', 'sap', 'goad', 'hexed', 'frail'];
+  const forged = (h, i) => Math.max(0, Math.min(2, h?.forge?.[i] || 0));
+  function forge(g) {
+    let raised = 0;
+    for (const h of g.heroes) {
+      h.forge ||= slots.map(() => 0);
+      for (let i = 0; i < slots.length; i++)
+        if (worn(h, i) && h.forge[i] < 2) {
+          h.forge[i]++;
+          raised++;
+        }
+    }
+    DB.refresh(g);
+    return raised;
+  }
   function bonuses(h) {
     const value = {
       armor: 0,
@@ -214,15 +284,41 @@ const Traders = (() => {
       fortify: 0,
       ice: 0,
       dark: 0,
+      scorch: 0,
+      frost: 0,
+      sunder: 0,
+      sap: 0,
+      valor: 0,
+      mend: 0,
+      goad: 0,
+      hexed: 0,
+      frail: 0,
     };
     slots.forEach((_, i) => {
-      for (const [key, amount] of Object.entries(worn(h, i)?.stats || {})) value[key] += amount;
+      const level = forged(h, i);
+      for (const [key, amount] of Object.entries(worn(h, i)?.stats || {}))
+        value[key] += amount > 0 && level && !switches.includes(key) ? Math.round(amount * (1 + 0.5 * level)) : amount;
     });
+    for (const { set, count } of setsOf(h))
+      for (const [key, amount] of Object.entries(setStats(set, count))) value[key] += amount;
     return value;
   }
+  // Effects that are a switch rather than a number read as plain words.
+  const flags = {
+    sunder: 'MP skills expose',
+    sap: 'attacks weaken',
+    goad: 'start taunting',
+    hexed: 'start Hexed',
+    frail: 'start Frail',
+  };
   const concise = (item) =>
     Object.entries(item.stats)
       .map(([k, v]) => {
+        if (flags[k]) return (['hexed', 'frail'].includes(k) ? '−' : '+') + flags[k];
+        if (k === 'scorch') return '+' + v + ' burn per hit';
+        if (k === 'frost') return '+' + v + '% chill per hit';
+        if (k === 'valor') return '+' + v + '% first hit';
+        if (k === 'mend') return '+' + v + ' regen at start';
         const name = {
           armor: 'armor',
           power: 'power',
@@ -247,7 +343,9 @@ const Traders = (() => {
         name: item?.name || '',
         slot,
         item,
-        desc: item ? concise(item) : '',
+        desc: item
+          ? concise(item) + (forged(h, i) ? ' · Forged +' + forged(h, i) : '') + (setOf(item.id) ? ' · ' + setOf(item.id).name + ' set' : '')
+          : '',
         boon: boons[h.id]?.[i] || '',
       };
     });
@@ -356,6 +454,7 @@ const Traders = (() => {
       if (c !== item) return reply();
       bag[item.id] = (bag[item.id] || 0) + 1;
       h.charms[item.slot] = null;
+      if (h.forge) h.forge[item.slot] = 0;
       v.tab = 'pouch';
       v.inspect = false;
       DB.refresh(g);
@@ -367,6 +466,7 @@ const Traders = (() => {
     } else g.gold -= item.price;
     if (c) bag[c.id] = (bag[c.id] || 0) + 1;
     h.charms[item.slot] = item.id;
+    if (h.forge) h.forge[item.slot] = 0;
     DB.refresh(g);
     const outcome = DB.classes[h.id].name + ' equipped ' + item.name + '.';
     if (useBag && !bag[item.id]) {
@@ -631,6 +731,11 @@ const Traders = (() => {
     stock,
     catalog: charms,
     bonuses,
+    sets,
+    setOf,
+    setsOf,
+    forge,
+    forged,
     inventory,
     slotInfo,
     illustration,

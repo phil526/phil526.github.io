@@ -231,7 +231,7 @@ check('All 18 champion skills are gated, upgradeable and preserve legal targets'
       const fx = DB.act(g, slot);
       assert.equal(h.mp, mp - next.cost);
       assert.equal(fx.name, item.name);
-      if (next.area) assert.equal(fx.hits.filter(([target]) => target >= 4).length, 3);
+      if (next.area) assert.equal(fx.hits.filter(([target, , kind]) => target >= 4 && ['hurt', 'crit'].includes(kind)).length, 3);
       if (next.effect === 'cleanse')
         assert(
           g.heroes.every(
@@ -516,6 +516,26 @@ function climb(zones = [0, 1, 2], ids = party, trained = false) {
 check('Three complete floors can be cleared in one run without forcing combat outcomes', () => {
   seed = 7001;
   assert.equal(climb([0, 1, 2], party, true), 3);
+});
+check('Realms open in order: each unlocks once the realm before it is cleared', () => {
+  const data = { clears: DB.zones.map(() => 0) };
+  assert(DB.zoneOpen(data, 0));
+  assert(!DB.zoneOpen(data, 1));
+  assert(!DB.zoneOpen(data, 7));
+  assert.match(DB.lockReason(1), /Ember Keep/);
+  data.clears[0] = 1;
+  assert(DB.zoneOpen(data, 1));
+  assert(!DB.zoneOpen(data, 2));
+  data.clears[5] = 2; // an old save that already beat a later realm keeps it open
+  assert(DB.zoneOpen(data, 5));
+  assert(DB.zoneOpen(data, 6));
+  assert(!DB.zoneOpen(data, 3));
+  const { g } = startWith(0);
+  g.screen = 'ascent';
+  g.promoting = g.heroes.length;
+  const fresh = { clears: DB.zones.map(() => 0) };
+  assert.match(DB.nextFloor(g, 2, fresh), /unlock/);
+  assert.equal(g.floor, 1);
 });
 module.exports = { climb };
 console.log(passed + ' tower regression checks passed');

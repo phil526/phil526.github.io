@@ -2,7 +2,7 @@
 .commands.tactics {
   --row-size: 43rem;
   --pin-size: 36rem;
-  left: 572rem;
+  left: 530rem;
   width: 267rem;
   padding: 3rem 7rem 7rem;
   background: linear-gradient(115deg, #211b1afb, #131315f5 76%);
@@ -282,4 +282,55 @@
   .tactics .stance-type {
     font-size: 17rem;
   }
+}
+
+/* Boost points: five pips, armed ones glow. */
+.tactics .command.boost {
+  height: calc(var(--row-size) * 0.8);
+  font-size: 15rem;
+  color: #f1d9a6;
+}
+.tactics .command.boost.low {
+  opacity: 0.55;
+}
+.tactics .boost-pips {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6rem;
+}
+.tactics .boost-pips i {
+  width: 12rem;
+  height: 12rem;
+  transform: rotate(45deg);
+  border: 2rem solid #e4c99488;
+  background: #0006;
+}
+.tactics .boost-pips i.full {
+  background: #e9b55c;
+  border-color: #ffe0a0;
+}
+.tactics .boost-pips i.spend {
+  background: #fff3d0;
+  border-color: #fff;
+  box-shadow: 0 0 10rem 3rem #ffc35f;
+}
+.tactics .command.boost.armed .boost-label {
+  color: #fff3d0;
+  text-shadow: 0 0 8rem #ffb43c;
+}
+
+/* Duo technique row: glows when both heroes have the boost points. */
+.tactics .command.duo {
+  color: #ffe9b8;
+}
+.tactics .command.duo .cost {
+  color: #ffb9e0;
+  letter-spacing: 1rem;
+}
+.tactics .command.duo.ready {
+  background: linear-gradient(90deg, #ff9ad426, #ffd27a1f 70%, transparent);
+  text-shadow: 0 0 8rem #ff8fd0;
+}
+.tactics .command.duo.low {
+  opacity: 0.55;
 }

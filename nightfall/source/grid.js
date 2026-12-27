@@ -29,7 +29,7 @@ function cable(root,points,accent){
  return {live,time:m.uniforms.time}
 }
 const gripGeo=new T.CylinderGeometry(.03,.03,.4,18).rotateZ(Math.PI/2),gripMat=new T.MeshStandardMaterial({color:0xd8391a,roughness:.46,metalness:.15})
-const lampOf=color=>new T.MeshBasicMaterial({color})
+export const lampOf=color=>new T.MeshBasicMaterial({color})
 // The breaker cabinet he throws. It hangs on a wall facing +z.
 export function relay(k,sign,x,z,i,total,accent){
  const {block,lamp,sticker}=k
@@ -62,7 +62,7 @@ export function relay(k,sign,x,z,i,total,accent){
 }
 // Something that opens when its power comes on. move(k) draws it k of the way open;
 // boxes are solid until it is most of the way there.
-function powered(secs,move,boxes,{wait=.5}={}){
+export function powered(secs,move,boxes,{wait=.5}={}){
  const d={open:0,want:0,delay:0,moving:false,
  set(v,now){d.want=v;d.delay=now?0:wait;if(now){d.open=v;place()}},
  // Returns 'start' and 'open' as they happen.
@@ -156,8 +156,10 @@ function sideDoor(k,sign,x,z,w,label,accent){
  return powered(.9,o=>{leaves.forEach((g,i)=>g.position.z=z+(i?1:-1)*ease(o)*(w/2-.03));lit.material.color.setHex(o>0?0x5dffb0:RED)},[wall(x-.08,x+.08,0,h,z-w/2,z+w/2)],{wait:1.6})
 }
 // gates: [bay, side] of each laboratory that leads round a bulkhead, in walking order.
-export function powerGrid(k,sign,{gates,last,lift,stair,accent,n}){
- const total=gates.length+1,relays=[],doors=[],cables=[],{root}=k,big=grown(k,GROW),bigSign=(x,y,z,w,h,...o)=>sign(x*GROW,y*GROW,z,w*GROW,h*GROW,...o)
+// way: for a floor of another shape, each thing he has to do, in walking order: {make: what stands there (a relay
+// unless it says so), at: [x, z], door: [x, z] of the shutter it lifts or a door of its own, run: where its cable lies}.
+export function powerGrid(k,sign,{gates=[],last,way,words,lift,stair,accent,n}){
+ const total=way?way.length:gates.length+1,relays=[],doors=[],cables=[],{root}=k,big=grown(k,GROW),bigSign=(x,y,z,w,h,...o)=>sign(x*GROW,y*GROW,z,w*GROW,h*GROW,...o)
  const RX=9.5*GROW,SX=12.45*GROW,FRONT=5.9*GROW
  gates.forEach(([i,s],j)=>{
  const pz=edge(i+1),rx=s*RX,sx=s*(SX-1.75)
@@ -165,20 +167,21 @@ export function powerGrid(k,sign,{gates,last,lift,stair,accent,n}){
  relays.push(relay(k,sign,rx,pz+.09,j,total,accent));doors.push(shutter(big,s*12.45,pz,2.1,accent))
  cables.push(cable(root,[[rx+s*.4,.02,pz+.32],[rx+s*.4,.02,pz+.62],[sx,.02,pz+.62],[sx,.02,pz+.24],[sx,4.3,pz+.2]],accent))
  })
- const [i,s]=last,pz=edge(i+1),rx=s*RX;relays.push(relay(k,sign,rx,pz+.09,total-1,total,accent))
+ if(way)way.forEach((o,j)=>{relays.push((o.make||relay)(k,sign,o.at[0],o.at[1],j,total,accent));if(o.door)doors.push(o.door.tick?o.door:shutter(big,o.door[0]/GROW,o.door[1],2.1,accent));if(o.run)cables.push(cable(root,o.run,accent))})
+ const [i,s]=last||[5,-1],pz=edge(i+1),rx=s*RX;if(!way)relays.push(relay(k,sign,rx,pz+.09,total-1,total,accent))
  const vault=vaultDoor(big,bigSign,lift[0],lift[1]+.62,accent,n+1),stairs=stair&&sideDoor(k,sign,stair.x,stair.z,stair.w,stair.label,accent)
  const zd=edge(i+1)+7.3,IN=7.2*GROW // out by the laboratory door, down the hall to the lift
- cables.push(cable(root,[[rx-s*.4,.02,pz+.32],[rx-s*.4,.02,pz+.7],[s*IN,.02,pz+.7],[s*IN,.02,zd+1.3],[s*FRONT,.02,zd+1.3],[s*FRONT,.02,lift[1]+2.4],[lift[0]+s*6,.02,lift[1]+2.4],[lift[0]+s*6,.02,lift[1]+1.1],[lift[0]+s*6,5,lift[1]+1.1]],accent))
- if(stair)cables.push(cable(root,[[s*FRONT,.02,lift[1]+2.4],[stair.x-.7,.02,lift[1]+2.4],[stair.x-.7,.02,stair.z-stair.w/2-.3],[stair.x-.3,.02,stair.z-stair.w/2-.3],[stair.x-.3,3.9,stair.z-stair.w/2-.3]],accent))
+ if(!way)cables.push(cable(root,[[rx-s*.4,.02,pz+.32],[rx-s*.4,.02,pz+.7],[s*IN,.02,pz+.7],[s*IN,.02,zd+1.3],[s*FRONT,.02,zd+1.3],[s*FRONT,.02,lift[1]+2.4],[lift[0]+s*6,.02,lift[1]+2.4],[lift[0]+s*6,.02,lift[1]+1.1],[lift[0]+s*6,5,lift[1]+1.1]],accent))
+ if(stair&&!way)cables.push(cable(root,[[s*FRONT,.02,lift[1]+2.4],[stair.x-.7,.02,lift[1]+2.4],[stair.x-.7,.02,stair.z-stair.w/2-.3],[stair.x-.3,.02,stair.z-stair.w/2-.3],[stair.x-.3,3.9,stair.z-stair.w/2-.3]],accent))
  doors.push(vault);if(stairs)doors.push(stairs)
- const grid={relays,total,on:0,vault,stairs,pushing:0,
+ const grid={words:{goal:'Restore power',take:'Restore power',step:'POWER',open:'SHUTTER OPENING',done:'MAIN POWER ON  //  LIFT VAULT AND STAIRS UNLOCKING',...words},relays,total,on:0,vault,stairs,pushing:0,
  get next(){return relays[grid.on]},get live(){return grid.on>=total},passed:j=>doors[j].open>0,
  reset(){grid.on=0;grid.pushing=0;relays.forEach(r=>r.set(false));doors.forEach(d=>d.set(0,true));cables.forEach(c=>c.live.value=0)},
  // The relay he is standing at, if it still has to be thrown.
- near(p){const r=grid.next;return r&&Math.abs(p.x-r.x)<1.25&&Math.abs(p.z-r.z)<1.7?r:null},
- throw(r){r.set(true);const j=grid.on++;if(j<gates.length)doors[j].set(1);else{vault.set(1);stairs?.set(1)}},
+ near(p){const r=grid.next;return r&&!r.live&&Math.abs(p.x-r.x)<1.25&&Math.abs(p.z-r.z)<1.7?r:null},
+ throw(r){r.set(true);const j=grid.on++;if(j<total-1)doors[j].set(1);else{vault.set(1);stairs?.set(1)}},
  tick(dt,time,event){
- relays.forEach(r=>r.tick(dt,time));cables.forEach((c,j)=>{c.time.value=time;const on=j<relays.length?relays[j].on:grid.live;if(on)c.live.value=Math.min(1,c.live.value+dt*.55)})
+ relays.forEach(r=>r.tick(dt,time));cables.forEach((c,j)=>{c.time.value=time;const on=!way&&j<gates.length+1?relays[j].on:way?relays[j].on:grid.live;if(on)c.live.value=Math.min(1,c.live.value+dt*.55)})
  for(const d of doors){const e=d.tick(dt);if(e)event(e,d)}
  }}
  grid.reset();return grid

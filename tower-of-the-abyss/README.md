@@ -21,7 +21,18 @@ Click a foe to target it. Cycle the attack type with the chevrons beside Attack.
 
 Click, tap or press a key to start the music. Open **Game menu → Sound settings** to adjust Japanese voices, music and sound effects. Select **Test** beside Japanese voices repeatedly to hear a different hero each time. M and the speaker button toggle all sound. Your mix is saved on this device across all three slots.
 
-The six playable heroes have 67 Japanese battle calls recorded with ElevenLabs. Nayuta voices the Warrior, Ryu the Knight, Kanade the Priest, ClownAK the Thief, amuro the Mage and Minto the Saboteur. The music dips during a call. Fifteen original pieces cover the title and menus, prologue, inn and the exploration, battle and boss scenes for each of the four dungeons. Audio plays locally, including in the offline build.
+The six playable heroes have 67 Japanese battle calls recorded with ElevenLabs. Nayuta voices the Warrior, Ryu the Knight, Kanade the Priest, ClownAK the Thief, amuro the Mage and Minto the Saboteur. The music dips during a call. The soundtrack was composed in ChatGPT: title, prologue, inn, a field theme per realm, four battle and four boss themes, the final boss, a power-up sting and a victory fanfare (music/*.mp3, looped by soundtrack.js). Scenes without a recording fall back to the synth score. Drowned Shrine and Ghost Sakura borrow a sister realm's field theme for now. Audio plays locally, including in the offline build.
+
+## Battle formation
+
+After choosing four heroes, the formation screen places them two in front and two behind, as in the HD-2D reference clip. Pick a hero, then a spot, to swap them; Suggest puts tanks and blades in front and casters behind. Each card shows how well the hero fits that row.
+
+| Row | Advantages | Drawbacks |
+| --- | --- | --- |
+| Front (slots 1-2) | Weapon hits +10% | Foes aim single strikes here about twice as often |
+| Back (slots 3-4) | Takes 25% less damage while a front-row hero stands; spells +10% | Swung weapons -25% (Thief and Saboteur throw, so no loss); cover is lost once both front heroes fall |
+
+The numbers live in `DB.ROW` in model.js. Group attacks still hit everyone.
 
 ## Climbing the tower
 
@@ -67,7 +78,23 @@ Bosses award 3, 5 and 7 crystals. Use the **Crystal shrine** for permanent healt
 
 Progress saves locally in each browser. The game resumes after the last completed action. Run gold, trinkets, provisions, temporary levels and ordinary passives expire after the climb. The inn keeps its own purse for trading outside a run. Weapons, treasure, permanent training, crystals and recruits survive defeat. Each site and browser profile has its own three slots. Clearing site data deletes them.
 
+## Battle camera (HD-2D)
+
+Battles use an HD-2D camera modelled on a Square Enix battle clip Philip picked. While you choose a command, the camera holds a still wide shot. The far wall and near floor are softly out of focus, and the band where the fighters stand stays sharp.
+
+- **Skills and big enemy spells**: the camera pushes in on the caster for about 0.3 s with a radial zoom blur. It swings round to the target while the painted set moves less than the fighters, which gives the scene depth. When the blow lands, a short warm flash plays and the camera shakes for about 0.3 s, then cuts straight back to the wide shot.
+- **Basic attacks and ordinary enemy blows**: a shorter push and a light shake.
+- **Heals, guards and items**: a gentle push in and out with no shake.
+
+The field dims a touch and takes on the spell's colour while a move plays, and spells get a soft bloom.
+
+Spell effects (effects.js) are drawn at full resolution on three layers: a solid layer above the fighters, a screen-blended light layer above them and a floor layer beneath them. Skills raise a magic circle and light column under the caster; strong blows land with soft light shafts, a ground shock ring, drifting embers and smoke. Party heals bloom on every hero, wards are thin bubbles, and the party panel fades back while a move plays.
+
+Bosses open with an entrance, a few lines of dialogue and an aura power-up (bossfight.js); press any button to skip. Heroes, foes and bosses are ChatGPT sprite sheets (sprites/, built by tools outside the repo) with the old code-drawn fighters as a fallback. Hit sparks are small gold stars, with no white bursts or white speed lines. The menus and health bars never move. On portrait screens the camera moves less, and with the system's reduced motion setting it stays still.
+
 ## Where to make changes
+
+- `camera.js` holds the shot timings, shake strength and which moves get the big camera. `hd2d.js` and `hd2d.css` draw the depth of field, zoom blur, bloom, spell light and flash.
 
 - `model.js` holds classes, rooms, combat rules, progression, gear and loot. Initiative IDs 0–3 identify heroes in party order. IDs 4–6 identify enemies.
 - `relics.js` draws the reward card illustrations for class passives and treasure relics.
@@ -89,6 +116,7 @@ node test-rules/audio.js
 node test-rules/saves.js
 node test-rules/rewards.js
 node test-rules/effects.js
+node test-rules/formation.js
 node test-rules/lodge.js
 node test-rules/realms.js
 node test-rules/tower.js

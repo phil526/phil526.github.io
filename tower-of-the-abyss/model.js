@@ -3,6 +3,7 @@ const DB = (() => {
   const classes = [
     {
       name: 'Warrior',
+      hero: 'Kaito Homura',
       role: 'Heavy hitter',
       color: '#ff8171',
       hp: 48,
@@ -16,6 +17,7 @@ const DB = (() => {
     },
     {
       name: 'Knight',
+      hero: 'Takeru Aoshiro',
       role: 'Tank',
       color: '#73beff',
       hp: 60,
@@ -29,6 +31,7 @@ const DB = (() => {
     },
     {
       name: 'Priest',
+      hero: 'Hikari Amane',
       role: 'Healer',
       color: '#ffdc7b',
       hp: 36,
@@ -42,6 +45,7 @@ const DB = (() => {
     },
     {
       name: 'Thief',
+      hero: 'Ren Kazehaya',
       role: 'Rogue',
       color: '#78eda4',
       hp: 39,
@@ -55,6 +59,7 @@ const DB = (() => {
     },
     {
       name: 'Mage',
+      hero: 'Shion Yozakura',
       role: 'Spellcaster',
       color: '#d19bff',
       hp: 33,
@@ -68,6 +73,7 @@ const DB = (() => {
     },
     {
       name: 'Saboteur',
+      hero: 'Asagi Kurobane',
       role: 'Alchemist',
       color: '#50e8dc',
       hp: 40,
@@ -78,7 +84,69 @@ const DB = (() => {
         ['Fireburst', 'Fire', 4, 17, 'burn'],
       ],
     },
+    // Inn recruits sit between two of the founding classes (parents).
+    {
+      name: 'Ronin',
+      hero: 'Jin Kagerou',
+      role: 'Wandering duelist',
+      color: '#9aa8ff',
+      hp: 42,
+      mp: 14,
+      parents: [0, 3],
+      recruit: { cost: 6, unlock: 0 },
+      skills: [
+        ['Iaido', 'Slash', 0, 12],
+        ['Mist Cut', 'Piercing', 4, 16, 'expose'],
+        ['Moonlit Draw', 'Slash', 5, 21, 'drain'],
+      ],
+    },
+    {
+      name: 'Templar',
+      hero: 'Tsubaki Hoshimori',
+      role: 'Holy knight',
+      color: '#ff9fb4',
+      hp: 52,
+      mp: 15,
+      parents: [1, 2],
+      recruit: { cost: 7, unlock: 1 },
+      skills: [
+        ['Holy Lance', 'Light', 0, 10],
+        ['Sacred Aegis', 'Buff', 5, 0, 'ward'],
+        ['Radiant Pillar', 'Light', 5, 18, 'taunt'],
+      ],
+    },
+    {
+      name: 'Spellblade',
+      hero: 'Raiga Kurenai',
+      role: 'Rune fighter',
+      color: '#ff6a5c',
+      hp: 41,
+      mp: 16,
+      parents: [0, 4],
+      recruit: { cost: 8, unlock: 2 },
+      skills: [
+        ['Rune Slash', 'Slash', 0, 12],
+        ['Flame Edge', 'Fire', 4, 18, 'burn'],
+        ['Frost Edge', 'Ice', 4, 16, 'weaken'],
+      ],
+    },
+    {
+      name: 'Onmyoji',
+      hero: 'Yuki Kitsunebi',
+      role: 'Talisman mystic',
+      color: '#a8e6ff',
+      hp: 35,
+      mp: 18,
+      parents: [2, 4],
+      recruit: { cost: 9, unlock: 3 },
+      skills: [
+        ['Talisman', 'Dark', 0, 10],
+        ['Spirit Ward', 'Heal', 5, 0, 'heal'],
+        ['Foxfire', 'Fire', 4, 18, 'burn'],
+      ],
+    },
   ];
+  for (const c of classes) c.given = c.hero.split(' ')[0];
   // Slot 3 always defends. Training unlocks 4 and 5 independently.
   const learned = [
     [
@@ -105,6 +173,22 @@ const DB = (() => {
       ['Acid Mist', 'Dark', 5, 19, 'expose'],
       ['Flare Trap', 'Fire', 6, 22, 'weaken'],
     ],
+    [
+      ['Kagerou Flash', 'Slash', 6, 24, 'expose'],
+      ['Thousand Petals', 'Piercing', 6, 20, 'poison'],
+    ],
+    [
+      ['Judgment Lance', 'Light', 6, 22, 'weaken'],
+      ['Sanctum', 'Buff', 6, 0, 'ward'],
+    ],
+    [
+      ['Thunder Rune', 'Light', 6, 23, 'weaken'],
+      ['Inferno Blade', 'Fire', 7, 29, 'burn'],
+    ],
+    [
+      ['Shikigami', 'Dark', 6, 21, 'weaken'],
+      ['Nine Flames', 'Fire', 7, 26, 'burn'],
+    ],
   ];
   const strikes = [
     ['Slash', 'Piercing', 'Blunt'],
@@ -113,6 +197,10 @@ const DB = (() => {
     ['Piercing', 'Slash'],
     ['Dark', 'Fire', 'Ice'],
     ['Piercing', 'Fire'],
+    ['Slash', 'Piercing'],
+    ['Light', 'Blunt'],
+    ['Slash', 'Fire', 'Ice'],
+    ['Dark', 'Light', 'Fire'],
   ];
   const styles = (h) => strikes[h.id].slice();
   const signatures = [
@@ -122,6 +210,10 @@ const DB = (() => {
     ['Steal', 'Piercing', 2, 9, 'steal'],
     ['Mana Drain', 'Dark', 0, 8, 'mana'],
     ['Detonate', 'Fire', 4, 14, 'detonate'],
+    ['Shadow Step', 'Piercing', 2, 10, 'steal'],
+    ['Oath of Light', 'Heal', 4, 0, 'pray'],
+    ['Rune Drain', 'Dark', 0, 9, 'mana'],
+    ['Paper Barrier', 'Guard', 5, 0, 'cover'],
   ];
   // Each boss clear grants one choice per hero. Repeated choices strengthen the move.
   const champions = [
@@ -155,6 +247,26 @@ const DB = (() => {
       ['Chain Blast', 'Fire', 6, 24, 'all'],
       ['Black Powder', 'Dark', 5, 30, 'detonate'],
     ],
+    [
+      ['Hundred Cuts', 'Slash', 6, 21, 'all'],
+      ['Crimson Moon', 'Slash', 5, 32, 'drain'],
+      ['Wind Scar', 'Piercing', 5, 27, 'expose'],
+    ],
+    [
+      ['Holy Bastion', 'Guard', 4, 0, 'bastion'],
+      ['Blessed Shield', 'Buff', 5, 0, 'barrier'],
+      ['Grand Cross', 'Light', 6, 24, 'all'],
+    ],
+    [
+      ['Storm Blades', 'Light', 7, 23, 'all'],
+      ['Glacier Edge', 'Ice', 6, 35, 'weaken'],
+      ['Phoenix Slash', 'Fire', 6, 30, 'expose'],
+    ],
+    [
+      ['Spirit Storm', 'Fire', 7, 23, 'all'],
+      ['Renewal Rite', 'Heal', 6, 0, 'regen'],
+      ['Purify', 'Heal', 4, 0, 'cleanse'],
+    ],
   ];
   classes.forEach((c, id) =>
     c.skills.push(['Defend', 'Guard', 0, 0, 'guard'], ...learned[id], signatures[id], ...champions[id]),
@@ -173,6 +285,10 @@ const DB = (() => {
     ['Expose for +25%.', 'Add 9 poison.'],
     ['Weaken by 35%.', 'Expose for +25%.'],
     ['Expose for +25%.', 'Weaken by 35%.'],
+    ['Expose for +25%.', 'Add 9 poison.'],
+    ['Weaken by 35%.', 'Shield all for 14.'],
+    ['Weaken by 35%.', 'Burn for 2 actions.'],
+    ['Weaken by 35%.', 'Burn for 2 actions.'],
   ];
   const trees = classes.map((c, id) =>
     [1, 2, 4, 5, 4, 5].map((slot, i) => {
@@ -215,6 +331,10 @@ const DB = (() => {
     ['Twin Knives', 'Nightfang'],
     ['Willow Wand', 'Star Rod'],
     ['Spark Kit', 'Blast Kit'],
+    ['Drifter Katana', 'Kagerou Blade'],
+    ['Chapel Lance', 'Camellia Spear'],
+    ['Rune Sabre', 'Stormbrand'],
+    ['Paper Charms', 'Fox Talismans'],
   ];
   const catalog = weapons.flatMap((pair, owner) =>
     pair.map((name, tier) => {
@@ -250,16 +370,32 @@ const DB = (() => {
   // Merchant stock, rewards and inventory share these permanent item IDs.
   const regionalGoods = [
     [
-      ['Thornblade', 'Root Maul', 'Bloom Staff', 'Briar Fangs', 'Vine Wand', 'Briar Kit'],
+      ['Thornblade', 'Root Maul', 'Bloom Staff', 'Briar Fangs', 'Vine Wand', 'Briar Kit', 'Thorn Katana', 'Briar Lance', 'Bramble Sabre', 'Leaf Charms'],
       ['Honey Amber', 'Jade Seed', 'Rose Crown'],
     ],
     [
-      ['Icebrand', 'Glacier Maul', 'Snow Staff', 'Frost Fangs', 'Crystal Rod', 'Frost Kit'],
+      ['Icebrand', 'Glacier Maul', 'Snow Staff', 'Frost Fangs', 'Crystal Rod', 'Frost Kit', 'Rime Katana', 'Glacier Lance', 'Frost Sabre', 'Snow Charms'],
       ['Frost Pearl', 'Blue Geode', 'Ice Diadem'],
     ],
     [
-      ['Riftblade', 'Void Hammer', 'Astral Staff', 'Moon Fangs', 'Nova Wand', 'Rift Kit'],
+      ['Riftblade', 'Void Hammer', 'Astral Staff', 'Moon Fangs', 'Nova Wand', 'Rift Kit', 'Eclipse Katana', 'Astral Lance', 'Nova Sabre', 'Star Charms'],
       ['Dark Prism', 'Star Glass', 'Eclipse Halo'],
+    ],
+    [
+      ['Tidebrand', 'Coral Maul', 'Pearl Staff', 'Reef Fangs', 'Wave Wand', 'Brine Kit', 'Undertow Katana', 'Coral Lance', 'Tide Sabre', 'Shrine Charms'],
+      ['Sea Pearl', 'Tide Jade', 'Mizuchi Scale'],
+    ],
+    [
+      ['Thunderbrand', 'Storm Maul', 'Bolt Staff', 'Spark Fangs', 'Thunder Rod', 'Volt Kit', 'Raijin Katana', 'Storm Lance', 'Bolt Sabre', 'Thunder Charms'],
+      ['Storm Glass', 'Oni Horn', 'Raikou Drum'],
+    ],
+    [
+      ['Blossom Blade', 'Petal Maul', 'Sakura Staff', 'Fox Fangs', 'Spirit Wand', 'Lantern Kit', 'Sakura Katana', 'Petal Lance', 'Blossom Sabre', 'Kitsune Charms'],
+      ['Ghost Petal', 'Fox Bell', 'Nine-Tail Fan'],
+    ],
+    [
+      ['Abyssbrand', 'Doom Maul', 'Void Staff', 'Abyss Fangs', 'Oblivion Rod', 'Abyss Kit', 'Abyss Katana', 'Doom Lance', 'Void Sabre', 'Abyss Charms'],
+      ['Abyss Pearl', 'Void Crown', 'Sovereign Heart'],
     ],
   ];
   regionalGoods.forEach(([gear, treasure], index) => {
@@ -295,10 +431,14 @@ const DB = (() => {
   // Every advanced weapon has an inn-only alternative that trades one point
   // of power for one armor. They use the same equip, sell and save paths.
   const wardedNames = [
-    ['Hearthsteel', 'Bell Hammer', 'Oath Staff', 'Fox Knives', 'Wisp Wand', 'Brass Kit'],
-    ['Oakheart', 'Moss Maul', 'Ash Staff', 'Hedge Fangs', 'Fern Wand', 'Bark Kit'],
-    ['Icebound', 'Hail Maul', 'Rime Staff', 'Sleet Fangs', 'Polar Rod', 'Snow Kit'],
-    ['Veilblade', 'Star Maul', 'Dusk Staff', 'Void Fangs', 'Dawn Rod', 'Shade Kit'],
+    ['Hearthsteel', 'Bell Hammer', 'Oath Staff', 'Fox Knives', 'Wisp Wand', 'Brass Kit', 'Hearth Katana', 'Oath Lance', 'Ember Sabre', 'Hearth Charms'],
+    ['Oakheart', 'Moss Maul', 'Ash Staff', 'Hedge Fangs', 'Fern Wand', 'Bark Kit', 'Oak Katana', 'Moss Lance', 'Fern Sabre', 'Bark Charms'],
+    ['Icebound', 'Hail Maul', 'Rime Staff', 'Sleet Fangs', 'Polar Rod', 'Snow Kit', 'Hail Katana', 'Sleet Lance', 'Polar Sabre', 'Hail Charms'],
+    ['Veilblade', 'Star Maul', 'Dusk Staff', 'Void Fangs', 'Dawn Rod', 'Shade Kit', 'Veil Katana', 'Dusk Lance', 'Shade Sabre', 'Veil Charms'],
+    ['Shellguard', 'Clam Maul', 'Kelp Staff', 'Gill Fangs', 'Foam Rod', 'Salt Kit', 'Shell Katana', 'Kelp Lance', 'Foam Sabre', 'Salt Charms'],
+    ['Stormward', 'Gale Maul', 'Cloud Staff', 'Gust Fangs', 'Static Rod', 'Fuse Kit', 'Gale Katana', 'Cloud Lance', 'Gust Sabre', 'Static Charms'],
+    ['Lanternguard', 'Willow Maul', 'Incense Staff', 'Moth Fangs', 'Wisp Rod', 'Ash Kit', 'Willow Katana', 'Incense Lance', 'Moth Sabre', 'Wisp Charms'],
+    ['Nightward', 'Chain Maul', 'Hollow Staff', 'Grave Fangs', 'Umbra Rod', 'Ruin Kit', 'Chain Katana', 'Hollow Lance', 'Umbra Sabre', 'Grave Charms'],
   ];
   wardedNames.forEach((row, zone) =>
     row.forEach((name, owner) => {
@@ -324,7 +464,7 @@ const DB = (() => {
     battle: ['Battle', 'Defeat the patrol for gold and a new passive ability.'],
     treasure: ['Treasure Room', 'Beat the guards for loot and a relic that lasts this run.'],
     event: ['Event', 'Take a chance on a mystery. You might find help, trouble or a fight.'],
-    fountain: ['Healing Fountain', 'Restore 60% HP and MP, even for fallen heroes. No fight or loot.'],
+    fountain: ['Campfire', 'Rest to restore 60% HP and MP, train for +1 attack, or forge your trinkets. Change formation here too.'],
     hard: ['Hard Battle', 'Face an elite squad for extra gold and a rare passive ability.'],
     shop: ['Evil shop', 'Buy supplies or trade power for a curse at the Blood Moon Bazaar.'],
     boss: ['Boss', 'Clear the floor to level up every hero and earn crystals.'],
@@ -348,6 +488,22 @@ const DB = (() => {
     eye: ['Rift Eye', ['Piercing', 'Fire'], 'Light', 'Rift Pulse', 'Slow'],
     hound: ['Void Hound', ['Slash', 'Ice'], 'Fire', 'Void Cry', 'Frail'],
     seraph: ['Void Seraph', ['Light', 'Ice'], 'Dark', 'Starfall Rift', 'Frail'],
+    crab: ['Reef Crab', ['Blunt', 'Light'], 'Slash', 'Tidal Pinch', 'Frail'],
+    monk: ['Drowned Monk', ['Light', 'Fire'], 'Dark', 'Undertow', 'Slow'],
+    jelly: ['Lantern Jelly', ['Piercing', 'Slash'], 'Ice', 'Static Bloom', 'Hex'],
+    mizuchi: ['Mizuchi', ['Light', 'Blunt'], 'Ice', 'Tidal Wrath', 'Slow'],
+    hawk: ['Storm Hawk', ['Piercing', 'Ice'], 'Light', 'Gale Dive', 'Frail'],
+    brute: ['Oni Brute', ['Light', 'Piercing'], 'Blunt', 'Club Quake', 'Slow'],
+    spark: ['Spark Wisp', ['Ice', 'Dark'], 'Fire', 'Chain Spark', 'Hex'],
+    raikou: ['Raikou', ['Ice', 'Piercing'], 'Light', 'Thunder God', 'Frail'],
+    lantern: ['Paper Lantern', ['Ice', 'Slash'], 'Fire', 'Will-o-Burn', 'Hex'],
+    samurai: ['Bone Samurai', ['Blunt', 'Light'], 'Slash', 'Grave Iai', 'Frail'],
+    fox: ['Fox Spirit', ['Light', 'Piercing'], 'Dark', 'Fox Haze', 'Slow'],
+    kuzunoha: ['Kuzunoha', ['Light', 'Ice'], 'Fire', 'Nine Tails', 'Hex'],
+    voidknight: ['Void Knight', ['Light', 'Blunt'], 'Dark', 'Oblivion Cut', 'Frail'],
+    maw: ['Abyss Maw', ['Fire', 'Light'], 'Piercing', 'Devour', 'Slow'],
+    wraith: ['Chained Wraith', ['Light', 'Fire'], 'Ice', 'Soul Chains', 'Hex'],
+    sovereign: ['Abyss Sovereign', ['Light', 'Slash'], 'Dark', 'Abyssal Ruin', 'Frail'],
   };
   const stock = {
     potion: ['Potion', 'potion', 15, 'Restore 28 HP to one hero.'],
@@ -446,6 +602,102 @@ const DB = (() => {
         ['boss'],
       ],
     },
+    {
+      name: 'Drowned Shrine',
+      boss: 'mizuchi',
+      title: 'Tide Serpent',
+      foes: ['crab', 'monk', 'jelly'],
+      hp: 1.96,
+      atk: 1.63,
+      armor: 4,
+      gold: 42,
+      xp: 28,
+      ap: 6,
+      phase: 'Regrows 12 HP after each attack.',
+      rage: { regrow: 12 },
+      weak: ['Light', 'Piercing'],
+      resist: 'Ice',
+      rooms: [
+        ['hard', 'battle', 'treasure'],
+        ['fountain', 'hard', 'event'],
+        ['treasure', 'battle', 'shop'],
+        ['hard', 'fountain', 'event'],
+        ['shop', 'hard', 'treasure'],
+        ['boss'],
+      ],
+    },
+    {
+      name: 'Thunder Crags',
+      boss: 'raikou',
+      title: 'Storm Oni',
+      foes: ['hawk', 'brute', 'spark'],
+      hp: 2.12,
+      atk: 1.71,
+      armor: 5,
+      gold: 48,
+      xp: 32,
+      ap: 7,
+      phase: 'Deals 25% more damage.',
+      rage: { dmg: 1.25 },
+      weak: ['Ice', 'Dark'],
+      resist: 'Light',
+      rooms: [
+        ['treasure', 'battle', 'hard'],
+        ['event', 'shop', 'hard'],
+        ['battle', 'hard', 'fountain'],
+        ['treasure', 'event', 'hard'],
+        ['fountain', 'shop', 'hard'],
+        ['boss'],
+      ],
+    },
+    {
+      name: 'Ghost Sakura',
+      boss: 'kuzunoha',
+      title: 'Nine-Tailed Fox',
+      foes: ['lantern', 'samurai', 'fox'],
+      hp: 2.28,
+      atk: 1.79,
+      armor: 6,
+      gold: 54,
+      xp: 36,
+      ap: 8,
+      phase: 'Gains 3 armor and regrows 10 HP after each attack.',
+      rage: { armor: 3, regrow: 10 },
+      weak: ['Light', 'Blunt'],
+      resist: 'Fire',
+      rooms: [
+        ['hard', 'battle', 'treasure'],
+        ['hard', 'event', 'fountain'],
+        ['shop', 'battle', 'hard'],
+        ['event', 'hard', 'treasure'],
+        ['hard', 'fountain', 'shop'],
+        ['boss'],
+      ],
+    },
+    {
+      name: 'Abyssal Throne',
+      boss: 'sovereign',
+      title: 'Ruler of the Abyss',
+      foes: ['voidknight', 'maw', 'wraith'],
+      hp: 2.36,
+      atk: 1.86,
+      armor: 7,
+      gold: 64,
+      xp: 42,
+      ap: 9,
+      phase: 'Hits the entire party every turn.',
+      rage: { area: true },
+      weak: ['Light', 'Fire'],
+      resist: 'Dark',
+      rooms: [
+        ['treasure', 'battle', 'hard'],
+        ['event', 'hard', 'shop'],
+        ['hard', 'treasure', 'fountain'],
+        ['shop', 'hard', 'event'],
+        ['fountain', 'hard', 'treasure'],
+        ['boss'],
+      ],
+    },
   ];
   const zoneId = (value) => (Number.isInteger(value) && zones[value] ? value : 0);
   const bossTraits = new Map(zones.map((zone) => [zone.boss, zone]));
@@ -473,8 +725,61 @@ const DB = (() => {
       'A pilgrim offers you a flask of starlight. Accept to restore all MP, or follow his lantern into battle for a rare reward.',
       'Follow the light',
       'pilgrim',
+      'Drink the flask',
+    ],
+    [
+      'A wounded climber',
+      'A climber from another party lies against the wall, clutching his side. Share a potion, or take his pack and leave him to the tower.',
+      'Share a potion',
+      'wounded',
+      'Take his pack',
+    ],
+    [
+      'Mirror of the keeper',
+      'A black mirror shows this realm’s keeper, waiting. Gaze into it to learn the keeper’s weaknesses, at the cost of 6 HP from each hero.',
+      'Gaze into it',
+      'mirror',
+    ],
+    [
+      'The rope bridge',
+      'A bridge of frayed rope spans a chasm. Cross together and risk a fall for the gold on the far side, or pay the ferryman 15 gold.',
+      'Cross together',
+      'bridge',
+      'Pay the ferryman',
+    ],
+    [
+      'The weeping blade',
+      'A sword in the stone weeps black tears. Whoever draws it gains +4 attack for this run, and loses a fifth of their max HP.',
+      'Draw the blade',
+      'blade',
+    ],
+    [
+      'A shrine to the lost',
+      'Names are carved into a quiet shrine. Leave 20 gold to rest here and recover 40% HP and MP, or read the names and walk on.',
+      'Leave an offering',
+      'shrine',
+      'Read the names',
+    ],
+    [
+      'The dice of the deep',
+      'A grinning merchant rattles bone dice. Bet 20 gold: double sixes pay 50, anything else and he keeps it. Odds look even.',
+      'Bet 20 gold',
+      'dice',
+      'Decline',
     ],
   ];
+  // A hero's own quest: three scenes after boss wins (1, 3 and 5 realms
+  // cleared, with that hero standing), then a perk for every later climb.
+  const quests = [
+    ['Homura’s Oath', 'power', 3, '+3 attack'],
+    ['Aoshiro Wall', 'armor', 3, '+3 armor'],
+    ['Amane Grace', 'healing', 4, '+4 healing'],
+    ['Kazehaya Step', 'power', 2, '+2 attack and +2 armor', 'armor', 2],
+    ['Yozakura Bloom', 'focus', 10, '+10 max MP'],
+    ['Kurobane Venom', 'toxic', 3, '+3 poison on every dose'],
+  ];
+  const QUEST_AT = [1, 3, 5];
+  const FRAGMENTS = 8;
   const passives = [
     [
       ['Battleborn', 'armor', 3],
@@ -507,6 +812,9 @@ const DB = (() => {
       ['Quick Fuse', 'power', 4],
     ],
   ];
+  // Recruits blend the passive pools of the two classes they sit between.
+  for (const c of classes.slice(passives.length))
+    passives.push([passives[c.parents[0]][0], passives[c.parents[1]][1], passives[c.parents[0]][2]]);
   const gear = [
     [
       ['Flamebrand', 'power', 5],
@@ -533,10 +841,13 @@ const DB = (() => {
       ['Ember Pouch', 'fire', 50],
     ],
   ];
+  for (const c of classes.slice(gear.length)) gear.push([gear[c.parents[0]][0], gear[c.parents[1]][1]]);
   // Columns follow the same class order as the skill list. A key identifies
   // the underlying effect, even if a treasure and a passive have different names.
   function addCards(deck, key, amount, names) {
     names.forEach((name, id) => deck[id].push([name, key, amount]));
+    for (let id = names.length; id < classes.length; id++)
+      deck[id].push([names[classes[id].parents[id % 2]], key, amount]);
   }
   addCards(passives, 'exploit', 6, [
     'Fault Line',
@@ -635,6 +946,10 @@ const DB = (() => {
     ],
   ];
   specialties.forEach((cards, id) => passives[id].push(...cards));
+  for (let id = specialties.length; id < classes.length; id++) {
+    const [a, b] = classes[id].parents;
+    passives[id].push(specialties[a][0], specialties[b][0], specialties[b][2]);
+  }
   addCards(gear, 'startWard', 12, [
     'Lion Crest',
     'Gate Key',
@@ -694,6 +1009,7 @@ const DB = (() => {
     poison: 'Poison',
     burn: 'Burn',
     expose: 'Exposed',
+    chill: 'Chill',
     weaken: 'Weak',
     regen: 'Regen',
     provoke: 'Provoke',
@@ -753,7 +1069,8 @@ const DB = (() => {
   const natural = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
   const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
   const saveFor = new WeakMap();
-  const unlocked = (data, id) => id !== 5 || data?.saboteur === true;
+  const unlocked = (data, id) =>
+    id < 5 || (id === 5 ? data?.saboteur === true : Array.isArray(data?.recruits) && data.recruits.includes(id));
   function refresh(g) {
     if (!g || typeof Traders === 'undefined' || !Traders.bonuses) return;
     const keys = [
@@ -768,6 +1085,15 @@ const DB = (() => {
       'ice',
       'dark',
       'flame',
+      'scorch',
+      'frost',
+      'sunder',
+      'sap',
+      'valor',
+      'mend',
+      'goad',
+      'hexed',
+      'frail',
     ];
     for (const h of g.heroes) {
       const bonus = Traders.bonuses(h) || {};
@@ -779,7 +1105,18 @@ const DB = (() => {
   function lodge(data, g) {
     data.crystals = natural(data.crystals);
     data.poisonKills = natural(data.poisonKills);
+    data.recruits = Array.isArray(data.recruits)
+      ? [...new Set(data.recruits.filter((id) => classes[id]?.recruit))]
+      : [];
     data.highest = Math.min(3, Math.max(natural(data.highest), g?.floor || 1));
+    // Older saves start their bestiary with the foes of every realm already cleared.
+    if (!record(data.bestiary)) {
+      data.bestiary = {};
+      zones.forEach((z, i) => {
+        if (natural(data.clears?.[i]) > 0)
+          for (const id of [...z.foes, z.boss]) data.bestiary[id] = [...(foes[id]?.[1] || [])];
+      });
+    }
     if (!record(data.lodge)) data.lodge = { gold: g ? 0 : data.wins ? 25 : 15 };
     const home = data.lodge;
     if (!Number.isSafeInteger(home.marketSeed)) home.marketSeed = Math.floor(Math.random() * 4294967296);
@@ -960,6 +1297,7 @@ const DB = (() => {
     const grid = buildGrid(zone);
     const home = lodge(meta);
     for (const h of heroes) syncHero(h, home.heroes[h.id]);
+    for (const h of heroes) if (natural(meta.quests?.[h.id]) >= 3) questPerk(h);
     const g = {
       screen: 'map',
       zone,
@@ -975,6 +1313,8 @@ const DB = (() => {
       events: [],
       kills: 0,
       rounds: 0,
+      // Abyss Rank (after a summit): tougher foes, better gold. Fixed for the climb.
+      rank: Math.min(5, natural(meta.rank)),
     };
     saveFor.set(g, meta);
     if (typeof TowerExtras !== 'undefined') TowerExtras.init?.(g, meta);
@@ -1034,8 +1374,80 @@ const DB = (() => {
     g.goldGain = foe ? 0 : 6;
     g.gold += g.goldGain;
     if (foe) fight(g, node.foes, type);
-    if (type === 'fountain') recover(g, 0.6);
+    if (type === 'fountain') g.camped = '';
     if (type === 'event') g.events.push(choose(availableStories(g)));
+  }
+  // Campfire: one choice per fire. Rest heals (and lifts the fallen), training
+  // adds attack for the rest of the climb, the forge levels every worn trinket.
+  function camp(g, choice) {
+    if (g.screen !== 'fountain' || g.camped) return false;
+    if (choice === 'rest') recover(g, 0.6);
+    else if (choice === 'train') g.heroes.forEach((h) => (h.power += 1));
+    else if (choice === 'forge') {
+      if (typeof Traders === 'undefined' || !Traders.forge(g)) return false;
+    } else return false;
+    g.camped = choice;
+    return true;
+  }
+  // Swap two heroes' places in the formation between fights (slots 0-1 front, 2-3 back).
+  function regroup(g, a, b) {
+    if (g.screen === 'combat' || !g.heroes[a] || !g.heroes[b] || a === b) return false;
+    [g.heroes[a], g.heroes[b]] = [g.heroes[b], g.heroes[a]];
+    return true;
+  }
+  // Bestiary: a foe's weaknesses stay hidden until a hit finds one, or Ren
+  // (the Thief) studies it with any skill.
+  function known(g, id) {
+    const book = saveFor.get(g)?.bestiary || g.bestiary || {};
+    return book[id] || [];
+  }
+  function learn(g, id, types) {
+    const meta = saveFor.get(g);
+    const book = meta ? (meta.bestiary ||= {}) : (g.bestiary ||= {});
+    const list = (book[id] ||= []);
+    let fresh = false;
+    for (const t of types)
+      if (!list.includes(t)) {
+        list.push(t);
+        fresh = true;
+      }
+    return fresh;
+  }
+  function questPerk(h) {
+    const [, key, n, , key2, n2] = quests[h.id] || [];
+    for (const [k, v] of [[key, n], [key2, n2]]) {
+      if (!k) continue;
+      if (k === 'focus') {
+        h.maxmp += v;
+        h.mp += v;
+      } else h[k] = (h[k] || 0) + v;
+    }
+  }
+  // After a boss win a standing founding hero may take the next step of
+  // their quest. Returns [[heroId, step]] (step 1-3) for the scene, or [].
+  function quest(g, data = saveFor.get(g)) {
+    if (!data || g.enemy?.type !== 'boss') return [];
+    const clears = Array.isArray(data.clears) ? data.clears : [];
+    const realms = clears.filter((n) => n > 0).length + (natural(clears[g.zone]) > 0 ? 0 : 1);
+    data.quests ||= {};
+    // One scene per win: the standing hero furthest behind on their quest.
+    const ready = g.heroes
+      .filter((h) => h.hp && quests[h.id])
+      .map((h) => [h.id, natural(data.quests[h.id])])
+      .filter(([, done]) => done < 3 && realms >= QUEST_AT[done])
+      .sort((a, b) => a[1] - b[1]);
+    if (!ready.length) return [];
+    const [id, done] = ready[0];
+    data.quests[id] = done + 1;
+    return [[id, done + 1]];
+  }
+  // Treasure-room guards carry star fragments (8 in all); each opens a journal page.
+  function fragment(g, data = saveFor.get(g)) {
+    if (!data || g.enemy?.type !== 'treasure') return 0;
+    const have = natural(data.fragments);
+    if (have >= FRAGMENTS) return 0;
+    data.fragments = have + 1;
+    return data.fragments;
   }
   function resolveEvent(g, yes) {
     const id = stories[g.events.at(-1)][3];
@@ -1044,12 +1456,77 @@ const DB = (() => {
       g.heroes.forEach((h) => {
         if (h.hp) h.hp = Math.max(1, h.hp - n);
       });
+    const meta = saveFor.get(g);
     if (!yes) {
       if (id === 'pilgrim') {
         g.heroes.forEach((h) => (h.mp = h.maxmp));
         return (g.result = 'You share the flask. Everyone recovers all MP.');
       }
+      if (id === 'wounded') {
+        g.items.potion++;
+        g.gold += 15;
+        g.greed = natural(g.greed) + 1;
+        return (g.result = 'You take his pack: a potion and 15 gold. He doesn’t call after you.');
+      }
+      if (id === 'bridge') {
+        if (g.gold >= 15) {
+          g.gold -= 15;
+          return (g.result = 'The ferryman poles you across in silence. 15 gold well spent.');
+        }
+        cost(6);
+        return (g.result = 'You can’t pay, so you climb down and around. Each hero loses up to 6 HP.');
+      }
+      if (id === 'shrine')
+        return (g.result =
+          'The oldest names are worn smooth. One near the top reads “Bram”, with three more beside it.');
       return (g.result = 'You leave the mystery undisturbed. The path ahead is clear.');
+    }
+    if (id === 'wounded') {
+      if (g.items.potion > 0) g.items.potion--;
+      else cost(5);
+      g.mercy = natural(g.mercy) + 1;
+      if (meta) meta.crystals = natural(meta.crystals) + 1;
+      return (g.result =
+        'He drinks and his colour returns. “Take this,” he says, pressing a crystal into your hand. +1 crystal.');
+    }
+    if (id === 'mirror') {
+      cost(6);
+      const boss = zones[g.zone].boss;
+      learn(g, boss, foes[boss][1]);
+      return (g.result =
+        'The keeper turns to look at you. You see it clearly now: weak to ' + foes[boss][1].join(' and ') + '.');
+    }
+    if (id === 'bridge') {
+      if (Math.random() < 0.5) {
+        cost(9);
+        return (g.result = 'A rope snaps! Everyone makes it across, bruised. Each hero loses up to 9 HP.');
+      }
+      g.gold += 30;
+      return (g.result = 'You cross without a slip and find 30 gold in a dead climber’s satchel.');
+    }
+    if (id === 'blade') {
+      const h = g.heroes.filter((x) => x.hp).sort((a, b) => b.maxhp - a.maxhp)[0] || g.heroes[0];
+      const loss = Math.floor(h.maxhp / 5);
+      h.maxhp -= loss;
+      h.hp = Math.max(1, Math.min(h.hp, h.maxhp));
+      h.power += 4;
+      return (g.result =
+        classes[h.id].given + ' draws the blade. +4 attack for this run, but ' + loss + ' max HP is gone.');
+    }
+    if (id === 'shrine') {
+      if (g.gold < 20) return (g.result = 'You have nothing to leave. You bow your heads and walk on.');
+      g.gold -= 20;
+      recover(g, 0.4);
+      return (g.result = 'You leave 20 gold. A warm light settles on the party: 40% HP and MP restored.');
+    }
+    if (id === 'dice') {
+      if (g.gold < 20) return (g.result = '“No coin, no game,” he laughs, and vanishes into the wall.');
+      if (Math.random() < 0.5) {
+        g.gold += 30;
+        return (g.result = 'Double sixes! He pays 50 with a sour face. +30 gold.');
+      }
+      g.gold -= 20;
+      return (g.result = 'Snake eyes. He pockets your 20 gold and grins wider.');
     }
     if (id === 'altar') {
       cost(10);
@@ -1113,16 +1590,21 @@ const DB = (() => {
     ];
     g.enemies = ids.map((id, index) => {
       const [health, power] = shares[ids.length][index];
-      const maxhp = Math.round(hp * health);
+      const rank = natural(g.rank);
+      const maxhp = Math.round(hp * health * (1 + 0.15 * rank));
+      const guard = (boss ? 4 + tier : elite ? 3 : 2) + Math.floor(rank / 2);
       return {
         id,
         type,
         hp: maxhp,
         maxhp,
-        atk: Math.round(atk * power),
+        atk: Math.round(atk * power * (1 + 0.1 * rank)),
         armor: realm.armor + tier,
         buffs: {},
         enraged: false,
+        // Break shield: weakness hits chip it; at zero the foe loses its next turn.
+        shield: guard,
+        maxShield: guard,
       };
     });
     g.screen = 'combat';
@@ -1134,6 +1616,17 @@ const DB = (() => {
     g.heroes.forEach((h) => {
       const ward = shield + (h.startWard || 0);
       h.buffs = ward ? { ward } : {};
+      h.bp = 1;
+      // Trinkets that open each battle with a buff, or (cursed ones) a debuff.
+      if (h.valor > 0) h.buffs.rally = Math.max(2, h.valor);
+      if (h.mend > 0) {
+        h.buffs.regen = h.mend;
+        h.regenTurns = 3;
+      }
+      if (h.goad > 0) h.buffs.taunt = 1;
+      // Cursed trinkets store their self-debuff as a negative value.
+      if (h.hexed < 0) h.buffs.Hex = 1;
+      if (h.frail < 0) h.buffs.Frail = 1;
       if (h.hp && h.mending) gain(h, 'hp', h.mending);
     });
     g.order = order(g, 1);
@@ -1153,9 +1646,34 @@ const DB = (() => {
       if (g.enemies[slot - 4].hp > 0) actors.splice(afterHeroes, 0, slot);
     return actors;
   }
+  // Formation: slots 0-1 stand in the front row, 2-3 in the back row (like the
+  // reference clip's 2 + 2 line-up). The front hits harder with weapons and draws
+  // single attacks; the back is shielded while the front still stands, spells
+  // land a little harder there, but swung weapons lose reach (throwers excepted).
+  const ROW = {
+    frontWeapon: 1.1,
+    backWeapon: 0.75,
+    backSpell: 1.1,
+    backGuard: 0.75,
+    pull: true,
+  };
+  const physical = (type) => ['Slash', 'Blunt', 'Piercing'].includes(type);
+  const thrower = (h) => [3, 5].includes(h.id);
+  const rowOf = (g, h) => (g.heroes.indexOf(h) < 2 ? 'front' : 'back');
+  const frontStands = (g) => g.heroes.slice(0, 2).some((h) => h.hp > 0);
+  function rowDamage(g, h, type) {
+    const back = rowOf(g, h) === 'back';
+    if (physical(type)) return back ? (thrower(h) ? 1 : ROW.backWeapon) : ROW.frontWeapon;
+    return back ? ROW.backSpell : 1;
+  }
+  // Deterministic (so the intent preview matches the hit) but mixed, so every
+  // hero can be singled out even when group attacks fall on alternate rounds.
+  const turnPick = (k, slot) =>
+    ROW.pull ? (Math.imul(k + 11, 2654435761) ^ Math.imul(slot, 40503)) >>> 7 : k;
+  const rowGuard = (g, h) => (rowOf(g, h) === 'back' && frontStands(g) ? ROW.backGuard : 1);
   function areaAttack(g, slot) {
     const actor = g.enemies[slot - 4];
-    if (actor.id === 'seraph' && actor.enraged) return true;
+    if (actor.enraged && (actor.id === 'seraph' || bossTraits.get(actor.id)?.rage?.area)) return true;
     const round = g.round + (g.order.includes(slot) ? 0 : 1);
     const elite = ['boss', 'hard'].includes(g.enemies[slot - 4].type);
     // Only one enemy per round can use a group attack. The leader goes first in elite fights.
@@ -1173,14 +1691,19 @@ const DB = (() => {
     const intercepted =
       taunt >= 0 && !aoe && [...g.order, ...g.next].find((id) => id >= 4 && !areaAttack(g, id)) === slot;
     const live = g.heroes.map((h, i) => i).filter((i) => g.heroes[i].hp);
+    // The front row soaks single strikes: each standing front-liner appears twice in the rotation.
+    const front = live.filter((i) => i < 2);
+    const pool = front.length && ROW.pull ? [...live, ...front] : live;
     const victim =
       marked >= 0
         ? marked
         : intercepted
           ? taunt
-          : live[(round + g.path.length - 2 + slot - 4) % live.length];
+          : pool[turnPick(round + g.path.length - 2 + slot - 4, slot) % pool.length];
     const damage = Math.ceil(
-      e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (e.id === 'drake' && e.enraged ? 1.2 : 1),
+      e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (1 - (e.buffs.chill || 0) / 100) *
+        (e.id === 'drake' && e.enraged ? 1.2 : 1) *
+        (e.enraged ? bossTraits.get(e.id)?.rage?.dmg || 1 : 1),
     );
     return {
       aoe,
@@ -1198,7 +1721,7 @@ const DB = (() => {
   const hasTrinket = (h, slot) => typeof Traders !== 'undefined' && !!Traders.worn?.(h, slot);
   function trinketArmor(h, e, move) {
     if (!hasTrinket(h, 1)) return 0;
-    switch (h.id) {
+    switch (classes[h.id].parents?.[0] ?? h.id) {
       case 0:
         return h.hp * 2 < h.maxhp ? 3 : 0;
       case 1:
@@ -1252,11 +1775,12 @@ const DB = (() => {
     const relic = hasTrinket(h, 3);
     const weaponHit =
       hasTrinket(h, 0) &&
-      (h.id === 5 ? !!e.buffs.poison : type === ['Slash', 'Blunt', 'Light', 'Piercing', 'Fire'][h.id])
+      (h.id === 5 ? !!e.buffs.poison : type === ['Slash', 'Blunt', 'Light', 'Piercing', 'Fire', '', 'Piercing', 'Light', 'Fire', 'Dark'][h.id])
         ? 4
         : 0;
     const relicHit =
-      relic && h.id === 0 && e.buffs.expose ? 6 : relic && h.id === 4 && type === 'Ice' ? 5 : 0;
+      (relic && h.id === 0 && e.buffs.expose ? 6 : relic && h.id === 4 && type === 'Ice' ? 5 : 0) +
+      (classes[h.id].recruit ? (spirit && cost ? 3 : 0) + (relic && e.type === 'boss' ? 5 : 0) : 0);
     const rally = 35 + (h.rally || 0) + 10 * rank + (spirit && h.id === 0 ? 15 : 0);
     const heal = 11 + h.healing + 3 * rank + (spirit && h.id === 2 ? 4 : 0);
     const ward =
@@ -1286,6 +1810,7 @@ const DB = (() => {
             (1 + boosted / 100) *
             (h.buffs.Hex ? 0.75 : 1) *
             (e.buffs.expose ? 1.25 : 1) *
+            rowDamage(g, h, type) *
             (1 + (h[type.toLowerCase()] || 0) / 100),
         )
       : 0;
@@ -1347,21 +1872,31 @@ const DB = (() => {
         regen: 'Restore ' + recovery + ' HP per hero for 3 turns.',
         cleanse: 'Remove all party debuffs. Heal ' + (recovery + 4) + ' HP each.',
       }[effect] || 'Recover ' + basicMP + ' MP.';
+    // Status combos, break and boost all apply after the base calculation, so
+    // the preview and the real hit always agree.
+    const combo = base ? comboFor(h, e, type) : '';
+    let total = damage;
+    if (combo === 'shatter') total += 6 + 2 * (e.buffs.burn || 0) + Math.round((e.buffs.chill || 0) / 5);
+    if (total && e.broken) total = Math.round(total * 1.5);
+    const boost = Math.max(0, Math.min(3, g.boost || 0, h.bp || 0));
+    const more = (v) => (boost && v ? Math.round(v * (1 + 0.5 * boost)) : v);
     return {
       name,
       type,
       cost,
-      damage,
+      damage: more(total),
+      combo,
+      boost,
       effect,
       tip,
       good,
       bad,
-      rally,
-      ward,
-      heal,
-      poison,
-      shield,
-      recovery,
+      rally: more(rally),
+      ward: more(ward),
+      heal: more(heal),
+      poison: more(poison),
+      shield: more(shield),
+      recovery: more(recovery),
       area,
       stolen,
       prayMP,
@@ -1392,13 +1927,44 @@ const DB = (() => {
       if (e === g.enemy) target(g, 4 + next);
     }
     if (g.heroes.every((h) => h.hp === 0)) return 'lost';
-    if (e.type === 'boss' && !e.enraged && e.hp <= e.maxhp / 2) {
+    if (e.type === 'boss' && !e.enraged && e.hp <= e.maxhp * (natural(g.rank) >= 3 ? 0.6 : 0.5)) {
       e.enraged = true;
       if (e.id === 'titan') e.armor += 3;
+      e.armor += bossTraits.get(e.id)?.rage?.armor || 0;
       g.log = 'Enraged! Now weak to ' + weak(e).join(' & ') + '.';
+      // From the third realm on, half HP wakes a stronger second form.
+      if (zones.indexOf(bossTraits.get(e.id)) >= 2) {
+        e.form = 2;
+        e.atk = Math.round(e.atk * 1.2);
+        e.hp = Math.min(e.maxhp, e.hp + Math.round(e.maxhp * 0.1));
+        e.maxShield = (e.maxShield || 4) + 2;
+        e.shield = e.maxShield;
+        e.broken = 0;
+        g.log = 'Second form! ' + foes[e.id][0] + ' grows stronger. Now weak to ' + weak(e).join(' & ') + '.';
+      }
     }
     advance(g);
     return 'next';
+  }
+  // Burn meeting ice (or chill meeting fire) shatters for bonus damage; a hit
+  // on a poisoned, exposed foe spreads the poison to the rest of the pack.
+  function comboFor(h, e, type) {
+    const b = e?.buffs || {};
+    if (b.burn && (type === 'Ice' || h.frost > 0)) return 'shatter';
+    if (b.chill && (type === 'Fire' || h.scorch > 0 || h.flame > 0)) return 'shatter';
+    if (b.poison && b.expose) return 'spread';
+    return '';
+  }
+  // Trinket debuffs that land with every damaging hit.
+  function inflict(h, victim, s) {
+    const b = victim.buffs;
+    if (h.scorch > 0 && (b.burn || 0) <= h.scorch) {
+      b.burn = h.scorch;
+      victim.burnTurns = 2;
+    }
+    if (h.frost > 0) b.chill = Math.min(60, Math.max(b.chill || 0, h.frost));
+    if (h.sunder > 0 && s.cost) b.expose = 1;
+    if (h.sap > 0 && !s.cost) b.weaken = 1;
   }
   function act(g, n, style) {
     const h = current(g),
@@ -1415,6 +1981,11 @@ const DB = (() => {
       }
     };
     gain(h, 'mp', s.cost ? -s.cost : n === 3 ? 4 : s.effect === 'mana' ? s.drainMP : s.basicMP);
+    if (s.boost) {
+      h.bp -= s.boost;
+      fx.boost = s.boost;
+    }
+    g.boost = 0;
     if (s.damage) {
       const victims = s.area ? [e, ...g.enemies.filter((a) => a !== e && a.hp)] : [e];
       for (const victim of victims) {
@@ -1435,6 +2006,27 @@ const DB = (() => {
           victim.buffs.poison = (victim.buffs.poison || 0) + dose;
           victim.poisonTurns = 3;
         }
+        const at = 4 + g.enemies.indexOf(victim);
+        if (hit.good) learn(g, victim.id, [s.type]);
+        if (classes[h.id]?.name === 'Thief' && learn(g, victim.id, [...weak(victim), ...foes[victim.id][1]]))
+          fx.hits.push([at, 'Scanned', 'note']);
+        if (hit.combo === 'shatter') {
+          delete victim.buffs.burn;
+          delete victim.buffs.chill;
+          fx.hits.push([at, 'Shatter!', 'note']);
+        } else if (hit.combo === 'spread' && victim.hp) {
+          for (const other of g.enemies)
+            if (other !== victim && other.hp) {
+              other.buffs.poison = Math.max(other.buffs.poison || 0, victim.buffs.poison);
+              other.poisonTurns = 3;
+            }
+          fx.hits.push([at, 'Spread', 'note']);
+        }
+        if (hit.good && victim.hp && victim.shield > 0 && !victim.broken && !--victim.shield) {
+          victim.broken = 1;
+          fx.hits.push([at, 'Break!', 'note']);
+        }
+        if (victim.hp) inflict(h, victim, s);
       }
       if (h.leech > 0) heal(h, h.leech);
       delete h.buffs.rally;
@@ -1560,11 +2152,98 @@ const DB = (() => {
       heal(h, h.buffs.regen);
       if (!--h.regenTurns) delete h.buffs.regen;
     }
-    g.log = classes[h.id].name + ' used ' + s.name + '.';
+    g.log = classes[h.id].given + ' used ' + s.name + '.';
+    fx.result = endStep(g, e);
+    return fx;
+  }
+  // Duo techniques: pairs who have won three fights together share a joint
+  // attack. It costs two boost points from each of them and no MP.
+  const duos = [
+    [0, 1, 'Twin Vanguard', 'Slash', 40, false],
+    [0, 4, 'Flame Edge', 'Fire', 42, false],
+    [0, 3, 'Crossfang', 'Piercing', 40, false],
+    [1, 2, 'Holy Bulwark', 'Light', 26, true],
+    [2, 4, 'Starlit Requiem', 'Light', 28, true],
+    [3, 5, 'Shadow Snare', 'Dark', 40, false],
+    [1, 7, 'Aegis Charge', 'Blunt', 40, false],
+    [6, 8, 'Storm Iai', 'Slash', 27, true],
+    [7, 9, 'Moonward Seal', 'Light', 27, true],
+    [4, 9, 'Spirit Blaze', 'Fire', 28, true],
+  ];
+  const bondKey = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
+  const BOND = 3;
+  function bond(g, data = saveFor.get(g)) {
+    if (!data) return [];
+    data.bonds ||= {};
+    const fresh = [];
+    for (const [a, b, name] of duos) {
+      const ha = g.heroes.find((h) => h.id === a),
+        hb = g.heroes.find((h) => h.id === b);
+      if (!ha?.hp || !hb?.hp) continue;
+      const k = bondKey(a, b);
+      data.bonds[k] = natural(data.bonds[k]) + 1;
+      if (data.bonds[k] === BOND) fresh.push(name);
+    }
+    return fresh;
+  }
+  function duoFor(g) {
+    const h = current(g);
+    if (!h || g.screen !== 'combat') return null;
+    const bonds = (saveFor.get(g) || g).bonds || {};
+    for (const [a, b, name, type, power, area] of duos) {
+      if (h.id !== a && h.id !== b) continue;
+      const partner = g.heroes.findIndex((p) => p.id === (h.id === a ? b : a));
+      const p = g.heroes[partner];
+      if (!p?.hp || natural(bonds[bondKey(a, b)]) < BOND) continue;
+      const ready = (h.bp || 0) >= 2 && (p.bp || 0) >= 2;
+      return { name, type, power, area, partner, ready, partnerName: classes[p.id].given };
+    }
+    return null;
+  }
+  function duoHit(g, d, h, p, e) {
+    const good = weak(e).includes(d.type),
+      bad = resist(e) === d.type;
+    const raw = (d.power + h.power + p.power) * (good ? 1.5 : bad ? 0.7 : 1) * (e.buffs.expose ? 1.25 : 1);
+    const dmg = Math.max(1, Math.round(raw) - (e.armor || 0));
+    return { damage: e.broken ? Math.round(dmg * 1.5) : dmg, good, bad };
+  }
+  function duoPreview(g) {
+    const d = duoFor(g);
+    if (!d) return null;
+    return { ...d, ...duoHit(g, d, current(g), g.heroes[d.partner], g.enemy) };
+  }
+  function duo(g) {
+    const d = duoFor(g),
+      h = current(g),
+      e = g.enemy;
+    if (!d?.ready) return;
+    const p = g.heroes[d.partner];
+    h.bp -= 2;
+    p.bp -= 2;
+    const fx = { source: g.order[0], duo: d.partner, hits: [], sound: 'hit', name: d.name, type: d.type };
+    const victims = d.area ? g.enemies.filter((a) => a.hp) : [e];
+    for (const victim of victims) {
+      const hit = duoHit(g, d, h, p, victim);
+      const at = 4 + g.enemies.indexOf(victim);
+      victim.hp = Math.max(0, victim.hp - hit.damage);
+      fx.hits.push([at, (hit.good ? 'Weak! ' : hit.bad ? 'Resist ' : '') + '−' + hit.damage, hit.good ? 'crit' : 'hurt']);
+      if (hit.good) learn(g, victim.id, [d.type]);
+      // A duo technique always chips two shield pips.
+      if (victim.hp && victim.shield > 0 && !victim.broken) {
+        victim.shield = Math.max(0, victim.shield - 2);
+        if (!victim.shield) {
+          victim.broken = 1;
+          fx.hits.push([at, 'Break!', 'note']);
+        }
+      }
+    }
+    endHero(g, h);
+    g.log = classes[h.id].given + ' and ' + classes[p.id].given + ' unleash ' + d.name + '!';
     fx.result = endStep(g, e);
     return fx;
   }
   function endHero(g, h) {
+    h.bp = Math.min(5, (h.bp || 0) + 1);
     if (h.regen) gain(h, 'mp', h.regen);
     delete h.buffs.Hex;
     delete h.buffs.Slow;
@@ -1583,7 +2262,14 @@ const DB = (() => {
       e.hp -= dot;
       fx.hits.push([slot, '−' + dot, 'dot']);
     }
-    if (e.hp > 0) {
+    if (e.hp > 0 && e.broken) {
+      // A broken foe spends its turn recovering, then its shield is restored.
+      e.broken = 0;
+      e.shield = e.maxShield;
+      fx.name = 'Broken';
+      fx.hits.push([slot, 'Stunned', 'note']);
+      g.log = foes[e.id][0] + ' is broken and loses its turn.';
+    } else if (e.hp > 0) {
       g.heroes.forEach((h, i) => {
         if (!h.hp || (!move.aoe && i !== move.victim)) return;
         const a = h.buffs;
@@ -1592,7 +2278,8 @@ const DB = (() => {
           Math.ceil(
             move.damage *
               (a.guard || (!move.aoe && (a.taunt || b.challenge)) ? 0.5 : 1) *
-              (a.Frail ? 1.25 : 1),
+              (a.Frail ? 1.25 : 1) *
+              rowGuard(g, h),
           ) -
             h.armor -
             trinketArmor(h, e, move) -
@@ -1614,13 +2301,15 @@ const DB = (() => {
         fx.hits.push([i, dealt ? '−' + dealt : 'Block', dealt ? 'hurt' : 'buff']);
       });
       g.log = foes[e.id][0] + ' used ' + move.name + '.';
-      if (e.id === 'regent' && e.enraged) {
-        const restored = gain(e, 'hp', 8);
+      const regrow = e.id === 'regent' ? 8 : bossTraits.get(e.id)?.rage?.regrow;
+      if (regrow && e.enraged) {
+        const restored = gain(e, 'hp', regrow);
         if (restored) fx.hits.push([slot, '+' + restored, 'heal']);
       }
     } else g.log = foes[e.id][0] + ' fell to lingering damage.';
     delete b.expose;
     delete b.weaken;
+    delete b.chill;
     delete b.provoke;
     delete b.challenge;
     if (b.poison && !--e.poisonTurns) delete b.poison;
@@ -1792,7 +2481,7 @@ const DB = (() => {
       if (!h.hp) h.hp = 1;
     });
     g.kills++;
-    g.goldGain = zones[g.zone].gold + (rare ? 14 + g.zone * 2 : 0);
+    g.goldGain = Math.round((zones[g.zone].gold + (rare ? 14 + g.zone * 2 : 0)) * (1 + 0.2 * natural(g.rank)));
     g.gold += g.goldGain;
     g.loot = deal(g);
     g.screen = 'reward';
@@ -1856,6 +2545,9 @@ const DB = (() => {
     if (g.screen !== 'victory' || g.promotedFloor === g.floor) return 'Clear the boss to level up.';
     if (!data) return 'No active profile.';
     g.promotedFloor = g.floor;
+    // A beaten boss counts as a clear of its realm, which opens the next realm.
+    if (Array.isArray(data.clears)) data.clears[g.zone] = natural(data.clears[g.zone]) + 1;
+    else data.clears = zones.map((_, i) => (i === g.zone ? 1 : 0));
     g.crystalGain = 1 + 2 * g.floor;
     data.crystals = natural(data.crystals) + g.crystalGain;
     data.highest = Math.max(natural(data.highest), g.floor);
@@ -1884,11 +2576,23 @@ const DB = (() => {
     g.promoting++;
     return '';
   }
+  // Realms open in order: each one unlocks once the realm before it has been
+  // cleared (its boss beaten) at least once. A realm already beaten stays open.
+  function zoneOpen(data, i) {
+    if (!zones[i]) return false;
+    const clears = data?.clears || [];
+    return i === 0 || natural(clears[i - 1]) > 0 || natural(clears[i]) > 0;
+  }
+  function lockReason(i) {
+    const before = zones[i - 1];
+    return before ? 'Beat ' + foes[before.boss][0] + ' in ' + before.name + ' to unlock ' + zones[i].name + '.' : '';
+  }
   function nextFloor(g, zone, data = saveFor.get(g)) {
     if (!['promotion', 'ascent'].includes(g.screen) || g.promoting !== g.heroes.length)
       return 'Choose a skill for every hero.';
     if (g.floor >= 3) return 'The tower is clear.';
     if (!Number.isInteger(zone) || !zones[zone]) return 'Choose a destination.';
+    if (data && !zoneOpen(data, zone)) return lockReason(zone);
     g.floor++;
     g.zone = zone;
     if (data) {
@@ -1914,6 +2618,10 @@ const DB = (() => {
     zones,
     buildGrid,
     stories,
+    quests,
+    quest,
+    fragment,
+    FRAGMENTS,
     conditions,
     lodge,
     values,
@@ -1932,7 +2640,21 @@ const DB = (() => {
     levelUp,
     promote,
     nextFloor,
+    bond,
+    duoPreview,
+    duo,
+    duos,
+    camp,
+    regroup,
+    known,
+    learn,
+    zoneOpen,
+    lockReason,
     start,
+    rowOf,
+    rowDamage,
+    rowGuard,
+    ROW,
     restore,
     target,
     enter,

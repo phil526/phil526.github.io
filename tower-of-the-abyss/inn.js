@@ -98,7 +98,9 @@ function createInn({
         : '<h1>' +
           (page === 'guests'
             ? 'Recruit allies'
-            : page === 'shrine'
+            : page === 'hire'
+              ? 'Heroes for hire'
+              : page === 'shrine'
               ? 'Crystal shrine'
               : travel
                 ? 'Choose a dungeon'
@@ -121,7 +123,9 @@ function createInn({
         ? hallView()
         : page === 'guests'
           ? TowerExtras.guestsView(data, activeRun(), button)
-          : page === 'shrine'
+          : page === 'hire'
+            ? TowerExtras.hireView(data, button)
+            : page === 'shrine'
             ? TowerExtras.shrineView(data, button)
             : travel
               ? DungeonViews.selection(data, activeRun(), preview, button)
@@ -140,7 +144,9 @@ function createInn({
     const fallback =
       page === 'guests'
         ? 'guest-0'
-        : page === 'shrine'
+        : page === 'hire'
+          ? 'hire-6'
+          : page === 'shrine'
           ? 'gift-0'
           : travel
             ? 'zone-' + preview
@@ -196,6 +202,12 @@ function createInn({
           ' visitors · ' +
           (data.companion == null ? 'Meet the travellers' : TowerExtras.guests[data.companion].name),
       ) +
+      path(
+        'hire',
+        'party',
+        'Heroes for hire',
+        TowerExtras.hiredCount(data) + ' of 4 joined · Pay in crystals',
+      ) +
       path('merchant', 'scale', 'Merchant', 'Buy, sell and equip gear') +
       path('train', 'tree', 'Train heroes', 'Spend XP on stats and AP on skills') +
       path(
@@ -213,11 +225,25 @@ function createInn({
       '</div><p class="inn-save">' +
       uiIcon('Gold') +
       'Allies, crystals, loot and training stay with you.</p></div>' +
-      '<aside class="inn-talk"><b>Bram</b><p>“' +
-      (run?.kills
-        ? 'Find anything worth a few coins?'
-        : 'The Transcendent Tower takes its toll. Rest a while.') +
-      '”</p></aside>'
+      innTalk(run)
+    );
+  }
+  // Bram's greeting, the keepers' trophies over the bar and a regular's gossip.
+  function innTalk(run) {
+    const { line, chat, trophies } = Story.inn(data, run);
+    return (
+      '<aside class="inn-talk"><b>' +
+      Story.INNKEEPER +
+      '</b><p>“' +
+      line +
+      '”</p>' +
+      (chat ? '<small class="inn-gossip"><b>' + chat[0] + '</b> “' + chat[1] + '”</small>' : '') +
+      '</aside>' +
+      (trophies.length
+        ? '<div class="inn-trophies" title="Trophies of fallen keepers">' +
+          trophies.map((t) => '<span>' + t + '</span>').join('') +
+          '</div>'
+        : '')
     );
   }
   function marketView() {
@@ -511,10 +537,26 @@ function createInn({
   function act(id) {
     if (id === 'exitinn' || id === 'backinn') return back();
     const run = activeRun();
-    if (id === 'guests' || id === 'shrine') {
+    if (id === 'guests' || id === 'shrine' || id === 'hire') {
       page = id;
       music.sfx('pick');
-      return draw(page === 'guests' ? TowerExtras.visit(data) : 'gift-0');
+      return draw(page === 'guests' ? TowerExtras.visit(data) : page === 'hire' ? 'hire-6' : 'gift-0');
+    }
+    if (page === 'hire' && id.startsWith('hire-')) {
+      const who = Number(id.slice(5)),
+        err = TowerExtras.hire(data, who);
+      if (err) return warn(err);
+      const c = DB.classes[who];
+      saved(c.hero + ' joins your roster!', 'learn', id);
+      if (Story.recruits[who])
+        Story.show([[c.given, Story.recruits[who]]], {
+          kind: 'namecard',
+          portrait: face(who),
+          title: c.hero,
+          subtitle: c.name + ' · ' + c.role,
+          done: () => updateFocus(id),
+        });
+      return;
     }
     if (page === 'guests' && (id.startsWith('guest-') || id.startsWith('answer-'))) {
       const reply = TowerExtras.talk(data, run, id);
@@ -541,7 +583,9 @@ function createInn({
     if (page === 'dungeons') {
       if (id === 'travel') return pickDungeon(preview);
       if (id.startsWith('zone-')) {
-        preview = Number(id.split('-')[1]);
+        const zone = Number(id.split('-')[1]);
+        if (!DB.zoneOpen(data, zone)) return warn(DB.lockReason(zone));
+        preview = zone;
         music.sfx('pick');
         draw('travel');
       }

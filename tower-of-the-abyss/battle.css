@@ -299,14 +299,46 @@ body[data-scene='combat'] #hud {
   inset: 0;
   will-change: transform;
 }
+/* Reverse-angle shot: the lens is mirrored, words are turned back round. */
+.lens.mirror .hitlabel {
+  transform: translateX(-50%) scaleX(-1);
+}
 .spellplane {
-  width: 100%;
+  width: calc(100% + 640rem);
   height: 100%;
   position: absolute;
-  inset: 0;
+  inset: 0 auto auto -320rem;
   z-index: 8;
   pointer-events: none;
-  image-rendering: pixelated;
+}
+/* Additive light from spells: brightens the painted stage underneath. The
+   floor layer sits behind the fighters (sigils, light columns, shock rings). */
+/* Both run 320rem past each stage edge (game.js SPELL_OX). */
+.spellfloor,
+.spelllight {
+  width: calc(100% + 640rem);
+  height: 100%;
+  position: absolute;
+  inset: 0 auto auto -320rem;
+  z-index: 9;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.spelllight {
+  opacity: 0.62;
+  z-index: 10;
+}
+.battleview.animated .fighter.struck {
+  z-index: 9;
+}
+/* On the sprite only: a filter on the whole fighter box also caught the
+   damage number and flared a hard-edged block of spell light around it. */
+.battleview.animated .fighter.struck .bodyart {
+  filter: brightness(1.25) sepia(0.3) saturate(1.5);
+}
+.spellfloor {
+  z-index: 0;
+  opacity: 0.9;
 }
 .fighter {
   position: absolute;
@@ -351,11 +383,13 @@ body[data-scene='combat'] #hud {
   display: block;
   position: absolute;
   bottom: -3%;
-  left: -40%;
-  width: 180%;
-  height: 145%;
+  left: -99.5%;
+  width: 299%;
+  height: 207%;
   image-rendering: pixelated;
-  filter: drop-shadow(0 2rem 2rem #21161751) saturate(0.88);
+  /* A thin hard rim of warm light on the upper edges, as the clip's sprites
+     catch the scene light, plus the soft contact shadow. */
+  filter: drop-shadow(-1.5rem -1.5rem 0 #ffeccb5c) drop-shadow(0 2rem 2rem #21161751) saturate(0.88);
 }
 .actinghero .ground {
   box-shadow:
@@ -713,9 +747,18 @@ body[data-scene='combat'] #hud {
 .animated :is(.commands, .foepointer, .nameplate) {
   opacity: 0;
   pointer-events: none;
+  transition-duration: 0.05s;
 }
 .animated .vital {
-  opacity: 0.78;
+  opacity: 0.6;
+}
+/* Skills play full screen, like the clip: the reading strip steps aside. */
+.reading {
+  transition: opacity 0.25s;
+}
+.animated .reading {
+  opacity: 0;
+  transition-duration: 0.12s;
 }
 .hitlabel {
   position: absolute;
@@ -724,9 +767,9 @@ body[data-scene='combat'] #hud {
   opacity: 0;
   white-space: nowrap;
   font:
-    700 39rem/1.02 Display,
+    700 27rem/1.02 Display,
     serif;
-  color: #ffefd8;
+  color: #fffbf4;
   text-shadow:
     0 2rem 0 #170a14,
     0 0 6rem #1c0803,
@@ -739,8 +782,8 @@ body[data-scene='combat'] #hud {
   font-size: 16rem;
 }
 .hitlabel.crit {
-  color: #ffdc57;
-  font-size: 47rem;
+  color: #fff3c4;
+  font-size: 38rem;
 }
 .hitlabel.dot {
   color: #aafa74;
@@ -1006,4 +1049,84 @@ body[data-scene='combat'] #hud {
   .hitlabel {
     font-size: 30rem;
   }
+}
+
+/* While a move plays out, the party panel steps back so the action reads. */
+.statuslist {
+  transition: opacity 0.25s;
+}
+.battleview.animated .statuslist {
+  opacity: 1;
+}
+
+/* Break shield pips under a foe's health thread. */
+.shieldline {
+  display: flex;
+  gap: 4rem;
+  margin: -1rem 0 4rem;
+  min-height: 10rem;
+  align-items: center;
+}
+.shieldline i {
+  width: 9rem;
+  height: 9rem;
+  transform: rotate(45deg);
+  border: 1.5rem solid #bcd6ff88;
+  background: #0008;
+}
+.shieldline i.up {
+  background: #9cc8ff;
+  border-color: #e8f3ff;
+  box-shadow: 0 0 5rem #6fb0ff;
+}
+.shieldline.broken {
+  font:
+    700 12rem Display,
+    Georgia,
+    serif;
+  letter-spacing: 2rem;
+  text-transform: uppercase;
+  color: #ffe08a;
+  text-shadow: 0 0 8rem #ff9a2e;
+  animation: brokenpulse 0.7s ease-in-out infinite alternate;
+}
+@keyframes brokenpulse {
+  to {
+    color: #fff7d8;
+    text-shadow: 0 0 14rem #ffb84a;
+  }
+}
+.hitlabel.note {
+  color: #ffe08a;
+  font-size: 30rem;
+  text-shadow:
+    0 2rem 0 #170a14,
+    0 0 12rem #ff8a1e;
+}
+.hitlabel.boost {
+  color: #fff3d0;
+  font-size: 26rem;
+  text-shadow:
+    0 2rem 0 #170a14,
+    0 0 14rem #ffc35f;
+}
+#hud .tool.pace b {
+  margin-right: 6rem;
+  color: #e4c994;
+}
+#hud .tool.pace.on b {
+  color: #fff3d0;
+  text-shadow: 0 0 8rem #ffb43c;
+}
+.weakline .sigil.unknown {
+  color: #e9dcc0;
+  font: 700 15rem Display, Georgia, serif;
+}
+.callout.duo {
+  color: #fff0f8;
+  text-shadow:
+    0 2rem 0 #170a14,
+    0 0 14rem #ff7ac8,
+    0 0 26rem #ffc35f;
+  letter-spacing: 3rem;
 }

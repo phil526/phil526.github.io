@@ -75,6 +75,8 @@ export class UI {
       1: ['CHAPTER 1', 'Take Back', 'A scientist and his intel have been taken. Officer Matthews, Carl Richards and Rick Owens go in under OVERWATCH: past the checkpoint, across the courtyard and up through the main house to bring him out.'],
       2: ['CHAPTER 2', 'Critical Condition', 'Matthews wakes in a hospital held by the militia who sprang the trap, with a surgeon he has never met keeping him alive. Then the people who planned it send someone to finish the job.'],
       3: ['CHAPTER 3', 'Dark Network', 'Branded a traitor on every screen, Matthews crosses the city by night to the one person who can read the bodycam card: an analyst he trusted once.'],
+      4: ['CHAPTER 4', 'Hollow Ground', 'The order that sent his team to die went through a server at an old forward base his own unit built. Halberd holds it now. Matthews goes in at the end of the night to pull the proof out.'],
+      5: ['CHAPTER 5', 'Take Back the Line', 'Varek Airfield, in the rain. A fake team in his unit\'s uniform is about to start a war on camera. Matthews has one night to put the truth on air and face the man who sold them.'],
     }
     const c = CH[o.chap] || CH[1]; $('chapCard').innerHTML = `<small>${c[0]}</small><b>${c[1]}</b><p>${c[2]}</p>`
     $('chTimeRow').hidden = (o.chap || '1') !== '1'
@@ -133,8 +135,10 @@ export class UI {
       const tb = $('tbThrow'); if (tb) tb.innerHTML = `${name[P.nade].toUpperCase()} ${P.kit[P.nade]}<small>hold: change</small>`
     }
     $('nvtag').classList.toggle('on', !!P.nv)
-    $('ammoN').textContent = a.ammo; $('ammoR').textContent = '/ ' + a.reserve; const key = G.inputTouch ? 'SWAP' : this.padActive ? 'Y' : 'Q', wk = W.cur + key
-    if (this._wk !== wk) { this._wk = wk; $('wname').innerHTML = `<i class="${W.cur === 'carbine' ? 'on' : ''}">Rifle · 7.62</i><i class="${W.cur === 'pistol' ? 'on' : ''}">Pistol · .45</i><kbd>${key}</kbd>` }
+    const LN = G.launcher && G.launcher.up > .3   // the rocket launcher on the shoulder takes over the ammo readout
+    $('ammoN').textContent = LN ? G.launcher.n : a.ammo; $('ammoR').textContent = LN ? 'ROCKETS' : '/ ' + a.reserve; const key = G.inputTouch ? 'SWAP' : this.padActive ? 'Y' : 'Q', wk = (LN ? 'launcher' : W.cur) + key
+    if (this._wk !== wk && LN) { this._wk = wk; $('wname').innerHTML = `<i class="on">Launcher · 66 mm</i>` }
+    else if (this._wk !== wk) { this._wk = wk; $('wname').innerHTML = `<i class="${W.cur === 'carbine' ? 'on' : ''}">Rifle · 7.62</i><i class="${W.cur === 'pistol' ? 'on' : ''}">Pistol · .45</i><kbd>${key}</kbd>` }
     const show = S.hud || W.t.reload > 0 || a.ammo <= 5
     $('ammo').className = (show ? '' : 'hide') + (a.ammo <= 5 ? ' low' : '')
     $('dot').style.opacity = W.t.ads > .5 || !S.dot ? 0 : .8

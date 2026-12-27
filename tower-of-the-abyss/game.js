@@ -19,10 +19,14 @@
     muted = Saves.muted(),
     g = null,
     squad = [],
+    arranging = false,
+    formation = [],
+    held = -1,
     dialog = '',
     selected = 0,
     bagKey = '',
     busy = false,
+    show = null,
     gamepad = false,
     keyboard = false,
     focusID = '',
@@ -32,7 +36,24 @@
     padStates = {},
     enemyTimer;
   let previewZone = 0;
-  const screen = () => front || g?.screen || 'roster';
+  let campHeld = -1;
+  // Battle speed (1x / 2x) and auto battle are kept per device.
+  const prefs = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('abyss-battle') || '{}');
+    } catch {
+      return {};
+    }
+  })();
+  let speed = prefs.speed === 2 ? 2 : 1,
+    autoBattle = !!prefs.auto,
+    autoTimer = 0;
+  function savePrefs() {
+    try {
+      localStorage.setItem('abyss-battle', JSON.stringify({ speed, auto: autoBattle }));
+    } catch {}
+  }
+  const screen = () => front || g?.screen || (arranging ? 'formation' : 'roster');
   const activeRun = () => (g && !['victory', 'defeat'].includes(g.screen) ? g : null);
   function store() {
     if (!slot || busy) return;
@@ -60,6 +81,9 @@
     data.clears = DB.zones.map((_, i) =>
       Math.max(0, Math.floor(Number(data.clears?.[i] ?? (i === 0 ? data.wins : 0)) || 0)),
     );
+    // Older saves could pick any realm; point them back at the furthest open one.
+    if (!DB.zoneOpen(data, data.zone) && activeRun()?.zone !== data.zone)
+      data.zone = DB.zones.reduce((best, _, i) => (DB.zoneOpen(data, i) ? i : best), 0);
     data.favourites ??= fresh ? {} : Saves.favourites(file);
     Commands.profile(data.favourites, store);
     squad =
@@ -75,6 +99,7 @@
     music.sfx('pick');
     if (fresh) {
       store();
+      render();
       showIntro();
     } else render();
   }
@@ -88,6 +113,7 @@
     currentBattle = action = slot = g = inn = pending = null;
     data = {};
     squad = [];
+    arranging = false;
     front = 'title';
     render();
   }
@@ -97,10 +123,34 @@
     music.sfx('pick');
     render();
   }
-  function showIntro() {
+  // The anime films (cinema.js); the painted slideshow stays as the fallback.
+  function film(queue, party, done) {
+    hud.inert = stage.inert = true;
+    music.mute(true);
+    Cinema.play(queue, {
+      muted,
+      party,
+      pad: gamepad,
+      done(played) {
+        hud.inert = stage.inert = false;
+        music.mute(muted);
+        done(played);
+        updateFocus(defaultFocus());
+      },
+    });
+  }
+  function showSlides() {
     front = 'prologue';
     intro = Opening.begin(reduced.matches);
     render();
+  }
+  function showIntro() {
+    if (front === 'title' || front === 'slots') render();
+    film(['intro'], [], (played) => {
+      if (!played) return showSlides();
+      // A new file lands on the innkeeper's ledger: the real hero select.
+      render();
+    });
   }
   function storyControl(id) {
     if (id === 'skipintro' || (id === 'nextintro' && intro.scene === Opening.count - 1)) {
@@ -149,6 +199,7 @@
   const realm = () => DB.zones[g?.zone ?? data.zone];
   function pickDungeon(i) {
     if (!DB.zones[i]) return;
+    if (!DB.zoneOpen(data, i)) return warn(DB.lockReason(i));
     data.zone = i;
     const run = activeRun();
     if (run && !run.path.length && run.zone !== i) {
@@ -160,6 +211,7 @@
     if (!run && g) {
       g = null;
       squad = [];
+      arranging = false;
     }
     leaveInn();
     if (run?.path.length && run.zone !== i)
@@ -179,6 +231,11 @@
     hud.inert = stage.inert = true;
     music.scene('inn');
     inn.open(view, hero);
+    const secret = Story.innkeeper(data);
+    if (secret) {
+      store();
+      Story.show(secret, { kind: 'inn', title: Story.INNKEEPER, subtitle: 'The innkeeper' });
+    }
   }
   function leaveInn() {
     dialog = '';
@@ -221,7 +278,7 @@
     '" aria-hidden="true" style="--image:' +
     id * 25 +
     '%"></i>';
-  const heroName = (h) => classes[h.id].name;
+  const heroName = (h) => classes[h.id].given;
   const showGold = (n) => span(icon('gold') + ' ' + n, 'money');
   const lit = (content, color) => '<span style="color:' + color + '">' + content + '</span>';
   const makeInn = () =>
@@ -272,6 +329,10 @@
         button('bag', uiIcon('bag') + 'Bag', 'tool btn') +
           button('party', uiIcon('party') + 'Party', 'tool btn') +
           (['map', 'shop', 'provisions'].includes(screen()) ? innButton() : '') +
+          (screen() === 'combat'
+            ? button('speed', '<b>' + speed + '×</b>Speed', 'tool btn pace' + (speed > 1 ? ' on' : '')) +
+              button('auto', '<b>' + (autoBattle ? 'On' : 'Off') + '</b>Auto', 'tool btn pace' + (autoBattle ? ' on' : ''))
+            : '') +
           showGold(g.gold),
       );
     }
@@ -291,8 +352,8 @@
         const profile = data.lodge.heroes[i],
           [hp, mp] = DB.values(profile);
         const heir = data.heirloom?.id === i;
-        const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff', 'Leaf'][i];
-        const label = '<h2>' + c.name + '</h2>' + span(c.role, 'role');
+        const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff', 'Leaf', 'Slash', 'Guard', 'Staff', 'Light'][i];
+        const label = '<h2>' + c.hero + '</h2>' + span(c.name + ' · ' + c.role, 'role');
         const art = face(i) + span(uiIcon(role), 'classseal');
         const guide = TowerExtras.guests[data.companion];
         const stats = row(
@@ -353,7 +414,7 @@
     refreshRoster();
     hintKeys();
     if (data.heirloom)
-      tip(classes[data.heirloom.id].name + ' starts with ' + data.heirloom.perk.name + '.');
+      tip(classes[data.heirloom.id].given + ' starts with ' + data.heirloom.perk.name + '.');
     if (data.tonic) tip('An extra potion awaits your next party.');
   }
 
@@ -378,6 +439,10 @@
     $('.launch .embark').classList.toggle('ready', squad.length === 4);
     $('.count').textContent = squad.length + ' / 4';
   }
+  function drawFormation() {
+    stage.innerHTML = Formation.view({ formation, held, classes, button, span, uiIcon, corners });
+    hintKeys();
+  }
   function toggleHero(i) {
     if (squad.includes(i)) {
       squad.splice(squad.indexOf(i), 1);
@@ -398,14 +463,27 @@
           (squad.length === 3 ? 'hero' : 'heroes') +
           ' to enter.',
       );
-    g = DB.start(squad, data);
+    if (!arranging) {
+      formation = Formation.recommend(squad);
+      held = -1;
+      arranging = true;
+      music.sfx('pick');
+      render();
+      return;
+    }
+    arranging = false;
+    const climb = !data.seenClimb && !(data.zone || 0);
+    g = DB.start(formation, data);
     g.screen = 'provisions';
     if (data.heirloom && squad.includes(data.heirloom.id)) delete data.heirloom;
     delete data.tonic;
     data.runs++;
     music.sfx('start');
     defaultLane();
+    if (climb) data.seenClimb = true;
     render();
+    // The first climb: the party walks the garden and steps onto Ember Keep.
+    if (climb) film(['climb'], formation.slice(0, 4), () => render());
   }
   function tip(msg) {
     const t = $('#toast');
@@ -429,7 +507,7 @@
       now === 'combat' && place === 6 ? (g.enemy.enraged ? 'enraged' : 'boss') : '';
     document.body.style.setProperty('--vista', DungeonViews.scene(zone));
     landscape = zone
-      ? ['', 'briar', 'rime', 'eclipse'][zone]
+      ? DungeonViews.lands[zone]
       : place === 6
         ? 'summit'
         : place <= 2
@@ -439,11 +517,15 @@
       '--land',
       'var(--' + (landscape === 'garden' ? 'court' : landscape) + ')',
     );
+    document.body.style.setProperty('--land-zoom', (GROUND[landscape] || GROUND.keep)[1]);
     $('#world').style.transform = '';
     $('#world').style.transformOrigin = 'center center';
+    if (now !== 'combat') HD2D.leave();
     music.scene(
       now === 'combat'
-        ? (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
+        ? g.enemy.id === 'sovereign'
+          ? 'final'
+          : (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
         : front === 'prologue'
           ? 'prologue'
           : activeRun() && !front
@@ -453,6 +535,7 @@
     drawHUD();
     if (front) drawFront();
     else if (now === 'roster') drawRoster();
+    else if (now === 'formation') drawFormation();
     else if (now === 'provisions' || now === 'shop')
       stage.innerHTML = Traders.view(g, button, now === 'shop');
     else if (now === 'promotion') stage.innerHTML = TowerExtras.promotion(g, button);
@@ -495,6 +578,8 @@
         return stage.querySelector('[data-default]')?.dataset.act;
       case 'roster':
         return 'hero-0';
+      case 'formation':
+        return 'start';
       case 'ascent':
         return 'zone-' + previewZone;
       case 'shop':
@@ -620,6 +705,22 @@
         d: 'right',
       }[key];
     music.unlock();
+    if (Story.active) {
+      e.preventDefault();
+      if (!e.repeat && key === 'backspace') Story.close();
+      return;
+    }
+    if (Cinema.active) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if ([' ', 'enter', 'escape', 'backspace'].includes(key)) Cinema.skip();
+      else if (key === 'm') {
+        muted = !muted;
+        Saves.mute(muted);
+        Cinema.mute(muted);
+      }
+      return;
+    }
     if (key === 'tab' && !dialog && !busy && screen() === 'combat' && DB.current(g)) {
       e.preventDefault();
       setMode(false);
@@ -634,7 +735,7 @@
     if (e.target.matches('button,a') && !keyboard && (key === 'enter' || key === ' ')) return;
     if (
       !dir &&
-      ![' ', 'enter', 'escape', 'm', 'i', '?', 'h', '1', '2', '3', '4', '5', '6', '7', '8'].includes(key)
+      ![' ', 'enter', 'escape', 'm', 'i', '?', 'h', 'b', 'f', 'u', '1', '2', '3', '4', '5', '6', '7', '8'].includes(key)
     )
       return;
     e.preventDefault();
@@ -646,6 +747,8 @@
     if (key === 'h' && !dialog) return activate('inn');
     if (key === '?' && !dialog && front !== 'prologue') return activate('guide');
     if (key === 'i' && !dialog && g) return activate('bag');
+    if (g && !dialog && screen() === 'combat' && ['b', 'f', 'u'].includes(key))
+      return activate({ b: 'boost', f: 'speed', u: 'auto' }[key]);
     if (!dialog && front === 'slots' && Number(key)) {
       const el = stage.querySelectorAll('.file-button')[Number(key) - 1];
       if (el) activate(el.dataset.act);
@@ -653,7 +756,7 @@
     }
     if (!dialog && Number(key)) {
       const i = Number(key) - 1,
-        name = { roster: 'hero', reward: 'claim', combat: 'skill', map: 'node' }[screen()];
+        name = { roster: 'hero', formation: 'slot', reward: 'claim', combat: 'skill', map: 'node' }[screen()];
       if (!name) return;
       const id = screen() === 'combat' ? Commands.shortcut(i) : name + '-' + i;
       if (stage.querySelector('[data-act="' + id + '"]')) {
@@ -699,6 +802,9 @@
       guide: b(3),
       inn: b(4),
       target: b(5),
+      view: b(8),
+      stick: b(10),
+      rstick: b(11),
     };
     for (const [k, on] of Object.entries(keys)) {
       if (!on) {
@@ -710,6 +816,15 @@
       padStates[k] = t + (padStates[k] ? 155 : 380);
       setMode(true);
       music.unlock();
+      if (Cinema.active) {
+        if (['ok', 'back', 'start'].includes(k)) Cinema.skip();
+        continue;
+      }
+      if (Story.active) {
+        if (k === 'ok') Story.next();
+        else if (k === 'back' || k === 'start') Story.close();
+        continue;
+      }
       if (direction) navigate(k);
       else if (
         (k === 'target' || k === 'inn') &&
@@ -719,7 +834,9 @@
         DB.current(g)
       )
         cycleTarget(k === 'inn' ? -1 : 1);
-      else if (k === 'back') back();
+      else if (['view', 'stick', 'rstick'].includes(k)) {
+        if (g && !dialog && screen() === 'combat') activate({ view: 'boost', stick: 'speed', rstick: 'auto' }[k]);
+      } else if (k === 'back') back();
       else if (k === 'ok') activate(focusID || defaultFocus());
       else if (k === 'start')
         dialog
@@ -735,7 +852,16 @@
     else if (front === 'slots') toTitle();
     else if (front === 'prologue') storyControl('skipintro');
     else if (screen() === 'combat' && !busy && Commands.back()) return;
-    else if (!g && squad.length) toggleHero(squad.at(-1));
+    else if (!g && arranging && held >= 0) {
+      held = -1;
+      drawFormation();
+      updateFocus(focusID);
+    } else if (!g && arranging) {
+      arranging = false;
+      music.sfx('remove');
+      render();
+      updateFocus('start');
+    } else if (!g && squad.length) toggleHero(squad.at(-1));
     else activate('menu');
   }
   function activate(id) {
@@ -754,11 +880,46 @@
       updateFocus(focusID);
       return;
     }
+    if (id === 'abyssrank') {
+      const most = Math.min(5, Number(data.summits) || 0);
+      data.rank = most ? ((data.rank || 0) + 1) % (most + 1) : 0;
+      store();
+      music.sfx('pick');
+      tip(
+        'Abyss Rank ' +
+          data.rank +
+          (data.rank ? ': foes +' + 15 * data.rank + '% HP, +' + 10 * data.rank + '% attack, +' + 20 * data.rank + '% gold' : ': normal') +
+          (activeRun() ? '. Applies from your next climb.' : '.'),
+      );
+      if (dialog) drawDialog();
+      else render();
+      updateFocus('abyssrank');
+      return;
+    }
+    if (id === 'speed' || id === 'auto') {
+      if (id === 'speed') speed = speed > 1 ? 1 : 2;
+      else autoBattle = !autoBattle;
+      savePrefs();
+      music.sfx('pick');
+      tip(id === 'speed' ? 'Battle speed ' + speed + '×' : 'Auto battle ' + (autoBattle ? 'on' : 'off'));
+      drawHUD();
+      updateFocus(focusID);
+      return;
+    }
+    if (id === 'boost') {
+      if (g && screen() === 'combat' && !busy && !dialog && DB.current(g)) Commands.act('boost');
+      return;
+    }
     if (id === 'full') {
       (document.fullscreenElement
         ? document.exitFullscreen()
         : document.documentElement.requestFullscreen()
       ).catch(() => tip('Fullscreen unavailable'));
+      return;
+    }
+    if (show && !dialog) {
+      if (id === 'menu') BossFight.skip(show);
+      else BossFight.advance(show);
       return;
     }
     if (busy && !dialog) return;
@@ -774,6 +935,30 @@
     if (dialog) return dialogAction(id);
     if (front) return frontAction(id);
     const n = number(id);
+    if (!g && arranging) {
+      if (id === 'start') return start();
+      if (id === 'formback') return back();
+      if (id === 'autoform') {
+        formation = Formation.recommend(formation);
+        held = -1;
+        music.sfx('pick');
+        drawFormation();
+        return updateFocus('autoform');
+      }
+      if (actName(id) === 'slot') {
+        if (held < 0) {
+          held = n;
+          music.sfx('pick');
+        } else {
+          if (held !== n) [formation[held], formation[n]] = [formation[n], formation[held]];
+          held = -1;
+          music.sfx('learn');
+        }
+        drawFormation();
+        updateFocus(id);
+      }
+      return;
+    }
     if (!g) {
       if (id === 'start') return start();
       if (actName(id) === 'hero') {
@@ -796,6 +981,11 @@
         if (DB.current(g) && Commands.act(id)) return;
         if (actName(id) === 'aim' && DB.current(g)) return pickTarget(n);
         if (id === 'supplies' && DB.current(g)) return openDialog('bag');
+        if (id === 'duo' && DB.current(g)) {
+          const fx = DB.duo(g);
+          if (!fx) return warn('A duo technique needs 2 boost points from both heroes.');
+          return runFX(fx);
+        }
         if (id === 'cycle' && DB.current(g)) return cycleTarget(1);
         if (actName(id) === 'skill' && DB.current(g)) {
           if (!DB.actions(DB.current(g)).includes(n)) return;
@@ -843,6 +1033,7 @@
       }
       case 'ascent': {
         if (actName(id) === 'zone' && DB.zones[n]) {
+          if (!DB.zoneOpen(data, n)) return warn(DB.lockReason(n));
           previewZone = n;
           render();
           return updateFocus('travel');
@@ -874,8 +1065,31 @@
         music.sfx(g.screen === 'combat' ? 'enter' : 'pick');
         render();
         break;
-      case 'story':
       case 'fountain':
+        if (id.startsWith('camp-slot-')) {
+          const n = Number(id.slice(10));
+          if (campHeld < 0) {
+            campHeld = n;
+            music.sfx('pick');
+          } else {
+            DB.regroup(g, campHeld, n);
+            campHeld = -1;
+            music.sfx('learn');
+          }
+          render();
+          updateFocus(id);
+        } else if (id.startsWith('camp-')) {
+          if (!DB.camp(g, id.slice(5))) return warn(g.camped ? 'You already used this campfire.' : 'Nothing to forge.');
+          music.sfx(id === 'camp-rest' ? 'fountain' : id === 'camp-train' ? 'learn' : 'trade');
+          render();
+          updateFocus('leave');
+          chat();
+        } else {
+          campHeld = -1;
+          finishRoom();
+        }
+        break;
+      case 'story':
         finishRoom();
         break;
       default:
@@ -887,6 +1101,7 @@
     hud.inert = stage.inert = false;
     g = null;
     squad = [];
+    arranging = false;
     dialog = '';
     modal.innerHTML = '';
     busy = false;
@@ -1283,7 +1498,6 @@
     data.best = Math.max(data.best, g.path.length);
     if (g.screen === 'victory') {
       data.wins++;
-      data.clears[g.zone]++;
       const error = DB.levelUp(g, data);
       if (error) return warn(error);
       music.sfx('win');
@@ -1292,16 +1506,54 @@
       defaultLane();
     }
     render();
+    if (g.screen === 'map' && g.path.length % 2 === 0) chat();
+  }
+  // Two party members trade a line on the road (once per pair per climb).
+  function chat() {
+    const lines = g && Story.chatter(g, g.path.length + g.rounds);
+    if (lines) Story.show(lines, { passive: true, kind: 'banter' });
   }
   function drawRoom() {
     const now = screen();
     const go = primary('leave', 'Back to map');
     let body = '';
     if (now === 'fountain') {
+      // Campfire: pick one of rest, train or forge, and swap places freely.
+      const worn = g.heroes.some((h) => (h.charms || []).some(Boolean));
+      const done = g.camped;
+      const pick = (id, label, desc, off) =>
+        button(
+          'camp-' + id,
+          '<b>' + label + '</b><small>' + desc + '</small>',
+          'btn campchoice' + (done === id ? ' chosen' : '') + (off ? ' off' : ''),
+          off ? 'aria-disabled="true"' : '',
+        );
+      const spot = (i) => {
+        const h = g.heroes[i];
+        return button(
+          'camp-slot-' + i,
+          spr(h.id) + '<span>' + heroName(h) + '<small>' + (i < 2 ? 'Front' : 'Back') + '</small></span>',
+          'btn campslot' + (campHeld === i ? ' held' : ''),
+        );
+      };
       body =
         icon('fountain', 'sign') +
-        '<h1>Healing Fountain</h1><p>The spring restores 60% of the party’s HP and MP.</p>' +
-        statusRow() +
+        '<h1>Campfire</h1><p>' +
+        (done
+          ? { rest: 'The party rests by the fire.', train: 'The party trains until the embers fade. +1 attack each.', forge: 'Every worn trinket is tempered in the coals.' }[done]
+          : 'Choose one: rest, train or forge.') +
+        '</p>' +
+        (done
+          ? ''
+          : row(
+              pick('rest', 'Rest', 'Restore 60% HP and MP, even for the fallen.') +
+                pick('train', 'Train', '+1 attack for every hero this climb.') +
+                pick('forge', 'Forge', worn ? 'Each worn trinket gains a level (+50% stats, max 2).' : 'No trinkets worn.', !worn),
+              'campchoices',
+            )) +
+        '<h3 class="camphead">Formation <small>Pick two heroes to swap places</small></h3>' +
+        row(spot(0) + spot(1), 'camprow front') +
+        row(spot(2) + spot(3), 'camprow back') +
         go;
     } else if (now === 'event' || now === 'story') {
       const [name, desc, choice, id] = DB.stories[g.events.at(-1)];
@@ -1316,7 +1568,7 @@
           ? go
           : row(
               primary('accept', choice) +
-                button('refuse', id === 'pilgrim' ? 'Drink the flask' : 'Walk away'),
+                button('refuse', DB.stories[g.events.at(-1)][4] || 'Walk away'),
             ));
     } else {
       const won = now === 'victory';
@@ -2021,9 +2273,9 @@
     return Object.entries(actor.buffs)
       .filter(([k, n]) => n)
       .map(([k, n]) => {
-        const negative = ['Slow', 'Hex', 'Frail', 'burn', 'expose', 'poison', 'weaken'].includes(k);
+        const negative = ['Slow', 'Hex', 'Frail', 'burn', 'expose', 'poison', 'weaken', 'chill'].includes(k);
         return span(
-          DB.conditions[k] + (['ward', 'poison', 'burn'].includes(k) ? ' ' + n : ''),
+          DB.conditions[k] + (['ward', 'poison', 'burn'].includes(k) ? ' ' + n : k === 'chill' ? ' ' + n + '%' : ''),
           negative ? 'bad' : 'good',
         );
       })
@@ -2040,7 +2292,20 @@
   const ease = (x) => x * x * (3 - 2 * x);
   const meter = (v, max, cls = 'hp') =>
     '<span class="thread ' + cls + '"><i style="width:' + clamp(v / max) * 100 + '%"></i></span>';
+  // Break shield pips: weakness hits knock one out; at zero the foe is broken.
+  const shieldline = (e) =>
+    !e.maxShield
+      ? ''
+      : e.broken
+        ? '<span class="shieldline broken">Break</span>'
+        : '<span class="shieldline" aria-label="Shield ' +
+          e.shield +
+          '">' +
+          Array.from({ length: e.maxShield }, (_, i) => '<i class="' + (i < e.shield ? 'up' : '') + '"></i>').join('') +
+          '</span>';
   const foresight = (slot) => {
+    const e = g.enemies[slot - 4];
+    if (e?.broken) return 'Broken · loses its next turn';
     const move = DB.intent(g, slot);
     return (
       move.name +
@@ -2096,19 +2361,57 @@
       })
       .join('');
   }
+  // Where each painting's walkable floor begins (fraction of its height) and how
+  // much it is enlarged from the bottom edge in battle (ground.css). Fighters'
+  // feet are kept below that line so nobody stands against the sky.
+  const SPELL_OX = 320; // rem the spell canvases extend past each stage edge
+  const GROUND = {
+    keep: [0.42, 1],
+    garden: [0.42, 1],
+    summit: [0.43, 1],
+    briar: [0.52, 1.04],
+    rime: [0.56, 1.14],
+    eclipse: [0.58, 1.15],
+    tide: [0.59, 1.15],
+    storm: [0.53, 1.06],
+    sakura: [0.56, 1.14],
+    abyss: [0.54, 1.09],
+  };
+  // The lowest foot height (stage rem) that still lands on the painted floor.
+  function groundLine(small) {
+    const [edge, zoom] = GROUND[landscape] || GROUND.keep;
+    const remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1,
+      vh = innerHeight / remPx,
+      stageH = small ? 1080 : 750,
+      top = (vh - stageH) / 2;
+    // Landscape: the painting fills the screen, enlarged from the bottom.
+    // Portrait: it is 800rem tall, 145rem above centre, enlarged from its bottom.
+    const floor = small
+      ? (vh + 800) / 2 - 145 - 800 * zoom + 800 * zoom * edge
+      : vh - (1 - edge) * zoom * vh;
+    return floor - top + 14;
+  }
+  function grounded(foot, small) {
+    const [lo, hi] = small ? [232, 500] : [315, 566];
+    const line = groundLine(small);
+    if (line <= lo) return foot;
+    const bottom = Math.min(small ? 560 : 610, Math.max(hi, line + (small ? 190 : 200)));
+    return Math.round(line + ((foot - lo) * (bottom - line)) / (hi - lo));
+  }
   function combatPoints(small) {
+    // Formation: slots 0-1 are the front row (nearer the foes), 2-3 the back row.
     const heros = small
       ? [
-          [530, 250],
-          [544, 342],
-          [513, 436],
-          [532, 535],
+          [452, 318],
+          [474, 500],
+          [552, 270],
+          [572, 452],
         ]
       : [
-          [954, 319],
-          [978, 406],
-          [942, 500],
-          [960, 595],
+          [834, 384],
+          [858, 566],
+          [948, 344],
+          [972, 524],
         ];
     const formations = small
       ? [
@@ -2136,12 +2439,14 @@
           ],
         ];
     const locs = formations[g.enemies.length - 1];
-    const points = heros.map(([x, foot], i) => {
+    const points = heros.map(([x, raw], i) => {
+      const foot = grounded(raw, small);
       const h = (small ? 72 : 79) + i * 2 + (g.heroes[i].id === 1 ? 4 : 0);
       return { x: x - (i === g.order[0] ? 26 : 0), y: foot - h * 0.5, h, foot };
     });
     g.enemies.forEach((e, i) => {
-      const [x, foot] = locs[i],
+      const [x, raw] = locs[i],
+        foot = grounded(raw, small),
         base =
           e.type === 'boss'
             ? 291
@@ -2175,7 +2480,9 @@
     const live = who.hp > 0;
     if (monster && !live) return '';
     const scene =
-      '<span class="ground"></span><canvas class="bodyart" width="360" height="290"></canvas>';
+      '<span class="ground"></span>' +
+      (monster && who.type === 'boss' ? '<canvas class="aura" width="320" height="300"></canvas>' : '') +
+      '<canvas class="bodyart" width="520" height="360"></canvas>';
     if (!monster)
       return (
         '<div class="fighter herofigure ' +
@@ -2191,12 +2498,17 @@
       );
     const name = foes[who.id][0],
       weak = DB.weak(who);
-    const weakness = '<span class="weakline"><small>Weak</small>' + weak.map(sigil).join('') + '</span>';
+    const seen = DB.known(g, who.id);
+    const weakness =
+      '<span class="weakline"><small>Weak</small>' +
+      weak.map((t) => (seen.includes(t) ? sigil(t) : '<span class="sigil unknown">?</span>')).join('') +
+      '</span>';
     const info =
       '<span class="tagname">' +
       name +
       '</span>' +
       meter(who.hp, who.maxhp, 'foehp') +
+      shieldline(who) +
       weakness +
       span(badges(who), 'foeeffects');
     return button(
@@ -2211,7 +2523,7 @@
         ', ' +
         who.hp +
         ' HP, weak to ' +
-        weak.join(', ') +
+        weak.map((t) => (seen.includes(t) ? t : 'unknown')).join(', ') +
         '. Next move ' +
         foresight(id) +
         '" aria-pressed="' +
@@ -2235,7 +2547,9 @@
       foresight(id) +
       '</p>' +
       '<p>Weak to ' +
-      DB.weak(e).join(' & ') +
+      DB.weak(e)
+        .map((t) => (DB.known(g, e.id).includes(t) ? t : '?'))
+        .join(' & ') +
       ' &nbsp; · &nbsp; Resists ' +
       DB.resist(e) +
       '</p>'
@@ -2287,11 +2601,12 @@
     const field =
       '<div class="lens">' +
       points.map(actorView).join('') +
-      '<canvas class="spellplane" width="' +
-      w +
-      '" height="' +
-      h +
-      '"></canvas></div>';
+      // The spell layers run SPELL_OX past each side of the stage, so a camera
+      // pan (or the mirrored reverse shot) never shows their edge.
+      ['spellplane', 'spellfloor', 'spelllight']
+        .map((k) => '<canvas class="' + k + '" data-ox="' + SPELL_OX + '" width="' + (w + 2 * SPELL_OX) + '" height="' + h + '"></canvas>')
+        .join('') +
+      '</div>';
     const hint =
       who && g.enemies.filter((e) => e.hp).length > 1
         ? button('cycle', '<span>‹</span> Change target <span>›</span>', 'cycle')
@@ -2323,6 +2638,10 @@
       '<div class="callout"></div></section>';
     currentBattle.lens = $('.lens');
     currentBattle.effect = $('.spellplane').getContext('2d');
+    currentBattle.light = $('.spelllight').getContext('2d');
+    currentBattle.floor = $('.spellfloor').getContext('2d');
+    scenery.style.transform = '';
+    HD2D.attach(currentBattle.lens, $('.spellplane'), $('.spelllight'));
     currentBattle.figures = $$('.fighter').map((el) => {
       const id = Number(el.dataset.combatant),
         hero = id < 4;
@@ -2332,12 +2651,87 @@
         hero,
         point: points[id],
         body: hero ? g.heroes[id] : g.enemies[id - 4],
-        ink: el.querySelector('canvas').getContext('2d'),
+        ink: el.querySelector('.bodyart').getContext('2d'),
+        aura: el.querySelector('.aura')?.getContext('2d'),
       };
     });
+    const boss = g.enemies.find((e) => e.type === 'boss' && e.hp > 0);
+    const stamp = g.zone + ':' + g.floor;
+    if (show && boss) $('.battleview').insertAdjacentHTML('beforeend', BossFight.overlay(show));
+    else if (boss && !reduced.matches && g.round === 1 && g.introduced !== stamp) {
+      g.introduced = stamp;
+      store();
+      const lead = g.heroes.find((h) => h.hp > 0) || g.heroes[0];
+      show = BossFight.begin(
+        { id: boss.id, name: foes[boss.id][0] },
+        { id: lead.id, name: classes[lead.id].given },
+        g.floor === 3 || boss.id === 'sovereign',
+      );
+      busy = true;
+      $('.battleview').insertAdjacentHTML('beforeend', BossFight.overlay(show));
+      music.sfx('enter');
+    }
+    if (show) {
+      playBattle(performance.now());
+      return;
+    }
     if (who) Commands.preview('skill-0');
     else if (!dialog) scheduleEnemy();
     playBattle(performance.now());
+  }
+  // Camera and overlay for the boss show: push in on the boss, cut to the
+  // speaker, then pull back with a shake as the aura erupts.
+  function stageShow(scene, staged, t) {
+    const root = $('.bossshow');
+    BossFight.paint(root, show, staged);
+    const bossSlot = g.enemies.findIndex((e) => e.type === 'boss') + 4;
+    const lead = Math.max(0, g.heroes.findIndex((h) => h.hp > 0));
+    const { beat, p } = staged;
+    const focus = beat.kind === 'line' && beat.hero ? scene.points[lead] : scene.points[bossSlot];
+    if (!focus) return;
+    let zoom = 1,
+      shake = 0;
+    if (beat.kind === 'enter') zoom = 1.55 - 0.15 * p;
+    else if (beat.kind === 'line') zoom = beat.hero ? 1.32 : show.rage ? 1.22 : 1.4;
+    else if (beat.kind === 'form') {
+      // Hold wide on the new form while its title card lands.
+      zoom = 1.1 - 0.1 * p;
+      shake = 5 * (1 - p);
+    } else {
+      zoom = (show.rage ? 1.22 : 1.4) - (show.rage ? 0.22 : 0.4) * Math.min(1, Math.max(0, (p - 0.4) / 0.5));
+      shake = p < 0.45 ? p * 5 : p < 0.6 ? 14 : 14 * (1 - (p - 0.6) / 0.4);
+      root?.classList.toggle('early', p < 0.42);
+      if (!show.stung) {
+        // The sting's orchestral hit sits 4.05 s in; line it up with the burst.
+        show.stung = true;
+        music.cue('boss_awaken', Math.max(0, 4.05 - beat.len * 0.45));
+      }
+      if (!show.boomed && p >= 0.45) {
+        show.boomed = true;
+        HD2D.flash?.(0.7);
+      }
+    }
+    const cx = scene.w / 2,
+      cy = scene.h / 2,
+      fy = focus.foot - focus.h * 0.55;
+    const sx = Math.sin(t * 0.09) * shake,
+      sy = Math.cos(t * 0.11) * shake * 0.6;
+    // Bring the subject most of the way to the centre as the lens closes in.
+    const pull = Math.min(1, (zoom - 1) / 0.4) * 0.75;
+    const tx = (cx - focus.x) * zoom * pull + sx,
+      ty = (cy - fy) * zoom * pull + sy;
+    scene.lens.style.transform =
+      'translate(' + tx.toFixed(1) + 'rem,' + ty.toFixed(1) + 'rem) scale(' + zoom.toFixed(3) + ')';
+  }
+  // The boss show runs on the battle clock; when it ends, hand control back.
+  function endShow() {
+    show = null;
+    busy = false;
+    $('.bossshow')?.remove();
+    currentBattle.lens.style.transform = '';
+    currentBattle.lens.classList.remove('mirror');
+    if (DB.current(g)) Commands.preview('skill-0');
+    else if (!dialog) scheduleEnemy();
   }
   function scheduleEnemy() {
     clearTimeout(enemyTimer);
@@ -2345,8 +2739,36 @@
       () => {
         if (!dialog && !busy && screen() === 'combat' && !DB.current(g)) runFX(DB.enemyAct(g));
       },
-      reduced.matches ? 250 : 550,
+      (reduced.matches ? 250 : 550) / speed,
     );
+  }
+  // Auto battle: heal a hurt ally if possible, otherwise use the hardest-hitting
+  // skill the hero can afford (area skills count every foe they reach).
+  function autoPick() {
+    const h = DB.current(g);
+    if (!h) return -1;
+    const style = Commands.style();
+    const alive = g.enemies.filter((e) => e.hp).length;
+    const hurt = g.heroes.some((a) => a.hp && a.hp < a.maxhp * 0.4);
+    let best = 0,
+      score = -1;
+    for (const n of DB.actions(h)) {
+      const s = DB.skill(g, n, style);
+      if (s.cost > h.mp) continue;
+      let v = (s.damage || 0) * (s.area ? alive : 1);
+      if (hurt && s.heal) v += 1000 + s.heal;
+      if (n === 3) v = -1;
+      if (v > score) (score = v), (best = n);
+    }
+    return best;
+  }
+  function autoStep() {
+    autoTimer = 0;
+    if (!autoBattle || busy || dialog || show || screen() !== 'combat' || !DB.current(g)) return;
+    const n = autoPick();
+    if (n < 0) return;
+    const fx = DB.act(g, n, Commands.style());
+    if (fx) runFX(fx);
   }
   function finishAction(fx) {
     busy = false;
@@ -2358,11 +2780,39 @@
       document.body.dataset.boss === 'boss'
     ) {
       music.sfx('phase');
-      tip('Half HP · ' + realm().phase + ' Weak to ' + DB.weak(g.enemy).join(' and ') + '.');
+      const second = g.enemy.form === 2;
+      tip(
+        (second ? 'Second form! Stronger attacks and a tougher shield. ' : 'Half HP · ' + realm().phase + ' ') +
+          'Weak to ' +
+          DB.weak(g.enemy).join(' and ') +
+          '.',
+      );
+      if (second) music.sample('boss_roar', 0.3);
+      if (!reduced.matches) show = BossFight.rage({ id: g.enemy.id, name: foes[g.enemy.id][0], form: second });
     }
+    let tale = null,
+      finale = null,
+      quests = [];
     if (fx.result === 'won') {
+      if (g.enemy?.type === 'boss') {
+        data.tales = Array.isArray(data.tales) ? data.tales : [];
+        if (!data.tales.includes(g.zone)) {
+          data.tales.push(g.zone);
+          tale = Story.outro(g.enemy.id, g.zone);
+        }
+        quests = DB.quest(g, data);
+        if (g.enemy.id === 'sovereign' && !data.seenEnding) {
+          data.seenEnding = true;
+          finale = g.heroes[0].id;
+        }
+      }
+      const shard = DB.fragment(g, data);
+      if (shard)
+        tip('Star fragment found (' + shard + ' of ' + DB.FRAGMENTS + '). A new journal page: ' + Story.journal[shard - 1][0] + '.');
       DB.reward(g, data);
+      for (const name of DB.bond(g, data)) tip('New duo technique: ' + name + '!');
       music.sfx('reward');
+      music.cue('victory');
     }
     if (fx.result === 'lost' || fx.result === 'next') {
       DB.bankPoison(g, data);
@@ -2373,6 +2823,49 @@
       music.sfx('lose');
     }
     render();
+    if (tale?.length || quests.length || finale !== null)
+      setTimeout(() => tell(tale || [], quests, finale === null ? null : () => ending(finale)), reduced.matches ? 0 : 700);
+  }
+  // A keeper's last words, then each hero's quest scene, one card after another.
+  // The Sovereign's first fall: the ending film, an epilogue for whoever led
+  // the party, then the credits. The reward screen waits underneath.
+  function ending(leader) {
+    store();
+    film(['ending'], [], () => {
+      hud.inert = stage.inert = true;
+      Story.show(Story.ending(leader), {
+        kind: 'epilogue',
+        title: 'Epilogue',
+        subtitle: 'Tales of the Abyss',
+        done: () =>
+          Story.roll(() => {
+            hud.inert = stage.inert = false;
+            updateFocus(defaultFocus());
+          }),
+      });
+    });
+  }
+  function tell(lines, quests, after) {
+    const cards = [];
+    if (lines.length) cards.push([lines, { kind: 'keeper' }]);
+    for (const [id, step] of quests) {
+      const q = DB.quests[id];
+      cards.push([
+        [Story.quest(id, step)],
+        {
+          kind: 'namecard quest',
+          portrait: face(id),
+          title: step === 3 ? q[0] : classes[id].hero,
+          subtitle: step === 3 ? 'Quest complete · ' + q[3] + ' on every climb' : 'Personal quest · part ' + step + ' of 3',
+        },
+      ]);
+    }
+    const next = () => {
+      const card = cards.shift();
+      if (card) Story.show(card[0], { ...card[1], done: next });
+      else after?.();
+    };
+    next();
   }
   function runFX(fx) {
     if (!fx) return;
@@ -2390,7 +2883,7 @@
         fx.type === 'Piercing' ||
         fx.type === 'Blunt' ||
         fx.name === 'Strike');
-    const duration = reduced.matches
+    let duration = reduced.matches
       ? 250
       : ['Inferno', 'Briar Storm', 'Whiteout', 'Starfall Rift'].includes(fx.name)
         ? 1380
@@ -2400,13 +2893,28 @@
             ? 950
             : 1100;
     const pose = fx.name === 'Defend' ? 'defend' : melee ? 'attack' : 'cast';
-    action = { fx, source, target, melee, pose, start: performance.now(), duration };
+    // Big moves get extra time for the HD-2D push-in and swing (camera.js).
+    if (!reduced.matches) duration = BattleCam.stretch(fx, duration, points);
+    if (fx.duo != null && !reduced.matches) duration = Math.max(duration, 1500);
+    duration = Math.round(duration / speed);
+    if (fx.boost) fx.hits.push([fx.source, 'Boost ×' + fx.boost, 'boost']);
+    // A full three-point boost opens with a white flash.
+    if (fx.boost === 3 && !reduced.matches) HD2D.flash?.(0.55);
+    const shot = BattleCam.plan(fx, points, duration);
+    shot.melee = melee; // a melee hero is already beside the target: no foreground double
+    action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
     $('.battleview').classList.add('animated');
-    $('.callout').textContent = fx.name;
+    $('.callout').textContent = fx.duo != null ? 'Duo · ' + fx.name : fx.name;
+    $('.callout').classList.toggle('duo', fx.duo != null);
+    if (fx.duo != null && !reduced.matches) HD2D.flash?.(0.5);
     $('#announce').textContent = g.log;
     if (!reduced.matches) {
+      const stack = {};
       for (const [slot, txt, kind] of fx.hits) {
         const point = points[slot];
+        if (!point) continue;
+        // Extra words on one fighter (Break!, Shatter!) rise in a column above the number.
+        const tier = (stack[slot] = (stack[slot] ?? -1) + 1);
         const label = document.createElement('div');
         label.className = 'hitlabel ' + kind;
         const word = txt.split(' ');
@@ -2415,9 +2923,12 @@
           'left:' +
           point.x +
           'rem;top:' +
-          Math.max(137, point.foot - point.h) +
+          Math.max(137 - tier * 40, point.foot - point.h - tier * 40) +
           'rem;--wait:' +
-          duration * 0.46 +
+          // On a big move the number waits for the white flash to clear.
+          (duration * (shot.tier === 'big' ? 0.62 : 0.54) +
+            60 * fx.hits.findIndex(([s]) => s === slot) +
+            130 * tier) +
           'ms;--life:' +
           duration * 0.56 +
           'ms';
@@ -2433,15 +2944,18 @@
     } else {
       $('.callout').textContent = fx.name + ' ' + fx.hits.map((h) => h[1]).join('  ');
     }
+    fx.boss = fx.source >= 4 && g.enemies[fx.source - 4]?.type === 'boss';
     music.action(fx, duration, g.heroes[fx.source]?.id);
     setTimeout(() => finishAction(fx), duration);
   }
   function playBattle(t) {
     const scene = currentBattle;
     if (!scene) return;
+    if (autoBattle && !autoTimer && !busy && !dialog && !show && screen() === 'combat' && DB.current(g))
+      autoTimer = setTimeout(autoStep, 450 / speed);
     const motion = action && !reduced.matches ? action : null;
     const p = motion ? clamp((t - motion.start) / motion.duration) : 0;
-    if (!motion && t - (scene.lastPaint || -100) < 55) return;
+    if (!motion && !show && t - (scene.lastPaint || -100) < 55) return;
     scene.lastPaint = t;
     const time = reduced.matches ? 0 : t * 0.001;
     const fx = motion?.fx;
@@ -2450,9 +2964,23 @@
     const lift = ease(clamp((p - 0.12) / 0.32)) * (1 - ease(clamp((p - 0.61) / 0.34)));
     const windup = Math.sin(Math.PI * clamp(p / 0.22));
     const recoil = Math.sin(Math.PI * clamp((p - 0.5) / 0.28));
+    const cam = motion ? BattleCam.frame(motion.shot, p, scene.w, scene.h, scene.small ? 0.4 : 1) : null;
+    const staged = show ? BossFight.frame(show, t) : null;
+    if (show && staged) stageShow(scene, staged, t);
     for (const f of scene.figures) {
       const { id, hero, point, body, ink, el } = f;
-      const source = fx?.source === id;
+      if (f.aura) {
+        // The boss's aura: full blaze during the power-up, a steady burn once enraged.
+        const boss = body.form === 2 ? 0.95 : body.enraged ? 0.55 : 0;
+        const lift = staged && staged.beat.kind === 'aura' ? Math.min(1, staged.p * 2.2) : staged?.aura || 0;
+        const burst = staged && staged.beat.kind === 'aura' ? Math.max(0, (staged.p - 0.45) / 0.55) : 0;
+        const tone = BossFight.info(body.id).tone;
+        BossFight.aura(f.aura, time, Math.max(boss, lift), burst, tone);
+        if (body.form === 2 && body.hp) StatusFX.formGround(f.aura, time, tone);
+        f.glow = BossFight.rim(Math.max(boss * 0.7, lift), tone, time);
+      }
+      const source = fx?.source === id || (fx?.duo != null && fx.duo === id);
+      const second = fx?.duo === id;
       const hit = fx?.hits.find(
         ([i, label, kind]) => i === id && (label === 'Block' || ['hurt', 'crit', 'dot'].includes(kind)),
       );
@@ -2467,8 +2995,8 @@
           const target = motion.target;
           const sign = hero ? 1 : -1;
           const gap = clamp((point.h + target.h) * 0.47, 62, 177);
-          dx = (target.x + sign * gap - point.x) * lift + sign * windup * 12;
-          dy = (target.foot - point.foot) * lift - Math.sin(lift * Math.PI) * 34;
+          dx = (target.x + sign * gap * (second ? 1.45 : 1) - point.x) * lift + sign * windup * 12;
+          dy = (target.foot + (second ? 26 : 0) - point.foot) * lift - Math.sin(lift * Math.PI) * (second ? 48 : 34);
         } else if (motion.pose !== 'defend') {
           dx = (hero ? -13 : 15) * lift;
           dy = -5 * Math.sin(Math.PI * p);
@@ -2480,6 +3008,8 @@
         pose = 'defend';
         phase = clamp((p - 0.13) / 0.75);
       }
+      // The struck fighter stays solid in front of the spell's body, lit by it.
+      el.classList.toggle('struck', !!(hit && !hero && p > 0.44 && p < 0.86));
       if (hit && p > 0.5 && !blocking) {
         pose = 'hurt';
         phase = clamp((p - 0.5) / 0.42);
@@ -2492,43 +3022,89 @@
         phase = 0.5;
       }
       if (motion) {
+        // Fighters nearer the camera slide further while it swings round.
+        dx += BattleCam.parallax(cam, point.foot, scene.h);
         el.style.transform = 'translate(' + dx.toFixed(2) + 'rem,' + dy.toFixed(2) + 'rem)';
         el.style.zIndex = source ? '6' : '';
         points[id] = { ...point, x: point.x + dx, y: point.y + dy };
         ink.canvas.style.filter =
-          hit && p > 0.5 && p < 0.65 ? 'brightness(2.9) drop-shadow(0 0 10rem #ffca6e)' : '';
+          hit && p > 0.5 && p < 0.65 ? 'brightness(1.9) sepia(0.45) drop-shadow(0 0 10rem #ffca6e)' : '';
       }
-      ink.clearRect(0, 0, 360, 290);
-      if (hero) drawHero(ink, body.id, 180, 284, 200, time + id * 0.57, pose, phase);
+      if (staged && !hero && body.type === 'boss') {
+        const k = staged.beat.kind;
+        if (k === 'aura') {
+          pose = 'cast';
+          phase = staged.p < 0.45 ? staged.p : 0.46 + (staged.p - 0.45) * 0.98;
+        }
+      }
+      if (f.aura) {
+        // Emerges from shadow during the entrance, then burns with a rim of light.
+        const dark = staged && staged.beat.kind === 'enter' && !show.rage;
+        ink.canvas.style.filter =
+          'drop-shadow(0 2rem 2rem #21161751) ' +
+          (body.form === 2 ? 'saturate(1.35) contrast(1.1) hue-rotate(-14deg)' : 'saturate(0.88)') +
+          (dark ? ' brightness(' + Math.max(0, Math.min(1, staged.p * 1.6 - 0.2)).toFixed(2) + ')' : '') +
+          (f.glow || '');
+      }
+      ink.clearRect(0, 0, 520, 360);
+      if (hero) drawHero(ink, body.id, 260, 354, 200, time + id * 0.57, pose, phase);
       else {
         ink.save();
-        ink.translate(360, 0);
+        ink.translate(520, 0);
         ink.scale(-1, 1);
-        drawMonster(ink, body.id, 180, 284, 200, time + id * 0.33, pose, phase);
+        // A second form stands a little taller.
+        drawMonster(ink, body.id, 260, 354, body.form === 2 ? 214 : 200, time + id * 0.33, pose, phase);
         ink.restore();
+        if (body.form === 2 && body.hp && pose !== 'fallen')
+          StatusFX.form(ink, time, BossFight.info(body.id).tone, 'f' + body.id);
       }
+      // Burn, chill, poison, hex and the rest show on the body itself.
+      if (body.hp && pose !== 'fallen') StatusFX.draw(ink, body.buffs, time + id * 0.21, (hero ? 'h' : 'm') + body.id);
     }
+    if (show && !staged) endShow();
     if (!motion) return;
-    const { w, h, lens, effect } = scene;
-    effect.clearRect(0, 0, w, h);
-    drawSpell(effect, fx, points, p);
-    // Pan toward the receiver while the combatants converge. Interface stays anchored.
-    const focus = motion.target;
-    const slam = fx.hits.some(([, , k]) => ['hurt', 'crit'].includes(k));
-    const shake = slam ? Math.max(0, 1 - Math.abs(p - 0.54) * 10) * (fx.name === 'Inferno' ? 9 : 4) : 0;
-    const zoom = 1 + (strike ? 0.1 : 0.07) * Math.sin(Math.PI * p) ** 2;
-    const pan = (w / 2 - focus.x) * (zoom - 1),
-      bob = (h / 2 - focus.y) * (zoom - 1);
-    const camera =
+    const { w, h, lens, effect, light, floor } = scene;
+    effect.clearRect(0, 0, w + 2 * SPELL_OX, h);
+    light.clearRect(0, 0, w + 2 * SPELL_OX, h);
+    floor.clearRect(0, 0, w + 2 * SPELL_OX, h);
+    drawSpell(effect, fx, points, p, light, floor);
+    // HD-2D camera (camera.js): push in on the caster, swing to the target, shake
+    // on the blow, hard cut back to the wide shot. The interface stays anchored.
+    lens.style.transform =
       'translate(' +
-      (pan + Math.sin(t * 0.08) * shake).toFixed(2) +
+      cam.tx.toFixed(2) +
       'rem,' +
-      (bob + Math.cos(t * 0.052) * shake).toFixed(2) +
+      cam.ty.toFixed(2) +
       'rem) scale(' +
-      zoom.toFixed(4) +
+      cam.zoom.toFixed(4) +
+      ') rotate(' +
+      (cam.roll || 0).toFixed(3) +
+      'deg)' +
+      (cam.mirror ? ' translateX(' + (2 * cam.axis - w).toFixed(2) + 'rem) scaleX(-1)' : '');
+    lens.classList.toggle('mirror', !!cam.mirror);
+    const view = cam.world,
+      remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1,
+      vw = innerWidth / remPx,
+      vh = innerHeight / remPx;
+    // Overscan the painting so a pan or a swing never shows its edge.
+    const cover = Math.max(
+      view.zoom,
+      1 + (2 * Math.abs(view.tx) + 30) / vw + Math.abs(view.yaw) * 0.012,
+      1 + (2 * Math.abs(view.ty) + 30) / vh,
+    );
+    scenery.style.transform =
+      'perspective(1500rem) translate(' +
+      view.tx.toFixed(2) +
+      'rem,' +
+      view.ty.toFixed(2) +
+      'rem) rotateY(' +
+      view.yaw.toFixed(3) +
+      'deg) rotate(' +
+      (view.roll || 0).toFixed(3) +
+      'deg) scale(' +
+      (cover + Math.abs(view.roll || 0) * 0.012).toFixed(4) +
       ')';
-    lens.style.transform = camera;
-    scenery.style.transform = camera;
+    HD2D.play(t, cam, w, h);
   }
 
   /* Overlays pause the enemy timer. */
@@ -2563,7 +3139,39 @@
     updateFocus(previous);
     if (screen() === 'combat' && !DB.current(g)) scheduleEnemy();
   }
+  // Bestiary: every foe the party has found a weakness on, with what is known.
+  function bestiaryText() {
+    const book = data?.bestiary || {};
+    const ids = Object.keys(book).filter((id) => foes[id] && book[id].length);
+    if (!ids.length)
+      return [['Nothing recorded yet', 'Hit a foe with its weakness to record it here. Ren the Thief learns every weakness of whatever he strikes.']];
+    return ids.map((id) => [foes[id][0], 'Weak to ' + book[id].map((t) => sigil(t) + ' ' + t).join(', ') + ' · Resists ' + foes[id][2]]);
+  }
+  // Journal: one page per star fragment, each with a painting.
+  function journalText() {
+    const have = Math.min(DB.FRAGMENTS, Number(data?.fragments) || 0);
+    const quests = DB.quests
+      .map((q, id) => [q, Math.min(3, Number(data?.quests?.[id]) || 0), id])
+      .filter(([, n]) => n > 0)
+      .map(([q, n, id]) => classes[id].given + ' · ' + (n === 3 ? q[0] + ' (' + q[3] + ')' : 'part ' + n + ' of 3'));
+    return [
+      [
+        'Star fragments · ' + have + ' of ' + DB.FRAGMENTS,
+        'Treasure-room guards carry pieces of the fallen star. Each one opens a page.' +
+          (quests.length ? '<br>Hero quests: ' + quests.join(' · ') : ''),
+      ],
+      ...Story.journal.map(([h, p], i) =>
+        i < have
+          ? [h, '<img class="journal-art" alt="" src="art/journal/' + Story.pages[i] + '.webp">' + p]
+          : ['Page ' + (i + 1) + ' · sealed', 'Find another star fragment in a treasure room.'],
+      ),
+    ];
+  }
   const guideText = [
+    [
+      'Stories on the climb',
+      'Each hero has a personal quest told after boss wins. Treasure-room guards carry star fragments that open journal pages (see the Journal tab). Choice rooms ask hard questions, and Bram’s inn changes as the realms fall.',
+    ],
     [
       'The Transcendent Tower',
       'Legends promise the power of the gods to those who reach the summit. Few return. Lead four heroes up three floors. Choose a dungeon, shop and clear five rooms before each boss.',
@@ -2575,6 +3183,14 @@
     [
       'Use weaknesses',
       'Matching a weakness deals 50% more damage. A resisted attack deals 30% less. The action menu shows the final damage. Defend halves the next hit and restores 4 MP.',
+    ],
+    [
+      'Break, boost and combos',
+      'Weakness hits knock out a foe’s shield pips. At zero it breaks: it loses its next turn and takes 50% more damage. Each hero gains a boost point per turn (up to 5); press B or View to spend up to 3 on one action for +50% power each. Burn meets ice to Shatter; poison on an exposed foe Spreads. F or L3 toggles 2× speed, U or R3 auto battle. From the third realm, bosses take a second form at half HP.',
+    ],
+    [
+      'Duo techniques and Abyss Ranks',
+      'Heroes who win three fights together unlock a duo technique (Kaito and Takeru, Hikari and Shion, Ren and Asagi and more). It appears in the battle menu and costs 2 boost points from both. After reaching the summit, pick an Abyss Rank in the dungeon map for tougher foes and more gold.',
     ],
     [
       'Claim a reward',
@@ -2610,7 +3226,7 @@
     ],
     [
       'Controller',
-      'D-pad or left stick to move, A to select, B to go back. Bumpers target foes. Left and right change attack type. Start enters the dungeon or opens the menu. X opens the bag. Y opens this guide. LB visits the inn between rooms.',
+      'D-pad or left stick to move, A to select, B to go back. Bumpers target foes. Left and right change attack type. Start enters the dungeon or opens the menu. X opens the bag. Y opens this guide. LB visits the inn between rooms. In battle, View boosts, L3 toggles speed and R3 auto battle.',
     ],
     [
       'Lasting bonuses',
@@ -2630,10 +3246,21 @@
         break;
       case 'guide':
       case 'effects':
+      case 'bestiary':
+      case 'journal':
       case 'controls': {
         title = 'How to play';
-        const pages = { guide: 'Adventure', effects: 'Effects', controls: 'Controls' };
-        const info = dialog === 'guide' ? guideText : dialog === 'effects' ? effectText : controlText;
+        const pages = { guide: 'Adventure', effects: 'Effects', controls: 'Controls', bestiary: 'Bestiary', journal: 'Journal' };
+        const info =
+          dialog === 'guide'
+            ? guideText
+            : dialog === 'effects'
+              ? effectText
+              : dialog === 'bestiary'
+                ? bestiaryText()
+                : dialog === 'journal'
+                  ? journalText()
+                  : controlText;
         text =
           row(
             Object.entries(pages)
@@ -2886,7 +3513,7 @@
     const n = number(id);
     if (id === 'close' || id === 'resume' || id === 'mixdone') return closeDialog();
     if (dialog === 'mixer') return Mixer.preview(id, muted, tip);
-    if (['guide', 'controls', 'effects', 'abandon', 'mixer'].includes(id)) return openDialog(id);
+    if (['guide', 'controls', 'effects', 'bestiary', 'journal', 'abandon', 'mixer'].includes(id)) return openDialog(id);
     if (actName(id) === 'equipment') {
       Equipment.open(n);
       openDialog('equipment');
@@ -2954,6 +3581,7 @@
   function frame(t) {
     requestAnimationFrame(frame);
     pollPads(t);
+    if (Cinema.active) return;
     if (screen() === 'combat') playBattle(t);
     if (t - last < 45) return;
     last = t;
@@ -2962,6 +3590,7 @@
     ctx.clearRect(0, 0, w, h);
     const motion = !reduced.matches;
     Ambience.draw(motion && screen() === 'combat' ? landscape : null, t);
+    if (screen() === 'combat') HD2D.tick(t);
     if (front) {
       if (front === 'prologue' && dialog) {
         intro.last = t;

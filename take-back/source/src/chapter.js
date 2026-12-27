@@ -10,6 +10,9 @@ import { glow, cone, glowTex } from './kit.js'
 import { halberdCrate, crowTag, surveillanceBoard, halberdMark } from './storykit.js'
 import * as CH2 from './ch2.js'
 import * as CH3 from './ch3.js'
+import * as CH4 from './ch4.js'
+import * as CH5 from './ch5.js'
+const MODS = { 2: CH2, 3: CH3, 4: CH4, 5: CH5 }
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const $ = id => document.getElementById(id)
@@ -26,9 +29,11 @@ export const SQUAD = ['RICHARDS', 'OWENS']   // Carl Richards and Rick Owens; th
 function rotorTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')
   x.translate(128, 128)
-  for (let i = 0; i < 70; i++) { const r = 20 + Math.random() * 106; x.strokeStyle = `rgba(255,255,255,${.04 + Math.random() * .12})`; x.lineWidth = 1 + Math.random() * 3; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.stroke() }
-  // the tip path: a brighter ring where the blade tips smear
-  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 124, 0, Math.PI * 2); x.stroke()
+  // a soft blur that thickens toward the tips, with four smeared blade sweeps (not rings: rings read as a target)
+  const rg = x.createRadialGradient(0, 0, 14, 0, 0, 127); rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(.6, 'rgba(255,255,255,.05)'); rg.addColorStop(.94, 'rgba(255,255,255,.13)'); rg.addColorStop(1, 'rgba(255,255,255,0)')
+  x.fillStyle = rg; x.beginPath(); x.arc(0, 0, 127, 0, Math.PI * 2); x.fill()
+  for (let b = 0; b < 4; b++) for (let k = 0; k < 26; k++) { const a0 = b * Math.PI / 2 - k * .035; x.strokeStyle = `rgba(255,255,255,${.09 * (1 - k / 26)})`; x.lineWidth = 3
+    x.beginPath(); for (let r = 16; r <= 124; r += 6) { const a = a0 - (r / 124) * .05; r === 16 ? x.moveTo(Math.cos(a) * r, Math.sin(a) * r) : x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.stroke() }
   const t = new T.CanvasTexture(c); return t
 }
 // the airframe's paint: matte charcoal with panel lines, rivet rows, scuffs and exhaust soot
@@ -125,12 +130,12 @@ export function makeHeli() {
   const glowAt = (c, x, y, z, s) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: c, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.setScalar(s); g.add(sp); return sp }
   const nav = (c, x, y, z) => { const s = new T.Mesh(new T.SphereGeometry(.06, 8, 6), new T.MeshBasicMaterial({ color: c })); s.position.set(x, y, z); g.add(s); return s }
   const beacon = nav(0xff2010, 0, 1.4, -1.2); nav(0xff2010, -2.05, .1, -.1); nav(0x20ff40, 2.05, .1, -1)
-  const bGlow = glowAt(new T.Color(6, .5, .3), 0, 1.4, -1.2, 1.4)
+  const bGlow = glowAt(new T.Color(3, .3, .2), 0, 1.4, -1.2, 1)
   glowAt(new T.Color(3, .3, .2), -2.05, .1, -.1, .7); glowAt(new T.Color(.3, 3, .6), 2.05, .1, -1, .7)
   const strobe = glowAt(new T.Color(9, 9, 9), 0, 1.15, -6.9, 0)
   // rotors: a lit disc with blur rings and four thin blades
   const mast = new T.Group(); mast.position.set(0, 1.55, -.1); g.add(mast)
-  const discMat = new T.MeshBasicMaterial({ map: rotorTex(), color: 0x8a8c88, transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide })
+  const discMat = new T.MeshBasicMaterial({ map: rotorTex(), color: 0x8a8c88, transparent: true, opacity: .45, depthWrite: false, side: T.DoubleSide })
   const disc = new T.Mesh(new T.CircleGeometry(5.6, 48), discMat); disc.rotation.x = -Math.PI / 2; mast.add(disc)
   const blades = new T.Group(); mast.add(blades)
   for (let i = 0; i < 4; i++) { const b = new T.Mesh(new T.BoxGeometry(.28, .04, 5.5), dark); b.position.z = 2.75; const p = new T.Group(); p.rotation.y = i * Math.PI / 2; p.add(b); blades.add(p) }
@@ -142,7 +147,7 @@ export function makeHeli() {
     g, muzzle, lens, beacon,
     spin(dt, t) {
       blades.rotation.y += dt * 28; tail.rotation.x += dt * 40; drum.rotation.x += dt * (this.firing ? 60 : 0)
-      const on = (t * 1.4 % 1) < .15; beacon.visible = on; bGlow.scale.setScalar(on ? 1.6 : 0)
+      const on = (t * 1.4 % 1) < .15; beacon.visible = on; bGlow.scale.setScalar(on ? 1 : 0)
       strobe.scale.setScalar((t * .9 % 1) < .05 ? 3 : 0)
       flash.scale.setScalar(this.firing && Math.random() < .7 ? .9 + Math.random() * .8 : 0)
     },
@@ -176,8 +181,7 @@ export class Chapter {
   // the Chapter 1 card on the menu sends us here
   begin(diff, time = 'night', n = 1) {
     this.active = true; this.diff = diff; this.time = time === 'day' ? 'day' : 'night'; this.n = n
-    if (n === 2) return CH2.begin(this, diff)
-    if (n === 3) return CH3.begin(this, diff)
+    if (MODS[n]) return MODS[n].begin(this, diff)
     this.card('CHAPTER 1', 'Take Back',
       `A scientist has been taken from a research site, together with the intel he was carrying. Team TB-07 is sent in ${this.time === 'day' ? 'by day' : 'at night'} to bring both back, with OVERWATCH running the operation from the other end of the radio.<br><br>OVERWATCH puts him in the main house of a compound held by the Vrana Brigade, a militia that sells to whoever pays. Get past the checkpoint, through the courtyard and into the house, then find him.<br><br><small>You are Officer Matthews. With you: Carl Richards and Rick Owens.</small>`,
       'Begin', () => this.h.startMap({ map: 'checkpoint', time: this.time, squad: 2, diff, chapter: 1 }))
@@ -186,8 +190,7 @@ export class Chapter {
   get noRevive() { return this.active && (this.G.last?.chapter || 1) > 1 }
   // a chapter map is built but not sealed yet: lay the chapter's own props, enemies and objectives into it
   prep(w, map, opts) {
-    if (opts.chapter === 2) return CH2.prep(this, w, map, opts)
-    if (opts.chapter === 3) return CH3.prep(this, w, map, opts)
+    if (MODS[opts.chapter]) return MODS[opts.chapter].prep(this, w, map, opts)
     if (opts.map === 'checkpoint') {
       // who supplies the Brigade: Halberd crates stacked by the garages, and the crow sprayed on the walls
       halberdCrate(w, -16.5, 0, -63.5, .1); halberdCrate(w, -16.4, .7, -63.6, .16); halberdCrate(w, -14.8, 0, -64.2, -.2)
@@ -213,8 +216,7 @@ export class Chapter {
   // called by startMap once a chapter map is built
   onStart(map, opts) {
     const G = this.G
-    if (opts.chapter === 2) return CH2.onStart(this, map, opts)
-    if (opts.chapter === 3) return CH3.onStart(this, map, opts)
+    if (MODS[opts.chapter]) return MODS[opts.chapter].onStart(this, map, opts)
     if (opts.map === 'checkpoint') {
       map.objectives[0].text = 'You have been spotted: fight through the checkpoint'
       map.objectives[map.objectives.length - 1].text = 'Get to the main house door'
@@ -228,13 +230,19 @@ export class Chapter {
   }
   // an objective was just completed on a chapter map
   objective(key, i) {
-    if (this.n > 1) return (this.n === 2 ? CH2 : CH3).objective(this, key, i)
+    if (this.n > 1) return MODS[this.n].objective(this, key, i)
     if (key !== 'house') return
     if (i === 2) this.line(`${SQUAD[1]}: Offices are clear. Keep going, next floor.`, 'vo-offices', 4.2)
     if (i === 4) this.line(`${SQUAD[0]}: Top floor. He should be through that door.`, 'vo-topfloor', 3)
   }
   // a subtitle with its recorded line (the subtitle still shows if the sound has not loaded)
-  line(text, vo, dur, o) { this.sub(text, dur ?? 3); if (vo) A.say(vo, o); this.G.commsT = Math.max(this.G.commsT || 0, (dur ?? 3) + .6) }
+  // a spoken line: the subtitle stays up at least as long as the recording (plus a beat), so a slower take never loses its words early
+  line(text, vo, dur, o) {
+    let d = dur ?? 3
+    const src = vo ? A.say(vo, o) : null
+    if (src) d = Math.max(d, src.buffer.duration + (o?.delay || 0) + .4)
+    this.sub(text, d); this.G.commsT = Math.max(this.G.commsT || 0, d + .6)
+  }
   // the opening: a searchlight on the hut roof swings round onto the team, the siren starts, the post opens fire
   spotted(map) {
     const G = this.G, w = G.world
@@ -266,15 +274,15 @@ export class Chapter {
   }
   // a map's last objective is done
   done(key) {
-    if (this.n > 1) return (this.n === 2 ? CH2 : CH3).done(this, key)
+    if (this.n > 1) return MODS[this.n].done(this, key)
     if (key === 'checkpoint') { this.stopSiren?.(); this.h.startMap({ ...this.G.last, map: 'house', loadTitle: 'Chapter 1 · The main house' }); return true }
     return false
   }
   sub(text, dur = 3.5) {
-    const s = $('sub'); s.textContent = text; s.classList.add('on'); clearTimeout(this.subT); this.subT = setTimeout(() => s.classList.remove('on'), dur * 1000)
+    const s = $('sub'); s.textContent = text; s.classList.add('on'); clearTimeout(this.subT); this.G.subLeft = dur; this.subT = setTimeout(() => { if (!['play', 'scene', 'dead', 'pause'].includes(this.G.state)) s.classList.remove('on') }, dur * 1000)
   }
   fade(k) { $('fade').style.opacity = k }
-  quit() { CH2.quit?.(this); CH3.quit?.(this); this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; this.wash?.stop(.2); this.wash = null; this.G.slowT = 0; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }
+  quit() { for (const k in MODS) MODS[k].quit?.(this); this.active = false; A.hush(); this.stopSiren?.(); this.rotor?.stop(); this.rotor = null; this.wash?.stop(.2); this.wash = null; this.G.slowT = 0; A.muffle(false); this.fade(0); $('sub').classList.remove('on') }
 
   // ----------------------------------------------------------------------------------------- the trap
   trap() {

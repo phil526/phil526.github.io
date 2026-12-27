@@ -27,8 +27,8 @@ const checkedStock = (g, evil) => {
   return stock;
 };
 
-assert.equal(catalog.length, 32);
-assert.equal(new Set(ids(catalog)).size, 32);
+assert.equal(catalog.length, 48);
+assert.equal(new Set(ids(catalog)).size, 48);
 for (const item of catalog) {
   assert(!DB.stock[item.id]);
   assert.equal(
@@ -53,7 +53,7 @@ for (const evil of [false, true]) {
   );
   for (let slot = 0; slot < 4; slot++) {
     const pool = catalog.filter((item) => item.cursed === evil && item.slot === slot);
-    assert.equal(pool.length, 4);
+    assert.equal(pool.length, 6);
   }
 
   // Visit the pouch, inspect empty sockets and trade. No action rerolls stock.
@@ -177,5 +177,5 @@ for (let id = 0; id < DB.classes.length; id++) {
   assert.notEqual(transferred.boon, slots[0].boon);
   for (const [stat, n] of Object.entries(item.stats)) assert.equal(friend[stat], n);
 }
-assert.equal(boons.size, 24);
-console.log('OK 24 class bonuses, regular and cursed equipment, swaps and free transfers');
+assert.equal(boons.size, 27); // recruits add Dark, MP-skill and boss boons
+console.log('OK ' + boons.size + ' class bonuses, regular and cursed equipment, swaps and free transfers');

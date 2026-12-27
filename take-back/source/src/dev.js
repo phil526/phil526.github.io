@@ -28,6 +28,7 @@ export const PARTS = [
   [1, 'checkpoint', 'Ch 1 · Checkpoint'], [1, 'house', 'Ch 1 · Main house'],
   [2, 'wards', 'Ch 2 · Wards'], [2, 'basement', 'Ch 2 · Basement'], [2, 'hospital', 'Ch 2 · Back gate'], [2, 'road', 'Ch 2 · Chase'], [2, 'docks', 'Ch 2 · Docks'],
   [3, 'city', 'Ch 3 · City'],
+  [4, 'hollow', 'Ch 4 · Hollow Ground'], [5, 'airfield', 'Ch 5 · Varek Airfield'],
 ]
 // build the panel into el. inGame: the actions that only make sense in a running map are shown
 export function buildDev(el, G, inGame) {

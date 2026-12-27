@@ -1,9 +1,10 @@
 /* Illustrations, encounter previews and place-specific ambient effects. All
    combat numbers and reward previews are read from the rules in model.js. */
 const DungeonViews = (() => {
-  const labels = ['Normal', 'Challenging', 'Hard', 'Brutal'];
-  const numerals = ['I', 'II', 'III', 'IV'];
-  const scene = (i) => ['var(--keep)', 'var(--briar)', 'var(--rime)', 'var(--eclipse)'][i];
+  const labels = ['Normal', 'Challenging', 'Hard', 'Brutal', 'Savage', 'Merciless', 'Nightmare', 'Abyssal'];
+  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  const lands = ['keep', 'briar', 'rime', 'eclipse', 'tide', 'storm', 'sakura', 'abyss'];
+  const scene = (i) => 'var(--' + (lands[i] || 'keep') + ')';
   const sprite = (id, size) =>
     '<canvas data-monster="' +
     id +
@@ -14,7 +15,7 @@ const DungeonViews = (() => {
     '" aria-hidden="true"></canvas>';
   const diamonds = (rank) =>
     '<span class="risk" aria-hidden="true">' +
-    [0, 1, 2, 3].map((i) => '<i class="' + (i <= rank ? 'lit' : '') + '"></i>').join('') +
+    [0, 1, 2, 3].map((i) => '<i class="' + (i <= rank % 4 ? 'lit' : '') + (rank > 3 ? ' deep' : '') + '"></i>').join('') +
     '</span>';
   function selection(data, run, pick, button, floor = run?.floor || 1) {
     const z = DB.zones[pick],
@@ -23,7 +24,8 @@ const DungeonViews = (() => {
     const route = DB.zones
       .map((area, i) => {
         const checked = pick === i,
-          bossName = DB.foes[area.boss][0],
+          open = DB.zoneOpen(data, i),
+          bossName = open ? DB.foes[area.boss][0] : 'Locked',
           clears = data.clears[i];
         const badge = clears
           ? '<span class="clear-badge" title="' +
@@ -33,18 +35,20 @@ const DungeonViews = (() => {
             clears +
             '</span>'
           : '';
-        const title = area.name + ', ' + labels[i] + ', boss ' + bossName + ', ' + clears + ' clears';
+        const title = open
+          ? area.name + ', ' + labels[i] + ', boss ' + bossName + ', ' + clears + ' clears'
+          : area.name + ', locked. ' + DB.lockReason(i);
         return button(
           'zone-' + i,
           `
        <span class="landscape" style="background-image:${scene(i)}"></span>
        <span class="sector">${numerals[i]}</span>${badge}
-       <span class="patron">${sprite(area.boss, 208)}</span>
+       ${open ? `<span class="patron">${sprite(area.boss, 208)}</span>` : `<span class="zone-lock">${uiIcon('lock')}</span>`}
        <span class="zone-text"><span class="zone-title">${area.name}</span>
        <span class="zone-boss">${bossName}</span>
        <span class="zone-rank">${diamonds(i)}${labels[i]}</span></span>
        ${corners()}`,
-          'route-tile route-' + i + (checked ? ' chosen-zone' : ''),
+          'route-tile route-' + i + (checked ? ' chosen-zone' : '') + (open ? '' : ' locked-zone'),
           'aria-label="' + title + '" aria-pressed="' + checked + '"',
         );
       })
@@ -96,7 +100,16 @@ const DungeonViews = (() => {
         <p>Per battle · ${z.gold} gold · ${z.xp} XP · ${z.ap} AP</p>
        </div>
      </section>
-     <div class="travel-controls"><span>${sub}</span>${button('travel', uiIcon('map') + go + corners(), 'embark travel')}</div>
+     <div class="travel-controls"><span>${sub}</span>${
+       data.summits
+         ? button(
+             'abyssrank',
+             uiIcon('tick') + 'Abyss Rank ' + (data.rank || 0) + ' / ' + Math.min(5, data.summits) + corners(),
+             'embark rank',
+             'title="Each rank: foes +15% HP, +10% attack, more shield; +20% gold. Rank 3+: bosses enrage at 60% HP. Applies from your next climb."',
+           )
+         : ''
+     }${button('travel', uiIcon('map') + go + corners(), 'embark travel')}</div>
    </div>`;
   }
   // Silhouettes cut into the chart, with negative space for the parchment.
@@ -109,17 +122,25 @@ const DungeonViews = (() => {
       '<path d="M0-49 -16-16 -28-32 -28 4 -18 18 -12 34 0 43Z M-34-8 -64-32 -53-3 -76-11 -49 17 -27 13Z M-29 22 -40 22 -24 40Z"/><path fill="var(--paper)" d="M0-36 -10-9 0-17Z M-23-14 -20 0 -13 5Z M-23 3 -5 9 -10 15 -19 11Z M0 16 -5 28 0 34Z M-54-17 -45 4 -35 7Z"/>',
       '<path d="M0-51 -6-35 0-29 6-35Z M-18-13 -48-31 -81-32 -61-17 -74-17 -55-3 -65-2 -42 9 -52 10 -29 18 -21 10Z M-5 7 -20 24 -14 30 -4 21 0 44 0 2Z"/><path fill="var(--paper)" d="M-66-27 -33-16 -20-6 -41-14Z M-55-13 -29-3 -20 4Z M-43 0 -24 7 -30 8Z"/>',
     ];
+    const art = parts[((zone - 1) % 3) + 1];
     const halo =
-      zone === 3
+      zone === 3 || zone === 7
         ? '<circle r="24" cy="-7" stroke="currentColor" fill="var(--paper)" stroke-width="3"/><circle r="18" cy="-7"/><path d="M-14-7 0-13 14-7 0 0Z" fill="var(--paper)"/><path d="M0-12 4-7 0-1 -4-7Z"/>'
         : '';
-    return `<svg class="keep-crest" viewBox="-88 -55 176 110" fill="currentColor" aria-hidden="true"><circle cy="-2" r="42" fill="none" stroke="currentColor" stroke-dasharray="2 4" stroke-width="1.5"/><circle cy="-2" r="39" fill="none" stroke="currentColor"/>${parts[zone]}<g transform="scale(-1 1)">${parts[zone]}</g>${halo}</svg>`;
+    return `<svg class="keep-crest" viewBox="-88 -55 176 110" fill="currentColor" aria-hidden="true"><circle cy="-2" r="42" fill="none" stroke="currentColor" stroke-dasharray="2 4" stroke-width="1.5"/><circle cy="-2" r="39" fill="none" stroke="currentColor"/>${art}<g transform="scale(-1 1)">${art}</g>${halo}</svg>`;
   }
   function weather(ctx, w, h, t, zone) {
     ctx.save();
     const snow = zone === 2,
-      leaves = zone === 1;
-    const colors = leaves
+      leaves = zone === 1 || zone === 6;
+    const colors =
+      zone === 6
+        ? ['#ffc6dc', '#ffe3ee', '#ff9cc2']
+        : zone === 4
+          ? ['#8ff0d8', '#d4fff4', '#5fd0ff']
+          : zone === 5
+            ? ['#fff3a0', '#c8d8ff', '#ffffff']
+            : leaves
       ? ['#fbec84', '#cdf060', '#ffe082']
       : snow
         ? ['#bcefff', '#ffffff', '#ecffff']
@@ -132,15 +153,15 @@ const DungeonViews = (() => {
       const d = (w / 800 + 0.72) * (1 + 0.38 * k);
       ctx.globalAlpha = (0.46 + 0.3 * Math.sin(phase * 2)) * (snow ? 0.87 : 1);
       ctx.fillStyle = colors[k];
-      const sy = zone === 3 ? h - y : y;
+      const sy = zone === 3 || zone === 7 || zone === 4 ? h - y : y;
       ctx.fillRect(Math.round(x), Math.round(sy), d, d);
       if (leaves && i % 3 === 0) ctx.fillRect(x + d * Math.cos(phase), sy + d, d * 1.3, d * 0.75);
-      if ((snow || zone === 3) && i % 7 === 0) {
+      if ((snow || zone === 3 || zone === 7) && i % 7 === 0) {
         ctx.fillRect(x - d, sy, 3 * d, d * 0.6);
         ctx.fillRect(x, sy - d, d * 0.6, 3 * d);
       }
     }
     ctx.restore();
   }
-  return { scene, selection, crest, weather };
+  return { scene, selection, crest, weather, lands };
 })();

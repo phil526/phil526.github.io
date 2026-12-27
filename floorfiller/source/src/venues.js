@@ -1,0 +1,67 @@
+// The three venues. Each is a photo plate (made in ChatGPT, lights off) with the camera that took it worked out
+// from the picture: horizon row, focal length in plate pixels and the eye height. Everything live (crowd, beams,
+// light on the floor, mirror-ball dots) is placed in metres in that camera's world, so it lands on the photo exactly.
+// World: camera at (0, h, 0) looking down -Z, floor at y = 0.
+
+export const VENUES = {
+  loft: {
+    name: 'The Loft', sub: 'The Depot, SE1 • upstairs', night: 'Tuesday, 10:40pm',
+    plate: 'plates/loft.jpg', W: 1672, H: 941, f: 800, cx: 836, cy: 349, h: 1.7,
+    // room box for light hits: x from left wall to right wall, back wall z, ceiling y
+    box: { x0: -5.6, x1: 4.3, z1: -11.0, y1: 2.75 },
+    floor: [[-4.6, -3.8], [3.0, -3.8], [3.6, -10.2], [-4.9, -10.2]],   // where people can stand (x, z)
+    keepOut: [[-6, -2, -4.3, -11]],                                     // bar counter strip
+    crowd: { start: 12, max: 46 },
+    view: { u: 0.5, hz: 0.42, zoom: 1.0 },
+    led: [0.85, 0.06, 0.03], wash: [0.55, 0.05, 0.03],
+    lights: {
+      ball: { x: -0.2, y: 2.45, z: -6.2 },
+      spots: [ { x: -1.9, y: 2.6, z: -3.4 }, { x: 1.6, y: 2.6, z: -3.6 }, { x: -1.2, y: 2.65, z: -8.4 }, { x: 1.9, y: 2.65, z: -8.4 } ],
+    },
+    acoustics: 'small', energyTarget: [0.25, 0.55],
+  },
+  box: {
+    name: 'The Box', sub: 'The Depot, SE1 • main room', night: 'Saturday, 1:15am',
+    plate: 'plates/box.jpg', W: 1672, H: 941, f: 650, cx: 836, cy: 470, h: 1.7,
+    box: { x0: -14.5, x1: 14.5, z1: -15.8, y1: 9.5 },
+    floor: [[-9.8, -2.9], [9.8, -2.9], [13.2, -15.0], [-13.2, -15.0]],
+    keepOut: [],
+    crowd: { start: 380, max: 520 },
+    // balcony along the back wall (rail front at z -15.8, floor 3.45 m, rail top 4.5 m), worked out from the plate
+    balcony: { y: 3.45, front: -15.8, z0: -16.1, z1: -17.4, x0: -8.6, x1: 9.7, n: 40, top: 4.5 },
+    view: { u: 0.5, hz: 0.6, zoom: 1.0 },
+    led: [1.0, 0.1, 0.05], wash: [0.7, 0.07, 0.04],
+    lights: {
+      // moving heads on the square truss (front and back bars), worked out from the plate at 6.2 m
+      heads: [
+        [520, 197, 6.0], [662, 172, 6.0], [858, 167, 6.0], [1022, 172, 6.0], [1210, 197, 6.0],
+        [677, 283, 6.0], [779, 283, 6.0], [940, 283, 6.0], [1010, 283, 6.0],
+      ],
+      lasers: [[836, 118, 6.3]],
+    },
+    acoustics: 'main', energyTarget: [0.6, 0.9],
+  },
+  field: {
+    name: 'Estuary Weekender', sub: 'Main stage • Thames Estuary', night: 'Saturday, 8:20pm',
+    plate: 'plates/field-sunset.jpg', plateNight: 'plates/field-night.jpg', W: 1914, H: 822, f: 1100, cx: 957, cy: 434, h: 3.0,
+    box: null,
+    floor: [[-16, -6], [16, -6], [60, -70], [-60, -70]],
+    keepOut: [],
+    crowd: { start: 1150, max: 1150, far: 5200 },
+    view: { u: 0.5, hz: 0.5, zoom: 1.0 },
+    led: [1.0, 0.55, 0.2], wash: [1, 1, 1],
+    lights: {},
+    acoustics: 'festival', energyTarget: [0.65, 1.0],
+  },
+};
+
+// plate pixel -> world point at a given height above the floor (on the ray through that pixel)
+export function pixToWorld(v, px, py, y) {
+  const dy = -(py - v.cy) / v.f, dx = (px - v.cx) / v.f;
+  const t = (y - v.h) / dy;
+  return { x: dx * t, y, z: -t };
+}
+// world -> plate pixel
+export function worldToPix(v, p) {
+  const z = -p.z; return { x: v.cx + v.f * p.x / z, y: v.cy - v.f * (p.y - v.h) / z };
+}

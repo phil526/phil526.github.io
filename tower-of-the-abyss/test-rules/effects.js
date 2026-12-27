@@ -7,6 +7,8 @@ const source = ['model.js', 'traders.js']
   .join('\n');
 const math = Object.create(Math);
 const DB = Function('Math', source + '\nreturn DB;')(math);
+// These checks isolate perks and trinkets; formation rows are covered in formation.js.
+Object.assign(DB.ROW, { frontWeapon: 1, backWeapon: 1, backSpell: 1, backGuard: 1, pull: false });
 const copy = (value) => JSON.parse(JSON.stringify(value));
 let passed = 0,
   failed = 0;

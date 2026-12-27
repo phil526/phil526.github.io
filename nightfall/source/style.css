@@ -60,6 +60,8 @@ nav button::before,#back::before{content:'';position:absolute;z-index:-1;inset:0
 :is(nav button,#back):is(:hover,:focus-visible),.gamepad :is(nav button,#back):focus,nav:not(:has(button:is(:hover,:focus-visible))) #start{color:var(--ink);font-weight:700}
 :is(nav button,#back):is(:hover,:focus-visible) :is(.k,small),.gamepad :is(nav button,#back):focus :is(.k,small),nav:not(:has(button:is(:hover,:focus-visible))) #start :is(.k,small){color:var(--ink)}
 nav button,#back{z-index:0}
+/* Nine rows or more: closer together, so that the last one is still on the screen */
+nav:has(>button:nth-child(9 of :not([hidden]))) button{height:calc(var(--u)*47);margin-bottom:calc(var(--u)*5);font-size:calc(var(--u)*33)}
 button:focus-visible,input:focus-visible{outline:none}
 /* Sound and full screen, top right */
 #corner{position:fixed;z-index:3;top:max(12px,calc(var(--u)*44));right:3%;display:flex;gap:calc(var(--u)*4)}
@@ -109,6 +111,29 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 .gamepad :is(#keyTools,#keyNote){display:none}
 #dev .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--u)*200),1fr));gap:8px 0;margin-bottom:1em}
 #dev .idle{opacity:.55}#dev .mine,#dev .mine output{color:#ffc873}
+/* Chapters: a picture, a name, the best grade so far, and the floors he may go back to */
+body:has(#panel #acts:not([hidden])),body:has(#panel #gear:not([hidden])){--edge:min(97vw,calc(var(--u)*1240))}#panel:has(#acts:not([hidden])),#panel:has(#gear:not([hidden])){width:min(88vw,calc(var(--u)*900))}
+#acts section{position:relative;display:grid;grid-template-columns:calc(var(--u)*236) 1fr auto;align-items:center;gap:calc(var(--u)*30);margin:0 0 calc(var(--u)*16)}
+#acts img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#ffffff12;clip-path:polygon(11% 0,100% 0,89% 100%,0 100%)}
+#acts h4{display:flex;align-items:baseline;gap:.4em;margin:0;font:italic 700 max(20px,calc(var(--u)*38))/1.1 'Barlow Condensed';text-transform:uppercase}#acts h4 small{color:var(--soft);font-size:.8em}#acts .k{white-space:nowrap;font-size:.45em;color:var(--grey);letter-spacing:.1em}
+#acts p{display:flex;flex-wrap:wrap;gap:4px 0;margin:.2em 0 0 -6px;color:var(--grey)}#acts .shut p{margin-left:0}#acts .shut{opacity:.45}#acts .shut img{filter:grayscale(1) brightness(.35)}
+#scroll #acts button{height:max(34px,calc(var(--u)*38));padding:0 .9em;font-size:.86em}
+#acts strong{min-width:1em;text-align:center;font:italic 700 calc(var(--u)*96)/.9 'Barlow Condensed';color:#ffc64a}
+/* Upgrades: name, three steps, price */
+#wallet{display:flex;align-items:baseline;gap:.4em;margin:0}#wallet b{font:italic 700 max(30px,calc(var(--u)*62))/1 'Barlow Condensed';color:#ffc64a}#wallet span{text-transform:uppercase;color:var(--steel)}
+#gearNote{position:sticky;top:0;z-index:2;margin:0;padding:.35em 0 .45em;min-height:2.9em;line-height:1.3;background:var(--ink);color:#fff}
+#gear h3{margin-top:.7em}#gear h3 .k{margin-left:.5em;font-size:.6em;color:var(--grey)}
+#scroll #gear button{width:100%;padding:0 1.1em;justify-content:flex-start;gap:calc(var(--u)*8);margin-bottom:3px;font-size:max(17px,calc(var(--u)*26))}
+#gear button span{flex:1;text-align:left}#gear button i{width:calc(var(--u)*26);height:.62em;background:#ffffff30;transform:skewX(var(--lean))}#gear button i.on{background:var(--red)}
+#gear button b{width:4.6em;text-align:right;color:#ffc64a}#gear .dear b{color:var(--grey)}#gear .full b{color:var(--shield-c)}#gear button:is(:hover,:focus-visible) i:not(.on),.gamepad #gear button:focus i:not(.on){background:#0003}#gear button:is(:hover,:focus-visible) b,.gamepad #gear button:focus b{color:#7a4a00}
+nav .can small{color:#ffc64a}
+/* How he did */
+#grade{display:flex;align-items:center;gap:calc(var(--u)*44);margin:calc(var(--u)*6) 0 calc(var(--u)*22)}#grade strong{font:italic 700 calc(var(--u)*280)/.8 'Barlow Condensed';color:#ffc64a;animation:stamp .45s cubic-bezier(.2,1.4,.3,1) both}
+#grade p{display:grid;gap:.1em;margin:0}#grade b{font:italic 700 max(24px,calc(var(--u)*46))/1.05 'Barlow Condensed';text-transform:uppercase}#grade span{color:var(--steel)}#grade em{font:italic 700 max(20px,calc(var(--u)*34))/1.2 'Barlow Condensed';color:#ffc64a}
+@keyframes stamp{from{opacity:0;transform:scale(1.9) rotate(-6deg)}}
+#rank ul{list-style:none;margin:0;padding:0}#rank li{display:grid;grid-template-columns:7em 1fr;align-items:center;gap:0 1em;min-height:calc(var(--u)*62);line-height:1.15}#rank li b{grid-row:1/3;font:italic 700 max(18px,calc(var(--u)*28))/1 'Barlow Condensed';text-transform:uppercase}
+#rank li i{align-self:end;height:max(6px,calc(var(--u)*9));background:linear-gradient(90deg,#fff var(--v),#ffffff26 0);transform:skewX(var(--lean));transform-origin:0 50%;animation:grow .6s cubic-bezier(.2,.9,.2,1) .25s both}@keyframes grow{from{transform:skewX(var(--lean)) scaleX(0)}}#rank li span{color:var(--steel);font-size:.92em}
+#scroll #rankGear{width:100%;margin-top:.8em}
 /* Touch controls: the page shrinks to a strip so that the buttons themselves can be seen. */
 .sizing::before,.sizing::after,.sizing #corner{display:none}
 .sizing main{z-index:4;top:7%;left:4%;transform:none}.sizing #panel{width:min(38vw,430px);padding:14px 22px 16px;background:var(--ink);border-left:5px solid var(--red)}
@@ -133,7 +158,8 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 #goal svg{width:.95em;height:.95em;fill:var(--red);stroke:none}
 #seen:empty{display:none}#seen,#tally{padding-left:calc(var(--h)*28);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--shield-c);text-shadow:0 0 5px #000,0 1px 3px #000}
 #seen::before{content:'';display:inline-block;width:.42em;height:.8em;margin-right:.55em;background:currentColor;transform:skewX(var(--lean))}
-#seen.wary{color:#ffc45a}#seen.hunted{color:var(--soft)}
+#seen.wary{color:#ffc45a}#seen.calling{color:#ff9a4a;animation:pulse .16s infinite alternate}#seen.hunted{color:var(--soft)}
+#yen{display:flex;gap:.6em;padding-left:calc(var(--h)*28);font:italic 700 max(15px,calc(var(--h)*27))/1.1 'Barlow Condensed';color:#fff;text-shadow:0 0 5px #000,0 1px 3px #000}#yen em{color:#ffc64a}#yen.go em{animation:bump .25s ease-out}@keyframes bump{from{transform:scale(1.5)}}
 #task:has(#intel:not([hidden])) #tally{display:none}#tally{color:#fff;font-weight:500;text-transform:none}
 #devTag{pointer-events:auto;margin-left:calc(var(--h)*28);padding:.3em .7em;font:500 max(12px,calc(var(--h)*17))/1.45 'IBM Plex Mono',monospace;text-align:left;white-space:pre;color:#ffc873;background:#120c04c8}
 #intel{padding:.6em 1.6em .7em calc(var(--h)*28);background:linear-gradient(90deg,var(--red) max(4px,calc(var(--h)*7)),#08090be0 0);clip-path:polygon(0 0,100% 0,calc(100% - var(--h)*30) 100%,0 100%);white-space:pre;line-height:1.35}
@@ -142,6 +168,23 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 #dot{top:50%;left:50%;width:calc(var(--h)*44);height:calc(var(--h)*44);min-width:30px;min-height:30px;margin:0;transform:translate(-50%,-50%);transition:none!important}
 #dot svg{display:block;width:100%;height:100%;overflow:visible;stroke:#fff;stroke-width:2.4}#dot .edge{stroke:#000a;stroke-width:4.6}#dot circle{fill:var(--red);stroke:#000a;stroke-width:1}
 #dot.hit svg{stroke:#ffc64a;transform:scale(1.18)}#dot.hit circle{fill:#ffc64a}
+/* What he hit: ticks, a gold star for a weak point, red for a kill */
+#mark{top:50%;left:50%;width:max(44px,calc(var(--h)*62));height:max(44px,calc(var(--h)*62));margin:0;transform:translate(-50%,-50%);transition:none!important;opacity:0}
+#mark svg{display:block;width:100%;height:100%;overflow:visible;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:square;filter:drop-shadow(0 0 1.5px #000)}
+#mark .star{fill:#ffc64a;stroke:#5c3300;stroke-width:1;visibility:hidden;transform-origin:50% 50%}
+#mark b{position:absolute;left:112%;top:50%;transform:translateY(-50%) skewX(var(--lean));padding:.02em .5em;white-space:nowrap;font:italic 700 max(14px,calc(var(--h)*26))/1.15 'Barlow Condensed';text-transform:uppercase;letter-spacing:.04em;color:#ffd06a;background:#08090bc8}#mark b:empty{display:none}
+#mark.go{animation:mark .22s ease-out}#mark.weak svg,#mark.prime svg{stroke:#ffc64a}#mark:is(.weak,.prime) .star{visibility:visible;animation:star .3s ease-out}
+#mark:is(.kill,.prime) svg{stroke:#ff3b40;stroke-width:4}#mark.kill{animation:mark .42s ease-out}#mark.prime{animation:mark .95s ease-out}
+@keyframes mark{0%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}25%{opacity:1;transform:translate(-50%,-50%)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%)}}
+@keyframes star{0%{transform:scale(1.7) rotate(-20deg)}100%{transform:scale(.8)}}
+/* Somebody has thrown one at him: which way it lies, and how far */
+#eyes{top:50%;left:50%;width:0;height:0;margin:0;transition:none!important}
+#eyes svg{position:absolute;width:calc(var(--h)*300);height:calc(var(--h)*300);left:calc(var(--h)*-150);top:calc(var(--h)*-150);fill:none;stroke-linecap:butt;transform:rotate(var(--turn))}
+#eyes path{stroke:#0009;stroke-width:5}#eyes path+path{stroke:#ffc45a;stroke-width:3;stroke-dasharray:100;stroke-dashoffset:100}
+#eyes .call path+path{stroke:var(--red);stroke-width:4.5}#eyes .call{animation:pulse .14s infinite alternate}
+#nade{top:50%;left:50%;width:0;height:0;margin:0;transition:none!important}
+#nade svg{position:absolute;width:calc(var(--h)*34);height:calc(var(--h)*34);left:calc(var(--h)*-17);top:calc(var(--h)*-17);fill:var(--red);stroke:#000a;stroke-width:1;transform:rotate(var(--turn)) translateY(calc(var(--h)*-150))}
+#nade b{position:absolute;top:calc(var(--h)*86);left:0;transform:translateX(-50%) skewX(var(--lean));padding:.1em .7em;white-space:nowrap;background:var(--red);font:italic 700 max(14px,calc(var(--h)*28))/1.15 'Barlow Condensed';text-transform:uppercase;letter-spacing:.03em;animation:pulse .16s infinite alternate}
 /* Health is a sword. The blade shortens as he is hurt; the line under it is the shield. */
 #hp{--life:1;--blade:394;left:3.25%;bottom:calc(var(--h)*40);height:calc(var(--h)*64);width:calc(var(--h)*(86 + var(--blade)))}
 #hp strong{position:absolute;left:calc(var(--h)*86);bottom:calc(var(--h)*52);font:italic 700 calc(var(--h)*62)/1 'Barlow Condensed'}
@@ -167,7 +210,7 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 /* Rounds */
 #ammo{--n:0;--max:36;right:3.25%;bottom:calc(var(--h)*46);display:flex;align-items:baseline;justify-content:flex-end;gap:calc(var(--h)*12);padding-bottom:calc(var(--h)*26);font-style:italic;white-space:nowrap}
 #ammo strong{font:italic 700 calc(var(--h)*104)/.86 'Barlow Condensed'}#ammo span{font-size:calc(var(--h)*40);line-height:1;color:#d5dae0}
-#ammo.low strong{color:var(--soft)}#ammo.loading strong{font-size:calc(var(--h)*46);line-height:1;text-transform:uppercase;animation:pulse .3s infinite alternate}
+#ammo.low strong{color:var(--soft)}#ammo.last span{color:var(--soft)}#ammo.loading strong{font-size:calc(var(--h)*46);line-height:1;text-transform:uppercase;animation:pulse .3s infinite alternate}
 #ammo::before,#ammo s{--step:calc(min(316/var(--max),24)*var(--h));content:'';position:absolute;right:0;bottom:0;height:calc(var(--h)*18);transform:skewX(-13deg);background:repeating-linear-gradient(270deg,#fff 0 calc(var(--step)*.58),#0000 0 var(--step))}
 #ammo::before{width:calc(var(--max)*var(--step));opacity:.2}#ammo s{width:calc(var(--n)*var(--step))}
 #mode{pointer-events:auto;right:3.25%;bottom:calc(var(--h)*170);height:calc(var(--h)*34);gap:.45em;font-style:italic;font-weight:700;text-transform:uppercase}
@@ -189,7 +232,7 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 #hud.film #take{top:89%}#hud.film:has(#take:not([hidden])) #hint{display:block}#hud.film #hint{bottom:max(18%,70px)}
 #hud.film>:not(#hint,#take,#pause){visibility:hidden}
 #hud.army :is(#cloak,#frag,#shock){display:none}
-#hud.bare :is(#ammo,#mode,#cloak,#frag,#shock,#sight,#reload,#swap,#dot){display:none}
+#hud.bare :is(#mark,#ammo,#mode,#cloak,#frag,#shock,#sight,#reload,#swap,#dot){display:none}
 #alarm{inset:0;background:radial-gradient(ellipse at center,#ff1a0a00 45%,#ff1a0a80);mix-blend-mode:hard-light;animation:alarm .55s infinite alternate}
 @keyframes alarm{from{opacity:.25}to{opacity:1}}
 
@@ -257,14 +300,16 @@ input[type=checkbox]:checked{background:var(--red)}input[type=checkbox]:checked:
 #mode{z-index:0;justify-content:center}#mode::before{content:'';position:absolute;z-index:-1;inset:0 6px;background:#08090bc4;transform:skewX(var(--lean))}#mode .k{display:inline;font-size:1.35em}#mode em{font-size:1.3em;font-weight:600;font-style:normal}
 .tile .k{font-size:1.35em}.tile b,.tile.long b{font-size:1.4em}.tile em{position:static;padding:0;font-size:1.3em;font-weight:600;text-transform:uppercase}.tile.on em{color:inherit;text-shadow:none}
 #surge::before{inset:0 6px}#surge em{font-size:1.45em}#surge .k{font-size:1.35em}#hint{bottom:var(--clear,34%)}
-.over nav button,nav button{height:max(44px,calc(var(--u)*58))}
+.over nav button,nav button{height:max(44px,calc(var(--u)*58))}nav:has(>button:nth-child(9 of :not([hidden]))) button{height:max(40px,calc(var(--u)*47))}
 }
 /* ---------------------------------------------------------------- small and upright screens */
 @media(max-height:560px){
 body{--u:clamp(.42px,.1111vh,.62px)}
 h1{font-size:calc(var(--u)*150*var(--fit))}#city{margin:calc(var(--u)*14) 0 calc(var(--u)*20) calc(var(--u)*12);font-size:13px}#brief{font-size:14px;margin-bottom:8px}
 nav button{height:36px!important;width:290px;margin-bottom:2px;padding:0 34px 0 20px;font-size:21px}#home{width:min(56vw,480px)}
-body{--edge:min(56vw,calc(var(--u)*1080))}
+/* A phone on its side: two columns */
+nav{display:grid;grid-template-columns:1fr 1fr;gap:3px 0;padding:0;width:min(54vw,470px)}nav button{width:auto!important;margin:0!important;padding:0 16px 0 18px!important;font-size:19px!important}nav button .k{display:none}nav small{max-width:5.6em;overflow:hidden;text-overflow:ellipsis}#gear button i,#rank li i{height:9px}
+body{--edge:min(60vw,calc(var(--u)*1160))}
 body:has(#panel:not([hidden])),body:has(#panel #info:not([hidden])){--edge:80vw}#panel,#panel:has(#info:not([hidden])){width:min(64vw,620px);max-height:94dvh}#info{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 24px}#intel{font-size:12px;padding-top:.3em;padding-bottom:.3em}#status{display:none}h2{font-size:32px}#panel label{min-height:30px}#scroll button{height:38px}#back{height:40px;margin-top:4px}
 #hp strong{font-size:calc(var(--h)*46)}#ammo strong{font-size:calc(var(--h)*78)}#dashes{left:calc(3.25% + var(--h)*180);bottom:calc(var(--h)*96)}
 #stance{bottom:calc(var(--h)*148)}
@@ -281,7 +326,7 @@ body::after{top:calc(100% - var(--u)*948);bottom:auto;height:max(3px,calc(var(--
 main{top:auto;bottom:max(18px,calc(var(--u)*46));left:6%;transform:none}#home{width:calc(94vw + var(--u)*60)}nav button{width:min(84vw,calc(var(--u)*560))}
 body:has(#panel:not([hidden]))::before{top:8vh}body:has(#panel:not([hidden]))::after{top:calc(8vh - var(--u)*18)}#panel{width:88vw!important;max-height:86dvh}
 #hp,#shield{--blade:170}#hud:has(#boss:not([hidden])) #task{margin-top:112px;max-width:44vw}#boss{left:44%}
-.sizing main{top:4%;bottom:auto}.sizing #panel{width:min(52vw,430px)!important}#sizes label{flex-wrap:wrap;gap:0}#sizes input{order:3;flex:1 0 100%}
+#acts .k{display:none}.sizing main{top:4%;bottom:auto}.sizing #panel{width:min(52vw,430px)!important}#sizes label{flex-wrap:wrap;gap:0}#sizes input{order:3;flex:1 0 100%}
 }
 @media(max-width:570px){#hp{bottom:12%}#hp strong{font-size:22px}#shield{bottom:calc(12% + var(--h)*7)}#dashes{left:calc(3.25% + var(--h)*180);bottom:calc(12% + var(--h)*58)}#stance{bottom:31%}#ammo{bottom:12.4%}#ammo strong{font-size:calc(var(--h)*72)}#ammo::before,#ammo s{--step:calc(min(216/var(--max),20)*var(--h))}#hint{bottom:53%}}
 .gamepad.play,.gamepad .play{cursor:none}

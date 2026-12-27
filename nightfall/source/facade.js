@@ -6,7 +6,8 @@ import {detailMaps} from './surfaces'
 // and lit rooms. It works on any box size, so the batched instanced blocks
 // keep one draw call per colour.
 export const FLOOR=3.2,BASE=4.4,BAY=1.6
-export function facadeMaterial(){
+// dead: the same fronts fifty years under water, dark behind the glass and green to above a man's head.
+export function facadeMaterial(dead=false){
  const m=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,metalness:.04})
  m.onBeforeCompile=s=>{
  s.uniforms.lightning={value:0};s.uniforms.relief={value:detailMaps()}
@@ -95,6 +96,7 @@ export function facadeMaterial(){
  fTilt=vec2(0.);col=mix(glass,vec3(.08),mullion);fGlow*=1.-mullion;
  fRough=.08+.5*mullion;
  }
+ ${dead?'fGlow*=step(.965,fh(vec2(cu*3.1+id,k+5.)));float moss=fnoise(vec2(u*1.3,y*.7))*.6+fnoise(vec2(u*5.,y*3.))*.4,tide=smoothstep(3.4,.5,y+moss*2.2);col=mix(mix(col,vec3(dot(col,vec3(.33))),.3)*.62,vec3(.045,.085,.055)*(.5+moss),tide*.85+.35*smoothstep(.55,.8,moss));fRough=mix(fRough,.35,tide);':''}
  fAlbedo=col;
  }
  `).replace('#include <map_fragment>','#include <map_fragment>\nfacade();diffuseColor.rgb=fAlbedo;')
@@ -108,5 +110,6 @@ export function facadeMaterial(){
  vec3 tx=abs(fN.x)>.5?vec3(0.,0.,1.):vec3(1.,0.,0.);normal=normalize(normal+(viewMatrix*vec4(tx*fTilt.x+vec3(0.,fTilt.y,0.),0.)).xyz*(1.-smoothstep(14.,40.,length(vViewPosition))));}`)
  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=fGlow+fAlbedo*lightning*.9;')
  }
+ m.customProgramCacheKey=()=>'facade'+dead
  return m
 }

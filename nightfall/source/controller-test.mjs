@@ -37,6 +37,7 @@ try{
  await tap(13);assert.equal((await state()).cloak,true);await tap(13);assert.equal((await state()).cloak,false)
  await tap(4);assert((await state()).drive.charges<2);await go(30)
  await tap(0);assert((await state()).drive.air);await go(40)
+ await p.evaluate(()=>{for(const e of __nf.enemies){e.hp=0;e.g.visible=false}})
  await p.evaluate(()=>{__nf.teleport(2.4,31,0,0);g.axes=[0,-1,0,0]});await tick(10,true);await tick(10,false);await go(3)
  assert((await state()).drive.speed>7.5) // sprinting
  await tap(1);assert((await state()).drive.slide>0)
@@ -57,7 +58,7 @@ try{
  await tap(5);assert.match(await p.innerText('#slow'),/SLOW/i)
  await tap(12);assert(await p.isVisible('#intel'))
  // X throws the charged punch when somebody is close, and he ends up on the floor by the wall.
- await p.evaluate(()=>{__nf.enter(1);__nf.tick(.04,60,false);const e=__nf.enemies.find(e=>e.duty);for(const o of __nf.enemies)if(o!==e){o.hp=0;o.g.visible=false};e.p.set(-3.4,0,26.5);__nf.teleport(-1.4,28,.93,0);__nf.tick(.02,2,false);window.foe=e});assert(await p.isVisible('#punch'))
+ await p.evaluate(()=>{__nf.enter(1);__nf.tick(.04,60,false);const e=__nf.enemies.find(e=>e.duty);for(const o of __nf.enemies)if(o!==e){o.hp=0;o.g.visible=false};e.p.set(-3.4,0,26.5);__nf.teleport(-1.4,28,.93,0);e.memory=5;__nf.tick(.02,2,false);window.foe=e});assert(await p.isVisible('#punch'))
  await tap(2);await go(8);assert(await p.evaluate(()=>!!__nf.fist.act&&foe.hp>0));await go(60);assert(await p.evaluate(()=>foe.hp===0&&!foe.thrown&&foe.p.y===0&&Math.hypot(foe.p.x+3.4,foe.p.z-26.5)>1));assert(!await p.isVisible('#punch'))
  await go(700);await tap(11);assert(await p.evaluate(()=>__nf.surge.left>0)) // overdrive on R3
  await tap(9);assert(await p.isVisible('#quit'))

@@ -1,0 +1,191 @@
+/* HD-2D battle finish (see hd2d.js and camera.js). The two set canvases share the
+   exact crop of #ambience, so they line up with the painting at every aspect. */
+#dof,
+#closeblur,
+#zoomblur {
+  position: absolute;
+  display: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: auto;
+}
+body[data-scene='combat'] #world.hd2d :is(#dof, #closeblur, #zoomblur) {
+  display: block;
+}
+/* Tilt-shift: the far wall and the near floor go soft, the band where the
+   fighters stand stays sharp. */
+#dof {
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000c 14%,
+    #0000 34%,
+    #0000 74%,
+    #000a 88%,
+    #000 100%
+  );
+  mask-image: linear-gradient(180deg, #000 0%, #000c 14%, #0000 34%, #0000 74%, #000a 88%, #000 100%);
+}
+#zoomblur,
+#closeblur {
+  opacity: 0;
+}
+@media (max-aspect-ratio: 9/10) {
+  body[data-scene='combat'] #world.hd2d :is(#dof, #closeblur, #zoomblur) {
+    width: calc(800rem * 1672 / 941);
+    height: 800rem;
+    inset: auto;
+    left: 50%;
+    top: calc(50% - 145rem);
+    transform: translate(-50%, -50%);
+  }
+}
+body[data-scene='combat'] #world {
+  transform-style: flat;
+  backface-visibility: hidden;
+}
+.spellglow {
+  position: absolute;
+  inset: 0 auto auto -320rem;
+  width: calc(100% + 640rem);
+  height: 100%;
+  z-index: 9;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 1;
+  image-rendering: auto;
+}
+.grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.grade i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+/* The stage dims under a spell so its light reads; then a soft colour wash. */
+.grade .dim {
+  inset: -400rem -900rem;
+  background: rgba(30, 22, 40, 0.3);
+  mix-blend-mode: multiply;
+}
+/* Spell-coloured multiply wash: colours the mids, keeps the blacks black. */
+.grade .shade {
+  inset: -400rem -900rem;
+  mix-blend-mode: multiply;
+}
+/* Spell light washes the whole scene, past the stage edges. */
+.grade .tint {
+  inset: -400rem -900rem;
+  /* 'color' takes the spell's hue but keeps every pixel's brightness, so a
+     magenta set turns gold under a fire spell instead of going brown. */
+  mix-blend-mode: color;
+}
+.grade .pool,
+.grade .flash {
+  inset: -400rem -900rem;
+  mix-blend-mode: screen;
+}
+.grade .pool {
+  background: radial-gradient(
+    circle 470rem at calc(900rem + var(--px, 640rem)) calc(400rem + var(--py, 375rem)),
+    var(--pc, #ffc260) 0,
+    transparent 100%
+  );
+}
+/* A warm flash on big blows: gold, never a white screen. */
+.grade .flash {
+  background: radial-gradient(
+    circle 820rem at calc(900rem + var(--px, 640rem)) calc(400rem + var(--py, 375rem)),
+    #fff4d0f5 0,
+    #ffd27ac0 18%,
+    #ff9a3a55 50%,
+    #ff7a2a14 75%,
+    transparent 100%
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  #zoomblur,
+  .grade .flash,
+  .grade .white,
+  .grade .radial,
+  .grade .rays {
+    display: none !important;
+  }
+}
+
+/* A dark purple vignette pulls the eye to the blow while a move plays. */
+.grade .vig {
+  /* Past the stage edge too, so the letterbox strips darken with it. */
+  inset: -40rem -110rem;
+  background: radial-gradient(ellipse 72% 68% at 50% 48%, transparent 40%, #0a0412e6 100%);
+}
+
+/* Damage numbers sit lower while the camera is pushed in, clear of the skill banner. */
+.battleview.animated .float:not(.titlefx) {
+  top: calc(10% + 90rem);
+}
+
+/* The clip's white-out on a big blow: a soft white sphere, warm at the rim. */
+.grade .white {
+  inset: -400rem -900rem;
+  background: radial-gradient(
+    circle var(--wr, 760rem) at calc(900rem + var(--px, 640rem)) calc(400rem + var(--py, 375rem)),
+    #ffffff 0,
+    #ffffff 62%,
+    #fff2d2ee 70%,
+    #ffd9a055 80%,
+    transparent 92%
+  );
+  opacity: 0;
+}
+/* Speed lines and god rays from the caster. */
+.grade .rays {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+/* Whole-frame radial blur while the camera rushes (hd2d.js radialBlur). */
+.grade .radial {
+  position: absolute;
+  inset: -40rem -110rem;
+  width: calc(100% + 220rem);
+  height: calc(100% + 80rem);
+  opacity: 0;
+}
+/* Over-the-shoulder foreground hero on the reverse shot: near, dark, soft. */
+.grade .foreground {
+  position: absolute;
+  inset: -40rem -110rem;
+  width: calc(100% + 220rem);
+  height: calc(100% + 80rem);
+  filter: blur(1.5rem);
+  opacity: 0;
+}
+/* Reverse-angle painting for the impact shot (art/<realm>-rev.webp). */
+#reverseset {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  background: center bottom / cover no-repeat;
+  transform-origin: 50% 100%;
+  opacity: 0;
+}
+@media (max-aspect-ratio: 9/10) {
+  #reverseset {
+    width: calc(800rem * 1672 / 941);
+    height: 800rem;
+    inset: auto;
+    left: 50%;
+    top: calc(50% - 145rem - 400rem);
+    translate: -50% 0;
+  }
+}

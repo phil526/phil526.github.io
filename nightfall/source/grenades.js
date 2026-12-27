@@ -42,6 +42,17 @@ export function toss(from,dir,carry,shock){
  const g=model(shock);g.position.copy(from);g.v=dir.clone().multiplyScalar(17).add(carry);g.v.y+=3.4;g.fuse=shock?2.4:1.7;g.shock=shock;g.hops=0
  g.w=new V(Math.random()*9,Math.random()*5,Math.random()*9);root.add(g);live.push(g)
 }
+// One of theirs, lobbed so that it comes down at `to`. It lies there long enough for him to get away.
+export function hurl(from,to){
+ const g=model(false),far=Math.hypot(to.x-from.x,to.z-from.z),t=T.MathUtils.clamp(far/11.5,.75,1.5)
+ g.position.copy(from);g.v=new V((to.x-from.x)/t,(to.y+.05-from.y)/t+7.5*t,(to.z-from.z)/t);g.fuse=t+1.35;g.foe=true;g.hops=0;g.halo.material.color.set(0xff2a20)
+ g.w=new V(Math.random()*9,Math.random()*5,Math.random()*9);root.add(g);live.push(g);return g
+}
+// The nearest of theirs that could hurt him, if there is one.
+export function danger(p,reach=7.5){
+ let best=null,near=reach;for(const g of live)if(g.foe){const d=Math.hypot(g.position.x-p.x,g.position.z-p.z);if(d<near&&Math.abs(g.position.y-p.y)<4){near=d;best=g}}
+ return best&&{x:best.position.x,z:best.position.z,far:near,fuse:best.fuse}
+}
 let n1=0,n2=0,n3=0
 function puff(list,i,at,spread,speed,size,life,grow){
  const s=list[i%list.length];s.visible=true;s.position.copy(at).add(tmp.set((Math.random()-.5)*spread,Math.random()*spread*.6,(Math.random()-.5)*spread))
@@ -100,7 +111,7 @@ export function tickGrenades(dt,cam,hooks){
  const floor=hooks.height(g.position.x,g.position.z)+.05
  if(g.position.y<floor){g.position.y=floor;if(Math.abs(g.v.y)>1.6)hooks.clink(g);g.v.y=Math.abs(g.v.y)*.34;g.v.x*=.62;g.v.z*=.62;g.hops++}
  g.rotation.x+=g.w.x*dt;g.rotation.z+=g.w.z*dt;g.halo.scale.setScalar(.3+.25*Math.abs(Math.sin(g.fuse*14)))
- if(g.fuse<=0||hooks.touching(g.position)||(g.shock&&g.hops>0&&g.fuse<2.05)){live.splice(i,1);g.removeFromParent();hooks.boom(g)}
+ if(g.fuse<=0||!g.foe&&hooks.touching(g.position)||(g.shock&&g.hops>0&&g.fuse<2.05)){live.splice(i,1);g.removeFromParent();hooks.boom(g)}
  }
  for(const s of flames){
  if(!s.visible)continue
