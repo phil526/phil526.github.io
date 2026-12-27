@@ -2787,6 +2787,7 @@
           DB.weak(g.enemy).join(' and ') +
           '.',
       );
+      if (second) music.sample('boss_roar', 0.3);
       if (!reduced.matches) show = BossFight.rage({ id: g.enemy.id, name: foes[g.enemy.id][0], form: second });
     }
     let tale = null,
@@ -2943,6 +2944,7 @@
     } else {
       $('.callout').textContent = fx.name + ' ' + fx.hits.map((h) => h[1]).join('  ');
     }
+    fx.boss = fx.source >= 4 && g.enemies[fx.source - 4]?.type === 'boss';
     music.action(fx, duration, g.heroes[fx.source]?.id);
     setTimeout(() => finishAction(fx), duration);
   }

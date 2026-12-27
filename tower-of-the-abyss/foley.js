@@ -500,5 +500,5 @@ function createFoley(ctx, output) {
     if (blocked) metal(t + 0.066, 580, 0.055, pan);
     if (damage && hits.some((h) => h[2] === 'heal')) ripple(t + 0.179, [69, 76], 0.053, 0.045);
   }
-  return { sfx, action };
+  return { sfx, action, kind: (fx) => timbres[fx.name] || fx.type };
 }

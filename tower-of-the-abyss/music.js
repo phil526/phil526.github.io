@@ -20,6 +20,7 @@ const music = (() => {
     master,
     score,
     foley,
+    samples,
     duck,
     current = 'menu',
     muted = false;
@@ -91,6 +92,10 @@ const music = (() => {
     duck = gain(channels.music);
     score = createSoundtrack(ctx, duck, createScore(ctx, duck));
     foley = createFoley(ctx, channels.effects);
+    if (typeof createSamples === 'function') {
+      samples = createSamples(ctx, channels.effects);
+      samples.load();
+    }
     score.scene(current);
     document.addEventListener('visibilitychange', sync);
     sync();
@@ -178,7 +183,7 @@ const music = (() => {
   }
   function action(fx, duration, hero) {
     if (silent()) return;
-    if (levels.effects) foley.action(fx, duration);
+    if (levels.effects && !samples?.action(fx, duration, foley.kind(fx))) foley.action(fx, duration);
     if (Number.isInteger(hero) && Number.isInteger(fx.skill)) {
       const style = fx.skill === 0 ? DB.styles({ id: hero }).indexOf(fx.type) : 0;
       const index = style > 0 ? DB.classes[hero].skills.length + style - 1 : fx.skill;
@@ -193,6 +198,11 @@ const music = (() => {
     } else if (key === 'music') score.preview();
     else sfx('equip');
   }
-  return { unlock, scene, mute, level, sfx, cue, bank, action, preview };
+  // One recorded sound by set name (e.g. 'boss_roar'), if it has loaded.
+  function sample(set, delay = 0, volume = 1) {
+    if (silent() || !levels.effects || !samples) return false;
+    return samples.play(set, ctx.currentTime + delay, volume, 0, 0.02);
+  }
+  return { unlock, scene, mute, level, sfx, cue, bank, action, preview, sample };
 })();
 window.music = music;
