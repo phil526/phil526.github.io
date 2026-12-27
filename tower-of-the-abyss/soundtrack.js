@@ -149,5 +149,19 @@ function createSoundtrack(ctx, output, score) {
     } else if (usingScore) score.pause(false);
     else update();
   }
-  return { scene, pause, preview: () => score.preview(), file };
+  // One-shot cues (boss power-up sting, victory fanfare) on their own bus,
+  // so the looping track can duck underneath them.
+  function cue(name, bus, offset = 0, volume = 0.9) {
+    return load(name).then((buffer) => {
+      if (!buffer) return 0;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = volume;
+      source.connect(gain).connect(bus);
+      source.start(ctx.currentTime + 0.01, Math.min(offset, buffer.duration - 0.1));
+      return buffer.duration - offset;
+    });
+  }
+  return { scene, pause, preview: () => score.preview(), file, cue };
 }

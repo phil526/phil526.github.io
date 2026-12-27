@@ -208,9 +208,9 @@ const BossFight = (() => {
       const k = i / (tongues - 1);
       const side = (k - 0.5) * 2;
       const cycle = (t * (0.9 + (i % 4) * 0.17) + i * 0.381) % 1;
-      const x = cx + side * w * 0.3 + Math.sin(t * 2.3 + i * 1.7) * w * 0.012;
-      const tall = h * (0.36 + 0.34 * (1 - side * side)) * level * (0.6 + 0.4 * Math.sin(cycle * Math.PI));
-      const width = w * (0.035 + 0.02 * (1 - Math.abs(side))) * (1.1 - cycle * 0.5);
+      const x = cx + side * Math.abs(side) * w * 0.24 + Math.sin(t * 2.3 + i * 1.7) * w * 0.012;
+      const tall = h * (0.3 + 0.45 * (1 - side * side)) * level * (0.6 + 0.4 * Math.sin(cycle * Math.PI));
+      const width = w * (0.018 + 0.022 * (1 - Math.abs(side))) * (1.1 - cycle * 0.5);
       const lift = cycle * h * 0.08;
       const grad = ctx.createLinearGradient(0, base - lift, 0, base - lift - tall);
       grad.addColorStop(0, '#fff1c8cc');

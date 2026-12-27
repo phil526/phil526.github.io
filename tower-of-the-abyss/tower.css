@@ -830,3 +830,8 @@ body[data-scene='ascent'] .inn-back .ui {
 body[data-scene='ascent'] #game {
   z-index: 1;
 }
+/* Inn recruits share one strip of four painted portraits. */
+.face.recruit {
+  background-image: url(art/recruits.webp);
+  background-size: 400% auto;
+}

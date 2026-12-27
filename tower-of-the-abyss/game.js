@@ -2391,9 +2391,13 @@
       zoom = (show.rage ? 1.22 : 1.4) - (show.rage ? 0.22 : 0.4) * Math.min(1, Math.max(0, (p - 0.4) / 0.5));
       shake = p < 0.45 ? p * 5 : p < 0.6 ? 14 : 14 * (1 - (p - 0.6) / 0.4);
       root?.classList.toggle('early', p < 0.42);
+      if (!show.stung) {
+        // The sting's orchestral hit sits 4.05 s in; line it up with the burst.
+        show.stung = true;
+        music.cue('boss_awaken', Math.max(0, 4.05 - beat.len * 0.45));
+      }
       if (!show.boomed && p >= 0.45) {
         show.boomed = true;
-        music.sfx('phase');
         HD2D.flash?.(0.7);
       }
     }
@@ -2443,6 +2447,7 @@
     if (fx.result === 'won') {
       DB.reward(g, data);
       music.sfx('reward');
+      music.cue('victory');
     }
     if (fx.result === 'lost' || fx.result === 'next') {
       DB.bankPoison(g, data);

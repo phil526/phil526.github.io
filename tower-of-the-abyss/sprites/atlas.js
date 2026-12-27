@@ -73,6 +73,26 @@ window.SPRITE_ATLAS = {
   }
  },
  "monsters": {
+  "brute": {
+   "src": "sprites/brute.webp",
+   "w": 362,
+   "h": 290,
+   "ax": 154.2,
+   "ay": 282.2,
+   "body": 240,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
+  "crab": {
+   "src": "sprites/crab.webp",
+   "w": 393,
+   "h": 266,
+   "ax": 190.0,
+   "ay": 263.6,
+   "body": 240,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
   "drake": {
    "src": "sprites/drake.webp",
    "w": 518,
@@ -82,6 +102,26 @@ window.SPRITE_ATLAS = {
    "body": 280,
    "face": "right",
    "tone": "#ff7a2f"
+  },
+  "hawk": {
+   "src": "sprites/hawk.webp",
+   "w": 383,
+   "h": 361,
+   "ax": 201.7,
+   "ay": 338.5,
+   "body": 240,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
+  "jelly": {
+   "src": "sprites/jelly.webp",
+   "w": 356,
+   "h": 268,
+   "ax": 164.4,
+   "ay": 264.8,
+   "body": 240,
+   "face": "right",
+   "tone": "#ffd27a"
   },
   "kuzunoha": {
    "src": "sprites/kuzunoha.webp",
@@ -102,6 +142,16 @@ window.SPRITE_ATLAS = {
    "body": 280,
    "face": "right",
    "tone": "#3fe6c4"
+  },
+  "monk": {
+   "src": "sprites/monk.webp",
+   "w": 297,
+   "h": 246,
+   "ax": 150.6,
+   "ay": 243.5,
+   "body": 240,
+   "face": "right",
+   "tone": "#ffd27a"
   },
   "raikou": {
    "src": "sprites/raikou.webp",

@@ -108,6 +108,13 @@ const music = (() => {
     ramp(duck, value, 0.021);
     duck.gain.setTargetAtTime(1, until, 0.14);
   }
+  // A recorded music cue: the score dips underneath it while it plays.
+  function cue(name, offset = 0) {
+    if (silent() || !levels.music || !score.cue) return;
+    score.cue(name, channels.music, offset).then((len) => {
+      if (len) lower(ctx.currentTime + Math.max(0.5, len - 1.2), 0.12);
+    });
+  }
   function sfx(name) {
     if (silent() || !levels.effects) return;
     if (name === 'win' || name === 'lose') lower(ctx.currentTime + 1.95, 0.19);
@@ -186,6 +193,6 @@ const music = (() => {
     } else if (key === 'music') score.preview();
     else sfx('equip');
   }
-  return { unlock, scene, mute, level, sfx, bank, action, preview };
+  return { unlock, scene, mute, level, sfx, cue, bank, action, preview };
 })();
 window.music = music;
