@@ -125,3 +125,23 @@ body.xbox #crate .sub, body.xbox #tracks li .a { font-size: 16px; } body.xbox #t
 body.xbox .card p { font-size: 16px; } body.xbox nav button small { font-size: 17px; } body.xbox #panel { font-size: 18px; }
 .card .stars .off { color: #4a4c52; }
 #goals { transition: opacity 0.6s, transform 0.6s; transform-origin: top left; } #goals.quiet { opacity: 0.55; transform: scale(0.85); }
+
+/* ---------- home: the flat, the studio and Studio A (photo rooms with live code) ---------- */
+#home { position: fixed; inset: 0; z-index: 25; background: #050506; overflow: hidden; }
+#home .hw { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; }
+#home .hp, #home .hfx { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+#home .hfx { pointer-events: none; }
+#home .hspots { position: absolute; inset: 0; }
+#home .hs { position: absolute; background: transparent; border: 2px solid transparent; border-radius: 6px; padding: 0; display: flex; align-items: flex-end; justify-content: center; transition: border-color .15s, background .15s; }
+#home .hs span { margin-bottom: -46px; background: rgba(8,8,10,.82); border: 1px solid rgba(255,42,58,.7); padding: 6px 14px; text-align: center; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+#home .hs b { display: block; font: 800 22px var(--font); letter-spacing: .08em; color: #fff; }
+#home .hs i { display: block; font: 500 15px var(--mono); font-style: normal; color: #ff8a95; }
+#home .hs.sel, #home .hs:hover { border-color: rgba(255,210,74,.75); background: rgba(255,210,74,.06); }
+#home .hs.sel span, #home .hs:hover span { opacity: 1; }
+#home .hs.locked i { color: #8a8d96; }
+#home .happ { position: absolute; image-rendering: auto; cursor: pointer; box-shadow: 0 0 40px rgba(80,120,255,.12); }
+#home .hbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 18px; padding: 10px max(18px, env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(0deg, rgba(5,5,6,.96), rgba(5,5,6,.78)); border-top: 1px solid rgba(255,42,58,.35); }
+#home .hnav { display: flex; gap: 8px; flex-wrap: wrap; }
+#home .hnav button { background: rgba(20,20,24,.9); border: 1px solid #33343a; padding: 10px 16px; min-height: 44px; font: 700 14px var(--font); letter-spacing: .08em; }
+#home .hnav button.sel, #home .hnav button:hover { border-color: #ff2a3a; color: #fff; background: rgba(255,42,58,.18); }
+#home .hmsg { font: 500 13px var(--mono); color: #9a9ca5; flex: 1; text-align: right; }

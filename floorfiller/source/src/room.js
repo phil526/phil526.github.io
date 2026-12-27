@@ -422,7 +422,6 @@ export class Room {
     // crowd
     this.crowd.sunShadow = this.key === 'field' ? Math.max(0, 1 - 1.6 * (this.look.night || 0)) * 0.8 : 0;
     if (!this.video) this.crowd.update(dt, m.beat, e, this.present, m.dropHit);
-    const D = this.dbg; if (D) { if (D.g) U.uVideo.value = 0.0001; if (D.s) for (const q of U.uSpot.value) q.w = 0; if (D.h) U.uHaze.value = 0; if (D.b) for (const b of this.beams) { b.mesh.visible = false; b.glow.visible = false; } if (D.st) U.uStrobe.value = 0; }
   }
   render(r, x, y, w, h) {
     r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.setScissorTest(true);

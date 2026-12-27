@@ -9,6 +9,7 @@ import { Booth } from './booth.js';
 import { Hud, drawPlayerScreen, drawJog, drawFxScreen } from './hud.js';
 import { Session, LEVELS } from './game.js';
 import { VENUES } from './venues.js';
+import { Home } from './home.js';
 
 const $ = id => document.getElementById(id);
 const BASE = import.meta.env.BASE_URL || './';
@@ -32,7 +33,7 @@ function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 
 // ------------------------------------------------------------ app state
 const app = { mode: 'boot', session: null, level: null, camUp: 0, camTarget: 0, crateOpen: false, focusDeck: 0, eqSel: 1, padUsed: false, coach: [] };
-let renderer, room, booth, hud, engine, store;
+let renderer, room, booth, hud, engine, store, home;
 
 async function boot() {
   if (TOUCH) document.body.classList.add('touch');
@@ -48,6 +49,10 @@ async function boot() {
   store = new TrackStore(); store.onError = m => { $('err').textContent += m + '\n'; };
   room = new Room(renderer); room.videoOK = Q.get('video') !== '0' && save.video !== 'off'; room.crowdScale = lowEnd ? 0.6 : 1; room.fullFlash = save.flash === 'full'; await room.init(BASE);
   booth = new Booth(renderer); booth.onAction = act; booth.touch = TOUCH;
+  // the flat and the home studio (their tracks join the record bag)
+  home = new Home({ base: BASE, engine, save, persist,
+    onPractice: () => { showMenu(); showFree(); }, onCareer: () => { showMenu(); showLevels(); }, onExit: () => { home.close(); showMenu(); },
+    unlocked: () => (save.stars.box || 0) > 0 || Q.has('unlock') });
   await room.setVenue('box');
   store.loadCrowd().then(kit => { engine.crowdKit = kit; });
   // start pressing the first level's records while the menu is up
@@ -287,6 +292,7 @@ function setupInput() {
   addEventListener('keydown', e => {
     if (e.repeat) return; held.add(e.code);
     if (app.mode === 'menu') { menuKey(e); return; }
+    if (app.mode === 'home') { homeKey(e); return; }
     if (app.mode !== 'play') { if (e.code === 'Escape') back(); return; }
     if (app.crateOpen) { crateKey(e); return; }
     const K = KEYS[e.code]; if (K) { e.preventDefault(); K(true); }
@@ -329,6 +335,7 @@ function pollPad(dt) {
   const now = {}; for (let i = 0; i < 17; i++) now[i] = B(i);
   const pressed = i => now[i] && !padPrev[i], released = i => !now[i] && padPrev[i];
   if (Object.values(now).some(Boolean) || p.axes.some(a => Math.abs(a) > 0.4)) { if (!app.padUsed) { app.padUsed = true; document.body.classList.add('hasPad'); $('bCrate').querySelector('kbd').textContent = 'VIEW'; $('bCam').querySelector('kbd').textContent = 'L3+R3'; $('bDecks').querySelector('kbd').textContent = 'LB+RB'; $('bPause').querySelector('kbd').textContent = 'MENU'; showPadHint(); } engine.resume(); }
+  if (app.mode === 'home') { padHome(pressed); Object.assign(padPrev, now); return; }
   if (app.mode === 'menu' || app.mode === 'results' || app.mode === 'pause' || app.mode === 'soundcheck') { padMenu(pressed, ax); Object.assign(padPrev, now); return; }
   if (app.mode !== 'play') { Object.assign(padPrev, now); return; }
   if (app.crateOpen) { padCrate(pressed, ax, dt); Object.assign(padPrev, now); return; }
@@ -495,6 +502,7 @@ function showMenu() {
   const items = [
     { label: 'Play the career', sub: 'three nights, from a quiet Tuesday to the main stage', go: showLevels },
     { label: 'Free play', sub: 'any room, any records, no goals', go: showFree },
+    { label: 'Your flat', sub: 'make your own tracks in the home studio', go: openHome },
     { label: 'How to play', go: () => showPanel(HOWTO) },
     { label: 'Settings', go: showSettings },
   ];
@@ -503,6 +511,13 @@ function showMenu() {
   menuScene();
 }
 function menuScene() { app.menuView = true; }
+function openHome(room = 'flat') { $('menu').hidden = true; app.mode = 'home'; engine.resume?.(); home.open(room); }
+const HOME_KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'play', KeyS: 'alt', Tab: 'tabR', KeyB: 'bounce', Minus: 'slower', Equal: 'faster', BracketLeft: 'tabL', BracketRight: 'tabR' };
+function homeKey(e) { const k = HOME_KEYS[e.code]; if (k) { e.preventDefault(); home.input(k); } }
+function padHome(pressed) {
+  const map = [[12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'], [0, 'ok'], [1, 'back'], [2, 'play'], [3, 'alt'], [4, 'tabL'], [5, 'tabR'], [8, 'bounce'], [6, 'slower'], [7, 'faster']];
+  for (const [b, k] of map) if (pressed(b)) home.input(k);
+}
 function showLevels() {
   $('mainNav').hidden = true; const box = $('levelCards'); box.hidden = false; box.innerHTML = '';
   const order = ['loft', 'box', 'field'];
@@ -536,11 +551,13 @@ function showSettings() {
   p.innerHTML = `<h2>SETTINGS</h2><div class="opt"><b>Mixing help</b>${opts.map(([k, l]) => `<button data-a="${k}" class="${save.assist === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <p>Off: you match tempo and beats yourself (score bonus). Tempo: the incoming record's tempo is matched for you; you still have to start it on the beat. Tempo + beat: it also starts in time.</p>
   <div class="opt"><b>Flashing lights</b>${fl.map(([k, l]) => `<button data-f="${k}" class="${save.flash === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="opt"><b>Crowd</b>${[['on', 'Filmed'], ['off', '3D']].map(([k, l]) => `<button data-v="${k}" class="${(save.video || 'on') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="opt"><b>Decks</b>${[['cdj', 'CDJs'], ['vinyl', 'Vinyl']].map(([k, l]) => `<button data-d="${k}" class="${save.decks === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <p>CDJs have hot cues, loops and sync. Vinyl is two direct-drive turntables: grab the record to hold or scratch it, push the platter edge to nudge it, and match the tempo by ear. Switch any time with V, the VINYL button, or LB+RB together on a pad.</p>
+  <p>Filmed: real-looking clubbers from video clips that react to your mixing (the default). 3D: the older computer-drawn crowd, lighter on slow machines. Takes effect from the next set.</p>
   <p>Reduced keeps the strobe to one short flash per beat at most. Full adds the fast strobe chase on drops. It may affect people with photosensitive epilepsy.</p>`;
   navItems = [...p.querySelectorAll('button')];
-  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } if (b.dataset.d) setDecks(b.dataset.d); persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
+  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } if (b.dataset.d) setDecks(b.dataset.d); if (b.dataset.v) { save.video = b.dataset.v; room.videoOK = Q.get('video') !== '0' && save.video !== 'off'; } persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
   navI = Math.max(0, opts.findIndex(o => o[0] === save.assist)); markNav();
   app.back = showMenu;
 }
@@ -635,6 +652,7 @@ function endSet() {
 }
 function back() {
   if (app.mode === 'play') { if (app.crateOpen) toggleCrate(false); else pause(); return; }
+  if (app.mode === 'home') { home.input('back'); return; }
   if (app.back) { const b = app.back; app.back = null; b(); }
 }
 
@@ -698,7 +716,8 @@ function loop(now, fixedDt) {
       if (booth.mixer.fxScr) drawFxScreen(booth.mixer.fxScr, engine.fx, engine.masterBpm());
     }
   }
-  // draw
+  // draw (the flat and studios are photos with their own canvas: no 3D while they're up)
+  if (app.mode === 'home') { home.update(dt); return; }
   renderer.setScissorTest(false); renderer.setClearColor(0x000000, 1);
   if (app.mode === 'menu' || app.mode === 'soundcheck' || app.mode === 'boot') {
     room.layout({ w: app.layout.W, h: app.layout.H }); app._lastRoomH = 0;
@@ -733,5 +752,5 @@ function updateGame(dt) {
 }
 
 // test hooks for automated checks (no effect on play)
-window.__ff = { renderOnlyRoom() { renderer.setScissorTest(false); room.render(renderer, 0, 0, app.layout.W, app.layout.H); hud.g.clearRect(0, 0, hud.c.width, hud.c.height); }, get renderer() { return renderer; }, app, advance(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) { if (MANUAL) engine.manualT = (engine.manualT || 0) + dt; loop(performance.now(), dt); } }, get engine() { return engine; }, get room() { return room; }, get booth() { return booth; }, get store() { return store; }, act, soundcheck, startSet, loadTo, toggleCam, endSet, THREE, views };
+window.__ff = { renderOnlyRoom() { renderer.setScissorTest(false); room.render(renderer, 0, 0, app.layout.W, app.layout.H); hud.g.clearRect(0, 0, hud.c.width, hud.c.height); }, get renderer() { return renderer; }, app, advance(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) { if (MANUAL) engine.manualT = (engine.manualT || 0) + dt; loop(performance.now(), dt); } }, get engine() { return engine; }, get room() { return room; }, get booth() { return booth; }, get store() { return store; }, get home() { return home; }, TRACKS, act, soundcheck, startSet, loadTo, toggleCam, endSet, THREE, views };
 boot().catch(e => { $('err').textContent += (e.stack || e) + '\n'; });

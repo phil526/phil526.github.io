@@ -39,10 +39,12 @@ export class TrackStore {
       if (this.audio.has(id) || this.busy.has(id)) { continue; }
       w.idle = false; this.busy.set(id, w); this.progress.set(id, 0);
       const t = trackById(id);
-      if (t.file && !this.noFile.has(id)) this.fetchAudio(t).then(a => {
+      // home-studio tracks render from their pattern (t.make); recorded ones are fetched; the rest are synthesised
+      const src = t.make ? t.make() : (t.file && !this.noFile.has(id) ? this.fetchAudio(t) : null);
+      if (src) src.then(a => {
         this.progress.set(id, 0.8);
-        w.postMessage({ t: 'analyse', id, L: a.L, R: a.R, sr: a.sr }, [a.L.buffer, a.R.buffer]);
-      }).catch(e => { console.warn('recorded track failed, synthesising', id, e); this.noFile.add(id); w.postMessage({ t: 'render', id }); });
+        w.postMessage({ t: 'analyse', id, L: a.L, R: a.R, sr: a.sr, track: { id: t.id, bpm: t.bpm, key: t.key, genre: t.genre, energy: t.energy } }, [a.L.buffer, a.R.buffer]);
+      }).catch(e => { console.warn('track audio failed', id, e); if (t.make) { w.idle = true; this.busy.delete(id); this.pump(); return; } this.noFile.add(id); w.postMessage({ t: 'render', id }); });
       else w.postMessage({ t: 'render', id });
     }
   }
