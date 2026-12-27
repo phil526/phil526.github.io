@@ -4,6 +4,7 @@
 // CCTV domes, rooftop plant (air handlers, vents, ducts, water tank), police cars for the street outside.
 import * as T from 'three'
 import { prop, emissive } from '../mats.js'
+import { sr, srMat } from './srprops.js'
 
 const V = (x, y, z) => new T.Vector3(x, y, z)
 export const put = (w, mat, g, x, y, z, rot = 0) => { g.rotateY(rot); g.translate(x, y, z); w.batch(mat, g); return g }
@@ -88,8 +89,17 @@ export function tellerLine(w, x, z0, z1, side, y = 0) {
     if (Math.random() < .6) cashStack(w, dx - side * .1, y + .76, z - .4, Math.random() * 3)
   }
 }
+export const SCREEN = { x: .008, y: .243, z: -.03 }   // where NVIDIA's monitor has its glass
 export function monitor(w, x, y, z, rot = 0, on = false) {
   const M = bankMats()
+  if (srMat()) {
+    // NVIDIA's monitor and keyboard; our own screen plane over its glass so it can be off, or lit on the UPS
+    sr(w, 'monitor', x, y, z, rot); const [kx, kz] = rotXZ(0, -.25, rot); sr(w, 'keyboard', x + kx, y, z + kz, rot + (Math.random() - .5) * .3)
+    const sc = new T.Mesh(new T.PlaneGeometry(.53, .31), on ? M.screen : M.screenOff)
+    const [dx, dz] = rotXZ(SCREEN.x, SCREEN.z, rot); sc.position.set(x + dx, y + SCREEN.y, z + dz); sc.rotation.y = rot + Math.PI; w.add(sc)
+    if (on) w.lamp(V(x + dx * 20, y + .35, z + dz * 20), 0x5a86d0, .25, 2.2)
+    return
+  }
   put(w, M.plastic, box(.22, .015, .16), x, y, z, rot)
   put(w, M.plastic, box(.04, .3, .03, 0, 0, .04), x, y, z, rot)
   put(w, M.plastic, box(.52, .32, .03, 0, .16, 0), x, y, z, rot)
@@ -98,8 +108,14 @@ export function monitor(w, x, y, z, rot = 0, on = false) {
   put(w, M.plastic, box(.42, .02, .14, 0, 0, -.25), x, y, z, rot)   // keyboard
   if (on) w.lamp(V(x + dx * 20, y + .35, z + dz * 20), 0x5a86d0, .25, 2.2)
 }
-export function officeChair(w, x, y, z, rot = 0, tipped = false) {
+export function officeChair(w, x, y, z, rot = 0, tipped = false, o = {}) {
   const M = bankMats()
+  if (srMat()) {
+    const kind = o.visitor ? 'chairV' : 'chairM'
+    if (tipped) sr(w, kind, x, y, z, rot, { tip: -Math.PI / 2, lift: .33 })
+    else { sr(w, kind, x, y, z, rot); foot(w, x, y, z, .55, .9, .55, rot) }
+    return
+  }
   if (tipped) { put(w, M.fabricGrey, box(.5, .5, .08, 0, 0, 0), x, y + .05, z, rot); put(w, M.fabricGrey, box(.5, .08, .48, 0, .05, .3), x, y, z, rot); return }
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, g = box(.3, .03, .04, .15, 0, 0); g.rotateY(a); put(w, M.plastic, g, x, y + .05, z, 0) }
   put(w, M.darkSteel, cyl(.025, .025, .36, 8), x, y + .07, z)
@@ -109,10 +125,17 @@ export function officeChair(w, x, y, z, rot = 0, tipped = false) {
 }
 export function deskOffice(w, x, y, z, rot = 0, o = {}) {
   const M = bankMats(), L = o.len || 1.6
+  if (srMat() && (!o.mat || o.mat === M.laminate)) {
+    // NVIDIA's sit-stand desk stretched to length, our drawer pedestal, a PC tower on the floor
+    sr(w, 'desk', x, y, z, rot, { sx: L / 1.8, sy: .755 / .758 })
+    put(w, M.greyLam, box(.42, .6, .62, -L / 2 + .3, 0, 0), x, y, z, rot)
+    const [tx, tz] = rotXZ(L / 2 - .3, .05, rot); sr(w, 'tower', x + tx, y, z + tz, rot + Math.PI / 2)
+  } else {
   put(w, o.mat || M.laminate, box(L, .035, .8, 0, .72, 0), x, y, z, rot)
   for (const s of [-1, 1]) put(w, M.darkSteel, box(.04, .72, .7, s * (L / 2 - .04), 0, 0), x, y, z, rot)
   put(w, M.greyLam, box(.42, .6, .62, -L / 2 + .3, 0, 0), x, y, z, rot)   // drawer pedestal
   put(w, M.greyLam, box(L - .1, .35, .02, 0, .3, .38), x, y, z, rot)       // modesty panel
+  }
   foot(w, x, y, z, L, .76, .8, rot)
   if (o.monitor !== false) { const [dx, dz] = rotXZ(.1, .15, rot); monitor(w, x + dx, y + .755, z + dz, rot, o.on) }
   if (o.chair !== false) { const [dx, dz] = rotXZ(0, -.65, rot); officeChair(w, x + dx, y, z + dz, rot + Math.PI + (Math.random() - .5) * .9, o.tipped) }
@@ -162,6 +185,7 @@ export function atm(w, x, y, z, rot = 0) {
 }
 export function plant(w, x, y, z, s = 1) {
   const M = bankMats()
+  if (srMat()) { sr(w, 'plant', x, y, z, Math.random() * 6.3, { s: 1.75 * s }); foot(w, x, y, z, .48 * s, 1, .48 * s); return }
   put(w, M.pot, cyl(.24 * s, .2 * s, .55 * s, 16), x, y, z); put(w, M.soil, cyl(.22 * s, .22 * s, .02, 14), x, y + .52 * s, z)
   for (let i = 0; i < 14; i++) {
     const a = i * 2.4, h = (.9 + (i % 5) * .18) * s, g = new T.PlaneGeometry(.16 * s, h); g.translate(0, h / 2, 0); g.rotateX(-.2 - (i % 3) * .15); g.rotateY(a)
@@ -171,6 +195,7 @@ export function plant(w, x, y, z, s = 1) {
 }
 export function bench(w, x, y, z, rot = 0, L = 2) {
   const M = bankMats()
+  if (srMat()) { sr(w, 'couch', x, y, z, rot, { sx: L / 2.27 }); foot(w, x, y, z, L, .8, .85, rot); return }
   put(w, M.leather, box(L, .12, .5, 0, .38, 0), x, y, z, rot); put(w, M.leather, box(L, .45, .1, 0, .48, .22), x, y, z, rot)
   for (const s of [-1, 1]) put(w, M.steel, box(.05, .38, .45, s * (L / 2 - .1), 0, 0), x, y, z, rot)
   foot(w, x, y, z, L, .9, .55, rot)
@@ -192,6 +217,10 @@ export function cashStack(w, x, y, z, rot = 0, n = 3) {
 }
 export function duffel(w, x, y, z, rot = 0, open = false) {
   const M = bankMats()
+  if (sr(w, 'duffel', x, y, z, rot, { s: 1.05 })) {   // our free-Tripo holdall, a few bundles spilled beside the open ones
+    if (open) for (let i = 0; i < 3; i++) { const [dx, dz] = rotXZ((Math.random() - .5) * .5, -.3 - Math.random() * .2, rot); cashStack(w, x + dx, y, z + dz, Math.random() * 3, 1) }
+    foot(w, x, y, z, .62, .38, .32, rot); return
+  }
   const g = new T.CapsuleGeometry(.2, .5, 4, 10); g.rotateZ(Math.PI / 2); g.scale(1, .75, 1); g.translate(0, .15, 0); put(w, M.duffel, g, x, y, z, rot)
   if (open) for (let i = 0; i < 5; i++) cashStack(w, x + (Math.random() - .5) * .3, y + .26, z + (Math.random() - .5) * .15, Math.random() * 3, 2)
   put(w, M.darkSteel, box(.04, .02, .5, 0, .3, 0), x, y, z, rot + Math.PI / 2)
@@ -298,6 +327,7 @@ export function bookcase(w, x, y, z, rot = 0, L = 1.6, H = 2.0) {
 }
 // waste bin, overturned or not
 export function bin(w, x, y, z, over = false) {
+  if (srMat()) { if (over) sr(w, 'bin', x, y, z, Math.random() * 6.3, { tip: Math.PI / 2, lift: .12, s: 1.15 }); else sr(w, 'bin', x, y, z, Math.random() * 6.3, { s: 1.15 }); return }
   const M = bankMats(), g = cyl(.14, .12, .32, 14); if (over) { g.translate(0, -.16, 0); g.rotateZ(Math.PI / 2); g.translate(0, .14, 0) }
   put(w, M.darkSteel, g, x, y, z)
 }
@@ -327,6 +357,11 @@ export function cctv(w, x, y, z) {
 // ------------------------------------------------------------------------------------------------ the roof
 export function airHandler(w, x, y, z, rot = 0, L = 3) {
   const M = bankMats()
+  if (srMat()) {   // a row of our free-Tripo condenser units on a steel skid instead of one big box
+    const n = Math.max(1, Math.round(L / 1.5)), sc = 1.2
+    for (let i = 0; i < n; i++) { const [dx, dz] = rotXZ((i - (n - 1) / 2) * (L / n), 0, rot); sr(w, 'aircon', x + dx, y + .1, z + dz, rot + (Math.random() - .5) * .06, { s: sc }) }
+    put(w, M.darkSteel, box(L + .2, .1, 1.5, 0, 0, 0), x, y, z, rot); foot(w, x, y, z, L, 1.4, 1.4, rot); return
+  }
   put(w, M.hvac, box(L, 1.4, 1.5), x, y, z, rot); foot(w, x, y, z, L, 1.4, 1.5, rot)
   for (let i = 0; i < 2; i++) { const [dx, dz] = rotXZ(-L / 4 + i * L / 2, 0, rot); const g = cyl(.5, .5, .06, 24); put(w, M.darkSteel, g, x + dx, y + 1.4, z + dz); for (let k = 0; k < 6; k++) { const b = box(.9, .01, .05); b.rotateY(k / 6 * Math.PI); put(w, M.darkSteel, b, x + dx, y + 1.41, z + dz) } }
   for (let k = 0; k < 10; k++) put(w, M.darkSteel, box(.02, 1, 1.3, -L / 2 + .2 + k * (L - .4) / 9, .2, 0), x, y, z, rot)
