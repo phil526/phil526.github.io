@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {dev} from './dev'
+import {perk} from './gear'
 
 // The hunter's cybernetic legs: momentum, a burst dash, overdrive, a slide out of a sprint
 // and a jump with one thruster boost in the air.
@@ -62,7 +63,7 @@ const probe=new T.Vector3(),ahead=new T.Vector3()
 // floorAt gives the height of ramps and stairs; crash breaks glass in the way of a fast body.
 export function advance(dt,p,wx,wz,top,walls,canStand,floorAt,crash){
  const n=Math.max(1,Math.hypot(wx,wz)),tx=wx/n*top,tz=wz/n*top
- refill=d.charges<2?refill+dt:0
+ refill=d.charges<2?refill+dt*perk.legs:0
  if(refill>=(surge.left?.35:REFILL)){refill=0;d.charges++}
  if(d.dash>0){
  d.dash-=dt;const burst=(surge.left?30:22)*dev.dash;d.vx=dirX*burst;d.vz=dirZ*burst;d.vy=Math.max(d.vy,0)

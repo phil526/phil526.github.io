@@ -8,6 +8,7 @@ import {IMPACT} from './bare'
 import {HATCH} from './facility'
 import {breathe,hush} from './sound'
 import * as journey from './journey'
+import {torches} from './stealth'
 
 // The way out of the laboratory, room by room: who comes when, what opens which door, where to go next
 // and what the screen says. The rooms are in facility.js, who is in them in tower.js, and how the
@@ -29,7 +30,7 @@ const st={get level(){return level},get did(){return did},get foes(){return foes
 const keep=at=>saves.set(KEY,JSON.stringify({v:1,at,life}))
 // Called as he arrives. Returns where he stands: x, z and which way he looks.
 export function arrive(l,n,enemies,at){
- journey.clear(st);journey.torches(enemies,null);level=l;floor=n;did={};t=0;film=null;breathe(false);l.tank?.reset(!at||at==='wake');clearCaptors()
+ journey.clear(st);torches(enemies,null);level=l;floor=n;did={};t=0;film=null;breathe(false);l.tank?.reset(!at||at==='wake');clearCaptors()
  hands=n>10?'own':n>8?'army':'none'
  foes=enemies.filter(e=>e.duty==='held');for(const e of foes){e.held=true;e.g.visible=false}
  for(const e of enemies)if(e.duty)disarm(e)

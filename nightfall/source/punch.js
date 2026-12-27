@@ -4,6 +4,8 @@ import {burst,fork,puff,strike} from './sparks'
 import {smash as pulp} from './gore'
 import {chip,flare,strikeAt} from './shots'
 import {ripple,shed,stunned} from './grenades'
+import {unaware} from './stealth'
+import {perk} from './gear'
 
 // The charged punch. His cybernetic arm stores a blow and shows it: light runs from the elbow to
 // the knuckles as it fills. With somebody in reach he winds back, steps in and lets go. Time all
@@ -14,6 +16,8 @@ const SPEED=14.5
 // the slash follow in turn, as fast as he keeps pressing: each cuts the end of the last one short.
 //   wind, jab, hold, back: seconds of each part    cut: how much of the hold must pass before the next
 const MOVES={punch:{wind:.23,jab:.085,hold:.98,back:.40,cut:.36},kick:{wind:.17,jab:.085,hold:.46,back:.32,cut:.40},slash:{wind:.15,jab:.12,hold:.46,back:.30,cut:.42}},HURT=2
+// On somebody who has not seen him: a hand round the throat and the current through it. Nobody hears.
+const QUIET={wind:.18,jab:.10,hold:.52,back:.34,cut:.5}
 // move: which blow, no: its number, side: 1 when a slash throws them right, -1 left, next: pressed again already.
 // act: '' ready or filling, 'wind', 'jab', 'hold' (time stands still), 'back'. u: how far the arm is
 // through its track. slow: how fast the world runs. mix: the look of slowed time, 0 to 1.
@@ -64,21 +68,22 @@ export function inReach(ctx,loose=false){
  const p=ctx.player,hx=-Math.sin(ctx.yaw),hz=-Math.cos(ctx.yaw);let best=null,score=9
  for(const e of ctx.enemies){
  if(!e.hp||!e.g.visible||e.dormant||e.turret||e.thrown||e.boss&&!e.shove||e.boss&&!e.open())continue
- const at=spot(e,p),dx=at.x-p.x,dz=at.z-p.z,d=Math.hypot(dx,dz);if(d>REACH+(e.boss?.5:0)||flyer(e)&&e.p.y>3)continue
+ const at=spot(e,p),dx=at.x-p.x,dz=at.z-p.z,d=Math.hypot(dx,dz);if(d>REACH+perk.reach+(e.boss?.5:0)||flyer(e)&&e.p.y>3)continue
  const facing=(dx*hx+dz*hz)/Math.max(.01,d);if(facing<(loose?.1:.72)&&!(d<1&&facing>.2))continue
  const s=d+4*(1-facing);if(s<score&&ctx.clear(a.copy(p),b.set(at.x,chest(e),at.z))){score=s;best=e}
  }
  return best
 }
 // The blow that a press would bring now.
-export const upcoming=()=>fist.charge>=1?'punch':fist.light==='kick'?'slash':'kick'
+export const upcoming=()=>fist.quiet&&fist.act||!fist.act&&unaware(fist.near)?'take down':fist.charge>=1?'punch':fist.light==='kick'?'slash':'kick'
 // Throws it. With nobody in reach it is a plain swing, good for glass. Pressed during a blow, it comes straight after.
 export function swing(ctx){
  if(fist.act){if(fist.wide)return false;fist.next=true;return true}
  begin(ctx,inReach(ctx));return true
 }
 function begin(ctx,target){
- const f=fist;f.move=upcoming();f.target=target;f.act='wind';f.t=0;f.u=.001;f.no++;f.next=false
+ const f=fist;f.quiet=unaware(target);f.move=f.quiet?'punch':f.charge>=1?'punch':f.light==='kick'?'slash':'kick';f.target=target;f.act='wind';f.t=0;f.u=.001;f.no++;f.next=false
+ if(f.quiet){target.stun=1.2;return}
  if(f.move==='punch'){f.charge=0;f.light='slash';ctx.sound('punchCharge',.8);return}
  f.light=f.move;if(f.move==='slash'){f.side=sideFor(target,ctx);ctx.sound('slash',.9)}
 }
@@ -94,21 +99,21 @@ function sideFor(e,ctx){
 export function gift(){fist.got=true;fist.wave=1}
 export function blow(ctx){
  if(fist.act||!fist.got||fist.wave<1)return false
- fist.target=null;fist.wide=true;fist.move='punch';fist.no++;fist.next=false;fist.act='wind';fist.t=0;fist.wave=0;ctx.sound('punchCharge',1.1);return true
+ fist.target=null;fist.quiet=false;fist.wide=true;fist.move='punch';fist.no++;fist.next=false;fist.act='wind';fist.t=0;fist.wave=0;ctx.sound('punchCharge',1.1);return true
 }
 // Is there anybody a blast would reach? Worth lighting the button for.
-export const anyoneNear=ctx=>fist.got&&fist.wave>=1&&!fist.act&&ctx.enemies.some(e=>e.hp&&e.g.visible&&!e.dormant&&!e.thrown&&Math.hypot(e.p.x-ctx.player.x,e.p.z-ctx.player.z)<BLAST)
+export const anyoneNear=ctx=>fist.got&&fist.wave>=1&&!fist.act&&ctx.enemies.some(e=>e.hp&&e.g.visible&&!e.dormant&&!e.thrown&&Math.hypot(e.p.x-ctx.player.x,e.p.z-ctx.player.z)<BLAST+perk.wave)
 // Everybody near goes flying the way they stand from him; those further off are knocked silly.
 function letLoose(ctx){
  const p=ctx.player;let got=0;ctx.kick(2);fist.flash=1;ctx.sound('punchHit',1.2);ctx.at('frag',p,.8);ctx.at('shock',p,1.1);shed(a.set(p.x,.4,p.z))
  for(let i=0;i<8;i++){const h=i*.785+Math.random()*.5;ctx.smash(a.set(p.x,1.3,p.z),dir.set(Math.sin(h),0,Math.cos(h)),4.5)}
  for(const e of ctx.enemies){
- const d=Math.hypot(e.p.x-p.x,e.p.z-p.z);if(!e.hp||!e.g.visible||e.dormant||e.thrown||d>BLAST||!ctx.clear(a.copy(p),b.set(e.p.x,flyer(e)?e.p.y:1.3,e.p.z)))continue
+ const d=Math.hypot(e.p.x-p.x,e.p.z-p.z);if(!e.hp||!e.g.visible||e.dormant||e.thrown||d>BLAST+perk.wave||!ctx.clear(a.copy(p),b.set(e.p.x,flyer(e)?e.p.y:1.3,e.p.z)))continue
  got++;stunned(e)
  if(e.boss){if(e.open())e.shove(new V(e.p.x-p.x,0,e.p.z-p.z).normalize(),'blast');continue}
  if(e.turret){ctx.hurt(e,4,'blast');e.stun=4;continue}
  if(e.guard)ctx.hurt(e,99,'punch') // the shield goes, the man goes after it
- if(d>FLING){e.stun=Math.max(e.stun||0,2.4);ctx.hurt(e,1.5,'blast');continue}
+ if(d>FLING+perk.wave){e.stun=Math.max(e.stun||0,2.4);ctx.hurt(e,1.5,'blast');continue}
  fling(e,line(e,ctx))
  }
  return got
@@ -157,6 +162,12 @@ function sweep(ctx){
  }
  ctx.smash(a.set(p.x,1.25,p.z),dir.set(hx,0,hz),1.9)
  if(got){ctx.kick(1.1);ctx.sound('slashHit',1.05);fist.flash=.7}
+}
+// Out like a light, where he stands.
+function choke(ctx){
+ const e=fist.target,p=ctx.player;if(!e?.hp)return
+ const at=new V(e.p.x,1.42,e.p.z).addScaledVector(dir.set(p.x-e.p.x,0,p.z-e.p.z).normalize(),.16)
+ ctx.sound('takedown',1);ctx.kick(.5);for(let i=0;i<5;i++)fork(at,.22+Math.random()*.3,0x6fd8ff);flare(at.clone(),4,0x62dcff,2.4,7);stunned(e);fist.flash=.6;e.die='die2';ctx.hurt(e,99,'silent')
 }
 const DO={punch:land,kick:boot,slash:sweep}
 // style: how he flies    room: how far when nothing stops him    reach: how near a wall has to be to stop him
@@ -244,14 +255,14 @@ function tickFlying(world,ctx){
 }
 // dt: real seconds. Runs before the world moves, and says how fast it may.
 export function tickFist(dt,ctx){
- const f=fist,M=MOVES[f.move],big=f.move==='punch',aimed=f.wide||!!f.target;f.t+=dt;f.flash=Math.max(0,f.flash-dt*2.2)
+ const f=fist,M=f.quiet?QUIET:MOVES[f.move],big=f.move==='punch'&&!f.quiet,aimed=f.wide||!!f.target;f.t+=dt;f.flash=Math.max(0,f.flash-dt*2.2)
  let slow=1,look=0
  if(f.act==='wind'){
  f.u=.32*Math.min(1,f.t/M.wind)||.001;if(aimed){slow=1-(big?.72:.55)*smoothstep(f.t,0,M.wind);look=big?.5:.2}
  if(f.t>=M.wind){f.act='jab';f.t=0}
  }else if(f.act==='jab'){
  const k=Math.min(1,f.t/M.jab);f.u=.32+.12*(big?k*k:Math.pow(k,1.4));if(aimed){slow=big?.28:.4;look=big?.8:.35}
- if(f.t>=M.jab){const got=f.wide?letLoose(ctx):f.target?.hp;f.wide||DO[f.move](ctx);f.act=got?'hold':'back';f.t=0;f.hit=!!got}
+ if(f.t>=M.jab){const got=f.wide?letLoose(ctx):f.target?.hp;f.wide||(f.quiet?choke:DO[f.move])(ctx);f.act=got?'hold':'back';f.t=0;f.hit=!!got}
  }else if(f.act==='hold'){
  const k=f.t/(f.wide?.6:M.hold);f.u=.44+.14*smoothstep(k,0,big?1:.6)
  // A dead stop, a long breath, and then all of it at once. The quick blows only catch for a moment.
@@ -259,16 +270,16 @@ export function tickFist(dt,ctx){
  else{look=.45*(1-smoothstep(k,.2,.8));slow=f.t<.05?.01:.22+.78*smoothstep(k,.18,.75)}
  if(k>=1){f.act='back';f.t=0}
  }else if(f.act==='back'){
- const from=f.hit?.58:.44,k=Math.min(1,f.t/M.back);f.u=from+(1-from)*k;if(k>=1){f.act='';f.u=0;f.target=null;f.wide=false}
+ const from=f.hit?.58:.44,k=Math.min(1,f.t/M.back);f.u=from+(1-from)*k;if(k>=1){f.act='';f.u=0;f.target=null;f.wide=f.quiet=false}
  }
  // Pressed again: on to the next man, or the next swing if this one was at nobody.
  if(f.next&&!f.wide&&(f.act==='hold'&&f.t>M.hold*M.cut||f.act==='back'||!f.act)){
  const to=inReach(ctx,true),had=f.hit;f.next=false;if(to||!had)begin(ctx,to)
  }
  if(!f.act){
- const before=f.charge;f.charge=Math.min(1,f.charge+dt*(1+ctx.surge)/REFILL);if(before<1&&f.charge>=1)ctx.full()
+ const before=f.charge;f.charge=Math.min(1,f.charge+dt*perk.charge*(1+ctx.surge)/REFILL);if(before<1&&f.charge>=1)ctx.full()
  }
- if(f.got&&!f.wide&&f.wave<1){f.wave=Math.min(1,f.wave+dt*(1+ctx.surge)/REST);if(f.wave>=1)ctx.full()}
+ if(f.got&&!f.wide&&f.wave<1){f.wave=Math.min(1,f.wave+dt*(1+.2*perk.wave)*(1+ctx.surge)/REST);if(f.wave>=1)ctx.full()}
  f.near=f.act&&f.act!=='back'?null:inReach(ctx)
  f.slow=slow;f.mix=damp(f.mix,look,look>f.mix?22:9,dt)
  const now=f.act,hold=now==='hold'

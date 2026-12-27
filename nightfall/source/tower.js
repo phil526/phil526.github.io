@@ -76,7 +76,7 @@ export const floors=[
  guards:[[-1.4,-11.6,'talk'],[-.6,-12,'talk'],[1.6,-18.4,'stand',null,.1],[0,-25.2,'held'],[.5,-25.2,'held'],[-.4,-34.4,'stand',null,0]],bots:[],turrets:[],vaults:[]},
  // The spire (spire.js, growth.js, copies.js): the hall at its foot, the laboratories it has grown over, the nursery
  {name:'The spire',jp:'尖塔',tag:'GF',color:0xff4a36,build:buildAtrium,
- guards:[[-1,-6.6,'talk'],[.1,-7,'talk'],[-5.4,-18.4,'stand',null,.2],[6,-22,'radio',null,-.3],[12,-27,'walk',[[12,-40],[12,-52],[12,-33]]],[-12,-33,'walk',[[-12,-46],[-12,-22]]],[-2.4,-30.6,'talk'],[-1.3,-31,'talk'],[4.8,-48,'stand',null,.3],[-4.8,-52,'rest',null,-.2],[-1.6,-62.4,'stand',null,0],[1.6,-62.4,'stand',null,0],[-6,-56,'held'],[6,-56,'held'],[-3,-59,'held'],[3,-59,'held']],
+ guards:[[-1,-12.6,'talk'],[.1,-13,'talk'],[-5.4,-18.4,'stand',null,.2],[6,-22,'radio',null,-.3],[12,-27,'walk',[[12,-40],[12,-52],[12,-33]]],[-12,-33,'walk',[[-12,-46],[-12,-22]]],[-2.4,-30.6,'talk'],[-1.3,-31,'talk'],[4.8,-48,'stand',null,.3],[-4.8,-52,'rest',null,-.2],[-1.6,-62.4,'stand',null,0],[1.6,-62.4,'stand',null,0],[-6,-56,'held'],[6,-56,'held'],[-3,-59,'held'],[3,-59,'held']],
  bots:[[-5,-27],[5,-44],[0,-58]],turrets:[[-8.0,-27,5.6],[8.0,-36,5.6]],vaults:[[-6,-34.6],[6,-41]]},
  {name:'The grown laboratories',jp:'培養室',tag:'31F',color:0x59ffb0,build:buildGrown,
  guards:[[-4,-16.2,'talk'],[-2.9,-16.6,'talk'],[3.4,-21.4,'stand',null,.3],[-8.6,-21.6,'walk',[[-8.6,-26.6],[8.6,-26.6],[8.6,-21.4]]],[0,-30.6,'radio',null,.1],[7.6,-35.8,'stand',null,-.3],[-7.4,-35.6,'rest',null,.3],[-4,-61.6,'talk'],[-2.9,-62,'talk'],[8.6,-76,'walk',[[8.6,-86],[4,-86],[4,-82.6]]],[-8,-86.6,'stand',null,.2],[-5,-65,'held'],[5,-67,'held'],[-6,-79,'held'],[6,-82,'held'],[0,-85,'held']],

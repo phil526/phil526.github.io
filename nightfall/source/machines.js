@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mode} from './mode'
+import {me} from './stealth'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {glow,V} from './city'
@@ -150,10 +151,12 @@ export function watch(e,p,t,dt,hidden,clear,floorAt,reach){
  const open=!hidden&&d<21&&clear(lensAt,p)
  const inCone=open&&Math.abs(turn(yawTo-e.yawNow))<.24&&Math.abs(pitchTo-e.pitchNow)<.3
  let event=null
- if(!e.lock&&(inCone||(open&&e.flinch>0))){e.lock=.01;e.timer=.75;e.shots=3;event='lock'}
+ // The beam has to rest on him for a moment, less if he runs through it.
+ if(!e.lock)e.heat=Math.max(0,Math.min(1,(e.heat||0)+dt*(inCone&&!me.grace?2.2*mode.wits*me.k:-.8)))
+ if(!e.lock&&(e.heat>=1||(open&&e.flinch>0))){e.lock=.01;e.timer=.75;e.shots=3;event='lock'}
  if(e.lock){
  e.lost=open?0:e.lost+dt
- if(e.lost>2.2){e.lock=0;e.lost=0}
+ if(e.lost>2.2){e.lock=0;e.lost=0;e.heat=0}
  const k=1-Math.exp(-dt*(open?6.5:2))
  if(open){e.yawNow+=turn(yawTo-e.yawNow)*k;e.pitchNow+=(pitchTo-e.pitchNow)*k}
  e.timer-=dt

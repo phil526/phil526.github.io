@@ -8,7 +8,7 @@ for(const face of ['400 40px Anton','600 40px "Barlow Condensed"','500 16px "IBM
 
 // ---------------------------------------------------------------- menus
 // The heading is cut in two by a sword stroke, so it is drawn twice: the lower half from data-t.
-const MARKS={Nightfall:'夜幕',Paused:'停止','Signal lost':'断絶',Aborted:'中止','Prelude complete':'完了','You are out':'脱出',Controls:'操作',Settings:'設定',Developer:'開発','Touch controls':'調整'}
+const MARKS={Nightfall:'夜幕',Paused:'停止','Signal lost':'断絶',Aborted:'中止','Prelude complete':'完了','You are out':'脱出',Controls:'操作',Settings:'設定',Developer:'開発','Touch controls':'調整',Chapters:'章',Upgrades:'改造','Level complete':'評価'}
 export function title(words){
  const h=document.querySelector('h1');h.firstElementChild.textContent=h.dataset.t=words;h.style.setProperty('--fit',Math.min(1,9.4/words.length));$('city').firstElementChild.textContent=MARKS[words]||'夜幕'
 }
@@ -39,10 +39,10 @@ export function vitals(life,shield,dashes){
  tell('shield',Math.round(shield),v=>{$('shield').style.setProperty('--shield',v+'%');$('shield').classList.toggle('empty',v<=0)})
  tell('dashes',dashes,v=>{$('dashes').dataset.n=v})
 }
-export function rounds(left,max,loading){
- tell('rounds',left+'/'+max+loading,()=>{
+export function rounds(left,max,loading,spare){
+ tell('rounds',left+'/'+max+'/'+spare+loading,()=>{
   const el=$('ammo'),[n,of]=el.children;el.classList.toggle('loading',loading);el.classList.toggle('low',!loading&&left<=max*.2)
-  n.textContent=loading?'Recharging':left;of.textContent=loading?'':'/'+max;el.style.setProperty('--n',loading?0:left);el.style.setProperty('--max',max)
+  n.textContent=loading?'Recharging':left;of.textContent=loading?'':'/'+spare;el.classList.toggle('last',spare===0);el.style.setProperty('--n',loading?0:left);el.style.setProperty('--max',max)
  })
 }
 export function aim(threat){tell('aim',threat,v=>$('dot').classList.toggle('hit',v))}
