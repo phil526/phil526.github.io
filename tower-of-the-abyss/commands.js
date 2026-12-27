@@ -251,7 +251,7 @@ window.Commands = (() => {
           ' · ' +
           s.damage +
           ' damage' +
-          (s.good ? ' · Weakness' : s.bad ? ' · Resisted' : '') +
+          (s.good && DB.known(run, run.enemy.id).includes(s.type) ? ' · Weakness' : s.bad ? ' · Resisted' : '') +
           (s.combo === 'shatter' ? ' · Shatter' : s.combo === 'spread' ? ' · Spread' : '') +
           (s.boost ? ' · Boost ×' + s.boost : '')
         : s.type + (s.boost ? ' · Boost ×' + s.boost : '');

@@ -231,7 +231,7 @@ check('All 18 champion skills are gated, upgradeable and preserve legal targets'
       const fx = DB.act(g, slot);
       assert.equal(h.mp, mp - next.cost);
       assert.equal(fx.name, item.name);
-      if (next.area) assert.equal(fx.hits.filter(([target]) => target >= 4).length, 3);
+      if (next.area) assert.equal(fx.hits.filter(([target, , kind]) => target >= 4 && ['hurt', 'crit'].includes(kind)).length, 3);
       if (next.effect === 'cleanse')
         assert(
           g.heroes.every(

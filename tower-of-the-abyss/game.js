@@ -36,6 +36,7 @@
     padStates = {},
     enemyTimer;
   let previewZone = 0;
+  let campHeld = -1;
   // Battle speed (1x / 2x) and auto battle are kept per device.
   const prefs = (() => {
     try {
@@ -1028,8 +1029,30 @@
         music.sfx(g.screen === 'combat' ? 'enter' : 'pick');
         render();
         break;
-      case 'story':
       case 'fountain':
+        if (id.startsWith('camp-slot-')) {
+          const n = Number(id.slice(10));
+          if (campHeld < 0) {
+            campHeld = n;
+            music.sfx('pick');
+          } else {
+            DB.regroup(g, campHeld, n);
+            campHeld = -1;
+            music.sfx('learn');
+          }
+          render();
+          updateFocus(id);
+        } else if (id.startsWith('camp-')) {
+          if (!DB.camp(g, id.slice(5))) return warn(g.camped ? 'You already used this campfire.' : 'Nothing to forge.');
+          music.sfx(id === 'camp-rest' ? 'fountain' : id === 'camp-train' ? 'learn' : 'trade');
+          render();
+          updateFocus('leave');
+        } else {
+          campHeld = -1;
+          finishRoom();
+        }
+        break;
+      case 'story':
         finishRoom();
         break;
       default:
@@ -1452,10 +1475,42 @@
     const go = primary('leave', 'Back to map');
     let body = '';
     if (now === 'fountain') {
+      // Campfire: pick one of rest, train or forge, and swap places freely.
+      const worn = g.heroes.some((h) => (h.charms || []).some(Boolean));
+      const done = g.camped;
+      const pick = (id, label, desc, off) =>
+        button(
+          'camp-' + id,
+          '<b>' + label + '</b><small>' + desc + '</small>',
+          'btn campchoice' + (done === id ? ' chosen' : '') + (off ? ' off' : ''),
+          off ? 'aria-disabled="true"' : '',
+        );
+      const spot = (i) => {
+        const h = g.heroes[i];
+        return button(
+          'camp-slot-' + i,
+          spr(h.id) + '<span>' + heroName(h) + '<small>' + (i < 2 ? 'Front' : 'Back') + '</small></span>',
+          'btn campslot' + (campHeld === i ? ' held' : ''),
+        );
+      };
       body =
         icon('fountain', 'sign') +
-        '<h1>Healing Fountain</h1><p>The spring restores 60% of the party’s HP and MP.</p>' +
-        statusRow() +
+        '<h1>Campfire</h1><p>' +
+        (done
+          ? { rest: 'The party rests by the fire.', train: 'The party trains until the embers fade. +1 attack each.', forge: 'Every worn trinket is tempered in the coals.' }[done]
+          : 'Choose one: rest, train or forge.') +
+        '</p>' +
+        (done
+          ? ''
+          : row(
+              pick('rest', 'Rest', 'Restore 60% HP and MP, even for the fallen.') +
+                pick('train', 'Train', '+1 attack for every hero this climb.') +
+                pick('forge', 'Forge', worn ? 'Each worn trinket gains a level (+50% stats, max 2).' : 'No trinkets worn.', !worn),
+              'campchoices',
+            )) +
+        '<h3 class="camphead">Formation <small>Pick two heroes to swap places</small></h3>' +
+        row(spot(0) + spot(1), 'camprow front') +
+        row(spot(2) + spot(3), 'camprow back') +
         go;
     } else if (now === 'event' || now === 'story') {
       const [name, desc, choice, id] = DB.stories[g.events.at(-1)];
@@ -2400,7 +2455,11 @@
       );
     const name = foes[who.id][0],
       weak = DB.weak(who);
-    const weakness = '<span class="weakline"><small>Weak</small>' + weak.map(sigil).join('') + '</span>';
+    const seen = DB.known(g, who.id);
+    const weakness =
+      '<span class="weakline"><small>Weak</small>' +
+      weak.map((t) => (seen.includes(t) ? sigil(t) : '<span class="sigil unknown">?</span>')).join('') +
+      '</span>';
     const info =
       '<span class="tagname">' +
       name +
@@ -2421,7 +2480,7 @@
         ', ' +
         who.hp +
         ' HP, weak to ' +
-        weak.join(', ') +
+        weak.map((t) => (seen.includes(t) ? t : 'unknown')).join(', ') +
         '. Next move ' +
         foresight(id) +
         '" aria-pressed="' +
@@ -2445,7 +2504,9 @@
       foresight(id) +
       '</p>' +
       '<p>Weak to ' +
-      DB.weak(e).join(' & ') +
+      DB.weak(e)
+        .map((t) => (DB.known(g, e.id).includes(t) ? t : '?'))
+        .join(' & ') +
       ' &nbsp; · &nbsp; Resists ' +
       DB.resist(e) +
       '</p>'
@@ -2967,6 +3028,14 @@
     updateFocus(previous);
     if (screen() === 'combat' && !DB.current(g)) scheduleEnemy();
   }
+  // Bestiary: every foe the party has found a weakness on, with what is known.
+  function bestiaryText() {
+    const book = data?.bestiary || {};
+    const ids = Object.keys(book).filter((id) => foes[id] && book[id].length);
+    if (!ids.length)
+      return [['Nothing recorded yet', 'Hit a foe with its weakness to record it here. Ren the Thief learns every weakness of whatever he strikes.']];
+    return ids.map((id) => [foes[id][0], 'Weak to ' + book[id].map((t) => sigil(t) + ' ' + t).join(', ') + ' · Resists ' + foes[id][2]]);
+  }
   const guideText = [
     [
       'The Transcendent Tower',
@@ -3038,10 +3107,18 @@
         break;
       case 'guide':
       case 'effects':
+      case 'bestiary':
       case 'controls': {
         title = 'How to play';
-        const pages = { guide: 'Adventure', effects: 'Effects', controls: 'Controls' };
-        const info = dialog === 'guide' ? guideText : dialog === 'effects' ? effectText : controlText;
+        const pages = { guide: 'Adventure', effects: 'Effects', controls: 'Controls', bestiary: 'Bestiary' };
+        const info =
+          dialog === 'guide'
+            ? guideText
+            : dialog === 'effects'
+              ? effectText
+              : dialog === 'bestiary'
+                ? bestiaryText()
+                : controlText;
         text =
           row(
             Object.entries(pages)
@@ -3294,7 +3371,7 @@
     const n = number(id);
     if (id === 'close' || id === 'resume' || id === 'mixdone') return closeDialog();
     if (dialog === 'mixer') return Mixer.preview(id, muted, tip);
-    if (['guide', 'controls', 'effects', 'abandon', 'mixer'].includes(id)) return openDialog(id);
+    if (['guide', 'controls', 'effects', 'bestiary', 'abandon', 'mixer'].includes(id)) return openDialog(id);
     if (actName(id) === 'equipment') {
       Equipment.open(n);
       openDialog('equipment');
