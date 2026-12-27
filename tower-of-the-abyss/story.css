@@ -1,0 +1,166 @@
+/* Story cards (story.js): keeper last words, Herald taunts, the
+   innkeeper's secret, recruit name cards and road banter. */
+.storycard {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  cursor: pointer;
+  background: radial-gradient(ellipse at 50% 70%, #0a0710aa 10%, #050309e6 85%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.storycard.on {
+  opacity: 1;
+}
+.storybox {
+  position: absolute;
+  left: 50%;
+  bottom: 110rem;
+  width: min(820rem, 92vw);
+  translate: -50% 0;
+  padding: 20rem 32rem 26rem;
+  background: linear-gradient(#18121bf5, #0d0a10f5);
+  border: 1rem solid #d9b46f;
+  box-shadow:
+    inset 0 0 0 4rem #120d11,
+    inset 0 0 0 5rem #d9b46f55,
+    0 10rem 30rem #000a;
+  clip-path: var(--shape);
+}
+.storybox b {
+  display: block;
+  margin-bottom: 8rem;
+  font:
+    700 21rem Display,
+    Georgia,
+    serif;
+  letter-spacing: 2rem;
+  color: #ffe0a0;
+}
+.storybox p {
+  margin: 0;
+  min-height: 2.6em;
+  font:
+    500 25rem/1.32 Book,
+    Georgia,
+    serif;
+  color: var(--cream);
+}
+.storybox p.typed {
+  animation: storyin 0.45s ease-out;
+}
+@keyframes storyin {
+  from {
+    opacity: 0;
+    translate: 0 6rem;
+    filter: blur(2rem);
+  }
+}
+.storybox .press {
+  position: absolute;
+  right: 22rem;
+  bottom: 9rem;
+  font-size: 13rem;
+  color: #d9c39a99;
+  letter-spacing: 1rem;
+}
+.storytitle {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  translate: -50% 0;
+  text-align: center;
+  font-family: Display, Georgia, serif;
+  text-shadow: 0 3rem 12rem #000;
+}
+.storytitle small {
+  display: block;
+  font-size: 18rem;
+  letter-spacing: 5rem;
+  text-transform: uppercase;
+  color: #d9c39a;
+}
+.storytitle b {
+  display: block;
+  margin-top: 8rem;
+  font-size: 58rem;
+  color: var(--gold);
+  letter-spacing: 3rem;
+}
+.storycard.keeper .storybox b {
+  color: #ff9d7a;
+}
+.storycard.inn {
+  background: radial-gradient(ellipse at 50% 70%, #1a0f0699 10%, #0a0603e8 85%);
+}
+/* Recruit name card: portrait slides in from the left. */
+.storycard.namecard {
+  background: linear-gradient(100deg, #07050bf2 30%, #0d0912e6 70%, #07050bf2);
+}
+.storycard.namecard .storytitle {
+  top: 22%;
+  left: 43%;
+  text-align: left;
+  translate: 0 0;
+  animation: storyslide 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.storyportrait {
+  position: absolute;
+  left: 15%;
+  top: 12%;
+  width: 300rem;
+  height: 300rem;
+  border: 2rem solid #d9b46f;
+  box-shadow:
+    0 0 0 6rem #120d11,
+    0 0 40rem #ffcf6e55;
+  overflow: hidden;
+  animation: storyslide 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: #120d11;
+}
+.storyportrait .face {
+  inset: 0;
+}
+@keyframes storyslide {
+  from {
+    opacity: 0;
+    transform: translateX(-40rem);
+  }
+}
+/* Banter: a small bubble at the bottom; no input, fades on its own. */
+.storycard.banter {
+  inset: auto auto 24rem 24rem;
+  background: none;
+  pointer-events: none;
+  cursor: default;
+}
+.storycard.banter .storybox {
+  position: relative;
+  left: 0;
+  bottom: 0;
+  translate: none;
+  width: 520rem;
+  padding: 12rem 20rem 14rem;
+}
+.storycard.banter .storybox b {
+  font-size: 16rem;
+  margin-bottom: 4rem;
+  color: #9fe0ff;
+}
+.storycard.banter .storybox p {
+  font-size: 20rem;
+  min-height: 0;
+}
+@media (orientation: portrait) {
+  .storyportrait {
+    left: 50%;
+    translate: -50% 0;
+    top: 8%;
+  }
+  .storycard.namecard .storytitle {
+    left: 50%;
+    top: 40%;
+    translate: -50% 0;
+    text-align: center;
+  }
+}

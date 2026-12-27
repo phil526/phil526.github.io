@@ -231,6 +231,11 @@
     hud.inert = stage.inert = true;
     music.scene('inn');
     inn.open(view, hero);
+    const secret = Story.innkeeper(data);
+    if (secret) {
+      store();
+      Story.show(secret, { kind: 'inn', title: Story.INNKEEPER, subtitle: 'The innkeeper' });
+    }
   }
   function leaveInn() {
     dialog = '';
@@ -700,6 +705,11 @@
         d: 'right',
       }[key];
     music.unlock();
+    if (Story.active) {
+      e.preventDefault();
+      if (!e.repeat && key === 'backspace') Story.close();
+      return;
+    }
     if (Cinema.active) {
       e.preventDefault();
       if (e.repeat) return;
@@ -808,6 +818,11 @@
       music.unlock();
       if (Cinema.active) {
         if (['ok', 'back', 'start'].includes(k)) Cinema.skip();
+        continue;
+      }
+      if (Story.active) {
+        if (k === 'ok') Story.next();
+        else if (k === 'back' || k === 'start') Story.close();
         continue;
       }
       if (direction) navigate(k);
@@ -1068,6 +1083,7 @@
           music.sfx(id === 'camp-rest' ? 'fountain' : id === 'camp-train' ? 'learn' : 'trade');
           render();
           updateFocus('leave');
+          chat();
         } else {
           campHeld = -1;
           finishRoom();
@@ -1490,6 +1506,12 @@
       defaultLane();
     }
     render();
+    if (g.screen === 'map' && g.path.length % 2 === 0) chat();
+  }
+  // Two party members trade a line on the road (once per pair per climb).
+  function chat() {
+    const lines = g && Story.chatter(g, g.path.length + g.rounds);
+    if (lines) Story.show(lines, { passive: true, kind: 'banter' });
   }
   function drawRoom() {
     const now = screen();
@@ -2767,7 +2789,15 @@
       );
       if (!reduced.matches) show = BossFight.rage({ id: g.enemy.id, name: foes[g.enemy.id][0], form: second });
     }
+    let tale = null;
     if (fx.result === 'won') {
+      if (g.enemy?.type === 'boss') {
+        data.tales = Array.isArray(data.tales) ? data.tales : [];
+        if (!data.tales.includes(g.zone)) {
+          data.tales.push(g.zone);
+          tale = Story.outro(g.enemy.id, g.zone);
+        }
+      }
       DB.reward(g, data);
       for (const name of DB.bond(g, data)) tip('New duo technique: ' + name + '!');
       music.sfx('reward');
@@ -2782,6 +2812,8 @@
       music.sfx('lose');
     }
     render();
+    if (tale?.length && !reduced.matches) setTimeout(() => Story.show(tale, { kind: 'keeper' }), 700);
+    else if (tale?.length) Story.show(tale, { kind: 'keeper' });
   }
   function runFX(fx) {
     if (!fx) return;

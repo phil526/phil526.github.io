@@ -532,7 +532,17 @@ function createInn({
       const who = Number(id.slice(5)),
         err = TowerExtras.hire(data, who);
       if (err) return warn(err);
-      return saved(DB.classes[who].hero + ' joins your roster!', 'learn', id);
+      const c = DB.classes[who];
+      saved(c.hero + ' joins your roster!', 'learn', id);
+      if (Story.recruits[who])
+        Story.show([[c.given, Story.recruits[who]]], {
+          kind: 'namecard',
+          portrait: face(who),
+          title: c.hero,
+          subtitle: c.name + ' · ' + c.role,
+          done: () => updateFocus(id),
+        });
+      return;
     }
     if (page === 'guests' && (id.startsWith('guest-') || id.startsWith('answer-'))) {
       const reply = TowerExtras.talk(data, run, id);
