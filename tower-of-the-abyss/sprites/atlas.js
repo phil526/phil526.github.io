@@ -193,6 +193,16 @@ window.SPRITE_ATLAS = {
    "face": "right",
    "tone": "#ffd27a"
   },
+  "hornet": {
+   "src": "sprites/hornet.webp",
+   "w": 389,
+   "h": 305,
+   "ax": 180.4,
+   "ay": 294.7,
+   "body": 230,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
   "hound": {
    "src": "sprites/hound.webp",
    "w": 447,
