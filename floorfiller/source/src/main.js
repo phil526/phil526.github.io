@@ -17,6 +17,9 @@ const IS_XBOX = /\bXbox\b/i.test(navigator.userAgent);
 const TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Macintosh|iPad/.test(navigator.userAgent));
 const ARCADE = ['phil526.github.io', 'trocaderoarcade.com', 'www.trocaderoarcade.com'].includes(location.hostname) || /[?&]arcade\b/.test(location.search);
 const Q = new URLSearchParams(location.search);
+// the first tap / key / pad press also lets the crowd video start where the browser held it back
+addEventListener('pointerdown', () => room && room.vc && room.vc.unlock(), true);
+addEventListener('keydown', () => room && room.vc && room.vc.unlock(), true);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const SAVE_KEY = 'floorfiller.v1';
 
@@ -43,7 +46,7 @@ async function boot() {
   hud = new Hud($('hud'));
   engine = new Engine(); await engine.init();
   store = new TrackStore(); store.onError = m => { $('err').textContent += m + '\n'; };
-  room = new Room(renderer); room.crowdScale = lowEnd ? 0.6 : 1; room.fullFlash = save.flash === 'full'; await room.init(BASE);
+  room = new Room(renderer); room.videoOK = Q.get('video') !== '0' && save.video !== 'off'; room.crowdScale = lowEnd ? 0.6 : 1; room.fullFlash = save.flash === 'full'; await room.init(BASE);
   booth = new Booth(renderer); booth.onAction = act; booth.touch = TOUCH;
   await room.setVenue('box');
   store.loadCrowd().then(kit => { engine.crowdKit = kit; });
@@ -646,6 +649,7 @@ function loop(now, fixedDt) {
   let mi;
   if (s && (app.mode === 'play' || app.mode === 'pause')) {
     mi = s.update(app.mode === 'play' ? dt : 0);
+    mi.wreck = s.wreck; mi.heat = s.energy;
     if (app.levelDef.crowdGrow) s.present = clamp(s.present + dt * (s.energy - 0.34) * 0.55, 8, room.crowd.people.length);
     else s.present = room.crowd.people.length;
     room.present = Math.round(s.present);

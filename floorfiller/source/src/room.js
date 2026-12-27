@@ -4,11 +4,12 @@
 import * as THREE from 'three';
 import { VENUES, pixToWorld, worldToPix } from './venues.js';
 import { Crowd } from './crowd.js';
+import { VideoCrowd } from './videocrowd.js';
 
 const BG_VS = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const BG_FS = /* glsl */`
   precision highp float;
-  uniform sampler2D uPlate, uNight; uniform float uNightMix;
+  uniform sampler2D uPlate, uNight, uPrev; uniform float uNightMix, uMix, uVideo;
   uniform vec4 uCrop; uniform vec2 uSize; uniform float uF; uniform vec2 uC; uniform float uH;
   uniform vec4 uBox; uniform float uHasBox;
   uniform vec3 uWash; uniform float uWashMix; uniform vec3 uLed; uniform float uLedGain, uLedMask;
@@ -21,6 +22,9 @@ const BG_FS = /* glsl */`
     vec2 pp = uCrop.xy + vec2(vUv.x, 1.0 - vUv.y) * uCrop.zw;           // plate pixels, y down
     vec2 uv = vec2(pp.x / uSize.x, 1.0 - pp.y / uSize.y);
     vec3 base = texture2D(uPlate, uv).rgb;
+    if (uMix < 1.0) base = mix(texture2D(uPrev, uv).rgb, base, uMix);
+    // video frames (and the poster in video mode) arrive as plain sRGB values: decode them here, the same on every GPU
+    if (uVideo > 0.0) base = mix(base / 12.92, pow((base + 0.055) / 1.055, vec3(2.4)), step(0.04045, base));
     if (uNightMix > 0.0) base = mix(base, texture2D(uNight, uv).rgb, uNightMix);
     vec3 d = normalize(vec3((pp.x - uC.x) / uF, -(pp.y - uC.y) / uF, -1.0));
     vec3 cam = vec3(0.0, uH, 0.0);
@@ -40,9 +44,15 @@ const BG_FS = /* glsl */`
     // the room's own light recoloured: luminance times the current wash, kept a touch of the original
     vec3 tint = uWash / max(max(uWash.r, uWash.g), max(uWash.b, 1e-3));
     vec3 col = base * mix(vec3(1.0), (0.3 + 0.7 * tint) * (0.38 + 0.22 * uLedGain), uWashMix) + lum * uWash * 0.35 * uWashMix;
+    // the video is already lit (red): pull it gently towards the current colour, keep its own light and faces
+    if (uVideo > 0.0) {
+      vec3 tl = tint / max(dot(tint, vec3(0.299, 0.587, 0.114)), 0.2);
+      col = mix(base, min(vec3(lum) * tl, vec3(1.0)), uVideo) * (0.8 + 0.28 * uLedGain);
+    }
     col = mix(col, uLed * (0.35 + 1.6 * lum) * uLedGain, led);
     // surface reflectance for live light: a dim, de-saturated version of the photo
     vec3 alb = vec3(0.06) + vec3(lum) * 0.9;
+    if (uVideo > 0.0) alb = base * 1.4 + 0.006;      // real people under the light: keep their own colours and contrast
     vec3 add = vec3(0.0);
     if (t < 1e4) {
       for (int i = 0; i < 10; i++) {
@@ -77,7 +87,7 @@ const BEAM_VS = /* glsl */`
   void main() { vAlong = -position.y; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(transpose(inverse(mat3(modelMatrix))) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const BEAM_FS = /* glsl */`
   precision highp float;
-  uniform vec3 uCol; uniform float uI, uTime; uniform vec3 uCam; uniform vec2 uHalo;
+  uniform vec3 uCol; uniform float uI, uTime, uCut; uniform vec3 uCam; uniform vec2 uHalo;
   varying float vAlong; varying vec3 vN; varying vec3 vW;
   float n3(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -89,8 +99,10 @@ const BEAM_FS = /* glsl */`
     float core = pow(edge, 3.0) * 0.85 + 0.15 * edge;
     float fall = pow(max(0.0, 1.0 - vAlong), 1.4) * smoothstep(0.0, 0.02, vAlong);
     float haze = 0.55 + 0.9 * noise(vW * 1.3 + vec3(0.0, uTime * 0.25, uTime * 0.1)) * noise(vW * 0.4 - uTime * 0.05);
-    float a = core * fall * haze * uI;
-    gl_FragColor = vec4(uCol * a * uHalo.x + uCol * edge * fall * haze * uI * uHalo.y, 1.0);
+    // over a video crowd the beam fades out at head height (the people are in the picture, not in 3D)
+    float cut = uCut > 0.0 ? smoothstep(uCut - 0.6, uCut + 1.4, vW.y) : 1.0;
+    float a = core * fall * haze * uI * cut;
+    gl_FragColor = vec4(uCol * a * uHalo.x + uCol * edge * fall * haze * uI * uHalo.y * cut, 1.0);
   }`;
 
 const GLOW_FS = /* glsl */`
@@ -122,15 +134,21 @@ export class Room {
   async init(base) { this.base = base; await this.crowd.load(base); }
   tex(url) { return new Promise((res, rej) => this.loader.load(this.base + url, t => { t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; res(t); }, undefined, rej)); }
   async setVenue(key) {
-    const v = this.v = VENUES[key]; this.key = key;
+    const V0 = VENUES[key];
+    if (this.vc) { this.vc.dispose(); this.vc = null; }
+    const useVideo = !!V0.video && this.videoOK !== false;
+    // video venues: the still's own camera replaces the plate's; the 3D crowd and balcony cut-out stand down
+    const v = this.v = useVideo ? { ...V0, ...V0.video, plate: V0.video.poster, balcony: null, lights: { ...V0.lights, heads: V0.video.heads } } : V0;
+    this.key = key; this.video = useVideo;
     const [plate, night] = await Promise.all([this.tex(v.plate), v.plateNight ? this.tex(v.plateNight) : null]);
+    if (useVideo) { plate.colorSpace = THREE.NoColorSpace; plate.needsUpdate = true; this.vc = new VideoCrowd(this.base, V0.video); this.vcStart = this.vc.start(); }
     this.bgScene.clear();
     const U = this.bgU = {
-      uPlate: { value: plate }, uNight: { value: night || plate }, uNightMix: { value: 0 },
+      uPlate: { value: plate }, uNight: { value: night || plate }, uNightMix: { value: 0 }, uPrev: { value: plate }, uMix: { value: 1 }, uVideo: { value: useVideo ? (this.vGrade ?? 0.22) : 0 },
       uCrop: { value: new THREE.Vector4(0, 0, v.W, v.H) }, uSize: { value: new THREE.Vector2(v.W, v.H) },
       uF: { value: v.f }, uC: { value: new THREE.Vector2(v.cx, v.cy) }, uH: { value: v.h },
       uBox: { value: v.box ? new THREE.Vector4(v.box.x0, v.box.x1, v.box.z1, v.box.y1) : new THREE.Vector4() }, uHasBox: { value: v.box ? 1 : 0 },
-      uWash: { value: new THREE.Color(...v.wash) }, uWashMix: { value: 0 }, uLed: { value: new THREE.Color(...v.led) }, uLedGain: { value: 1 }, uLedMask: { value: key === 'field' ? 0 : 1 },
+      uWash: { value: new THREE.Color(...v.wash) }, uWashMix: { value: 0 }, uLed: { value: new THREE.Color(...v.led) }, uLedGain: { value: 1 }, uLedMask: { value: key === 'field' || useVideo ? 0 : 1 },
       uSpot: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uSpotCol: { value: Array.from({ length: 10 }, () => new THREE.Color()) },
       uBall: { value: new THREE.Vector4() }, uBallCol: { value: new THREE.Color(1, 0.95, 0.9) }, uBallRot: { value: 0 },
       uStrobe: { value: 0 }, uHaze: { value: 0.02 }, uHazeCol: { value: new THREE.Color(0.3, 0.05, 0.05) }, uTime: { value: 0 }, uExposure: { value: 1 },
@@ -168,7 +186,7 @@ export class Room {
       for (const tx of [-15.3, 12.6]) for (let k = 0; k < 4; k++) heads.push({ x: tx + (k - 1.5) * 0.55, y: 9.4, z: -38, tower: true });
     }
     heads.forEach((h, i) => {
-      const mk = (halo) => new THREE.ShaderMaterial({ vertexShader: BEAM_VS, fragmentShader: BEAM_FS, uniforms: { uCol: { value: new THREE.Color(1, 0, 0) }, uI: { value: 0 }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3(0, v.h, 0) }, uHalo: { value: new THREE.Vector2(halo ? 0 : 1, halo ? 0.07 : 0.15) } },
+      const mk = (halo) => new THREE.ShaderMaterial({ vertexShader: BEAM_VS, fragmentShader: BEAM_FS, uniforms: { uCol: { value: new THREE.Color(1, 0, 0) }, uI: { value: 0 }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3(0, v.h, 0) }, uCut: { value: useVideo ? 2.3 : 0 }, uHalo: { value: new THREE.Vector2(halo ? 0 : 1, (halo ? 0.07 : 0.15) * (useVideo ? 0.45 : 1)) } },
         transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       const mat = mk(false), hmat = mk(true);
       const mesh = new THREE.Mesh(cone, mat); mesh.position.set(h.x, h.y, h.z); mesh.frustumCulled = false;
@@ -180,6 +198,7 @@ export class Room {
     });
     this.crowd.populate(v, Math.round(v.crowd.max * (v.crowd.max > 100 ? (this.crowdScale || 1) : 1)), key.length * 101, this.instantCrowd ?? v.crowd.start);
     this.present = v.crowd.start;
+    this.crowd.group.visible = !useVideo; this.poster = plate;
     const cu = this.crowd.uniforms;
     cu.uCam.value.set(0, v.h, 0);
     cu.uFogNear.value = key === 'field' ? 15 : 4; cu.uFogFar.value = key === 'field' ? 90 : (v.box ? -v.box.z1 * 1.6 : 30);
@@ -242,6 +261,12 @@ export class Room {
   // music: { beat, bpm, energy, section, kick, drop, build, breakdown, playing, level }
   update(dt, m) {
     this.t += dt; const v = this.v; if (!v) return;
+    if (this.vc) {
+      this.vc.update(dt, m);
+      const t = this.vc.texture(), p = this.vc.prevTexture();
+      this.bgU.uPlate.value = t || this.poster;
+      this.bgU.uPrev.value = p || t || this.poster; this.bgU.uMix.value = p ? this.vc.mix : 1;
+    }
     const L = this.look, U = this.bgU, cu = this.crowd.uniforms;
     const e = m.playing ? m.energy : 0;
     const beatF = m.beat % 1, bar = Math.floor(m.beat / 4), beat = Math.floor(m.beat);
@@ -330,7 +355,7 @@ export class Room {
       b.col.lerp(i % 2 ? c2 : c1, Math.min(1, dt * 7));
       const col = b.col;
       b.mat.uniforms.uCol.value.copy(col);
-      b.mat.uniforms.uI.value = b.hmat.uniforms.uI.value = b.I * (b.small ? 0.35 : b.tower ? 1.3 : this.key === 'field' ? 0.9 : 1.15);
+      b.mat.uniforms.uI.value = b.hmat.uniforms.uI.value = b.I * (b.small ? 0.35 : b.tower ? 1.3 : this.key === 'field' ? 0.9 : 1.15) * (this.video ? (this.vBeam ?? 0.6) : 1);
       b.hmat.uniforms.uCol.value.copy(col); b.hmat.uniforms.uTime.value = this.t;
       b.mat.uniforms.uTime.value = this.t;
       // the lens glows when it points our way
@@ -340,7 +365,7 @@ export class Room {
       if (si < 10 && len < 39) {
         const hit = o.clone ? o.clone() : new THREE.Vector3(o.x, o.y, o.z);
         const hp = new THREE.Vector3(o.x, o.y, o.z).addScaledVector(dir, len);
-        U.uSpot.value[si].set(hp.x, hp.y, hp.z, b.I * (b.small ? 0.6 : 0.9));
+        U.uSpot.value[si].set(hp.x, hp.y, hp.z, b.I * (b.small ? 0.6 : 0.9) * (this.video ? 0.16 : 1));
         U.uSpotCol.value[si].copy(col);
         if (si < 8) { cu.uSpots.value[si].set(hp.x, hp.z, 0.6 + len * 0.05, hp.y < 0.3 ? b.I * 0.5 : 0); cu.uSpotCol.value[si].copy(col); }
         si++;
@@ -372,7 +397,8 @@ export class Room {
     }
     // crowd
     this.crowd.sunShadow = this.key === 'field' ? Math.max(0, 1 - 1.6 * (this.look.night || 0)) * 0.8 : 0;
-    this.crowd.update(dt, m.beat, e, this.present, m.dropHit);
+    if (!this.video) this.crowd.update(dt, m.beat, e, this.present, m.dropHit);
+    const D = this.dbg; if (D) { if (D.g) U.uVideo.value = 0.0001; if (D.s) for (const q of U.uSpot.value) q.w = 0; if (D.h) U.uHaze.value = 0; if (D.b) for (const b of this.beams) { b.mesh.visible = false; b.glow.visible = false; } if (D.st) U.uStrobe.value = 0; }
   }
   render(r, x, y, w, h) {
     r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.setScissorTest(true);

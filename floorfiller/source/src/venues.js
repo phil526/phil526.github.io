@@ -39,6 +39,21 @@ export const VENUES = {
       ],
       lasers: [[836, 118, 6.3]],
     },
+    // v0.9: the video crowd. One Flow still from behind the booth plus mood clips that start and end on it.
+    // Its own camera (worked out from the still): eye 2.1 m up behind the booth, horizon row 335.
+    video: {
+      poster: 'video/box/plate.jpg', W: 1280, H: 720, f: 1000, cx: 640, cy: 335, h: 2.1,
+      box: { x0: -5.2, x1: 5.4, z1: -17.0, y1: 6.6 },
+      view: { u: 0.5, hz: 0.3, zoom: 1.0 },
+      clips: {
+        groove: 'video/box/groove.mp4', steady: 'video/box/steady.mp4', drop: 'video/box/drop.mp4', build: 'video/box/build.mp4',
+        bored: 'video/box/bored.mp4', wince: 'video/box/wince.mp4', singalong: 'video/box/singalong.mp4', breakdown: 'video/box/breakdown.mp4',
+      },
+      // moods with more than one take: play them in turn
+      alt: { groove: ['steady', 'groove'] },
+      // moving heads on the truss in the still (pixel x, y, height in m)
+      heads: [[395, 102, 5.2], [474, 79, 5.4], [551, 72, 5.5], [650, 76, 5.5], [754, 88, 5.5], [828, 79, 5.4], [917, 66, 5.4]],
+    },
     acoustics: 'main', energyTarget: [0.6, 0.9],
   },
   field: {
