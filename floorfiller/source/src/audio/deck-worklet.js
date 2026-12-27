@@ -9,6 +9,7 @@ class DeckProcessor extends AudioWorkletProcessor {
     this.loopOn = false; this.loopA = 0; this.loopB = 0;
     this.fade = 0; this.fadePos = 0; // crossfade from an old position after jumps
     this.gate = 0; // play/pause declick
+    this.vinyl = false; // turntable motor: slower start and a brake, instead of a player's instant start/stop
     this.tick = 0;
     this.port.onmessage = e => this.msg(e.data);
   }
@@ -22,6 +23,7 @@ class DeckProcessor extends AudioWorkletProcessor {
       case 'seek': this.jump(d.pos); break;
       case 'scratch': this.scratch = d.on; if (d.on) this.scratchVel = 0; break;
       case 'scratchVel': this.scratchVel = d.v; break;
+      case 'motor': this.vinyl = !!d.vinyl; break;
       case 'loop': this.loopOn = d.on; if (d.on) { this.loopA = d.a; this.loopB = d.b; if (this.pos >= d.b || this.pos < d.a) this.jump(d.a); } break;
     }
   }
@@ -48,7 +50,7 @@ class DeckProcessor extends AudioWorkletProcessor {
       if (this.scratch) target = this.scratchVel * ratio;
       else target = this.playing ? (this.rate + this.bend) * ratio : 0;
       // motor torque: fast start/stop like a modern player, hand moves instantly-ish
-      const k1 = this.scratch ? 0.02 : (this.playing ? 0.004 : 0.006);
+      const k1 = this.scratch ? 0.02 : this.vinyl ? (this.playing ? 1 / (sampleRate * 0.075) : 1 / (sampleRate * 0.22)) : (this.playing ? 0.004 : 0.006);
       this.vel += (target - this.vel) * k1;
       if (!this.scratch && !this.playing && Math.abs(this.vel) < 1e-4) this.vel = 0;
       const moving = Math.abs(this.vel) > 1e-5;

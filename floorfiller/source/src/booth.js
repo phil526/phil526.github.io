@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { TT, buildTurntable, updateTurntable } from './turntable.js';
 
 const MM = 0.001;
 const DESK_Y = 0.98;
@@ -78,6 +79,7 @@ export class Booth {
         const grp = new THREE.Group(); grp.add(mesh);
         grp.position.copy(old.position); grp.position.y = DESK_Y + 0.001; grp.rotation.copy(old.rotation);
         old.parent.add(grp); old.removeFromParent();
+        if (this.props) for (const k in this.props) if (this.props[k] === old) { grp.position.x = old.position.x; this.props[k] = grp; }
       };
       swap(hp, find('headphone'), 0.2);
       swap(cup, find('cup'), 0.075);
@@ -108,10 +110,32 @@ export class Booth {
     this.fill = new THREE.HemisphereLight(0x302830, 0x050505, 0.6); s.add(this.fill);
     this.flash = new THREE.PointLight(0xffffff, 0, 6, 1.5); this.flash.position.set(0, 2.6, -2.5); s.add(this.flash);
     // units
+    // both kinds of deck are built; the DJ picks CDJs or vinyl and only that pair is shown and played
     const px = (MIXER.W / 2 + GAP + PLAYER.W / 2) * MM;
+    const n0 = this.controls.length;
     this.players = [this.buildPlayer(0, -px), this.buildPlayer(1, px)];
+    const n1 = this.controls.length;
+    const tx = (MIXER.W / 2 + GAP + TT.W / 2) * MM;
+    this.tts = [buildTurntable(this, 0, -tx), buildTurntable(this, 1, tx)];
+    const n2 = this.controls.length;
     this.mixer = this.buildMixer(0);
+    this.ctlCdj = this.controls.slice(n0, n1); this.ctlTt = this.controls.slice(n1, n2);
+    this.ctlShared = this.controls.slice(0, n0).concat(this.controls.slice(n2));
+    this.props = { hp, cup, usb };
+    this.setDeckMode('cdj');
   }
+  // 'cdj' or 'vinyl': swaps which gear is visible and which controls the pointer, pad focus and visuals use
+  setDeckMode(mode) {
+    this.mode = mode; const v = mode === 'vinyl';
+    this.players.forEach(p => p.u.visible = !v); this.tts.forEach(t => t.u.visible = v);
+    this.controls = this.ctlShared.concat(v ? this.ctlTt : this.ctlCdj);
+    this.byId = {}; for (const c of this.ctlCdj.concat(this.ctlShared, v ? this.ctlTt : [])) this.byId[c.id] = c;
+    // the turntables are wider, so the desk clutter moves out of their way
+    const P = this.props;
+    if (P) { const set = (o, x, z) => { o.position.x = x; o.position.z = z; }; if (v) { set(P.hp, -0.56, -0.86); set(P.cup, 0.6, -0.84); set(P.usb, 0.52, -0.8); } else { set(P.hp, -0.68, -0.78); set(P.cup, 0.74, -0.66); set(P.usb, 0.66, -0.62); } }
+    if (this.lw) this.layout(this.lw, this.lh);
+  }
+  deckW() { return this.mode === 'vinyl' ? TT.W : PLAYER.W; }
   // a top panel printed onto a canvas, used as the unit's top face
   printPanel(W, D, draw) {
     const ppm = 4; const c = panelCanvas(W, D, ppm); const g = c.getContext('2d');
@@ -311,11 +335,11 @@ export class Booth {
     this.lw = w; this.lh = h;
     const A = w / h; this.aspect = A;
     const cam = this.camera, zv = this.zv || 0, za = Math.abs(zv);
-    const cx = zv * (MIXER.W / 2 + GAP + PLAYER.W / 2) / 2 * MM;
+    const DW = this.deckW(); const cx = zv * (MIXER.W / 2 + GAP + DW / 2) / 2 * MM;
     cam.position.set(cx, 1.72, 0.02);
     // fit the full width of the gear (about 1.05 m) and the depth from the jog wheels' front to the screens
     const target = new THREE.Vector3(cx, DESK_Y + 0.08, -0.53 + 0.035 * za);   // zoomed: keep the jog, CUE and PLAY in, trim the screen tops
-    const full = (PLAYER.W * 2 + MIXER.W + GAP * 2 + 50) * MM, half = (PLAYER.W + MIXER.W + GAP + 30) * MM;
+    const full = (DW * 2 + MIXER.W + GAP * 2 + 50) * MM, half = (DW + MIXER.W + GAP + 30) * MM;
     const span = (full + (half - full) * za) / (A > 2.2 ? 0.84 : 0.96);
     const dist = cam.position.distanceTo(target);
     let hf = 2 * Math.atan(span / 2 / dist);
@@ -335,7 +359,7 @@ export class Booth {
     for (const c of this.controls) {
       c.mesh.getWorldPosition(v); v.project(this.camera);
       const dx = (v.x - ndc.x) * vw / 2, dy = (v.y - ndc.y) * vh / 2;
-      const extra = c.type === 'jog' ? c.r * 0.9 : 0;
+      const extra = c.type === 'jog' ? (c.pickR ?? c.r) * 0.9 : 0;
       const d = Math.hypot(dx, dy) - extra;
       if (d < bd) { bd = d; best = c; }
     }
@@ -380,6 +404,7 @@ export class Booth {
       }
       m.seg.instanceColor.needsUpdate = true;
     });
+    if (this.mode === 'vinyl' && state.decks) this.tts.forEach((t, i) => updateTurntable(t, state.decks[i], dt));
     this.spill.color.copy(state.spill); this.spill.intensity = 0.4 + 1.6 * state.spillI;
     this.strip.material.color.copy(state.spill).multiplyScalar(0.6 + 0.8 * state.spillI);
     this.flash.intensity = state.strobe * 5;
