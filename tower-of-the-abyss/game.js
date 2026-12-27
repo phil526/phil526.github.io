@@ -2720,12 +2720,51 @@
       fy = focus.foot - focus.h * 0.55;
     const sx = Math.sin(t * 0.09) * shake,
       sy = Math.cos(t * 0.11) * shake * 0.6;
+    // Headroom (Philip 27 Dec: the boss's head was cut off by the top bar on
+    // some landscape screens). Each frame, look at where the boss's painted
+    // head actually landed and nudge the lens down until it clears the bar.
+    const onBoss = focus === scene.points[bossSlot];
+    if (onBoss) {
+      const head = bossHead(scene, bossSlot, show);
+      if (head != null) show.lift = Math.max(0, (show.lift || 0) + 0.6 * (96 + 34 - head));
+    } else show.lift = Math.max(0, (show.lift || 0) * 0.8);
     // Bring the subject most of the way to the centre as the lens closes in.
     const pull = Math.min(1, (zoom - 1) / 0.4) * 0.75;
-    const tx = (cx - focus.x) * zoom * pull + sx,
-      ty = (cy - fy) * zoom * pull + sy;
+    const tx = (cx - focus.x) * zoom * pull + sx;
+    const ty = (cy - fy) * zoom * pull + sy + (show.lift || 0);
     scene.lens.style.transform =
       'translate(' + tx.toFixed(1) + 'rem,' + ty.toFixed(1) + 'rem) scale(' + zoom.toFixed(3) + ')';
+  }
+  // Where the top of the boss's painted body sits on screen now, in stage
+  // units from the top of the battle box. The sprite box has empty space
+  // above the head, so the first painted row is looked up from the pixels.
+  function bossHead(scene, slot, show) {
+    const fig = scene.figures?.find((f) => f.id === slot);
+    const art = fig?.el.querySelector('.bodyart');
+    if (!art || !art.width) return null;
+    // The pose moves (breathing, raised arms), so look again every few
+    // frames and keep the highest point seen.
+    show.headTick = (show.headTick || 0) + 1;
+    if (show.headRow == null || show.headTick % 6 === 0) {
+      let row = -1;
+      try {
+        const half = Math.ceil(art.height * 0.6);
+        const d = art.getContext('2d').getImageData(0, 0, art.width, half).data;
+        for (let y = 0; y < half && row < 0; y += 2)
+          for (let x = 0; x < art.width; x += 2)
+            if (d[(y * art.width + x) * 4 + 3] > 40) {
+              row = y;
+              break;
+            }
+      } catch (e) {
+        row = 0;
+      }
+      if (row >= 0) show.headRow = Math.min(show.headRow ?? 1, row / art.height);
+    }
+    if (show.headRow == null) return null;
+    const box = scene.lens.parentElement.getBoundingClientRect();
+    const r = art.getBoundingClientRect();
+    return (r.top + show.headRow * r.height - box.top) / (box.height / scene.h);
   }
   // The boss show runs on the battle clock; when it ends, hand control back.
   function endShow() {
