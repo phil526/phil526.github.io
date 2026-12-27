@@ -98,7 +98,9 @@ const dress=(rest,edge)=>s=>{
 
 const src={}
 let ready=false
-const pending=[],gait={},MOVING={patrol:1,march:1,search:1,aimWalk:1,jog:1,sprint:1,back:1,crouchWalk:1,strafeL:1,strafeR:1}
+const pending=[]
+export const gait={}
+const MOVING={patrol:1,march:1,search:1,aimWalk:1,jog:1,sprint:1,back:1,crouchWalk:1,strafeL:1,strafeR:1}
 const bone=(root,n)=>{let f;root.traverse(o=>{if(!f&&o.isBone&&(o.name===n||new RegExp('^'+n+'_\\d+$').test(o.name)))f=o});return f}
 const node=(root,n)=>{let f;root.traverse(o=>{if(!f&&(o.name===n||new RegExp('^'+n+'_\\d+$').test(o.name)))f=o});return f}
 
@@ -142,7 +144,7 @@ function steady(clips){
  }
 }
 export function cast(name){
- return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;steady(g.animations);if(!own(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name)}).catch(e=>console.warn(name,e))
+ return wanted[name]??=loader.loadAsync(file(name+'.glb')).then(g=>{src[name]=g;steady(g.animations);if(!own(name)){const s=skinOf(name);g.scene.traverse(o=>{if(o.isSkinnedMesh)s.rest.value=o.scale.x})}measure(name);for(let i=pending.length;i--;)if(pending[i].look===name)attach(pending.splice(i,1)[0])}).catch(e=>console.warn(name,e))
 }
 export function actor(name){
  const g=new T.Group(),shade=blob();g.add(shade)
@@ -273,7 +275,7 @@ function standIn(android){
  return new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.6}))
 }
 
-function wrapper(name){
+export function wrapper(name){
  const android=name==='android'
  const g=new T.Group(),body=new T.Group();g.add(body);g.add(blob())
  const head=new T.Object3D(),pulse=muzzle(android),aura=auraMesh(android),stand=standIn(android)
@@ -352,7 +354,7 @@ export function animateTroop(e,dt,travel,t){
  e.body.rotation.set(0,0,0);e.body.position.set(0,0,0)
  const speed=travel/Math.max(dt,1e-4),W={},A=m.actions
  let lock=null,lockTime=0
- if(dead){lock=e.android&&!A[e.die]?'die1':e.die;lockTime=Math.min(1,e.down)}
+ if(dead){lock=A[e.die]?e.die:'die1';lockTime=Math.min(1,e.down)}
  else if(e.dormant)W.dormant=1
  else if(e.strike>0&&A.slam){lock='slam';lockTime=Math.min(1,Math.max(0,(.5-e.strike)/.5))}
  else if(e.stun>0)W.stunned=1

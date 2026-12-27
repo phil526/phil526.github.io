@@ -4,10 +4,12 @@ import {Vector3 as V} from 'three'
 // lit cell in the chest as well, drones an eye and ceiling guns a lens; the last bosses on foot have a head.
 const at=new V(),face=new V(),near=new V()
 const place=(node,root,out)=>{node.updateWorldMatrix(true,false);return root.worldToLocal(node.getWorldPosition(out))}
+// Where an android carries its cell: how high, how far out in front, how big
+const CHEST={y:1.3,out:.16}
 const HEAD=.165,CELL=.17,EYE=.21
 const WORTH={head:3,core:3,eye:2.5,leg:.75,'':1}
 // An android's skull is armoured, and no boss goes down to one lucky shot.
-export const worth=(e,part)=>e.boss?part==='head'?1.6:1:e.android&&part==='head'?2:part==='head'?Math.max(3,1.3*(e.max||3)):WORTH[part]
+export const worth=(e,part)=>e.worth?e.worth[part]??1:e.boss?part==='head'?1.6:1:e.android&&part==='head'?2:part==='head'?Math.max(3,1.3*(e.max||3)):WORTH[part]
 // The middle of his head. Falls back on where it would be for somebody whose model is not there yet.
 export function headOf(e,root,out=new V()){
  const bone=e.head
@@ -15,12 +17,13 @@ export function headOf(e,root,out=new V()){
  return out.set(e.p.x,e.p.y+1.7-(e.duck||0),e.p.z)
 }
 export function cellOf(e,root,out=new V()){
- const a=e.g.rotation.y;return out.set(e.p.x+Math.sin(a)*.16,e.p.y+1.3-(e.duck||0),e.p.z+Math.cos(a)*.16)
+ const a=e.g.rotation.y,{y,out:o}=e.cell||CHEST;return out.set(e.p.x+Math.sin(a)*o,e.p.y+y-(e.duck||0),e.p.z+Math.cos(a)*o)
 }
 const eyeOf=(e,root,out)=>place(e.turret&&e.lens||e.aura,root,out)
 // The marks on him worth aiming for, best first: [name, middle, how big].
 function marks(e,root){
  if(e.turret||e.drone)return [['eye',eyeOf(e,root,at),EYE]]
+ if(e.cell)return [['head',headOf(e,root,at),HEAD],['core',cellOf(e,root,face),e.cell.size]]
  return e.android?[['head',headOf(e,root,at),HEAD],['core',cellOf(e,root,face),CELL]]:[['head',headOf(e,root,at),HEAD]]
 }
 // from, dir: the shot. slack: how forgiving, 1 for a mouse. Returns {part, point}.
@@ -30,8 +33,8 @@ export function part(e,from,dir,root,slack=1){
   const far=near.subVectors(mid,from).dot(dir);if(far<=0)continue
   near.copy(dir).multiplyScalar(far).add(from)
   if(near.distanceTo(mid)>(size+far*.0022)*slack)continue
-  // The cell only shows from in front of him
-  if(name==='core'&&dir.x*Math.sin(e.g.rotation.y)+dir.z*Math.cos(e.g.rotation.y)>-.2)continue
+  // A cell in the chest only shows from in front of him, a pack on the back from behind
+  if(name==='core'&&(dir.x*Math.sin(e.g.rotation.y)+dir.z*Math.cos(e.g.rotation.y))*(e.cell?.out<0?-1:1)>-.2)continue
   return {part:name,point:near.clone().addScaledVector(dir,-size)}
  }
  if(e.drone||e.turret||e.boss)return {part:''}

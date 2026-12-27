@@ -174,13 +174,13 @@ export function squad(e,p,visible,dt,ctx){
  if(along(e,e.path,pace,level)){e.path=null;e.running=false;e.hold=0;e.shots=mode.burst;e.timer=(.4+Math.random()*.3)/mode.tempo;if(!e.spot)e.think=.8}
  else if(e.blocked>.5){e.path=e.spot=null;e.think=.2;e.blocked=0}
  else if(run&&!(visible&&gap<15&&mode.level))e.gaze=Math.atan2(e.wx,e.wz)
- else if(visible&&gap<17){shot=burst(e,dt,.4);if(shot&&run)e.wild=1.7}
+ else if(visible&&gap<17){shot=burst(e,dt,.4,ctx);if(shot&&run)e.wild=1.7}
  }else if(e.spot){
  e.path=null;e.running=false;e.hold+=dt
  const beat=(e.role==='pin'?3.6:3)+.8*Math.sin(e.seed),cycle=e.hold%beat,hiding=cycle<(e.role==='pin'?1.05:.8)/mode.tempo||e.shy>0||e.reload>0
  down=hiding&&e.spot.low?.77:0
  if(hiding){e.timer=.35+.3*Math.random();e.shots=mode.burst+(e.role==='pin'?1:0)}
- else if(visible)shot=burst(e,dt,.35)
+ else if(visible)shot=burst(e,dt,.35,ctx)
  const exposed=hiding&&ctx.clear(crouch.set(e.p.x,.72,e.p.z),p)&&visible
  if(e.hold>(e.role==='pin'?9.3:6.2)+(ctx.fodder.length&&e.role!=='flank'?5:0)||(exposed&&gap<6)||(!visible&&e.hold>3.4)){e.spot=null;e.think=.1;e.side*=-1;if(Math.random()<.4)e.role=e.role==='pin'?'flank':'pin'}
  }else if(visible){
@@ -190,17 +190,20 @@ export function squad(e,p,visible,dt,ctx){
  const v=e.shy>0?2:1.45,back=gap<6?1:0
  let x=dx*back*1.6-dz*e.drift*v,z=dz*back*1.6+dx*e.drift*v
  if(!straight(level,e.p,{x:e.p.x+x*.5,z:e.p.z+z*.5})){e.sway=0;x=z=0}
- want(e,x,z);shot=burst(e,dt,.5)
+ want(e,x,z);shot=burst(e,dt,.5,ctx)
  }
  if(gap<1.1&&gap>.01)want(e,(e.p.x-p.x)/gap*2.2,(e.p.z-p.z)/gap*2.2)
  carry(e,dt,ctx)
  e.want=down
  return shot
 }
-function burst(e,dt,wait){
+function burst(e,dt,wait,ctx){
  if(e.flinch>0||e.reload>0)return null
  e.timer-=dt
  if(e.timer>0)return null
+ // Only so many of them shoot in the same breath; the others keep their aim and wait for a gap
+ if(ctx.enemies.reduce((n,o)=>n+(o!==e&&o.hp>0&&ctx.time-(o.shotAt??-9)<.45),0)>=mode.guns){e.timer=.12+.2*Math.random();return null}
+ e.shotAt=ctx.time
  if(e.shots<=0)e.shots=mode.burst+(Math.random()<.4?1:0)
  e.shots--;e.rounds--;e.timer=e.shots>0?.15+.05*Math.random():wait*.6+(.75+Math.random()*.6)/mode.tempo
  return 'fire'
