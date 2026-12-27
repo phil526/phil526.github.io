@@ -2945,6 +2945,7 @@
     if (fx.boost === 3 && !reduced.matches) HD2D.flash?.(0.55);
     const shot = BattleCam.plan(fx, points, duration);
     shot.melee = melee; // a melee hero is already beside the target: no foreground double
+    shot.zap = !!window.spellIsLightning?.(fx); // lightning: a dimmer white-out so the bolt shows
     action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
     $('.battleview').classList.add('animated');
     $('.callout').textContent = fx.duo != null ? 'Duo · ' + fx.name : fx.name;
@@ -3070,8 +3071,20 @@
         el.style.transform = 'translate(' + dx.toFixed(2) + 'rem,' + dy.toFixed(2) + 'rem)';
         el.style.zIndex = source ? '6' : '';
         points[id] = { ...point, x: point.x + dx, y: point.y + dy };
-        ink.canvas.style.filter =
-          hit && p > 0.5 && p < 0.65 ? 'brightness(1.9) sepia(0.45) drop-shadow(0 0 10rem #ffca6e)' : '';
+        // Lightning (Philip 27 Dec): the struck sprite flickers between a
+        // white-blue flash and a dark x-ray frame and jitters while the
+        // current runs through it.
+        const shocked = hit && !blocking && p > 0.47 && p < 0.86 && window.spellIsLightning?.(fx);
+        if (shocked) {
+          const on = Math.floor(p * 46) % 2;
+          el.style.transform =
+            'translate(' + (dx + (on ? 4 : -4)).toFixed(2) + 'rem,' + (dy + (on ? -2 : 1)).toFixed(2) + 'rem)';
+          ink.canvas.style.filter = on
+            ? 'brightness(2.4) saturate(0.3) drop-shadow(0 0 12rem #8fe9ff)'
+            : 'brightness(0.45) contrast(1.8) sepia(1) hue-rotate(170deg) saturate(3) drop-shadow(0 0 9rem #3aa8ff)';
+        } else
+          ink.canvas.style.filter =
+            hit && p > 0.5 && p < 0.65 ? 'brightness(1.9) sepia(0.45) drop-shadow(0 0 10rem #ffca6e)' : '';
       }
       if (staged && !hero && body.type === 'boss') {
         const k = staged.beat.kind;

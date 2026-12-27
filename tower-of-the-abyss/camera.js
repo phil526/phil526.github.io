@@ -184,6 +184,7 @@ const BattleCam = (() => {
       // A hard-rimmed sphere that grows fast, holds a beat, then goes (about 0.15 s).
       white = p > sh.impact - 0.01 ? (1 - span(p, sh.impact + 0.05, sh.impact + 0.12)) ** 1.5 : 0;
       whiteGrow = span(p, sh.impact - 0.01, sh.impact + 0.03);
+      if (sh.zap) white *= 0.35;
       flash = p > sh.impact && p < sh.impact + 0.24 ? (1 - span(p, sh.impact, sh.impact + 0.24)) ** 1.2 : 0;
     } else if (sh.tier === 'hit') {
       const push = out3(span(p, 0, 0.3));
