@@ -6,7 +6,7 @@
 :root { --red: #ff2a3a; --red2: #b3101c; --ink: #050506; --pan: rgba(12, 12, 15, 0.86); --line: rgba(255, 255, 255, 0.12); --txt: #ecebea; --dim: #8c8f98; --font: 'Barlow Condensed', 'Arial Narrow', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--ink); color: var(--txt); font-family: var(--font); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none; }
-canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+canvas#gl { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
 canvas#hud { position: fixed; left: 0; top: 0; pointer-events: none; }
 [hidden] { display: none !important; }
 button { font-family: var(--font); color: var(--txt); cursor: pointer; }

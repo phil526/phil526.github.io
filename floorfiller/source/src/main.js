@@ -6,7 +6,7 @@ import { TrackStore, TRACKS, trackById } from './tracks.js';
 import { keyDistance } from './audio/library.js';
 import { Room } from './room.js';
 import { Booth } from './booth.js';
-import { Hud, drawPlayerScreen, drawJog } from './hud.js';
+import { Hud, drawPlayerScreen, drawJog, drawFxScreen } from './hud.js';
 import { Session, LEVELS } from './game.js';
 import { VENUES } from './venues.js';
 
@@ -44,12 +44,12 @@ async function boot() {
   engine = new Engine(); await engine.init();
   store = new TrackStore(); store.onError = m => { $('err').textContent += m + '\n'; };
   room = new Room(renderer); room.crowdScale = lowEnd ? 0.6 : 1; room.fullFlash = save.flash === 'full'; await room.init(BASE);
-  booth = new Booth(renderer); booth.onAction = act;
+  booth = new Booth(renderer); booth.onAction = act; booth.touch = TOUCH;
   await room.setVenue('box');
   store.loadCrowd().then(kit => { engine.crowdKit = kit; });
   // start pressing the first level's records while the menu is up
   for (const id of LEVELS.loft.start) store.request(id);
-  resize(); addEventListener('resize', resize);
+  resize(); addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 300));
   setupInput(); setupMenus();
   $('boot').hidden = true;
   showMenu();
@@ -58,12 +58,18 @@ async function boot() {
 }
 
 // ------------------------------------------------------------ layout: room on top, booth below, waveforms over the room
+// iPad home-bar strip at the bottom (0 elsewhere)
+const safeProbe = Object.assign(document.createElement('div'), { style: 'position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px);width:1px;visibility:hidden;pointer-events:none' });
+document.body.appendChild(safeProbe);
 function resize() {
-  const W = innerWidth, H = innerHeight;
-  renderer.setSize(W, H, false);
+  // size to what the browser actually shows: on iPad Safari 100vh runs under the toolbar, which cut off the
+  // bottom of the gear and put every touch a little above where the finger was
+  const vv = window.visualViewport;
+  const W = Math.round(vv ? vv.width : innerWidth), H = Math.round(vv ? vv.height : innerHeight);
+  renderer.setSize(W, H, true);
   hud.resize(W, H, app.dpr);
   const portraitish = W / H < 1.45;
-  app.layout = { W, H, boothFrac: portraitish ? 0.48 : 0.4, waveH: Math.round(clamp(H * (IS_XBOX ? 0.17 : portraitish ? 0.13 : 0.145), 92, 210)), safe: IS_XBOX ? Math.round(W * 0.035) : 0 };
+  app.layout = { W, H, safeB: Math.round(safeProbe.getBoundingClientRect().height || 0), boothFrac: portraitish ? 0.48 : 0.4, waveH: Math.round(clamp(H * (IS_XBOX ? 0.17 : portraitish ? 0.13 : 0.145), 92, 210)), safe: IS_XBOX ? Math.round(W * 0.035) : 0 };
   placeOverlay();
 }
 export function hudGeo(L) {
@@ -75,8 +81,8 @@ function views() {
   // crowd cam slides the booth away so the room fills the screen
   // zoomed onto one deck (touch), the booth takes more of the screen so the controls grow under a finger
   const bf = (boothFrac + (0.62 - boothFrac) * Math.abs(booth.zv || 0)) * (1 - app.camUp);
-  const bh = Math.round(H * bf);
-  return { room: { x: 0, y: bh, w: W, h: H - bh }, booth: { x: 0, y: 0, w: W, h: bh } };
+  const bh = Math.round(H * bf), sb = app.layout.safeB || 0;
+  return { room: { x: 0, y: bh, w: W, h: H - bh }, booth: { x: 0, y: sb, w: W, h: Math.max(0, bh - sb) } };
 }
 function setBoothZoom(z) {
   booth.setZoom(z);
@@ -103,6 +109,7 @@ function placeOverlay() {
 
 // ------------------------------------------------------------ actions from the gear, keys and pad
 const lit = {}, values = {};
+const FX_TYPES = ['echo', 'reverb', 'flanger'];
 function deckOf(id) { return engine.decks[+id[0]]; }
 function other(d) { return engine.decks[1 - d.idx]; }
 function act(id, phase, v) {
@@ -142,9 +149,15 @@ function act(id, phase, v) {
     case 'rewind': if (phase === 'down') rewind(); break;
     case 'fxdepth': if (phase === 'move') { values.fxdepth = v; engine.setFx({ depth: v }); } break;
     case 'fxon': if (phase === 'down') engine.setFx({ on: !engine.fx.on }); break;
+    case 'master': if (phase === 'move') { values.master = v; engine.master.gain.setTargetAtTime(v * 1.2, engine.ctx.currentTime, 0.02); } break;
+    case 'fxsel':
+      // stepped selector: drag turns it through the three effects, a tap clicks it on to the next one
+      if (phase === 'move') { const i = Math.round(v * 2); values.fxsel = v; engine.setFx({ type: FX_TYPES[i] }); }
+      if (phase === 'tap') { const i = (FX_TYPES.indexOf(engine.fx.type) + 1) % 3; values.fxsel = i / 2; engine.setFx({ type: FX_TYPES[i] }); }
+      break;
     default:
       if (id.startsWith('fx.') && phase === 'down') engine.setFx({ type: id.slice(3) });
-      if (id.startsWith('fxb.') && phase === 'down') engine.setFx({ beats: [0.5, 0.75, 1, 2][+id[4]] });
+      if (id.startsWith('fxb.') && phase === 'down') { const B = [0.5, 0.75, 1, 2], i = B.indexOf(engine.fx.beats); engine.setFx({ beats: B[clamp((i < 0 ? 1 : i) + (id === 'fxb.up' ? 1 : -1), 0, 3)] }); }
       if (id.startsWith('fxt.') && phase === 'down') engine.setFx({ target: ['A', 'M', 'B'][+id[4]] });
   }
 }
@@ -176,6 +189,13 @@ function rewind() {
 // ------------------------------------------------------------ pointer input on the gear and the room
 const drags = new Map();
 function ndcIn(e, vp) { const r = $('gl').getBoundingClientRect(); const x = e.clientX - r.left, y = r.height - (e.clientY - r.top); return { x: (x - vp.x) / vp.w * 2 - 1, y: (y - vp.y) / vp.h * 2 - 1, inside: x >= vp.x && x <= vp.x + vp.w && y >= vp.y && y <= vp.y + vp.h, px: x, py: y }; }
+function faderTo(c, nb) {
+  const lp = booth.planePoint(new THREE.Vector2(nb.x, nb.y), c.unit); if (!lp) return;
+  const U = c.unit.userData; let v;
+  if (c.horizontal) v = (lp.x * 1000 + U.W / 2 - c.z0) / (c.z1 - c.z0);
+  else { v = (lp.z * 1000 + U.D / 2 - c.z0) / (c.z1 - c.z0); if (!c.id.endsWith('tempo')) v = 1 - v; }
+  act(c.id, 'move', clamp(v, 0, 1));
+}
 function setupInput() {
   const cv = $('gl');
   cv.addEventListener('pointerdown', e => {
@@ -184,7 +204,7 @@ function setupInput() {
     const V = views(); const nb = ndcIn(e, V.booth);
     cv.setPointerCapture(e.pointerId);
     if (nb.inside && V.booth.h > 20) {
-      const hit = booth.pick(new THREE.Vector2(nb.x, nb.y), TOUCH ? 34 : 14, V.booth.w, V.booth.h);
+      const hit = booth.pick(new THREE.Vector2(nb.x, nb.y), TOUCH ? 44 : 14, V.booth.w, V.booth.h);
       if (!hit) return;
       const c = hit.c; const dr = { c, x: e.clientX, y: e.clientY, t: performance.now(), v0: c.value };
       if (c.type === 'button') { c.pressed = true; act(c.id, 'down'); }
@@ -196,6 +216,7 @@ function setupInput() {
         const d = engine.decks[+c.id[0]];
         if (dr.top) { d.scratchStart(); d.scratchVel(0); }
       } else if (c.type === 'knob' && performance.now() - (c.lastTap || 0) < 320 && c.center) { act(c.id, 'move', 0.5); }
+      else if (c.type === 'fader' && TOUCH) faderTo(c, nb);   // on a touch screen the fader cap jumps to the finger
       c.lastTap = performance.now();
       drags.set(e.pointerId, dr);
     } else {
@@ -216,14 +237,9 @@ function setupInput() {
       room.layout(V.room, app.layout.waveH); return;
     }
     const c = dr.c; const nb = ndcIn(e, V.booth);
+    if (Math.hypot(e.clientX - dr.x, e.clientY - dr.y) > 6) dr.moved = true;
     if (c.type === 'knob') { const v = clamp(dr.v0 - (e.clientY - dr.y) / (TOUCH ? 160 : 200) + (e.clientX - dr.x) / (TOUCH ? 400 : 600), 0, 1); act(c.id, 'move', v); }
-    else if (c.type === 'fader') {
-      const lp = booth.planePoint(new THREE.Vector2(nb.x, nb.y), c.unit); if (!lp) return;
-      const U = c.unit.userData; let v;
-      if (c.horizontal) v = (lp.x * 1000 + U.W / 2 - c.z0) / (c.z1 - c.z0);
-      else { v = (lp.z * 1000 + U.D / 2 - c.z0) / (c.z1 - c.z0); if (!c.id.endsWith('tempo')) v = 1 - v; }
-      act(c.id, 'move', clamp(v, 0, 1));
-    } else if (c.type === 'jog') {
+    else if (c.type === 'fader') faderTo(c, nb); else if (c.type === 'jog') {
       const lp = booth.planePoint(new THREE.Vector2(nb.x, nb.y), c.unit); if (!lp) return;
       const cx = (c.x - c.unit.userData.W / 2) / 1000, cz = (c.z - c.unit.userData.D / 2) / 1000;
       const ang = Math.atan2(lp.z - cz, lp.x - cx);
@@ -239,6 +255,7 @@ function setupInput() {
     const dr = drags.get(e.pointerId); drags.delete(e.pointerId); if (!dr || dr.room) return;
     const c = dr.c;
     if (c.type === 'button') { c.pressed = false; act(c.id, 'up'); }
+    if (c.type === 'knob' && !dr.moved) act(c.id, 'tap');
     if (c.type === 'jog') { const d = engine.decks[+c.id[0]]; if (dr.top) d.scratchEnd(); d.nudge(0); }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -515,6 +532,7 @@ const HOWTO = `<h2>HOW TO PLAY</h2>
 <h3>KEYBOARD</h3><table>
 <tr><td>Deck 1</td><td>Q play · W cue · E sync · A/S nudge · Z/X tempo · 1–4 hot cues · R loop · F headphones · D/G fader</td></tr>
 <tr><td>Deck 2</td><td>P play · O cue · I sync · K/L nudge · , . tempo · 7–0 hot cues · U loop · J headphones · ; ' fader</td></tr>
+<tr><td>Mixer FX</td><td>Turn or tap FX SELECT for echo, reverb or flanger · ◀ ▶ beat length · 1 / M / 2 channel · DEPTH · ON. MASTER sets the overall level</td></tr>
 <tr><td>Mixer</td><td>← → crossfader · H air horn · B rewind · C crate · Space crowd cam · Esc pause</td></tr></table>
 <h3>CONTROLLER</h3><table>
 <tr><td>LB / RB</td><td>pick deck 1 / deck 2</td></tr><tr><td>A · X · Y · B</td><td>play · cue (hold) · sync · headphones</td></tr>
@@ -550,7 +568,7 @@ function startSet() {
   s.present = VENUES[L.venue].crowd.start;
   // mixer to a known state
   for (let i = 0; i < 2; i++) { for (const b of ['hi', 'mid', 'low', 'filter', 'trim']) act(`${i}.${b}`, 'move', 0.5); engine.setCue(i, false); }
-  act('0.fader', 'move', 0.85); act('1.fader', 'move', 0); act('xf', 'move', 0.5); act('phmix', 'move', 0.3); act('phlvl', 'move', 0.7); act('fxdepth', 'move', 0.5);
+  act('0.fader', 'move', 0.85); act('1.fader', 'move', 0); act('xf', 'move', 0.5); act('phmix', 'move', 0.3); act('phlvl', 'move', 0.7); act('fxdepth', 'move', 0.5); act('master', 'move', 0.75); values.fxsel = FX_TYPES.indexOf(engine.fx.type) / 2;
   phonesUpdate();
   const [A, B] = engine.decks;
   const mA = store.meta.get(L.start[0]), aA = store.take(L.start[0]);
@@ -644,8 +662,7 @@ function loop(now, fixedDt) {
       for (let k = 0; k < 8; k++) lit[`${i}.hot${k}`] = d.hot[k] != null ? 0.9 : 0.08;
     }
     lit.split = engine.phones.split ? 1 : 0; lit.fxon = engine.fx.on ? 1 : 0;
-    for (const t of ['echo', 'reverb', 'flanger']) lit['fx.' + t] = engine.fx.type === t ? 1 : 0.1;
-    [0.5, 0.75, 1, 2].forEach((b, i) => lit['fxb.' + i] = engine.fx.beats === b ? 1 : 0.1);
+    lit['fxb.dn'] = lit['fxb.up'] = 0.35;
     ['A', 'M', 'B'].forEach((t, i) => lit['fxt.' + i] = engine.fx.target === t ? 1 : 0.1);
     lit.horn = 0.3; lit.rewind = 0.3;
     const meters = [0, 1].map(i => Math.min(1, engine.level(engine.ch[i].an) * 1.15));
@@ -656,6 +673,7 @@ function loop(now, fixedDt) {
       screenT = 0;
       const m = engine.masterDeck();
       engine.decks.forEach((d, i) => { drawPlayerScreen(booth.players[i].scr, d, i, m === d); drawJog(booth.players[i].jog.canvas, booth.players[i].jog.tex, d, jog[`${i}.jog`]); });
+      if (booth.mixer.fxScr) drawFxScreen(booth.mixer.fxScr, engine.fx, engine.masterBpm());
     }
   }
   // draw
@@ -693,5 +711,5 @@ function updateGame(dt) {
 }
 
 // test hooks for automated checks (no effect on play)
-window.__ff = { renderOnlyRoom() { renderer.setScissorTest(false); room.render(renderer, 0, 0, app.layout.W, app.layout.H); hud.g.clearRect(0, 0, hud.c.width, hud.c.height); }, get renderer() { return renderer; }, app, advance(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) { if (MANUAL) engine.manualT = (engine.manualT || 0) + dt; loop(performance.now(), dt); } }, get engine() { return engine; }, get room() { return room; }, get booth() { return booth; }, get store() { return store; }, act, soundcheck, startSet, loadTo, toggleCam, endSet };
+window.__ff = { renderOnlyRoom() { renderer.setScissorTest(false); room.render(renderer, 0, 0, app.layout.W, app.layout.H); hud.g.clearRect(0, 0, hud.c.width, hud.c.height); }, get renderer() { return renderer; }, app, advance(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) { if (MANUAL) engine.manualT = (engine.manualT || 0) + dt; loop(performance.now(), dt); } }, get engine() { return engine; }, get room() { return room; }, get booth() { return booth; }, get store() { return store; }, act, soundcheck, startSet, loadTo, toggleCam, endSet, THREE, views };
 boot().catch(e => { $('err').textContent += (e.stack || e) + '\n'; });
