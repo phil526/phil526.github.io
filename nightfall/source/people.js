@@ -13,13 +13,14 @@ import peopleURL from './models/people.glb?url'
 import {roadX} from './route'
 import {scene,walls,glow} from './city'
 
-const V=T.Vector3,time={value:0}
+// room: light of the place they stand in, where no real lamp reaches them (nothing out in the street)
+const V=T.Vector3,time={value:0},room={value:new T.Vector3()}
 // Vertex colours carry the paint. UV.x marks glowing parts (LEDs, visors, implants), UV.y chrome.
 export const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:0})
 skin.onBeforeCompile=s=>{
- s.uniforms.time=time
+ s.uniforms.time=time;s.uniforms.room=room
  s.vertexShader='varying vec2 vFlag;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vFlag=uv;')
- s.fragmentShader='varying vec2 vFlag;\nuniform float time;\n'+s.fragmentShader
+ s.fragmentShader='varying vec2 vFlag;\nuniform float time;uniform vec3 room;\n'+s.fragmentShader
  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.24,vFlag.y);')
  .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,.55,vFlag.y);')
  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vFlag.x*(2.4+.6*sin(time*3.1+vViewPosition.y*5.));')
@@ -29,6 +30,7 @@ skin.onBeforeCompile=s=>{
  outgoingLight+=mix(vec3(.035,.06,.085),vec3(.42,.6,.78),vFlag.y)*rim;
  outgoingLight+=vFlag.y*mix(vec3(.05,.035,.06),vec3(.16,.2,.26),.5+.5*normal.y);
  outgoingLight+=diffuseColor.rgb*vec3(.045,.05,.07)*(1.-vFlag.y);   // the city's glow fills the shadows a little
+ outgoingLight+=diffuseColor.rgb*room*(.62+.38*normal.y+.35*rim)*(1.-.5*vFlag.y);
  #include <opaque_fragment>`)
 }
 
@@ -309,7 +311,7 @@ function turnBone(b,ang){
 }
 
 function update(t,dt,cam){
- time.value=t
+ time.value=t;room.value.set(0,0,0)
  if(!ready)return
  stallObj?.update(t,cam)
  const pz=cam.position.z,px=cam.position.x
@@ -453,7 +455,7 @@ export function residents(root,list,level){
   // Puts them back where they live
   reset(){for(const o of all){o.mood='home';o.leg=0;o.gone=false;o.to=null;o.look=o.first;o.at.set(o.x,o.y||0,o.z);if(o.a){o.a.root.position.copy(o.at);o.a.root.rotation.y=o.look||0;play(o.a,o.clip||'idle',0,1)}}},
   tick(t,dt,p,fright){
-   time.value=t
+   time.value=t;room.value.set(...(level||[.30,.27,.24]))
    for(const o of all){const a=o.a;if(!a)continue;const r=a.root,d=Math.hypot(r.position.x-p.x,r.position.z-p.z);r.visible=!o.gone&&d<34;if(!r.visible)continue
     if(fright&&o.mood==='home'&&!o.brave){o.mood='start';o.wait=Math.random()*.7}
     if(o.mood==='start'){if((o.wait-=dt)<0)o.mood='run'}

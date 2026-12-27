@@ -64,7 +64,7 @@ export const floors=[
  {name:'The lower market',jp:'闇市',tag:'−41 M',color:0xffa050,build:buildMarket,
  guards:[[-4.6,-20,'held'],[4.6,-21.4,'held'],[-3.4,-24.6,'held'],[3.4,-26,'held'],[-5,-41,'held'],[5,-43,'held'],[-3.4,-52,'held'],[3.8,-47,'held'],[0,-44.6,'held']],bots:[],turrets:[],vaults:[]},
  {name:'Old Shinjuku station',jp:'旧新宿駅',tag:'−36 M',color:0xff6a48,build:buildStation,foes:[['sniper',2,-60]],
- guards:[[-2,-18.6,'talk'],[-1,-19,'talk'],[8,-9.6,'walk',[[8,-16],[14,-17],[14.6,-10]]],[-9,-22.6,'stand',null,0],[7,-37.6,'radio',null,.4],[1,-46,'walk',[[1,-53],[7,-53],[7.4,-46]]],[5,-60,'stand',null,0],[9,-70,'held'],[-1,-66,'held'],[8,-86,'held'],[1,-88,'held'],[-3,-90,'held']],bots:[[4,-52],[6,-76]],turrets:[],vaults:[[6,-90],[0,-83]]},
+ guards:[[-2,-18.6,'talk'],[-1,-19,'talk'],[8,-9.6,'walk',[[8,-16],[14,-17],[14.6,-13.4]]],[-9,-22.6,'stand',null,0],[7,-37.6,'radio',null,.4],[1,-46,'walk',[[1,-53],[7,-53],[7.4,-46]]],[5,-60,'stand',null,0],[9,-70,'held'],[-1,-66,'held'],[8,-86,'held'],[1,-88,'held'],[-3,-90,'held']],bots:[[4,-52],[6,-76]],turrets:[],vaults:[[6,-90],[0,-83]]},
  // The night train (train.js): four carriages, along the roof under the gunship's guns, then the car with the gene
  {name:'The night train',jp:'夜行列車',tag:'160 KM/H',color:0xffb060,build:buildCars,foes:[['blade',0,-57]],
  guards:[[-.5,-12.4,'talk'],[.45,-12.9,'talk'],[.2,-18.6,'stand',null,.1],[1.0,-28.4,'rest',null,.3],[-.4,-34.4,'talk'],[.5,-34.9,'talk'],[.1,-43.8,'stand',null,0],[-.4,-54,'walk',[[.3,-54],[.3,-61],[-.4,-61]]],[.9,-67.8,'radio',null,.2],[-.5,-46.8,'held'],[.5,-46.8,'held'],[0,-74.2,'held'],[.5,-74.2,'held']],

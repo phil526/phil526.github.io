@@ -108,7 +108,7 @@ export const rooms={
   if(!did.boy&&p.z<-5.6){did.boy=true;talk(st,['BOY  //  It is him! The man in the picture! Hana!',3.6],['A market. Fifty years of people nobody came back for.',4]);const o=folk.of('boy');if(o){o.haste=true;o.to=[[.6,-17],[3.6,-24],[3.4,-31]];o.stay='idle';o.then=-1.9}}
   if(did.told&&!did.raid)return
   if(did.raid&&!did.one){did.one=true;did.s=st.t;did.fright=true;level.torches=true;siren(level,60);ctx.sound('klaxon',new V(0,8,-30),.8);ctx.say('BOY  //  Hunters! They are coming through the roof!',3.4);fall(st,[[0,-4.6,-20],[1,4.6,-21.4],[2,-3.4,-24.6],[3,3.4,-27.4]].slice(0,mode.level>1?4:3),2.1)}
-  if(did.one&&!did.two&&(st.left<2&&st.t>did.s+8||st.t>did.s+26)){did.two=true;did.s=st.t;ctx.say('RADIO  //  He is protecting them. Good. Second team, drop.',3.6);fall(st,[[4,-5,-41],[5,5,-43],[8,0,-44.6],[6,-3.4,-53],[7,4,-56]].slice(0,mode.level>1?5:4),2.1)}
+  if(did.one&&!did.two&&(st.left<2&&st.t>did.s+8||st.t>did.s+26)){did.two=true;did.s=st.t;ctx.say('RADIO  //  He is protecting them. Good. Second team, drop.',3.6);fall(st,[[4,-5,-41],[5,5,-43],[8,0,-44.6],[6,-3.4,-53],[7,4,-56]].slice(0,mode.level>1?5:4),2.6)}
   if(did.two&&gates.gate.locked&&st.t>did.s+10&&!st.left){gates.gate.locked=false;did.fright=false;level.calm();talk(st,['HANA  //  Is everyone breathing? Then get up, all of you.',3.6],['HANA  //  The gate is open. Finish it this time.',3.8,()=>folk.say('hana','idle')])}
  },
  15(dt,p,st,ctx){
