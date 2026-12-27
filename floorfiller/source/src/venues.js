@@ -18,6 +18,24 @@ export const VENUES = {
       ball: { x: -0.2, y: 2.45, z: -6.2 },
       spots: [ { x: -1.9, y: 2.6, z: -3.4 }, { x: 1.6, y: 2.6, z: -3.6 }, { x: -1.2, y: 2.65, z: -8.4 }, { x: 1.9, y: 2.65, z: -8.4 } ],
     },
+    // v0.9 video crowd: two Flow stills from behind the booth (quiet room, busy room), three clips each.
+    // The photo's own decks sit below row 556, so the view stops there (texH is the frame's full height).
+    video: {
+      poster: 'video/loft/quiet.jpg', W: 1280, H: 556, texH: 720, f: 950, cx: 640, cy: 248, h: 2.0, cut: 1.4,
+      box: { x0: -4.5, x1: 4.5, z1: -10.5, y1: 3.0 },
+      view: { u: 0.5, hz: 0.42, zoom: 1.0 },
+      clips: {
+        quiet_bored: 'video/loft/quiet_bored.mp4', quiet_groove: 'video/loft/quiet_groove.mp4', quiet_build: 'video/loft/quiet_build.mp4',
+        busy_groove: 'video/loft/busy_groove.mp4', busy_drop: 'video/loft/busy_drop.mp4', busy_singalong: 'video/loft/busy_singalong.mp4',
+      },
+      sets: {
+        quiet: { poster: 'video/loft/quiet.jpg', moods: { bored: 'quiet_bored', groove: 'quiet_groove', steady: 'quiet_groove', build: 'quiet_build', drop: 'quiet_build', singalong: 'quiet_build' } },
+        busy: { poster: 'video/loft/busy.jpg', moods: { groove: 'busy_groove', steady: 'busy_groove', bored: 'busy_groove', build: 'busy_groove', drop: 'busy_drop', singalong: 'busy_singalong' } },
+      },
+      // the six little spots on the beams and the mirror ball, from the still (pixel x, y, height in m)
+      heads: [[257, 67, 2.9], [1042, 67, 2.9], [416, 160, 2.9], [869, 160, 2.9], [470, 197, 2.8], [805, 197, 2.8]],
+      ball: [647, 152, 2.5],
+    },
     acoustics: 'small', energyTarget: [0.25, 0.55],
   },
   box: {

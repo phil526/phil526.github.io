@@ -138,14 +138,23 @@ export class Room {
     if (this.vc) { this.vc.dispose(); this.vc = null; }
     const useVideo = !!V0.video && this.videoOK !== false;
     // video venues: the still's own camera replaces the plate's; the 3D crowd and balcony cut-out stand down
-    const v = this.v = useVideo ? { ...V0, ...V0.video, plate: V0.video.poster, balcony: null, lights: { ...V0.lights, heads: V0.video.heads } } : V0;
+    const v = this.v = useVideo ? { ...V0, ...V0.video, plate: V0.video.poster, plateNight: null, balcony: null, lights: { ...V0.lights, heads: V0.video.heads, ball: V0.video.ball ? pixToWorld({ ...V0, ...V0.video }, ...V0.video.ball) : V0.lights.ball } } : V0;
     this.key = key; this.video = useVideo;
     const [plate, night] = await Promise.all([this.tex(v.plate), v.plateNight ? this.tex(v.plateNight) : null]);
-    if (useVideo) { plate.colorSpace = THREE.NoColorSpace; plate.needsUpdate = true; this.vc = new VideoCrowd(this.base, V0.video); this.vcStart = this.vc.start(); }
+    this.posters = null;
+    if (useVideo) {
+      plate.colorSpace = THREE.NoColorSpace; plate.needsUpdate = true;
+      // venues with more than one still (quiet/busy, sunset/night): each set's poster stands in while its clips load
+      if (V0.video.sets) {
+        this.posters = {};
+        await Promise.all(Object.entries(V0.video.sets).map(async ([k, s]) => { const t = s.poster === v.plate ? plate : await this.tex(s.poster); t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; this.posters[k] = t; }));
+      }
+      this.vc = new VideoCrowd(this.base, V0.video); this.vcStart = this.vc.start(); this.vSet = null;
+    }
     this.bgScene.clear();
     const U = this.bgU = {
       uPlate: { value: plate }, uNight: { value: night || plate }, uNightMix: { value: 0 }, uPrev: { value: plate }, uMix: { value: 1 }, uVideo: { value: useVideo ? (this.vGrade ?? 0.22) : 0 },
-      uCrop: { value: new THREE.Vector4(0, 0, v.W, v.H) }, uSize: { value: new THREE.Vector2(v.W, v.H) },
+      uCrop: { value: new THREE.Vector4(0, 0, v.W, v.H) }, uSize: { value: new THREE.Vector2(v.W, v.texH || v.H) },
       uF: { value: v.f }, uC: { value: new THREE.Vector2(v.cx, v.cy) }, uH: { value: v.h },
       uBox: { value: v.box ? new THREE.Vector4(v.box.x0, v.box.x1, v.box.z1, v.box.y1) : new THREE.Vector4() }, uHasBox: { value: v.box ? 1 : 0 },
       uWash: { value: new THREE.Color(...v.wash) }, uWashMix: { value: 0 }, uLed: { value: new THREE.Color(...v.led) }, uLedGain: { value: 1 }, uLedMask: { value: key === 'field' || useVideo ? 0 : 1 },
@@ -177,16 +186,21 @@ export class Room {
       this.balcOcc = new THREE.Mesh(og, om); this.balcOcc.renderOrder = -10; this.balcOcc.frustumCulled = false; this.scene.add(this.balcOcc);
     }
     const cone = new THREE.CylinderGeometry(0.02, 1, 1, 28, 1, true); cone.translate(0, -0.5, 0);
-    const heads = (v.lights.heads || []).map(([px, py, y]) => pixToWorld(v, px, py, y));
-    if (key === 'loft') for (const s of v.lights.spots) heads.push(s);
+    const heads = [];
+    // heads from the still: pixel x, y, height in m (and a 4th 1 = a delay tower with four heads on top)
+    for (const [px, py, y, tw] of v.lights.heads || []) {
+      const w = pixToWorld(v, px, py, y);
+      if (tw) for (let k = 0; k < 4; k++) heads.push({ x: w.x + (k - 1.5) * 0.55, y: w.y, z: w.z, tower: true }); else heads.push(w);
+    }
+    if (key === 'loft' && !useVideo) for (const s of v.lights.spots) heads.push(s);
     if (key === 'field') {
       // the stage roof is behind and above the camera: a line of beams fires out over the crowd
       for (let i = 0; i < 12; i++) heads.push({ x: (i - 5.5) * 2.4, y: 9.5, z: 1.5 });
       // and four heads on top of each delay tower in the plate, firing up and over the field after dark
-      for (const tx of [-15.3, 12.6]) for (let k = 0; k < 4; k++) heads.push({ x: tx + (k - 1.5) * 0.55, y: 9.4, z: -38, tower: true });
+      if (!useVideo) for (const tx of [-15.3, 12.6]) for (let k = 0; k < 4; k++) heads.push({ x: tx + (k - 1.5) * 0.55, y: 9.4, z: -38, tower: true });
     }
     heads.forEach((h, i) => {
-      const mk = (halo) => new THREE.ShaderMaterial({ vertexShader: BEAM_VS, fragmentShader: BEAM_FS, uniforms: { uCol: { value: new THREE.Color(1, 0, 0) }, uI: { value: 0 }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3(0, v.h, 0) }, uCut: { value: useVideo ? 2.3 : 0 }, uHalo: { value: new THREE.Vector2(halo ? 0 : 1, (halo ? 0.07 : 0.15) * (useVideo ? 0.45 : 1)) } },
+      const mk = (halo) => new THREE.ShaderMaterial({ vertexShader: BEAM_VS, fragmentShader: BEAM_FS, uniforms: { uCol: { value: new THREE.Color(1, 0, 0) }, uI: { value: 0 }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3(0, v.h, 0) }, uCut: { value: useVideo ? (v.cut ?? 2.3) : 0 }, uHalo: { value: new THREE.Vector2(halo ? 0 : 1, (halo ? 0.07 : 0.15) * (useVideo ? 0.45 : 1)) } },
         transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       const mat = mk(false), hmat = mk(true);
       const mesh = new THREE.Mesh(cone, mat); mesh.position.set(h.x, h.y, h.z); mesh.frustumCulled = false;
@@ -262,10 +276,18 @@ export class Room {
   update(dt, m) {
     this.t += dt; const v = this.v; if (!v) return;
     if (this.vc) {
+      // which still the crowd should be on: The Loft fills up as the set goes well, the festival goes dark
+      if (this.posters) {
+        const cur = this.vSet || this.vc.set;
+        if (this.key === 'loft') { const fr = this.present / Math.max(1, v.crowd.max); this.vSet = cur === 'busy' ? (fr < 0.42 ? 'quiet' : 'busy') : (fr > 0.58 ? 'busy' : 'quiet'); }
+        else if (this.key === 'field') { const n = this.look.night || 0; this.vSet = cur === 'night' ? (n < 0.4 ? 'sunset' : 'night') : (n > 0.6 ? 'night' : 'sunset'); }
+        m.set = this.vSet;
+      }
       this.vc.update(dt, m);
       const t = this.vc.texture(), p = this.vc.prevTexture();
-      this.bgU.uPlate.value = t || this.poster;
-      this.bgU.uPrev.value = p || t || this.poster; this.bgU.uMix.value = p ? this.vc.mix : 1;
+      const poster = (this.posters && this.posters[this.vc.set]) || this.poster;
+      this.bgU.uPlate.value = t || poster;
+      this.bgU.uPrev.value = p || t || poster; this.bgU.uMix.value = p ? this.vc.mix : 1;
     }
     const L = this.look, U = this.bgU, cu = this.crowd.uniforms;
     const e = m.playing ? m.energy : 0;
@@ -387,7 +409,7 @@ export class Room {
     if (this.key === 'field') {
       // sunset to night: the sky plate crossfades and the crowd loses the sun
       const n = this.look.night;
-      U.uNightMix.value = n;
+      U.uNightMix.value = this.video ? 0 : n;   // the video festival has its own night still
       cu.uWash.value.setRGB(0.5, 0.4, 0.38).multiplyScalar(0.22 * (1 - n)).add(new THREE.Color(0.05, 0.06, 0.12).multiplyScalar(n));
       cu.uKey.value.setRGB(0.08, 0.065, 0.06).multiplyScalar(1 - n * 0.7);   // sun is behind them: soft sky fill on faces, the sun as a hot rim
       cu.uRimDir.value.set(0, 0.25, -1);
