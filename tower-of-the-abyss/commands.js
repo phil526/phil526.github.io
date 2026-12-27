@@ -2,7 +2,8 @@
    moves to the top of the list. Buttons never spend MP or advance a turn. */
 window.Commands = (() => {
   'use strict';
-  const main = ['skill-0', 'skills', 'skill-3', 'supplies', 'boost'];
+  const baseMain = ['skill-0', 'skills', 'skill-3', 'supplies', 'boost'];
+  let main = baseMain;
   const strikes = new WeakMap();
   let favourites = {},
     saveFavourites;
@@ -47,6 +48,7 @@ window.Commands = (() => {
     if (!choices.includes(style())) strikes.set(hero, choices[0]);
     order = DB.actions(hero).filter((i) => i !== 0 && i !== 3);
     run.boost = 0;
+    main = DB.duoPreview(g) ? [...baseMain.slice(0, 4), 'duo', 'boost'] : baseMain;
     return markup();
   }
 
@@ -110,6 +112,7 @@ window.Commands = (() => {
         hooks.sigil('bag') + 'Items' + '<span class="command-extra">' + total + arrow + '</span>',
         'command',
       ) +
+      duoRow() +
       boostRow()
     );
   }
@@ -126,6 +129,16 @@ window.Commands = (() => {
       '<span class="boost-label">Boost' + (on ? ' ×' + on : '') + '</span><span class="boost-pips">' + pips + '</span>',
       'command boost' + (on ? ' armed' : '') + (bp ? '' : ' low'),
       'aria-label="Boost, ' + on + ' of ' + bp + ' points set"',
+    );
+  }
+  function duoRow() {
+    const d = DB.duoPreview(run);
+    if (!d) return '';
+    return button(
+      'duo',
+      hooks.sigil(d.type) + '<span class="skill-title">' + d.name + '</span><span class="cost">Duo</span>',
+      'command duo' + (d.ready ? ' ready' : ' low'),
+      'aria-disabled="' + !d.ready + '" aria-label="Duo technique ' + d.name + ' with ' + d.partnerName + '"',
     );
   }
   function cycleBoost() {
@@ -234,7 +247,26 @@ window.Commands = (() => {
     box
       .querySelectorAll('.command')
       .forEach((el) => el.classList.toggle('pointed', el.dataset.act === current));
-    if (id === 'boost') {
+    if (id === 'duo') {
+      const d = DB.duoPreview(run);
+      if (d)
+        info.innerHTML =
+          '<h3>' +
+          d.name +
+          ' <small class="' +
+          (d.good && DB.known(run, run.enemy.id).includes(d.type) ? 'good' : '') +
+          '">Duo with ' +
+          d.partnerName +
+          ' · ' +
+          d.type +
+          ' · ' +
+          d.damage +
+          ' damage' +
+          (d.area ? ' to all' : '') +
+          '</small></h3><p>' +
+          (d.ready ? '' : '<strong class="bad">Needs 2 boost points from both heroes · </strong>') +
+          'A joint attack that knocks out two shield pips. Costs 2 boost points from each hero, no MP.</p>';
+    } else if (id === 'boost') {
       info.innerHTML =
         '<h3>Boost <small>' +
         (hero.bp || 0) +
