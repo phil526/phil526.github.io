@@ -93,6 +93,67 @@
   }
   const lit = (fn) => on(c === floor ? floor : light, fn);
   const under = (fn) => on(floor, fn);
+  // Pre-rendered effect strips (vfx/*.webp): frames recorded from the MIT
+  // 00GameDevs VFX Library (three.js) on black, so they add onto the light
+  // layer. Philip 27 Dec: their lightning strike mixed with ours, and their
+  // fireball's starburst, shock ring and embers layered on our fireball hit.
+  // ax/ay is the strike point inside a frame; reach is the frame's height in
+  // pixels that `size` maps to.
+  const VER = (document.currentScript?.src.match(/\?v=[^&]+/) || [''])[0];
+  const strips = {
+    thunder: { src: 'vfx/thunder.webp', w: 251, h: 307, cols: 8, n: 23, ax: 121, ay: 270, reach: 205 },
+    fireburst: { src: 'vfx/fireburst.webp', w: 245, h: 249, cols: 7, n: 14, ax: 79, ay: 150, reach: 120 },
+  };
+  for (const k in strips) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = strips[k].src + VER;
+    strips[k].img = img;
+  }
+  function strip(name, p, size, u, alpha = 1, flip = false) {
+    const st = strips[name];
+    if (!st || u <= 0 || u >= 1 || alpha <= 0 || !st.img.complete || !st.img.naturalWidth) return;
+    const f = Math.min(st.n - 1, Math.floor(u * st.n));
+    const s = size / st.reach;
+    lit(() => {
+      c.save();
+      c.globalAlpha = clamp(alpha);
+      c.translate(p.x, p.y);
+      if (flip) c.scale(-1, 1);
+      c.drawImage(st.img, (f % st.cols) * st.w, Math.floor(f / st.cols) * st.h, st.w, st.h, -st.ax * s, -st.ay * s, st.w * s, st.h * s);
+      c.restore();
+    });
+  }
+  // Every lightning move: our forked bolts plus the library's strike, which
+  // lands on the target's feet and throws arcs across the ground.
+  const lightningMoves = new Set(['Thunderclap', 'Thunder', 'Thunder Rune', 'Storm Blades', 'Thunder God']);
+  function forks(p, r, col, t) {
+    for (let j = -1; j <= 1; j++) {
+      const v = at(t - abs(j) * 0.058, 0.34, 0.69);
+      const bolt = [];
+      for (let k = 0; k <= round(12 * ease(v * 2)); k++) {
+        const dx = (1 - k / 12) * (j * 0.86 + (rand(k + round(t * 22)) - 0.5) * 0.75);
+        bolt.push(add(p, r * dx, r * (k / 12 - 1) * 1.54));
+      }
+      path(bolt, col[1], sin(PI * v) * 0.73, 10);
+      path(bolt, col[3], sin(PI * v), 3);
+    }
+  }
+  function lightning(p, r, col, t, i = 0, own = true) {
+    const tt = t - i * 0.03;
+    if (own) forks(p, r, col, tt);
+    const foot = add(p, 0, (p.h || r * 1.6) * 0.47);
+    const main = at(tt, 0.33, 1);
+    // Full strength for the strike, then the afterglow thins out so the
+    // struck enemy's shock flicker shows through.
+    const fade = 1 - 0.75 * at(tt, 0.58, 0.8);
+    strip('thunder', foot, r * 4, main, fade);
+    strip('thunder', foot, r * 4, main, 0.8 * fade * fade);
+    // A second, smaller strike just after the first, mirrored, for weight.
+    strip('thunder', add(foot, r * 0.22, 0), r * 2.8, at(tt, 0.5, 1.08), 0.7 * fade, true);
+    const flash = at(tt, 0.46, 0.5) * (1 - at(tt, 0.5, 0.62));
+    halo(add(foot, 0, -r * 0.2), r * 1.1, col[2], flash * 0.6);
+  }
   function path(points, color, opacity = 1, stroke = 0) {
     if (opacity <= 0) return;
     c.globalAlpha = clamp(opacity);
@@ -882,16 +943,7 @@
         }
         break;
       case 'Thunderclap':
-        for (let j = -1; j <= 1; j++) {
-          const v = at(t - abs(j) * 0.058, 0.34, 0.69);
-          const bolt = [];
-          for (let k = 0; k <= round(12 * ease(v * 2)); k++) {
-            const dx = (1 - k / 12) * (j * 0.86 + (rand(k + round(t * 22)) - 0.5) * 0.75);
-            bolt.push(add(p, r * dx, r * (k / 12 - 1) * 1.54));
-          }
-          path(bolt, col[1], sin(PI * v) * 0.73, 10);
-          path(bolt, col[3], sin(PI * v), 3);
-        }
+        lightning(p, r, col, t);
         break;
       case 'Meteor': {
         const top = add(p, r * 1.43, -r * 1.69);
@@ -1141,9 +1193,11 @@
       // Hero skills and big enemy moves fill far more of the frame (as in the
       // reference clip); plain attacks keep their tight hit.
       const field = min(p.h * 0.56, 94) * (skill ? 1.45 : grand ? 1.35 : 1);
-      if ((skill || grand) && (kind === 'hurt' || kind === 'crit')) overexpose(p, field, col, t - i * 0.01);
+      // Lightning keeps the glow down so the bolt itself reads.
+      const zap = lightningMoves.has(name);
+      if ((skill || grand) && (kind === 'hurt' || kind === 'crit') && !zap) overexpose(p, field, col, t - i * 0.01);
       if ((skill || grand) && (kind === 'hurt' || kind === 'crit'))
-        emberStorm(p, field, col, t - i * 0.01, max(90, round(320 / max(1, targets.length))));
+        emberStorm(p, field, col, t - i * 0.01, zap ? 40 : max(90, round(320 / max(1, targets.length))));
       if (kind === 'dot') {
         impact(p, field * 0.67, venom, t);
         continue;
@@ -1173,11 +1227,16 @@
       } else if (['Gold Rush', 'Acid Rain', 'Sonic Wave', 'Flare'].includes(name) && cast) {
         volley(cast, p, col, t, name, i);
         if (name === 'Acid Rain') physical(p, field, col, t, name);
+      } else if (lightningMoves.has(name)) {
+        lightning(p, field, ice, t, i);
       } else if (type === 'Light') {
         holy(p, field, col, t, name === 'Sunburst');
       } else if (['Dark', 'Ice', 'Fire'].includes(type) && cast) {
         comet(cast, p, col, t, name, 0, skill ? 1.7 : grand ? 1.5 : 1);
         if (type === 'Fire') erupt(p, field * (skill ? 1.1 : 1), col, t);
+        // Their starburst, shock ring and embers on top of our burst, facing
+        // back along the fireball's flight.
+        if (name === 'Fireball' && cast) strip('fireburst', p, field * 1.9, at(t, 0.52, 0.9), 1.1, cast.x < p.x);
         if (type === 'Ice') {
           for (const j of [-1, 1]) comet(cast, p, col, t, name, 0.042 * j, 0.71);
           const q = at(t, 0.45, 0.93),
@@ -1229,6 +1288,7 @@
   // `glowCtx` is the screen-blended light plane; without one the light layer is
   // added onto `ctx` directly.
   const layer = () => document.createElement('canvas').getContext('2d');
+  window.spellIsLightning = (fx) => !!fx && lightningMoves.has(fx.name);
   window.drawSpell = (ctx, fx, points, phase, glowCtx, floorCtx) => {
     if (!fx || !points || phase <= 0 || phase >= 1) return;
     const all = points.filter(Boolean);
