@@ -2945,7 +2945,8 @@
     if (fx.boost === 3 && !reduced.matches) HD2D.flash?.(0.55);
     const shot = BattleCam.plan(fx, points, duration);
     shot.melee = melee; // a melee hero is already beside the target: no foreground double
-    shot.zap = !!window.spellIsLightning?.(fx); // lightning: a dimmer white-out so the bolt shows
+    // Lightning and library-layered moves: a dimmer white-out so the bolt shows.
+    shot.zap = window.spellIsLightning?.(fx) ? 0.35 : window.spellLayered?.(fx) ? 0.5 : 0;
     action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
     $('.battleview').classList.add('animated');
     $('.callout').textContent = fx.duo != null ? 'Duo · ' + fx.name : fx.name;
