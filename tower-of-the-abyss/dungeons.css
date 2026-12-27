@@ -3,6 +3,10 @@ body {
   --briar: url(art/briar.webp);
   --rime: url(art/rime.webp);
   --eclipse: url(art/eclipse.webp);
+  --tide: url(art/tide.webp);
+  --storm: url(art/storm.webp);
+  --sakura: url(art/sakura.webp);
+  --abyss: url(art/abyss.webp);
 }
 body[data-zone]:not([data-zone='0'], [data-scene='combat']) #world {
   background-image: var(--vista);
@@ -144,6 +148,21 @@ body[data-scene='ascent'] #hud {
 .route-3,
 .shelf:nth-child(4) {
   --accent: #ff78a1;
+}
+.route-4 {
+  --accent: #6fe6c8;
+}
+.route-5 {
+  --accent: #ffe45c;
+}
+.route-6 {
+  --accent: #ffa3c8;
+}
+.route-7 {
+  --accent: #b78cff;
+}
+.risk .deep.lit {
+  background: linear-gradient(135deg, var(--accent), #ff4f6d);
 }
 .route-tile {
   isolation: isolate;
@@ -621,5 +640,76 @@ body[data-scene='ascent'] #hud {
   .market-board .ware .ware-art {
     width: 68rem;
     height: 68rem;
+  }
+}
+
+/* Eight realms: two rows of four compact tiles. */
+.route-picker {
+  margin-top: 10rem;
+  gap: 14rem;
+}
+.route-strip {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12rem 16rem;
+}
+.route-tile {
+  height: 178rem;
+}
+.route-tile .patron {
+  inset: 6rem 0 auto auto;
+  width: 46%;
+}
+.route-tile .patron canvas {
+  width: 120rem;
+  height: 120rem;
+}
+.route-tile .zone-text {
+  inset: auto auto 12rem 14rem;
+  justify-items: start;
+  text-align: left;
+}
+.route-tile .zone-title {
+  font-size: 22rem;
+}
+.route-tile .zone-boss {
+  font-size: 15rem;
+}
+.route-tile .zone-rank {
+  margin-top: 4rem;
+  gap: 9rem;
+  font-size: 14rem;
+}
+.route-tile .sector {
+  width: 36rem;
+  height: 42rem;
+  font-size: 16rem;
+}
+.route-tile:before {
+  background:
+    radial-gradient(ellipse at 70% 35%, transparent 25%, #07060d9e 90%),
+    linear-gradient(90deg, #0b0910d0, transparent 70%),
+    linear-gradient(transparent 50%, #0b0910c8 92%);
+}
+.route-summary {
+  min-height: 150rem;
+}
+@media (max-aspect-ratio: 9/10) {
+  .route-strip {
+    grid-template-columns: 1fr 1fr;
+    gap: 10rem 12rem;
+  }
+  .route-tile {
+    height: 132rem;
+  }
+  .route-tile .patron canvas {
+    width: 96rem;
+    height: 96rem;
+  }
+  .route-tile .zone-title {
+    font-size: 22rem;
+  }
+  .route-tile .zone-boss,
+  .route-tile .zone-rank {
+    font-size: 15rem;
   }
 }

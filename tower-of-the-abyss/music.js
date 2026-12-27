@@ -89,7 +89,7 @@ const music = (() => {
     master = gain(limiter, 0);
     for (const key in levels) channels[key] = gain(master, levels[key] / 100);
     duck = gain(channels.music);
-    score = createScore(ctx, duck);
+    score = createSoundtrack(ctx, duck, createScore(ctx, duck));
     foley = createFoley(ctx, channels.effects);
     score.scene(current);
     document.addEventListener('visibilitychange', sync);
@@ -107,6 +107,13 @@ const music = (() => {
   function lower(until, value) {
     ramp(duck, value, 0.021);
     duck.gain.setTargetAtTime(1, until, 0.14);
+  }
+  // A recorded music cue: the score dips underneath it while it plays.
+  function cue(name, offset = 0) {
+    if (silent() || !levels.music || !score.cue) return;
+    score.cue(name, channels.music, offset).then((len) => {
+      if (len) lower(ctx.currentTime + Math.max(0.5, len - 1.2), 0.12);
+    });
   }
   function sfx(name) {
     if (silent() || !levels.effects) return;
@@ -138,9 +145,12 @@ const music = (() => {
     speaker = null;
     ramp(duck, 1, 0.08);
   }
+  // Inn recruits borrow a founding hero's recording at a different pitch.
+  const voices = { 6: [3, 0.93], 7: [2, 0.95], 8: [0, 1.06], 9: [4, 1.07] };
   function speak(id, index, demo = false) {
-    const entry = banks[id],
-      cue = entry?.cues[index];
+    const [bank, rate] = banks[id] ? [id, 1] : voices[id] || [id, 1];
+    const entry = banks[bank],
+      cue = entry?.cues[Math.min(index, (entry?.cues.length || 1) - 1)];
     if (!cue || silent() || !levels.voice) return;
     interrupt();
     const request = serial,
@@ -155,13 +165,14 @@ const music = (() => {
       const voice = { src, gain: bus };
       speaker = voice;
       src.buffer = buffer;
+      src.playbackRate.value = rate;
       src.connect(bus);
       src.onended = () => {
         src.disconnect();
         bus.disconnect();
         if (speaker === voice) speaker = null;
       };
-      lower(start + Math.max(0.12, duration - 0.07), 0.42);
+      lower(start + Math.max(0.12, duration / rate - 0.07), 0.42);
       src.start(start, offset, duration);
     });
   }
@@ -182,6 +193,6 @@ const music = (() => {
     } else if (key === 'music') score.preview();
     else sfx('equip');
   }
-  return { unlock, scene, mute, level, sfx, bank, action, preview };
+  return { unlock, scene, mute, level, sfx, cue, bank, action, preview };
 })();
 window.music = music;

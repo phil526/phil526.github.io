@@ -98,7 +98,9 @@ function createInn({
         : '<h1>' +
           (page === 'guests'
             ? 'Recruit allies'
-            : page === 'shrine'
+            : page === 'hire'
+              ? 'Heroes for hire'
+              : page === 'shrine'
               ? 'Crystal shrine'
               : travel
                 ? 'Choose a dungeon'
@@ -121,7 +123,9 @@ function createInn({
         ? hallView()
         : page === 'guests'
           ? TowerExtras.guestsView(data, activeRun(), button)
-          : page === 'shrine'
+          : page === 'hire'
+            ? TowerExtras.hireView(data, button)
+            : page === 'shrine'
             ? TowerExtras.shrineView(data, button)
             : travel
               ? DungeonViews.selection(data, activeRun(), preview, button)
@@ -140,7 +144,9 @@ function createInn({
     const fallback =
       page === 'guests'
         ? 'guest-0'
-        : page === 'shrine'
+        : page === 'hire'
+          ? 'hire-6'
+          : page === 'shrine'
           ? 'gift-0'
           : travel
             ? 'zone-' + preview
@@ -195,6 +201,12 @@ function createInn({
         TowerExtras.count(data) +
           ' visitors · ' +
           (data.companion == null ? 'Meet the travellers' : TowerExtras.guests[data.companion].name),
+      ) +
+      path(
+        'hire',
+        'party',
+        'Heroes for hire',
+        TowerExtras.hiredCount(data) + ' of 4 joined · Pay in crystals',
       ) +
       path('merchant', 'scale', 'Merchant', 'Buy, sell and equip gear') +
       path('train', 'tree', 'Train heroes', 'Spend XP on stats and AP on skills') +
@@ -511,10 +523,16 @@ function createInn({
   function act(id) {
     if (id === 'exitinn' || id === 'backinn') return back();
     const run = activeRun();
-    if (id === 'guests' || id === 'shrine') {
+    if (id === 'guests' || id === 'shrine' || id === 'hire') {
       page = id;
       music.sfx('pick');
-      return draw(page === 'guests' ? TowerExtras.visit(data) : 'gift-0');
+      return draw(page === 'guests' ? TowerExtras.visit(data) : page === 'hire' ? 'hire-6' : 'gift-0');
+    }
+    if (page === 'hire' && id.startsWith('hire-')) {
+      const who = Number(id.slice(5)),
+        err = TowerExtras.hire(data, who);
+      if (err) return warn(err);
+      return saved(DB.classes[who].hero + ' joins your roster!', 'learn', id);
     }
     if (page === 'guests' && (id.startsWith('guest-') || id.startsWith('answer-'))) {
       const reply = TowerExtras.talk(data, run, id);

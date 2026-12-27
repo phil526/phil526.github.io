@@ -23,6 +23,7 @@
     selected = 0,
     bagKey = '',
     busy = false,
+    show = null,
     gamepad = false,
     keyboard = false,
     focusID = '',
@@ -221,7 +222,7 @@
     '" aria-hidden="true" style="--image:' +
     id * 25 +
     '%"></i>';
-  const heroName = (h) => classes[h.id].name;
+  const heroName = (h) => classes[h.id].given;
   const showGold = (n) => span(icon('gold') + ' ' + n, 'money');
   const lit = (content, color) => '<span style="color:' + color + '">' + content + '</span>';
   const makeInn = () =>
@@ -291,8 +292,8 @@
         const profile = data.lodge.heroes[i],
           [hp, mp] = DB.values(profile);
         const heir = data.heirloom?.id === i;
-        const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff', 'Leaf'][i];
-        const label = '<h2>' + c.name + '</h2>' + span(c.role, 'role');
+        const role = ['Slash', 'Guard', 'Light', 'Dagger', 'Staff', 'Leaf', 'Slash', 'Guard', 'Staff', 'Light'][i];
+        const label = '<h2>' + c.hero + '</h2>' + span(c.name + ' · ' + c.role, 'role');
         const art = face(i) + span(uiIcon(role), 'classseal');
         const guide = TowerExtras.guests[data.companion];
         const stats = row(
@@ -353,7 +354,7 @@
     refreshRoster();
     hintKeys();
     if (data.heirloom)
-      tip(classes[data.heirloom.id].name + ' starts with ' + data.heirloom.perk.name + '.');
+      tip(classes[data.heirloom.id].given + ' starts with ' + data.heirloom.perk.name + '.');
     if (data.tonic) tip('An extra potion awaits your next party.');
   }
 
@@ -429,7 +430,7 @@
       now === 'combat' && place === 6 ? (g.enemy.enraged ? 'enraged' : 'boss') : '';
     document.body.style.setProperty('--vista', DungeonViews.scene(zone));
     landscape = zone
-      ? ['', 'briar', 'rime', 'eclipse'][zone]
+      ? DungeonViews.lands[zone]
       : place === 6
         ? 'summit'
         : place <= 2
@@ -444,7 +445,9 @@
     if (now !== 'combat') HD2D.leave();
     music.scene(
       now === 'combat'
-        ? (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
+        ? g.enemy.id === 'sovereign'
+          ? 'final'
+          : (g.enemy.type === 'boss' ? 'boss' : 'battle') + (zone || '')
         : front === 'prologue'
           ? 'prologue'
           : activeRun() && !front
@@ -760,6 +763,11 @@
         ? document.exitFullscreen()
         : document.documentElement.requestFullscreen()
       ).catch(() => tip('Fullscreen unavailable'));
+      return;
+    }
+    if (show && !dialog) {
+      if (id === 'menu') BossFight.skip(show);
+      else BossFight.advance(show);
       return;
     }
     if (busy && !dialog) return;
@@ -2176,7 +2184,9 @@
     const live = who.hp > 0;
     if (monster && !live) return '';
     const scene =
-      '<span class="ground"></span><canvas class="bodyart" width="360" height="290"></canvas>';
+      '<span class="ground"></span>' +
+      (monster && who.type === 'boss' ? '<canvas class="aura" width="320" height="300"></canvas>' : '') +
+      '<canvas class="bodyart" width="520" height="360"></canvas>';
     if (!monster)
       return (
         '<div class="fighter herofigure ' +
@@ -2292,6 +2302,14 @@
       w +
       '" height="' +
       h +
+      '"></canvas><canvas class="spellfloor" width="' +
+      w +
+      '" height="' +
+      h +
+      '"></canvas><canvas class="spelllight" width="' +
+      w +
+      '" height="' +
+      h +
       '"></canvas></div>';
     const hint =
       who && g.enemies.filter((e) => e.hp).length > 1
@@ -2324,8 +2342,10 @@
       '<div class="callout"></div></section>';
     currentBattle.lens = $('.lens');
     currentBattle.effect = $('.spellplane').getContext('2d');
+    currentBattle.light = $('.spelllight').getContext('2d');
+    currentBattle.floor = $('.spellfloor').getContext('2d');
     scenery.style.transform = '';
-    HD2D.attach(currentBattle.lens, $('.spellplane'));
+    HD2D.attach(currentBattle.lens, $('.spellplane'), $('.spelllight'));
     currentBattle.figures = $$('.fighter').map((el) => {
       const id = Number(el.dataset.combatant),
         hero = id < 4;
@@ -2335,12 +2355,82 @@
         hero,
         point: points[id],
         body: hero ? g.heroes[id] : g.enemies[id - 4],
-        ink: el.querySelector('canvas').getContext('2d'),
+        ink: el.querySelector('.bodyart').getContext('2d'),
+        aura: el.querySelector('.aura')?.getContext('2d'),
       };
     });
+    const boss = g.enemies.find((e) => e.type === 'boss' && e.hp > 0);
+    const stamp = g.zone + ':' + g.floor;
+    if (show && boss) $('.battleview').insertAdjacentHTML('beforeend', BossFight.overlay(show));
+    else if (boss && !reduced.matches && g.round === 1 && g.introduced !== stamp) {
+      g.introduced = stamp;
+      store();
+      const lead = g.heroes.find((h) => h.hp > 0) || g.heroes[0];
+      show = BossFight.begin(
+        { id: boss.id, name: foes[boss.id][0] },
+        { id: lead.id, name: classes[lead.id].given },
+        g.floor === 3 || boss.id === 'sovereign',
+      );
+      busy = true;
+      $('.battleview').insertAdjacentHTML('beforeend', BossFight.overlay(show));
+      music.sfx('enter');
+    }
+    if (show) {
+      playBattle(performance.now());
+      return;
+    }
     if (who) Commands.preview('skill-0');
     else if (!dialog) scheduleEnemy();
     playBattle(performance.now());
+  }
+  // Camera and overlay for the boss show: push in on the boss, cut to the
+  // speaker, then pull back with a shake as the aura erupts.
+  function stageShow(scene, staged, t) {
+    const root = $('.bossshow');
+    BossFight.paint(root, show, staged);
+    const bossSlot = g.enemies.findIndex((e) => e.type === 'boss') + 4;
+    const lead = Math.max(0, g.heroes.findIndex((h) => h.hp > 0));
+    const { beat, p } = staged;
+    const focus = beat.kind === 'line' && beat.hero ? scene.points[lead] : scene.points[bossSlot];
+    if (!focus) return;
+    let zoom = 1,
+      shake = 0;
+    if (beat.kind === 'enter') zoom = 1.55 - 0.15 * p;
+    else if (beat.kind === 'line') zoom = beat.hero ? 1.32 : show.rage ? 1.22 : 1.4;
+    else {
+      zoom = (show.rage ? 1.22 : 1.4) - (show.rage ? 0.22 : 0.4) * Math.min(1, Math.max(0, (p - 0.4) / 0.5));
+      shake = p < 0.45 ? p * 5 : p < 0.6 ? 14 : 14 * (1 - (p - 0.6) / 0.4);
+      root?.classList.toggle('early', p < 0.42);
+      if (!show.stung) {
+        // The sting's orchestral hit sits 4.05 s in; line it up with the burst.
+        show.stung = true;
+        music.cue('boss_awaken', Math.max(0, 4.05 - beat.len * 0.45));
+      }
+      if (!show.boomed && p >= 0.45) {
+        show.boomed = true;
+        HD2D.flash?.(0.7);
+      }
+    }
+    const cx = scene.w / 2,
+      cy = scene.h / 2,
+      fy = focus.foot - focus.h * 0.55;
+    const sx = Math.sin(t * 0.09) * shake,
+      sy = Math.cos(t * 0.11) * shake * 0.6;
+    // Bring the subject most of the way to the centre as the lens closes in.
+    const pull = Math.min(1, (zoom - 1) / 0.4) * 0.75;
+    const tx = (cx - focus.x) * zoom * pull + sx,
+      ty = (cy - fy) * zoom * pull + sy;
+    scene.lens.style.transform =
+      'translate(' + tx.toFixed(1) + 'rem,' + ty.toFixed(1) + 'rem) scale(' + zoom.toFixed(3) + ')';
+  }
+  // The boss show runs on the battle clock; when it ends, hand control back.
+  function endShow() {
+    show = null;
+    busy = false;
+    $('.bossshow')?.remove();
+    currentBattle.lens.style.transform = '';
+    if (DB.current(g)) Commands.preview('skill-0');
+    else if (!dialog) scheduleEnemy();
   }
   function scheduleEnemy() {
     clearTimeout(enemyTimer);
@@ -2362,10 +2452,12 @@
     ) {
       music.sfx('phase');
       tip('Half HP · ' + realm().phase + ' Weak to ' + DB.weak(g.enemy).join(' and ') + '.');
+      if (!reduced.matches) show = BossFight.rage({ id: g.enemy.id, name: foes[g.enemy.id][0] });
     }
     if (fx.result === 'won') {
       DB.reward(g, data);
       music.sfx('reward');
+      music.cue('victory');
     }
     if (fx.result === 'lost' || fx.result === 'next') {
       DB.bankPoison(g, data);
@@ -2423,7 +2515,7 @@
           'rem;top:' +
           Math.max(137, point.foot - point.h) +
           'rem;--wait:' +
-          duration * 0.46 +
+          (duration * 0.54 + 60 * fx.hits.findIndex(([s]) => s === slot)) +
           'ms;--life:' +
           duration * 0.56 +
           'ms';
@@ -2447,7 +2539,7 @@
     if (!scene) return;
     const motion = action && !reduced.matches ? action : null;
     const p = motion ? clamp((t - motion.start) / motion.duration) : 0;
-    if (!motion && t - (scene.lastPaint || -100) < 55) return;
+    if (!motion && !show && t - (scene.lastPaint || -100) < 55) return;
     scene.lastPaint = t;
     const time = reduced.matches ? 0 : t * 0.001;
     const fx = motion?.fx;
@@ -2457,8 +2549,19 @@
     const windup = Math.sin(Math.PI * clamp(p / 0.22));
     const recoil = Math.sin(Math.PI * clamp((p - 0.5) / 0.28));
     const cam = motion ? BattleCam.frame(motion.shot, p, scene.w, scene.h, scene.small ? 0.4 : 1) : null;
+    const staged = show ? BossFight.frame(show, t) : null;
+    if (show && staged) stageShow(scene, staged, t);
     for (const f of scene.figures) {
       const { id, hero, point, body, ink, el } = f;
+      if (f.aura) {
+        // The boss's aura: full blaze during the power-up, a steady burn once enraged.
+        const boss = body.enraged ? 0.55 : 0;
+        const lift = staged && staged.beat.kind === 'aura' ? Math.min(1, staged.p * 2.2) : staged?.aura || 0;
+        const burst = staged && staged.beat.kind === 'aura' ? Math.max(0, (staged.p - 0.45) / 0.55) : 0;
+        const tone = BossFight.info(body.id).tone;
+        BossFight.aura(f.aura, time, Math.max(boss, lift), burst, tone);
+        f.glow = BossFight.rim(Math.max(boss * 0.7, lift), tone, time);
+      }
       const source = fx?.source === id;
       const hit = fx?.hits.find(
         ([i, label, kind]) => i === id && (label === 'Block' || ['hurt', 'crit', 'dot'].includes(kind)),
@@ -2507,20 +2610,38 @@
         ink.canvas.style.filter =
           hit && p > 0.5 && p < 0.65 ? 'brightness(1.9) sepia(0.45) drop-shadow(0 0 10rem #ffca6e)' : '';
       }
-      ink.clearRect(0, 0, 360, 290);
-      if (hero) drawHero(ink, body.id, 180, 284, 200, time + id * 0.57, pose, phase);
+      if (staged && !hero && body.type === 'boss') {
+        const k = staged.beat.kind;
+        if (k === 'aura') {
+          pose = 'cast';
+          phase = staged.p < 0.45 ? staged.p : 0.46 + (staged.p - 0.45) * 0.98;
+        }
+      }
+      if (f.aura) {
+        // Emerges from shadow during the entrance, then burns with a rim of light.
+        const dark = staged && staged.beat.kind === 'enter' && !show.rage;
+        ink.canvas.style.filter =
+          'drop-shadow(0 2rem 2rem #21161751) saturate(0.88)' +
+          (dark ? ' brightness(' + Math.max(0, Math.min(1, staged.p * 1.6 - 0.2)).toFixed(2) + ')' : '') +
+          (f.glow || '');
+      }
+      ink.clearRect(0, 0, 520, 360);
+      if (hero) drawHero(ink, body.id, 260, 354, 200, time + id * 0.57, pose, phase);
       else {
         ink.save();
-        ink.translate(360, 0);
+        ink.translate(520, 0);
         ink.scale(-1, 1);
-        drawMonster(ink, body.id, 180, 284, 200, time + id * 0.33, pose, phase);
+        drawMonster(ink, body.id, 260, 354, 200, time + id * 0.33, pose, phase);
         ink.restore();
       }
     }
+    if (show && !staged) endShow();
     if (!motion) return;
-    const { w, h, lens, effect } = scene;
+    const { w, h, lens, effect, light, floor } = scene;
     effect.clearRect(0, 0, w, h);
-    drawSpell(effect, fx, points, p);
+    light.clearRect(0, 0, w, h);
+    floor.clearRect(0, 0, w, h);
+    drawSpell(effect, fx, points, p, light, floor);
     // HD-2D camera (camera.js): push in on the caster, swing to the target, shake
     // on the blow, hard cut back to the wide shot. The interface stays anchored.
     lens.style.transform =

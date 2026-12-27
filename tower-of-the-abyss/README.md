@@ -21,7 +21,7 @@ Click a foe to target it. Cycle the attack type with the chevrons beside Attack.
 
 Click, tap or press a key to start the music. Open **Game menu → Sound settings** to adjust Japanese voices, music and sound effects. Select **Test** beside Japanese voices repeatedly to hear a different hero each time. M and the speaker button toggle all sound. Your mix is saved on this device across all three slots.
 
-The six playable heroes have 67 Japanese battle calls recorded with ElevenLabs. Nayuta voices the Warrior, Ryu the Knight, Kanade the Priest, ClownAK the Thief, amuro the Mage and Minto the Saboteur. The music dips during a call. Fifteen original pieces cover the title and menus, prologue, inn and the exploration, battle and boss scenes for each of the four dungeons. Audio plays locally, including in the offline build.
+The six playable heroes have 67 Japanese battle calls recorded with ElevenLabs. Nayuta voices the Warrior, Ryu the Knight, Kanade the Priest, ClownAK the Thief, amuro the Mage and Minto the Saboteur. The music dips during a call. The soundtrack was composed in ChatGPT: title, prologue, inn, a field theme per realm, four battle and four boss themes, the final boss, a power-up sting and a victory fanfare (music/*.mp3, looped by soundtrack.js). Scenes without a recording fall back to the synth score. Drowned Shrine and Ghost Sakura borrow a sister realm's field theme for now. Audio plays locally, including in the offline build.
 
 ## Climbing the tower
 
@@ -75,7 +75,11 @@ Battles use an HD-2D camera modelled on a Square Enix battle clip Philip picked.
 - **Basic attacks and ordinary enemy blows**: a shorter push and a light shake.
 - **Heals, guards and items**: a gentle push in and out with no shake.
 
-The scene takes on the spell's colour while a move plays, and spells get a soft bloom. Hit sparks are small gold stars, with no white bursts or white speed lines. The menus and health bars never move. On portrait screens the camera moves less, and with the system's reduced motion setting it stays still.
+The field dims a touch and takes on the spell's colour while a move plays, and spells get a soft bloom.
+
+Spell effects (effects.js) are drawn at full resolution on three layers: a solid layer above the fighters, a screen-blended light layer above them and a floor layer beneath them. Skills raise a magic circle and light column under the caster; strong blows land with soft light shafts, a ground shock ring, drifting embers and smoke. Party heals bloom on every hero, wards are thin bubbles, and the party panel fades back while a move plays.
+
+Bosses open with an entrance, a few lines of dialogue and an aura power-up (bossfight.js); press any button to skip. Heroes, foes and bosses are ChatGPT sprite sheets (sprites/, built by tools outside the repo) with the old code-drawn fighters as a fallback. Hit sparks are small gold stars, with no white bursts or white speed lines. The menus and health bars never move. On portrait screens the camera moves less, and with the system's reduced motion setting it stays still.
 
 ## Where to make changes
 

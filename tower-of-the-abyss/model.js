@@ -3,6 +3,7 @@ const DB = (() => {
   const classes = [
     {
       name: 'Warrior',
+      hero: 'Kaito Homura',
       role: 'Heavy hitter',
       color: '#ff8171',
       hp: 48,
@@ -16,6 +17,7 @@ const DB = (() => {
     },
     {
       name: 'Knight',
+      hero: 'Takeru Aoshiro',
       role: 'Tank',
       color: '#73beff',
       hp: 60,
@@ -29,6 +31,7 @@ const DB = (() => {
     },
     {
       name: 'Priest',
+      hero: 'Hikari Amane',
       role: 'Healer',
       color: '#ffdc7b',
       hp: 36,
@@ -42,6 +45,7 @@ const DB = (() => {
     },
     {
       name: 'Thief',
+      hero: 'Ren Kazehaya',
       role: 'Rogue',
       color: '#78eda4',
       hp: 39,
@@ -55,6 +59,7 @@ const DB = (() => {
     },
     {
       name: 'Mage',
+      hero: 'Shion Yozakura',
       role: 'Spellcaster',
       color: '#d19bff',
       hp: 33,
@@ -68,6 +73,7 @@ const DB = (() => {
     },
     {
       name: 'Saboteur',
+      hero: 'Asagi Kurobane',
       role: 'Alchemist',
       color: '#50e8dc',
       hp: 40,
@@ -78,7 +84,69 @@ const DB = (() => {
         ['Fireburst', 'Fire', 4, 17, 'burn'],
       ],
     },
+    // Inn recruits sit between two of the founding classes (parents).
+    {
+      name: 'Ronin',
+      hero: 'Jin Kagerou',
+      role: 'Wandering duelist',
+      color: '#9aa8ff',
+      hp: 42,
+      mp: 14,
+      parents: [0, 3],
+      recruit: { cost: 6, unlock: 0 },
+      skills: [
+        ['Iaido', 'Slash', 0, 12],
+        ['Mist Cut', 'Piercing', 4, 16, 'expose'],
+        ['Moonlit Draw', 'Slash', 5, 21, 'drain'],
+      ],
+    },
+    {
+      name: 'Templar',
+      hero: 'Tsubaki Hoshimori',
+      role: 'Holy knight',
+      color: '#ff9fb4',
+      hp: 52,
+      mp: 15,
+      parents: [1, 2],
+      recruit: { cost: 7, unlock: 1 },
+      skills: [
+        ['Holy Lance', 'Light', 0, 10],
+        ['Sacred Aegis', 'Buff', 5, 0, 'ward'],
+        ['Radiant Pillar', 'Light', 5, 18, 'taunt'],
+      ],
+    },
+    {
+      name: 'Spellblade',
+      hero: 'Raiga Kurenai',
+      role: 'Rune fighter',
+      color: '#ff6a5c',
+      hp: 41,
+      mp: 16,
+      parents: [0, 4],
+      recruit: { cost: 8, unlock: 2 },
+      skills: [
+        ['Rune Slash', 'Slash', 0, 12],
+        ['Flame Edge', 'Fire', 4, 18, 'burn'],
+        ['Frost Edge', 'Ice', 4, 16, 'weaken'],
+      ],
+    },
+    {
+      name: 'Onmyoji',
+      hero: 'Yuki Kitsunebi',
+      role: 'Talisman mystic',
+      color: '#a8e6ff',
+      hp: 35,
+      mp: 18,
+      parents: [2, 4],
+      recruit: { cost: 9, unlock: 3 },
+      skills: [
+        ['Talisman', 'Dark', 0, 10],
+        ['Spirit Ward', 'Heal', 5, 0, 'heal'],
+        ['Foxfire', 'Fire', 4, 18, 'burn'],
+      ],
+    },
   ];
+  for (const c of classes) c.given = c.hero.split(' ')[0];
   // Slot 3 always defends. Training unlocks 4 and 5 independently.
   const learned = [
     [
@@ -105,6 +173,22 @@ const DB = (() => {
       ['Acid Mist', 'Dark', 5, 19, 'expose'],
       ['Flare Trap', 'Fire', 6, 22, 'weaken'],
     ],
+    [
+      ['Kagerou Flash', 'Slash', 6, 24, 'expose'],
+      ['Thousand Petals', 'Piercing', 6, 20, 'poison'],
+    ],
+    [
+      ['Judgment Lance', 'Light', 6, 22, 'weaken'],
+      ['Sanctum', 'Buff', 6, 0, 'ward'],
+    ],
+    [
+      ['Thunder Rune', 'Light', 6, 23, 'weaken'],
+      ['Inferno Blade', 'Fire', 7, 29, 'burn'],
+    ],
+    [
+      ['Shikigami', 'Dark', 6, 21, 'weaken'],
+      ['Nine Flames', 'Fire', 7, 26, 'burn'],
+    ],
   ];
   const strikes = [
     ['Slash', 'Piercing', 'Blunt'],
@@ -113,6 +197,10 @@ const DB = (() => {
     ['Piercing', 'Slash'],
     ['Dark', 'Fire', 'Ice'],
     ['Piercing', 'Fire'],
+    ['Slash', 'Piercing'],
+    ['Light', 'Blunt'],
+    ['Slash', 'Fire', 'Ice'],
+    ['Dark', 'Light', 'Fire'],
   ];
   const styles = (h) => strikes[h.id].slice();
   const signatures = [
@@ -122,6 +210,10 @@ const DB = (() => {
     ['Steal', 'Piercing', 2, 9, 'steal'],
     ['Mana Drain', 'Dark', 0, 8, 'mana'],
     ['Detonate', 'Fire', 4, 14, 'detonate'],
+    ['Shadow Step', 'Piercing', 2, 10, 'steal'],
+    ['Oath of Light', 'Heal', 4, 0, 'pray'],
+    ['Rune Drain', 'Dark', 0, 9, 'mana'],
+    ['Paper Barrier', 'Guard', 5, 0, 'cover'],
   ];
   // Each boss clear grants one choice per hero. Repeated choices strengthen the move.
   const champions = [
@@ -155,6 +247,26 @@ const DB = (() => {
       ['Chain Blast', 'Fire', 6, 24, 'all'],
       ['Black Powder', 'Dark', 5, 30, 'detonate'],
     ],
+    [
+      ['Hundred Cuts', 'Slash', 6, 21, 'all'],
+      ['Crimson Moon', 'Slash', 5, 32, 'drain'],
+      ['Wind Scar', 'Piercing', 5, 27, 'expose'],
+    ],
+    [
+      ['Holy Bastion', 'Guard', 4, 0, 'bastion'],
+      ['Blessed Shield', 'Buff', 5, 0, 'barrier'],
+      ['Grand Cross', 'Light', 6, 24, 'all'],
+    ],
+    [
+      ['Storm Blades', 'Light', 7, 23, 'all'],
+      ['Glacier Edge', 'Ice', 6, 35, 'weaken'],
+      ['Phoenix Slash', 'Fire', 6, 30, 'expose'],
+    ],
+    [
+      ['Spirit Storm', 'Fire', 7, 23, 'all'],
+      ['Renewal Rite', 'Heal', 6, 0, 'regen'],
+      ['Purify', 'Heal', 4, 0, 'cleanse'],
+    ],
   ];
   classes.forEach((c, id) =>
     c.skills.push(['Defend', 'Guard', 0, 0, 'guard'], ...learned[id], signatures[id], ...champions[id]),
@@ -173,6 +285,10 @@ const DB = (() => {
     ['Expose for +25%.', 'Add 9 poison.'],
     ['Weaken by 35%.', 'Expose for +25%.'],
     ['Expose for +25%.', 'Weaken by 35%.'],
+    ['Expose for +25%.', 'Add 9 poison.'],
+    ['Weaken by 35%.', 'Shield all for 14.'],
+    ['Weaken by 35%.', 'Burn for 2 actions.'],
+    ['Weaken by 35%.', 'Burn for 2 actions.'],
   ];
   const trees = classes.map((c, id) =>
     [1, 2, 4, 5, 4, 5].map((slot, i) => {
@@ -215,6 +331,10 @@ const DB = (() => {
     ['Twin Knives', 'Nightfang'],
     ['Willow Wand', 'Star Rod'],
     ['Spark Kit', 'Blast Kit'],
+    ['Drifter Katana', 'Kagerou Blade'],
+    ['Chapel Lance', 'Camellia Spear'],
+    ['Rune Sabre', 'Stormbrand'],
+    ['Paper Charms', 'Fox Talismans'],
   ];
   const catalog = weapons.flatMap((pair, owner) =>
     pair.map((name, tier) => {
@@ -250,16 +370,32 @@ const DB = (() => {
   // Merchant stock, rewards and inventory share these permanent item IDs.
   const regionalGoods = [
     [
-      ['Thornblade', 'Root Maul', 'Bloom Staff', 'Briar Fangs', 'Vine Wand', 'Briar Kit'],
+      ['Thornblade', 'Root Maul', 'Bloom Staff', 'Briar Fangs', 'Vine Wand', 'Briar Kit', 'Thorn Katana', 'Briar Lance', 'Bramble Sabre', 'Leaf Charms'],
       ['Honey Amber', 'Jade Seed', 'Rose Crown'],
     ],
     [
-      ['Icebrand', 'Glacier Maul', 'Snow Staff', 'Frost Fangs', 'Crystal Rod', 'Frost Kit'],
+      ['Icebrand', 'Glacier Maul', 'Snow Staff', 'Frost Fangs', 'Crystal Rod', 'Frost Kit', 'Rime Katana', 'Glacier Lance', 'Frost Sabre', 'Snow Charms'],
       ['Frost Pearl', 'Blue Geode', 'Ice Diadem'],
     ],
     [
-      ['Riftblade', 'Void Hammer', 'Astral Staff', 'Moon Fangs', 'Nova Wand', 'Rift Kit'],
+      ['Riftblade', 'Void Hammer', 'Astral Staff', 'Moon Fangs', 'Nova Wand', 'Rift Kit', 'Eclipse Katana', 'Astral Lance', 'Nova Sabre', 'Star Charms'],
       ['Dark Prism', 'Star Glass', 'Eclipse Halo'],
+    ],
+    [
+      ['Tidebrand', 'Coral Maul', 'Pearl Staff', 'Reef Fangs', 'Wave Wand', 'Brine Kit', 'Undertow Katana', 'Coral Lance', 'Tide Sabre', 'Shrine Charms'],
+      ['Sea Pearl', 'Tide Jade', 'Mizuchi Scale'],
+    ],
+    [
+      ['Thunderbrand', 'Storm Maul', 'Bolt Staff', 'Spark Fangs', 'Thunder Rod', 'Volt Kit', 'Raijin Katana', 'Storm Lance', 'Bolt Sabre', 'Thunder Charms'],
+      ['Storm Glass', 'Oni Horn', 'Raikou Drum'],
+    ],
+    [
+      ['Blossom Blade', 'Petal Maul', 'Sakura Staff', 'Fox Fangs', 'Spirit Wand', 'Lantern Kit', 'Sakura Katana', 'Petal Lance', 'Blossom Sabre', 'Kitsune Charms'],
+      ['Ghost Petal', 'Fox Bell', 'Nine-Tail Fan'],
+    ],
+    [
+      ['Abyssbrand', 'Doom Maul', 'Void Staff', 'Abyss Fangs', 'Oblivion Rod', 'Abyss Kit', 'Abyss Katana', 'Doom Lance', 'Void Sabre', 'Abyss Charms'],
+      ['Abyss Pearl', 'Void Crown', 'Sovereign Heart'],
     ],
   ];
   regionalGoods.forEach(([gear, treasure], index) => {
@@ -295,10 +431,14 @@ const DB = (() => {
   // Every advanced weapon has an inn-only alternative that trades one point
   // of power for one armor. They use the same equip, sell and save paths.
   const wardedNames = [
-    ['Hearthsteel', 'Bell Hammer', 'Oath Staff', 'Fox Knives', 'Wisp Wand', 'Brass Kit'],
-    ['Oakheart', 'Moss Maul', 'Ash Staff', 'Hedge Fangs', 'Fern Wand', 'Bark Kit'],
-    ['Icebound', 'Hail Maul', 'Rime Staff', 'Sleet Fangs', 'Polar Rod', 'Snow Kit'],
-    ['Veilblade', 'Star Maul', 'Dusk Staff', 'Void Fangs', 'Dawn Rod', 'Shade Kit'],
+    ['Hearthsteel', 'Bell Hammer', 'Oath Staff', 'Fox Knives', 'Wisp Wand', 'Brass Kit', 'Hearth Katana', 'Oath Lance', 'Ember Sabre', 'Hearth Charms'],
+    ['Oakheart', 'Moss Maul', 'Ash Staff', 'Hedge Fangs', 'Fern Wand', 'Bark Kit', 'Oak Katana', 'Moss Lance', 'Fern Sabre', 'Bark Charms'],
+    ['Icebound', 'Hail Maul', 'Rime Staff', 'Sleet Fangs', 'Polar Rod', 'Snow Kit', 'Hail Katana', 'Sleet Lance', 'Polar Sabre', 'Hail Charms'],
+    ['Veilblade', 'Star Maul', 'Dusk Staff', 'Void Fangs', 'Dawn Rod', 'Shade Kit', 'Veil Katana', 'Dusk Lance', 'Shade Sabre', 'Veil Charms'],
+    ['Shellguard', 'Clam Maul', 'Kelp Staff', 'Gill Fangs', 'Foam Rod', 'Salt Kit', 'Shell Katana', 'Kelp Lance', 'Foam Sabre', 'Salt Charms'],
+    ['Stormward', 'Gale Maul', 'Cloud Staff', 'Gust Fangs', 'Static Rod', 'Fuse Kit', 'Gale Katana', 'Cloud Lance', 'Gust Sabre', 'Static Charms'],
+    ['Lanternguard', 'Willow Maul', 'Incense Staff', 'Moth Fangs', 'Wisp Rod', 'Ash Kit', 'Willow Katana', 'Incense Lance', 'Moth Sabre', 'Wisp Charms'],
+    ['Nightward', 'Chain Maul', 'Hollow Staff', 'Grave Fangs', 'Umbra Rod', 'Ruin Kit', 'Chain Katana', 'Hollow Lance', 'Umbra Sabre', 'Grave Charms'],
   ];
   wardedNames.forEach((row, zone) =>
     row.forEach((name, owner) => {
@@ -348,6 +488,22 @@ const DB = (() => {
     eye: ['Rift Eye', ['Piercing', 'Fire'], 'Light', 'Rift Pulse', 'Slow'],
     hound: ['Void Hound', ['Slash', 'Ice'], 'Fire', 'Void Cry', 'Frail'],
     seraph: ['Void Seraph', ['Light', 'Ice'], 'Dark', 'Starfall Rift', 'Frail'],
+    crab: ['Reef Crab', ['Blunt', 'Light'], 'Slash', 'Tidal Pinch', 'Frail'],
+    monk: ['Drowned Monk', ['Light', 'Fire'], 'Dark', 'Undertow', 'Slow'],
+    jelly: ['Lantern Jelly', ['Piercing', 'Slash'], 'Ice', 'Static Bloom', 'Hex'],
+    mizuchi: ['Mizuchi', ['Light', 'Blunt'], 'Ice', 'Tidal Wrath', 'Slow'],
+    hawk: ['Storm Hawk', ['Piercing', 'Ice'], 'Light', 'Gale Dive', 'Frail'],
+    brute: ['Oni Brute', ['Light', 'Piercing'], 'Blunt', 'Club Quake', 'Slow'],
+    spark: ['Spark Wisp', ['Ice', 'Dark'], 'Fire', 'Chain Spark', 'Hex'],
+    raikou: ['Raikou', ['Ice', 'Piercing'], 'Light', 'Thunder God', 'Frail'],
+    lantern: ['Paper Lantern', ['Ice', 'Slash'], 'Fire', 'Will-o-Burn', 'Hex'],
+    samurai: ['Bone Samurai', ['Blunt', 'Light'], 'Slash', 'Grave Iai', 'Frail'],
+    fox: ['Fox Spirit', ['Light', 'Piercing'], 'Dark', 'Fox Haze', 'Slow'],
+    kuzunoha: ['Kuzunoha', ['Light', 'Ice'], 'Fire', 'Nine Tails', 'Hex'],
+    voidknight: ['Void Knight', ['Light', 'Blunt'], 'Dark', 'Oblivion Cut', 'Frail'],
+    maw: ['Abyss Maw', ['Fire', 'Light'], 'Piercing', 'Devour', 'Slow'],
+    wraith: ['Chained Wraith', ['Light', 'Fire'], 'Ice', 'Soul Chains', 'Hex'],
+    sovereign: ['Abyss Sovereign', ['Light', 'Slash'], 'Dark', 'Abyssal Ruin', 'Frail'],
   };
   const stock = {
     potion: ['Potion', 'potion', 15, 'Restore 28 HP to one hero.'],
@@ -446,6 +602,102 @@ const DB = (() => {
         ['boss'],
       ],
     },
+    {
+      name: 'Drowned Shrine',
+      boss: 'mizuchi',
+      title: 'Tide Serpent',
+      foes: ['crab', 'monk', 'jelly'],
+      hp: 1.96,
+      atk: 1.63,
+      armor: 4,
+      gold: 42,
+      xp: 28,
+      ap: 6,
+      phase: 'Regrows 12 HP after each attack.',
+      rage: { regrow: 12 },
+      weak: ['Light', 'Piercing'],
+      resist: 'Ice',
+      rooms: [
+        ['hard', 'battle', 'treasure'],
+        ['fountain', 'hard', 'event'],
+        ['treasure', 'battle', 'shop'],
+        ['hard', 'fountain', 'event'],
+        ['shop', 'hard', 'treasure'],
+        ['boss'],
+      ],
+    },
+    {
+      name: 'Thunder Crags',
+      boss: 'raikou',
+      title: 'Storm Oni',
+      foes: ['hawk', 'brute', 'spark'],
+      hp: 2.12,
+      atk: 1.71,
+      armor: 5,
+      gold: 48,
+      xp: 32,
+      ap: 7,
+      phase: 'Deals 25% more damage.',
+      rage: { dmg: 1.25 },
+      weak: ['Ice', 'Dark'],
+      resist: 'Light',
+      rooms: [
+        ['treasure', 'battle', 'hard'],
+        ['event', 'shop', 'hard'],
+        ['battle', 'hard', 'fountain'],
+        ['treasure', 'event', 'hard'],
+        ['fountain', 'shop', 'hard'],
+        ['boss'],
+      ],
+    },
+    {
+      name: 'Ghost Sakura',
+      boss: 'kuzunoha',
+      title: 'Nine-Tailed Fox',
+      foes: ['lantern', 'samurai', 'fox'],
+      hp: 2.28,
+      atk: 1.79,
+      armor: 6,
+      gold: 54,
+      xp: 36,
+      ap: 8,
+      phase: 'Gains 3 armor and regrows 10 HP after each attack.',
+      rage: { armor: 3, regrow: 10 },
+      weak: ['Light', 'Blunt'],
+      resist: 'Fire',
+      rooms: [
+        ['hard', 'battle', 'treasure'],
+        ['hard', 'event', 'fountain'],
+        ['shop', 'battle', 'hard'],
+        ['event', 'hard', 'treasure'],
+        ['hard', 'fountain', 'shop'],
+        ['boss'],
+      ],
+    },
+    {
+      name: 'Abyssal Throne',
+      boss: 'sovereign',
+      title: 'Ruler of the Abyss',
+      foes: ['voidknight', 'maw', 'wraith'],
+      hp: 2.36,
+      atk: 1.86,
+      armor: 7,
+      gold: 64,
+      xp: 42,
+      ap: 9,
+      phase: 'Hits the entire party every turn.',
+      rage: { area: true },
+      weak: ['Light', 'Fire'],
+      resist: 'Dark',
+      rooms: [
+        ['treasure', 'battle', 'hard'],
+        ['event', 'hard', 'shop'],
+        ['hard', 'treasure', 'fountain'],
+        ['shop', 'hard', 'event'],
+        ['fountain', 'hard', 'treasure'],
+        ['boss'],
+      ],
+    },
   ];
   const zoneId = (value) => (Number.isInteger(value) && zones[value] ? value : 0);
   const bossTraits = new Map(zones.map((zone) => [zone.boss, zone]));
@@ -507,6 +759,9 @@ const DB = (() => {
       ['Quick Fuse', 'power', 4],
     ],
   ];
+  // Recruits blend the passive pools of the two classes they sit between.
+  for (const c of classes.slice(passives.length))
+    passives.push([passives[c.parents[0]][0], passives[c.parents[1]][1], passives[c.parents[0]][2]]);
   const gear = [
     [
       ['Flamebrand', 'power', 5],
@@ -533,10 +788,13 @@ const DB = (() => {
       ['Ember Pouch', 'fire', 50],
     ],
   ];
+  for (const c of classes.slice(gear.length)) gear.push([gear[c.parents[0]][0], gear[c.parents[1]][1]]);
   // Columns follow the same class order as the skill list. A key identifies
   // the underlying effect, even if a treasure and a passive have different names.
   function addCards(deck, key, amount, names) {
     names.forEach((name, id) => deck[id].push([name, key, amount]));
+    for (let id = names.length; id < classes.length; id++)
+      deck[id].push([names[classes[id].parents[id % 2]], key, amount]);
   }
   addCards(passives, 'exploit', 6, [
     'Fault Line',
@@ -635,6 +893,10 @@ const DB = (() => {
     ],
   ];
   specialties.forEach((cards, id) => passives[id].push(...cards));
+  for (let id = specialties.length; id < classes.length; id++) {
+    const [a, b] = classes[id].parents;
+    passives[id].push(specialties[a][0], specialties[b][0], specialties[b][2]);
+  }
   addCards(gear, 'startWard', 12, [
     'Lion Crest',
     'Gate Key',
@@ -753,7 +1015,8 @@ const DB = (() => {
   const natural = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
   const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
   const saveFor = new WeakMap();
-  const unlocked = (data, id) => id !== 5 || data?.saboteur === true;
+  const unlocked = (data, id) =>
+    id < 5 || (id === 5 ? data?.saboteur === true : Array.isArray(data?.recruits) && data.recruits.includes(id));
   function refresh(g) {
     if (!g || typeof Traders === 'undefined' || !Traders.bonuses) return;
     const keys = [
@@ -779,6 +1042,9 @@ const DB = (() => {
   function lodge(data, g) {
     data.crystals = natural(data.crystals);
     data.poisonKills = natural(data.poisonKills);
+    data.recruits = Array.isArray(data.recruits)
+      ? [...new Set(data.recruits.filter((id) => classes[id]?.recruit))]
+      : [];
     data.highest = Math.min(3, Math.max(natural(data.highest), g?.floor || 1));
     if (!record(data.lodge)) data.lodge = { gold: g ? 0 : data.wins ? 25 : 15 };
     const home = data.lodge;
@@ -1155,7 +1421,7 @@ const DB = (() => {
   }
   function areaAttack(g, slot) {
     const actor = g.enemies[slot - 4];
-    if (actor.id === 'seraph' && actor.enraged) return true;
+    if (actor.enraged && (actor.id === 'seraph' || bossTraits.get(actor.id)?.rage?.area)) return true;
     const round = g.round + (g.order.includes(slot) ? 0 : 1);
     const elite = ['boss', 'hard'].includes(g.enemies[slot - 4].type);
     // Only one enemy per round can use a group attack. The leader goes first in elite fights.
@@ -1180,7 +1446,8 @@ const DB = (() => {
           ? taunt
           : live[(round + g.path.length - 2 + slot - 4) % live.length];
     const damage = Math.ceil(
-      e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (e.id === 'drake' && e.enraged ? 1.2 : 1),
+      e.atk * (aoe ? 0.63 : 1) * (e.buffs.weaken ? 0.65 : 1) * (e.id === 'drake' && e.enraged ? 1.2 : 1) *
+        (e.enraged ? bossTraits.get(e.id)?.rage?.dmg || 1 : 1),
     );
     return {
       aoe,
@@ -1198,7 +1465,7 @@ const DB = (() => {
   const hasTrinket = (h, slot) => typeof Traders !== 'undefined' && !!Traders.worn?.(h, slot);
   function trinketArmor(h, e, move) {
     if (!hasTrinket(h, 1)) return 0;
-    switch (h.id) {
+    switch (classes[h.id].parents?.[0] ?? h.id) {
       case 0:
         return h.hp * 2 < h.maxhp ? 3 : 0;
       case 1:
@@ -1252,11 +1519,12 @@ const DB = (() => {
     const relic = hasTrinket(h, 3);
     const weaponHit =
       hasTrinket(h, 0) &&
-      (h.id === 5 ? !!e.buffs.poison : type === ['Slash', 'Blunt', 'Light', 'Piercing', 'Fire'][h.id])
+      (h.id === 5 ? !!e.buffs.poison : type === ['Slash', 'Blunt', 'Light', 'Piercing', 'Fire', '', 'Piercing', 'Light', 'Fire', 'Dark'][h.id])
         ? 4
         : 0;
     const relicHit =
-      relic && h.id === 0 && e.buffs.expose ? 6 : relic && h.id === 4 && type === 'Ice' ? 5 : 0;
+      (relic && h.id === 0 && e.buffs.expose ? 6 : relic && h.id === 4 && type === 'Ice' ? 5 : 0) +
+      (classes[h.id].recruit ? (spirit && cost ? 3 : 0) + (relic && e.type === 'boss' ? 5 : 0) : 0);
     const rally = 35 + (h.rally || 0) + 10 * rank + (spirit && h.id === 0 ? 15 : 0);
     const heal = 11 + h.healing + 3 * rank + (spirit && h.id === 2 ? 4 : 0);
     const ward =
@@ -1395,6 +1663,7 @@ const DB = (() => {
     if (e.type === 'boss' && !e.enraged && e.hp <= e.maxhp / 2) {
       e.enraged = true;
       if (e.id === 'titan') e.armor += 3;
+      e.armor += bossTraits.get(e.id)?.rage?.armor || 0;
       g.log = 'Enraged! Now weak to ' + weak(e).join(' & ') + '.';
     }
     advance(g);
@@ -1560,7 +1829,7 @@ const DB = (() => {
       heal(h, h.buffs.regen);
       if (!--h.regenTurns) delete h.buffs.regen;
     }
-    g.log = classes[h.id].name + ' used ' + s.name + '.';
+    g.log = classes[h.id].given + ' used ' + s.name + '.';
     fx.result = endStep(g, e);
     return fx;
   }
@@ -1614,8 +1883,9 @@ const DB = (() => {
         fx.hits.push([i, dealt ? '−' + dealt : 'Block', dealt ? 'hurt' : 'buff']);
       });
       g.log = foes[e.id][0] + ' used ' + move.name + '.';
-      if (e.id === 'regent' && e.enraged) {
-        const restored = gain(e, 'hp', 8);
+      const regrow = e.id === 'regent' ? 8 : bossTraits.get(e.id)?.rage?.regrow;
+      if (regrow && e.enraged) {
+        const restored = gain(e, 'hp', regrow);
         if (restored) fx.hits.push([slot, '+' + restored, 'heal']);
       }
     } else g.log = foes[e.id][0] + ' fell to lingering damage.';

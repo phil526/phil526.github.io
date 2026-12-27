@@ -42,6 +42,8 @@
   const hues = {
     ...zoneSpells,
     'Blood Edge': ruby,
+    Sunder: gold,
+    Cleave: sun,
     Earthsplitter: ['#522737', '#ae533e', '#e69c56', '#fff1af'],
     'Aegis Blow': ice,
     Judgment: sun,
@@ -75,7 +77,19 @@
     Ether: ice,
     'Sun Feather': sun,
   };
-  let c;
+  // Two layers: `body` paints solid shapes; `light` holds glows and is added on
+  // top (screen blend), so spells light up the painted battlefield around them.
+  // A third layer, `floor`, sits under the fighters for sigils and shock rings,
+  // so heroes stand silhouetted in their own light.
+  let c, body, light, floor;
+  function on(target, fn) {
+    const keep = c;
+    c = target;
+    fn();
+    c = keep;
+  }
+  const lit = (fn) => on(c === floor ? floor : light, fn);
+  const under = (fn) => on(floor, fn);
   function path(points, color, opacity = 1, stroke = 0) {
     if (opacity <= 0) return;
     c.globalAlpha = clamp(opacity);
@@ -111,11 +125,13 @@
   }
   function halo(p, r, color, alpha) {
     if (r <= 1 || alpha <= 0) return;
-    const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    g.addColorStop(0, color);
-    g.addColorStop(0.38, color + '92');
-    g.addColorStop(1, color + '00');
-    box(p, r * 2, r * 2, g, alpha);
+    lit(() => {
+      const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      g.addColorStop(0, color);
+      g.addColorStop(0.38, color + '92');
+      g.addColorStop(1, color + '00');
+      box(p, r * 2, r * 2, g, alpha);
+    });
   }
   function star(p, r, color, alpha, turn = 0, ratio = 1) {
     const tips = [];
@@ -202,8 +218,8 @@
     if (!u || u === 1) return;
     const flash = swell * (1 - at(t, 0.54, 0.69)) ** 2;
     // Philip's rule: small gold hit stars, never a big white comic burst.
-    halo(p, r * 1.25, col[1], flash * 0.8);
-    halo(p, r * 0.42, gold[2], flash * 0.9);
+    halo(p, r * 0.6, gold[1], flash * 0.45);
+    halo(p, r * 0.3, '#ffc94a', flash * 0.5);
     star(p, 0.5 * r, gold[1], flash, -0.41, 0.64);
     star(p, 0.34 * r, gold[3], flash, 0.36, 0.68);
     const shock = ease(u * 1.7) * r;
@@ -221,8 +237,161 @@
     }
   }
 
+  // ── HD-2D layer ─────────────────────────────────────────────────────────
+  // Ground sigils, light columns, god rays, shock rings, motes, embers and
+  // smoke. Everything is a pure function of the action clock like the rest.
+  const ground = 0.3; // how flat a circle on the floor looks from this camera
+
+  function sigil(foot, r, col, alpha, turn) {
+    if (r < 4 || alpha <= 0) return;
+    under(() => {
+      const g = c.createRadialGradient(foot.x, foot.y, 0, foot.x, foot.y, r * 1.25);
+      g.addColorStop(0, col[1] + '88');
+      g.addColorStop(0.7, col[1] + '30');
+      g.addColorStop(1, col[1] + '00');
+      c.globalAlpha = clamp(alpha);
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(foot.x, foot.y, r * 1.25, r * 1.25 * ground, 0, 0, tau);
+      c.fill();
+      seal(foot, r, col, alpha, turn, ground);
+      disk(foot, r * 1.16, col[2], alpha * 0.75, r * 1.16 * ground, 1.4);
+      // Rune ticks race round the rim the other way.
+      for (let i = 0; i < 24; i++) {
+        const a = -turn * 1.6 + (i * tau) / 24;
+        const q = add(foot, cos(a) * r * 1.08, sin(a) * r * 1.08 * ground);
+        box(q, i % 3 ? 2 : 4, i % 3 ? 2 : 3, col[3], alpha * (0.5 + 0.5 * sin(i * 1.7 + turn * 4)));
+      }
+    });
+  }
+
+  function pillar(foot, w, tall, col, alpha, front = false) {
+    if (alpha <= 0 || w < 1) return;
+    (front ? lit : under)(() => {
+      const top = foot.y - tall;
+      for (const [k, tone, a] of [[1, col[1], 0.32], [0.5, col[2], 0.45], [0.16, col[3], 0.6]]) {
+        const g = c.createLinearGradient(0, top, 0, foot.y);
+        g.addColorStop(0, tone + '00');
+        g.addColorStop(0.35, tone + 'aa');
+        g.addColorStop(1, tone);
+        c.globalAlpha = clamp(alpha * a);
+        c.fillStyle = g;
+        const half = (w * k) / 2;
+        c.beginPath();
+        c.moveTo(foot.x - half * 0.7, top);
+        c.lineTo(foot.x + half * 0.7, top);
+        c.lineTo(foot.x + half, foot.y);
+        c.lineTo(foot.x - half, foot.y);
+        c.fill();
+      }
+      disk(foot, w * 0.9, col[2], alpha * 0.6, w * 0.9 * ground);
+      disk(foot, w * 0.45, col[3], alpha, w * 0.45 * ground);
+    });
+  }
+
+  // Soft shafts of light that taper and fade outward (never a comic burst).
+  function rays(p, r, col, alpha, turn, n = 10) {
+    if (alpha <= 0 || r < 4) return;
+    lit(() => {
+      for (let i = 0; i < n; i++) {
+        const a = turn + (i * tau) / n + sin(i * 3.1) * 0.25;
+        const len = r * (0.55 + 0.45 * rand(i + 40));
+        const spread = 0.035 + 0.03 * rand(i + 9);
+        const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, len);
+        g.addColorStop(0, col[2] + 'cc');
+        g.addColorStop(0.4, col[1] + '55');
+        g.addColorStop(1, col[1] + '00');
+        path([ray(p, a, len * 0.08), ray(p, a - spread, len), ray(p, a + spread, len)], g, alpha * 0.55);
+      }
+    });
+  }
+
+  function shockRing(foot, r, col, u, alpha = 1) {
+    if (u <= 0 || u >= 1) return;
+    const k = ease(u),
+      fade = (1 - u) ** 1.6 * alpha;
+    under(() => {
+      disk(foot, r * k, col[2], fade, r * k * ground, 6 * (1 - u) + 1);
+      disk(foot, r * k * 0.82, col[3], fade * 0.8, r * k * 0.82 * ground, 2);
+    });
+    // Dust kicked up along the ring.
+    for (let i = 0; i < 10; i++) {
+      const a = (i * tau) / 10 + rand(i) * 0.4;
+      const q = add(foot, cos(a) * r * k, sin(a) * r * k * ground - 18 * u * rand(i + 3));
+      disk(q, 3 + 6 * u, '#3a2a22', fade * 0.35);
+    }
+  }
+
+  function motes(center, r, col, t, start, stop, n = 14, rise = 1) {
+    const u = at(t, start, stop);
+    if (!u || u === 1) return;
+    lit(() => {
+      for (let i = 0; i < n; i++) {
+        const q = clamp(u * 1.3 - rand(i) * 0.3);
+        if (!q || q === 1) continue;
+        const a = i * 2.39 + q * 3 * (i % 2 ? 1 : -1);
+        const d = r * (0.35 + 0.65 * rand(i + 5)) * (1 - q * 0.4);
+        const pt = add(center, cos(a) * d, sin(a) * d * 0.45 - r * rise * q * (0.6 + rand(i + 2)));
+        const fade = sin(q * PI);
+        disk(pt, 2.2 + 2 * rand(i), col[3], fade);
+        disk(pt, 6 + 4 * rand(i), col[1], fade * 0.35);
+      }
+    });
+  }
+
+  function embers(p, r, col, t, start = 0.52, n = 18) {
+    const u = at(t, start, 1);
+    if (!u || u === 1) return;
+    lit(() => {
+      for (let i = 0; i < n; i++) {
+        const a = -PI / 2 + (rand(i) - 0.5) * 2.6;
+        const v = r * (0.6 + rand(i + 7) * 1.1);
+        const q = ease(clamp(u * (1 + rand(i + 1) * 0.5)));
+        const pt = add(ray(p, a, v * q), sin(i * 5 + u * 9) * 6, -r * 0.5 * u * u);
+        const fade = (1 - u) ** 1.2 * (i % 3 ? 1 : 0.7);
+        streak(add(pt, 0, 5), pt, 1.2, col[2 + (i % 2)], fade);
+        disk(pt, 1.6, col[3], fade);
+      }
+    });
+  }
+
+  function smoke(p, r, t, start = 0.55, tint = '#2b2026') {
+    const u = at(t, start, 1);
+    if (!u || u === 1) return;
+    for (let i = 0; i < 7; i++) {
+      const a = -PI / 2 + (i - 3) * 0.45;
+      const q = ease(u);
+      const pt = add(ray(p, a, r * 0.55 * q), 0, -r * 0.35 * u);
+      disk(pt, r * (0.22 + 0.3 * q) * (0.8 + 0.4 * rand(i)), tint, (1 - u) ** 2 * 0.32);
+    }
+  }
+
+  // The full staging for a move: sigil and column at the caster, then rays, a
+  // shock ring, embers and smoke where it lands. `power` scales everything.
+  function stage(actor, col, t, power) {
+    if (!actor || power <= 0) return;
+    const foot = add(actor, 0, actor.h * 0.48);
+    const q = at(t, 0.02, 0.2),
+      out = 1 - at(t, 0.36, 0.52);
+    const alpha = ease(q) * out;
+    sigil(foot, actor.h * 0.62 * power * (0.7 + 0.3 * ease(q)), col, alpha, t * 3.2);
+    pillar(foot, actor.h * 0.42 * power, actor.h * 1.7 * power, col, alpha * 0.55 * (0.8 + 0.2 * sin(t * 60)));
+    motes(add(foot, 0, -actor.h * 0.1), actor.h * 0.6 * power, col, t, 0.02, 0.5, round(10 + 10 * power), 1.3);
+  }
+
+  function land(p, field, col, t, power, kind) {
+    const foot = add(p, 0, p.h * 0.48);
+    const u = at(t, 0.5, 0.95);
+    const flash = at(t, 0.5, 0.55) * (1 - at(t, 0.55, 0.78));
+    if (power >= 0.8) rays(p, field * 1.9 * power, col, flash * power, t * 0.8 + p.x * 0.01, 7 + round(power * 3));
+    shockRing(foot, field * 1.9 * power, col, u, power);
+    embers(p, field * power, col, t, 0.52, round(12 + 14 * power));
+    if (kind === 'fire') smoke(p, field * 1.4, t, 0.56);
+    if (kind === 'dark') smoke(p, field * 1.2, t, 0.56, '#1d1030');
+  }
+
   function fireOrb(p, radius, col, alpha) {
-    halo(p, radius * 3.2, col[1], alpha * 0.83);
+    halo(p, radius * 2.2, col[1], alpha * 0.6);
     disk(p, radius, col[0], alpha);
     disk(add(p, 0, -radius * 0.13), radius * 0.91, col[1], alpha);
     disk(add(p, 0, radius * 0.13), radius * 0.77, col[2], alpha);
@@ -258,12 +427,13 @@
     if (t < 0.19 || t > end + 0.18) return;
     const k = at(t, 0.19, end),
       u = k * (0.35 + 0.65 * k);
-    const fade = 1 - at(t, end, end + 0.16);
+    const fade = 1 - at(t, end, end + 0.07);
     const point = (f) => add(between(a, b, f), 0, -sin(PI * f) * (45 + offset * 800) * scale);
     const head = point(u);
     const size = (16 + ease(k) * 11) * scale;
     const fiery = col === fire;
-    const trail = 0.29 * ease(k);
+    const frosty = col === ice;
+    const trail = 0.16 * ease(k) * (fiery ? 1.2 : 1);
     if (fiery) {
       for (let i = 26; i >= 0; i--) {
         const v = i / 26;
@@ -273,6 +443,15 @@
         disk(pos, r * 0.6, col[2], fade * (1 - v));
       }
       fireOrb(head, size, col, fade);
+    } else if (frosty) {
+      // A single angular ice shard trailing frost motes that slow and fade.
+      for (let i = 0; i < 14; i++) {
+        const v = i / 14;
+        const pos = add(point(max(0, u - trail * 1.4 * v)), sin(i * 2.1) * 6 * v, cos(i * 1.7) * 6 * v);
+        lit(() => disk(pos, size * 0.18 * (1 - v) + 1.5, col[2 + (i % 2)], fade * (1 - v)));
+      }
+      halo(head, size * 2.2, col[1], fade * 0.55);
+      shard(point(max(0, u - 0.09)), head, size * 0.5, col, fade);
     } else {
       for (let i = -1; i <= 1; i++) {
         const pts = [];
@@ -285,7 +464,7 @@
         path(pts, col[1], 0.63 * fade, 10 * scale);
         path(pts, col[3], 0.94 * fade, 2.5 * scale);
       }
-      halo(head, size * 3.6, col[1], fade);
+      halo(head, size * 2.8, col[1], fade * 0.7);
       if (kind === 'Frostbite') shard(point(max(0, u - 0.12)), head, size * 0.61, col, fade);
       else {
         disk(head, size * 0.79, col[2], fade);
@@ -375,11 +554,14 @@
       alpha = sin(PI * u);
     const floor = add(p, 0, r * 0.72);
     const shield = ['Defend', 'Bulwark', 'Block', 'Intercept'].includes(name);
-    halo(p, r * 1.46, col[1], alpha * 0.57);
+    halo(p, r * (shield ? 0.7 : 1), col[1], alpha * (shield ? 0.12 : 0.25));
     if (!shield) {
       const radius = r * (0.39 + 0.54 * ease(u));
-      disk(floor, radius, col[2], alpha, radius * 0.24, 2.5);
-      disk(floor, radius * 0.78, col[3], alpha * 0.72, radius * 0.17, 1.8);
+      under(() => {
+        disk(floor, radius * 1.15, col[1], alpha * 0.35, radius * 1.15 * ground);
+        disk(floor, radius * 1.15, col[2], alpha, radius * 1.15 * ground, 2.5);
+        disk(floor, radius * 0.8, gold[2], alpha * 0.7, radius * 0.8 * ground, 1.5);
+      });
       for (let j = 0; j < 10; j++) {
         const v = (j * 0.42 + u + i * 0.13) % 1;
         const pos = add(floor, (rand(j + i) - 0.5) * r * 1.54, -v * r * 1.57);
@@ -392,11 +574,19 @@
       }
     }
     if (shield) {
-      const radius = r * (0.31 + 0.61 * ease(at(t, 0.14, 0.56)));
-      disk(p, radius, col[1], alpha * 0.13, radius * 1.18);
-      disk(p, radius, col[2], alpha * 0.95, radius * 1.18, 2.5);
-      const center = add(p, -r * 0.36, (0.72 - u) * r * 0.72);
-      const size = radius * 0.68;
+      const delay = (i % 4) * 0.05;
+      const pop = at(t, 0.14 + delay, 0.42 + delay);
+      const back = 1 + 2.2 * (pop - 1) ** 3 + 1.2 * (pop - 1) ** 2; // ease out, small overshoot
+      const radius = r * 0.62 * (0.6 + 0.4 * back) * (pop > 0 ? 1 : 0);
+      const life = sin(PI * at(t, 0.14 + delay, 0.92));
+      lit(() => {
+        disk(p, radius * 1.25, col[1], life * 0.06, radius * 1.4);
+        disk(p, radius * 1.25, col[2], life * 0.6, radius * 1.4, 1.5, -PI / 2, PI * 0.5);
+        disk(p, radius * 1.25, col[2], life * 0.25, radius * 1.4, 1);
+      });
+      under(() => disk(add(p, 0, r * 0.78), radius * 1.1, col[2], life * 0.7, radius * 1.1 * ground, 2));
+      const center = add(p, -r * 0.42, (0.72 - u) * r * 0.5 - r * 0.2);
+      const size = radius * 0.34;
       const perimeter = [
         [0, -0.83],
         [0.76, -0.57],
@@ -409,11 +599,9 @@
         [0, -0.83],
       ];
       const shape = perimeter.map(([x, y]) => add(center, x * size, y * size));
-      path(shape, col[0], alpha * 0.72);
-      path(shape, col[3], alpha, 3.5);
-      path([...shape.slice(0, 5)], col[2], alpha * 0.69);
-      star(center, size * 0.68, col[3], alpha);
-      for (let j = 0; j < 4; j++) star(ray(p, t * 3 + (PI / 2) * j, radius), 11, col[3], alpha);
+      path(shape, col[0], life * 0.35);
+      path(shape, col[2], life * 0.9, 2);
+      for (let j = 0; j < 4; j++) star(ray(p, t * 3 + (PI / 2) * j, radius), 6, gold[2], life * 0.8);
     }
     if (name === 'War Cry') {
       for (let j = 0; j < 2; j++) {
@@ -441,24 +629,27 @@
       foot = add(p, 0, r * 0.77);
     seal(foot, r * 0.85 * ease(f), col, alpha, t * 4, 0.28);
     const landing = between(top, foot, f * f);
-    const radius = r * (0.08 + 0.39 * at(t, 0.45, 0.55)) * (big ? 1 : 0.55);
-    for (let i = 0; i < 3; i++) {
-      const w = radius * (1.7 - i * 0.66);
-      path(
-        [add(top, -w, 0), add(top, w, 0), add(landing, w, 0), add(landing, -w, 0)],
-        col[i + 1],
-        alpha * (0.24 + i * 0.33),
-      );
-    }
-    halo(landing, r, col[2], alpha);
-    star(landing, r * 0.66, col[3], alpha);
+    const radius = r * (0.3 + 0.25 * at(t, 0.45, 0.55)) * (big ? 1 : 0.7);
+    // A soft shaft from the sky: warm edges, a gold core, no white slab.
+    lit(() => {
+      for (let i = 0; i < 3; i++) {
+        const w = radius * (1.7 - i * 0.62);
+        const g = c.createLinearGradient(0, top.y - r, 0, landing.y);
+        g.addColorStop(0, col[i] + '00');
+        g.addColorStop(0.5, col[i] + '99');
+        g.addColorStop(1, col[i + 1]);
+        path([add(top, -w * 0.6, -r), add(top, w * 0.6, -r), add(landing, w, 0), add(landing, -w, 0)], g, alpha * (0.3 + i * 0.18));
+      }
+    });
+    halo(landing, r * 0.9, col[1], alpha * 0.8);
+    star(landing, r * 0.42, col[2], alpha);
     if (big) {
       const q = at(t, 0.4, 0.85);
       const sunR = r * (0.34 + 0.8 * ease(q));
       disk(p, sunR * 0.59, col[2], sin(PI * q), sunR * 0.59, 4);
-      for (let i = 0; i < 12; i++) {
-        const a = (i * tau) / 12 + t;
-        streak(ray(p, a, sunR * 0.54), ray(p, a, sunR * (i % 2 ? 1.4 : 1)), 6, col[2 + (i % 2)], sin(PI * q));
+      for (let i = 0; i < 7; i++) {
+        const a = (i * tau) / 7 + 0.4;
+        star(ray(p, a, sunR * (0.5 + 0.5 * ease(q))), 4 + 3 * rand(i), gold[1 + (i % 2)], sin(PI * q), a);
       }
     }
   }
@@ -476,6 +667,27 @@
         const dir = Math.atan2(p.y - a.y, p.x - a.x);
         disk(u, r * 0.53, col[1], sin(PI * q), r, 10, dir, 1.39);
         disk(u, r * 0.53, col[3], sin(PI * q), r, 3, dir, 1.39);
+      }
+      return;
+    }
+    if (name === 'Acid Rain') {
+      // Droplets fall from a cloud above the target at a slight slant.
+      const cloud = add(p, -20, -p.h * 1.5);
+      const q0 = at(t, 0.12, 0.3);
+      disk(cloud, 70 * ease(q0), '#2b3a2a', sin(PI * at(t, 0.1, 0.8)) * 0.45, 22 * ease(q0));
+      for (let j = 0; j < 34; j++) {
+        const seed = j * 3 + idx;
+        const q = at(t, 0.2 + rand(seed) * 0.3, 0.32 + rand(seed) * 0.3);
+        const x = (rand(seed + 1) - 0.5) * p.h * 1.3;
+        const land = add(p, x, p.h * 0.48 - rand(seed + 2) * 10);
+        if (q > 0 && q < 1) {
+          const top = add(land, -p.h * 0.28, -p.h * 1.6);
+          const pt = between(top, land, q * q);
+          streak(between(top, land, max(0, q * q - 0.05)), pt, 1.5, col[1 + (j % 2)], 0.9);
+        } else if (q === 1) {
+          const v = at(t, 0.32 + rand(seed) * 0.3, 0.5 + rand(seed) * 0.3);
+          if (v < 1) under(() => disk(land, 4 + 10 * ease(v), col[2], (1 - v) * 0.8, (4 + 10 * ease(v)) * ground, 1.5));
+        }
       }
       return;
     }
@@ -510,7 +722,7 @@
   function physical(p, r, col, t, name) {
     if (name === 'Cleave' || name === 'Sunder') {
       slash(p, r * 1.52, 2.46, col, t, 52);
-      if (name === 'Sunder') slash(p, r * 1.55, 3.94, ruby, t - 0.067, -64);
+      if (name === 'Sunder') slash(p, r * 1.55, 3.94, sun, t - 0.067, -64);
     } else if (name === 'Strike' || name === 'Soul Rend') {
       for (let j = -1; j <= 1; j++)
         slash(add(p, j * 16, -j * 12), r * 1.22, 0.88 + j * 0.15, col, t + j * 0.015, 21, 0.49);
@@ -839,6 +1051,17 @@
         ([i, , kind]) => points[i] && (kind === 'hurt' || kind === 'crit' || (enemy && kind === 'buff')),
       )
       .map(([i]) => points[i]);
+    const magical =
+      fx.sound === 'magic' ||
+      fx.sound === 'heal' ||
+      type === 'Buff' ||
+      ['Briar Storm', 'Whiteout', 'Starfall Rift'].includes(name);
+    const skill = !enemy && fx.skill > 0 && fx.skill !== 3;
+    const grand = enemy && (fx.big || ['Inferno', 'Briar Storm', 'Whiteout', 'Starfall Rift'].includes(name));
+    const power = skill ? (magical ? 1 : 0.8) : grand ? 1.1 : magical ? 0.55 : 0;
+    const blow = skill ? 1 : grand ? 1.1 : enemy ? 0.45 : 0.55;
+    const element = type === 'Fire' || name === 'Inferno' ? 'fire' : type === 'Dark' ? 'dark' : '';
+    if (actor && (targets.length || !enemy)) stage(actor, col, t, power);
     if (cast && (targets.length || !enemy)) {
       if (name === 'Inferno') inferno(cast, targets, t);
       else
@@ -852,7 +1075,12 @@
             ['Briar Storm', 'Whiteout', 'Starfall Rift'].includes(name),
         );
     }
-    for (const [i, text, kind] of hits) {
+    // A party heal blooms on every hero, even those already at full health.
+    const shown =
+      !enemy && ['Blessing', 'Spirit Ward'].includes(name) && fx.source >= 0
+        ? [0, 1, 2, 3].filter((i) => points[i] && !hits.some(([j]) => j === i)).map((i) => [i, '', 'heal'])
+        : [];
+    for (const [i, text, kind] of [...hits, ...shown]) {
       const p = points[i];
       if (!p) continue;
       const field = min(p.h * 0.56, 94);
@@ -862,6 +1090,10 @@
       }
       if (kind === 'heal' || (kind === 'buff' && !enemy)) {
         const tint = kind === 'heal' && source !== -1 ? leaf : col;
+        const glow = sin(PI * at(t, 0.28, 0.98));
+        if (kind === 'heal') pillar(add(p, 0, p.h * 0.48), field * 0.95, field * 3.4, tint, glow * 0.45, true);
+        else pillar(add(p, 0, p.h * 0.48), field * 0.7, field * 2.2, tint, glow * 0.35);
+        motes(add(p, 0, p.h * 0.4), field * 0.9, tint, t, 0.3, 0.98, kind === 'heal' ? 16 : 8, 1.6);
         if (name === 'Sanctuary') {
           const alpha = sin(PI * t);
           seal(add(p, 0, field * 0.68), field * 0.82, sun, alpha, -t * 2, 0.29);
@@ -884,7 +1116,7 @@
       } else if (type === 'Light') {
         holy(p, field, col, t, name === 'Sunburst');
       } else if (['Dark', 'Ice', 'Fire'].includes(type) && cast) {
-        comet(cast, p, col, t, name);
+        comet(cast, p, col, t, name, 0, skill ? 1.45 : grand ? 1.3 : 1);
         if (type === 'Fire') erupt(p, field, col, t);
         if (type === 'Ice') {
           for (const j of [-1, 1]) comet(cast, p, col, t, name, 0.042 * j, 0.71);
@@ -896,7 +1128,7 @@
             const len = field * (1.9 - abs(j) * 0.26) * ease(q * 3.7 - abs(j) * 0.21);
             const tip = ray(base, a, len);
             shard(base, tip, len * 0.144, col, alpha);
-            star(tip, len * 0.13, col[3], alpha);
+            star(tip, len * 0.07, col[2], alpha);
           }
         }
         if (name === 'Nightfall') {
@@ -924,6 +1156,7 @@
       }
       if (text === 'Block') blessing(p, field, ice, t, 'Block', i);
       else {
+        land(p, field, col, t - i * 0.01, blow * (kind === 'crit' ? 1.25 : 1), element);
         const size =
           field * (kind === 'crit' ? 1.22 : 1) * (fx.sound === 'hit' || name === 'Strike' ? 0.78 : 1);
         impact(p, size, col, t, enemy ? 0.72 : 1.25);
@@ -931,29 +1164,45 @@
     }
   }
 
-  // Draw on a small pixel grid and enlarge once. Use character-relative bounds
-  // so the same attack works when the battlefield is rearranged in portrait.
-  window.drawSpell = (ctx, fx, points, phase) => {
+  // Draw at full resolution on two scratch layers (solid body + additive light)
+  // using character-relative bounds, so the same attack works in portrait.
+  // `glowCtx` is the screen-blended light plane; without one the light layer is
+  // added onto `ctx` directly.
+  const layer = () => document.createElement('canvas').getContext('2d');
+  window.drawSpell = (ctx, fx, points, phase, glowCtx, floorCtx) => {
     if (!fx || !points || phase <= 0 || phase >= 1) return;
     const all = points.filter(Boolean);
     if (!all.length) return;
     const unit = max(0.48, min(1.6, (points.slice(0, 4).find(Boolean)?.h || 120) / 120));
-    const pixel = max(1, round(2.25 * unit));
-    const left = Math.floor(min(...all.map((p) => p.x)) - 245 * unit);
-    const top = Math.floor(min(...all.map((p) => p.y)) - 245 * unit);
-    const w = Math.ceil((max(...all.map((p) => p.x)) - left + 245 * unit) / pixel);
-    const h = Math.ceil((max(...all.map((p) => p.y)) - top + 245 * unit) / pixel);
-    if (!c) c = document.createElement('canvas').getContext('2d');
-    if (c.canvas.width < w) c.canvas.width = w;
-    if (c.canvas.height < h) c.canvas.height = h;
-    c.resetTransform();
-    c.clearRect(0, 0, w, h);
-    c.scale(unit / pixel, unit / pixel);
+    const pad = 300 * unit;
+    const left = Math.floor(max(0, min(...all.map((p) => p.x)) - pad));
+    const top = Math.floor(max(0, min(...all.map((p) => p.y)) - pad));
+    const w = Math.ceil(min(ctx.canvas.width, max(...all.map((p) => p.x)) + pad) - left);
+    const h = Math.ceil(min(ctx.canvas.height, max(...all.map((p) => p.y)) + pad) - top);
+    if (w <= 0 || h <= 0) return;
+    if (!body) (body = layer()), (light = layer()), (floor = layer());
+    for (const k of [body, light, floor]) {
+      if (k.canvas.width < w) k.canvas.width = w;
+      if (k.canvas.height < h) k.canvas.height = h;
+      k.resetTransform();
+      k.globalCompositeOperation = 'source-over';
+      k.clearRect(0, 0, w, h);
+      k.scale(unit, unit);
+    }
+    light.globalCompositeOperation = 'lighter';
+    floor.globalCompositeOperation = 'lighter';
+    c = body;
     const relative = points.map((p) => p && { x: (p.x - left) / unit, y: (p.y - top) / unit, h: p.h / unit });
     render(fx, relative, phase);
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(c.canvas, 0, 0, w, h, left, top, w * pixel, h * pixel);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(body.canvas, 0, 0, w, h, left, top, w, h);
+    (floorCtx || glowCtx || ctx).drawImage(floor.canvas, 0, 0, w, h, left, top, w, h);
+    if (glowCtx) glowCtx.drawImage(light.canvas, 0, 0, w, h, left, top, w, h);
+    else {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(light.canvas, 0, 0, w, h, left, top, w, h);
+    }
     ctx.restore();
   };
 })();

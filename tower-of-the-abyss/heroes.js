@@ -875,6 +875,9 @@ window.drawHero = (() => {
   }
   return function drawHero(ctx, id, x, y, size, t = 0, pose = 'idle', phase = 0) {
     id = Number(id);
+    // Inn recruits borrow a founder's rig, re-dyed, until their own sheet loads.
+    const dye = { 6: [3, 'hue-rotate(200deg)'], 7: [1, 'hue-rotate(140deg) saturate(1.2)'], 8: [0, 'hue-rotate(-12deg) saturate(1.3)'], 9: [4, 'hue-rotate(150deg)'] }[id];
+    if (dye) id = dye[0];
     const z =
       pose === 'idle'
         ? Math.floor(t * [10, 8, 9, 12, 9, 11][id]) % 12
@@ -886,6 +889,7 @@ window.drawHero = (() => {
     const px = size / height;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
+    if (dye) ctx.filter = dye[1];
     ctx.drawImage(
       cache.get(key),
       round(x - (px * width) / 2),

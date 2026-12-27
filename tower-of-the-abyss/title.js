@@ -72,5 +72,7 @@ function sigil(type) {
 }
 function face(id) {
   if (id === 5) return '<span aria-hidden="true" class="face alchemist"></span>';
+  if (id > 5)
+    return '<span aria-hidden="true" class="face recruit" style="--image:' + (id - 6) * 33.333 + '%"></span>';
   return '<span aria-hidden="true" class="face" style="--image:' + id * 25 + '%"></span>';
 }

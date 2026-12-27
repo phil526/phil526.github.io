@@ -345,6 +345,7 @@ check('All 36 techniques and 12 unlocks work, including choosing the right branc
           break;
         case 'weaken':
         case 'expose':
+        case 'burn':
           assert(state.enemy.buffs[move.effect]);
           break;
         default:
