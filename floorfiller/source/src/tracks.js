@@ -4,7 +4,7 @@ import { TRACKS, trackById } from './audio/library.js';
 
 export class TrackStore {
   constructor() {
-    this.workers = []; this.queue = []; this.busy = new Map(); this.audio = new Map(); this.meta = new Map(); this.wait = new Map(); this.progress = new Map();
+    this.workers = []; this.queue = []; this.busy = new Map(); this.audio = new Map(); this.meta = new Map(); this.wait = new Map(); this.progress = new Map(); this.noFile = new Set();
     const n = Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
     for (let i = 0; i < n; i++) this.workers.push(this.mkWorker());
     this.crowdKit = null;
@@ -38,8 +38,30 @@ export class TrackStore {
       const id = this.queue.shift(); if (!id) return;
       if (this.audio.has(id) || this.busy.has(id)) { continue; }
       w.idle = false; this.busy.set(id, w); this.progress.set(id, 0);
-      w.postMessage({ t: 'render', id });
+      const t = trackById(id);
+      if (t.file && !this.noFile.has(id)) this.fetchAudio(t).then(a => {
+        this.progress.set(id, 0.8);
+        w.postMessage({ t: 'analyse', id, L: a.L, R: a.R, sr: a.sr }, [a.L.buffer, a.R.buffer]);
+      }).catch(e => { console.warn('recorded track failed, synthesising', id, e); this.noFile.add(id); w.postMessage({ t: 'render', id }); });
+      else w.postMessage({ t: 'render', id });
     }
+  }
+  // recorded tracks (made in ChatGPT): fetch the MP3 and decode it at 44.1 kHz on the main thread
+  // (workers have no audio decoder), then the worker analyses it
+  async fetchAudio(t) {
+    const r = await fetch(t.file); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const total = +r.headers.get('content-length') || 0; let got = 0; const parts = [];
+    const rd = r.body && r.body.getReader ? r.body.getReader() : null;
+    let buf;
+    if (rd) {
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) this.progress.set(t.id, 0.6 * got / total); }
+      buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; } buf = buf.buffer;
+    } else buf = await r.arrayBuffer();
+    const OAC = self.OfflineAudioContext || self.webkitOfflineAudioContext;
+    const ctx = new OAC(2, 1, 44100);
+    const ab = await new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+    const L = new Float32Array(ab.getChannelData(0)), R = new Float32Array(ab.numberOfChannels > 1 ? ab.getChannelData(1) : ab.getChannelData(0));
+    return { L, R, sr: ab.sampleRate };
   }
   loadCrowd() { return new Promise(res => { this.crowdWait = res; this.wantCrowd = true; this.pump(); }); }
   ready(id) { return this.audio.has(id); }

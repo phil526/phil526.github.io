@@ -2,6 +2,7 @@
 import { renderTrack } from './compose.js';
 import { trackById } from './library.js';
 import { crowdKit } from './crowdfx.js';
+import { analyseTrack } from './analyse.js';
 
 function toI16(f) {
   const o = new Int16Array(f.length);
@@ -11,9 +12,10 @@ function toI16(f) {
 
 self.onmessage = e => {
   const d = e.data;
-  if (d.t === 'render') {
+  if (d.t === 'render' || d.t === 'analyse') {
     const t = trackById(d.id);
-    const res = renderTrack(t, 44100, p => self.postMessage({ t: 'progress', id: d.id, p }));
+    // 'analyse' = a recorded track decoded on the main thread; 'render' = synthesise it here
+    const res = d.t === 'analyse' ? analyseTrack(t, d.L, d.R, d.sr) : renderTrack(t, 44100, p => self.postMessage({ t: 'progress', id: d.id, p }));
     const L = toI16(res.L), R = toI16(res.R);
     const msg = {
       t: 'done', id: d.id, sr: res.sr, L, R, bpm: res.bpm, spb: res.spb, bars: res.bars, beats: res.beats,
