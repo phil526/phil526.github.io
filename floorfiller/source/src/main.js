@@ -63,7 +63,7 @@ function resize() {
   renderer.setSize(W, H, false);
   hud.resize(W, H, app.dpr);
   const portraitish = W / H < 1.45;
-  app.layout = { W, H, boothFrac: portraitish ? 0.48 : 0.42, waveH: Math.round(clamp(H * (IS_XBOX ? 0.17 : portraitish ? 0.13 : 0.145), 92, 210)), safe: IS_XBOX ? Math.round(W * 0.035) : 0 };
+  app.layout = { W, H, boothFrac: portraitish ? 0.48 : 0.4, waveH: Math.round(clamp(H * (IS_XBOX ? 0.17 : portraitish ? 0.13 : 0.145), 92, 210)), safe: IS_XBOX ? Math.round(W * 0.035) : 0 };
   placeOverlay();
 }
 export function hudGeo(L) {
@@ -475,7 +475,7 @@ function showLevels() {
     const L = LEVELS[k], V = VENUES[L.venue];
     const locked = i > 0 && !save.stars[order[i - 1]] && !Q.has('unlock');
     const b = document.createElement('button'); b.className = 'card' + (locked ? ' locked' : '');
-    b.innerHTML = `<img src="${BASE}plates/${k === 'field' ? 'field-sunset' : V.plate.split('/')[1].replace('.jpg', '')}.jpg" alt=""><div><h3>${i + 1}. ${V.name}</h3><p>${L.when}</p><div class="stars">${'★'.repeat(save.stars[k] || 0)}${'☆'.repeat(3 - (save.stars[k] || 0))}</div>${locked ? '<p>Finish the night before to unlock</p>' : ''}</div>`;
+    b.innerHTML = `<img src="${BASE}plates/${k === 'field' ? 'field-sunset' : V.plate.split('/')[1].replace('.jpg', '')}.jpg" alt=""><div><h3>${i + 1}. ${V.name}</h3><p>${L.when}</p><div class="stars">${'★'.repeat(save.stars[k] || 0)}<span class="off">${'☆'.repeat(3 - (save.stars[k] || 0))}</span></div>${locked ? '<p>Finish the night before to unlock</p>' : ''}</div>`;
     b.onclick = () => { if (!locked) soundcheck(k); };
     b.onmouseenter = () => { navI = i; markNav(); };
     box.appendChild(b); return b;
@@ -680,7 +680,9 @@ function updateGame(dt) {
   $('epct').textContent = Math.round(s.energy * 100) + '% · ' + hc.toLocaleString('en-GB') + ' IN';
   const gl = s.goals();
   const html = gl.map(g => `<li class="${g.done ? 'done' : ''}">${g.done ? '✓' : '○'} ${g.text}<b>${g.prog}</b></li>`).join('');
-  if ($('goals').dataset.h !== html) { $('goals').innerHTML = html; $('goals').dataset.h = html; }
+  // goals show in full when something changes, then step back so they don't sit on the dancers' faces
+  if ($('goals').dataset.h !== html) { $('goals').innerHTML = html; $('goals').dataset.h = html; app._goalT = 0; }
+  app._goalT = (app._goalT || 0) + dt; $('goals').classList.toggle('quiet', app._goalT > 8);
   $('goals').hidden = !gl.length || !$('coach').hidden;
   for (const p of s.popups) if (!p.shown && p.text) {
     p.shown = true; const el = document.createElement('div'); el.className = 'pop ' + p.kind; el.innerHTML = p.text + (p.sub ? `<small>${p.sub}</small>` : '');

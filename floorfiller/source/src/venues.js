@@ -47,7 +47,7 @@ export const VENUES = {
     box: null,
     floor: [[-16, -6], [16, -6], [60, -70], [-60, -70]],
     keepOut: [],
-    crowd: { start: 900, max: 900, far: 5200 },
+    crowd: { start: 1150, max: 1150, far: 5200 },
     view: { u: 0.5, hz: 0.5, zoom: 1.0 },
     led: [1.0, 0.55, 0.2], wash: [1, 1, 1],
     lights: {},

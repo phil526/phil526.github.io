@@ -292,7 +292,7 @@ export class Booth {
     const dist = cam.position.distanceTo(target);
     let hf = 2 * Math.atan(span / 2 / dist);
     let vf = 2 * Math.atan(Math.tan(hf / 2) / A);
-    const needV = 2 * Math.atan((0.2 - 0.03 * za) / dist);
+    const needV = 2 * Math.atan((0.19 - 0.02 * za) / dist);
     if (vf < needV) { vf = needV; }
     cam.fov = vf * 180 / Math.PI; cam.aspect = A; cam.lookAt(target); cam.updateProjectionMatrix();
   }
@@ -331,8 +331,9 @@ export class Booth {
       } else if (c.type === 'button') {
         const lit = state.lit[c.id] || 0;
         const k = Math.min(1, (c.pressed ? 0.6 : 0) + lit);
-        c.mat.emissiveIntensity = 0.03 + 0.9 * k;
-        c.mat.color.setHex(0x1e1f23).lerp(c.color, 0.25 * k);
+        // CUE / PLAY are black rubber with an LED ring (the ring carries the light); square pads glow through
+        c.mat.emissiveIntensity = c.ring ? 0.02 + 0.1 * k : 0.03 + 0.9 * k;
+        c.mat.color.setHex(c.ring ? 0x121314 : 0x1e1f23).lerp(c.color, (c.ring ? 0.04 : 0.25) * k);
         if (c.ring) c.ring.material.color.copy(c.color).multiplyScalar(0.15 + 0.85 * lit);
         c.mesh.children[0].position.y = (c.pressed ? 1.5 : 3) * MM;
       } else if (c.type === 'jog') {
