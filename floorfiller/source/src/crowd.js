@@ -8,6 +8,25 @@ export const CLIP = { idle: 0, groove: 1, bounce: 2, hands: 3, sway: 4, shuffle:
 const MIX = { black: 0.60, white: 0.20, asian: 0.05, mixed: 0.15 };
 const WOMEN = 0.60;
 
+const LOOK = /* glsl */`
+  // the per-person look: skin stays as built; white garments become one of a few night-out colours (a quarter stay
+  // white); every other colour is hue-shifted and dimmed a little, so outfits never repeat exactly
+  vec3 look(vec3 col, vec2 lk, inout float skin, bool given) {
+    float lum = dot(col, vec3(0.3, 0.59, 0.11));
+    vec3 sat = col - lum;
+    float warm = (col.r - col.b) / max(col.r, 1e-3);
+    if (!given) skin = step(col.b, col.g) * step(col.g, col.r) * smoothstep(0.1, 0.22, warm) * (1.0 - smoothstep(0.75, 0.9, warm)) * step(0.004, lum);
+    float pick = fract(lk.x * 13.71 + 0.37);
+    vec3 tint = pick < 0.25 ? col : pick < 0.45 ? vec3(0.012) : pick < 0.58 ? vec3(0.03, 0.035, 0.06) : pick < 0.68 ? vec3(0.13, 0.012, 0.025)
+              : pick < 0.78 ? vec3(0.05, 0.055, 0.025) : pick < 0.88 ? vec3(0.32, 0.2, 0.1) : vec3(0.5, 0.42, 0.04);
+    float white = smoothstep(0.3, 0.55, lum) * (1.0 - smoothstep(0.03, 0.1, length(sat))) * (1.0 - skin);
+    col = mix(col, tint, white);
+    lum = dot(col, vec3(0.3, 0.59, 0.11)); sat = col - lum;
+    float h = lk.x * (1.0 - skin);
+    vec3 rot = sat * cos(h) + cross(vec3(0.577), sat) * sin(h) + vec3(0.577) * dot(vec3(0.577), sat) * (1.0 - cos(h));
+    return max(vec3(0.0), (lum + rot) * mix(lk.y * 0.8, 1.0, skin));
+  }`;
+
 const VS = /* glsl */`
   precision highp float;
   precision highp sampler2D;
@@ -18,6 +37,10 @@ const VS = /* glsl */`
   attribute vec4 iAnim;   // clipA, clipB, blend, phase (beats)
   attribute vec4 iLook;   // tint hue shift, brightness, fade (0..1), mirror (+1 / -1)
   varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vFade; varying float vH; varying float vSkin;
+  #ifdef HAS_MAP
+  varying vec2 vUv; varying vec2 vLook; attribute float aSkin;
+  #endif
+  ${LOOK}
   mat4 bone(float clip, float frame, float b) {
     float y = clip * uFrames + frame + 0.5;
     float x = b * 3.0;
@@ -55,21 +78,16 @@ const VS = /* glsl */`
     vW = w; vN = normalize(n); vH = position.y;
     // vertex colours are sRGB bytes -> linear, with a per-person tint so outfits never repeat exactly
     vec3 col = pow(color, vec3(2.2));
-    float lum = dot(col, vec3(0.3, 0.59, 0.11));
-    vec3 sat = col - lum;
-    // skin is warm (r > g > b); keep it exactly as built. Everything else is clothing or hair.
-    float warm = (col.r - col.b) / max(col.r, 1e-3);
-    float skin = step(col.b, col.g) * step(col.g, col.r) * smoothstep(0.1, 0.22, warm) * (1.0 - smoothstep(0.75, 0.9, warm)) * step(0.004, lum);
-    // most club outfits are dark: white garments become one of a few night-out colours (a quarter stay white)
-    float pick = fract(iLook.x * 13.71 + 0.37);
-    vec3 tint = pick < 0.25 ? col : pick < 0.45 ? vec3(0.012) : pick < 0.58 ? vec3(0.03, 0.035, 0.06) : pick < 0.68 ? vec3(0.13, 0.012, 0.025)
-              : pick < 0.78 ? vec3(0.05, 0.055, 0.025) : pick < 0.88 ? vec3(0.32, 0.2, 0.1) : vec3(0.5, 0.42, 0.04);
-    float white = smoothstep(0.3, 0.55, lum) * (1.0 - smoothstep(0.03, 0.1, length(sat))) * (1.0 - skin);
-    col = mix(col, tint, white);
-    lum = dot(col, vec3(0.3, 0.59, 0.11)); sat = col - lum;
-    float h = iLook.x * (1.0 - skin);
-    vec3 rot = sat * cos(h) + cross(vec3(0.577), sat) * sin(h) + vec3(0.577) * dot(vec3(0.577), sat) * (1.0 - cos(h));
-    vCol = max(vec3(0.0), (lum + rot) * mix(iLook.y * 0.8, 1.0, skin));
+    float skin = 0.0;
+    #ifdef HAS_MAP
+    skin = aSkin;
+    vCol = look(col, iLook.xy, skin, true);
+    #else
+    vCol = look(col, iLook.xy, skin, false);
+    #endif
+    #ifdef HAS_MAP
+    vUv = uv; vLook = iLook.xy;
+    #endif
     vSkin = skin;
     vFade = iLook.z;
     gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
@@ -81,6 +99,10 @@ const FS = /* glsl */`
   uniform vec4 uSpots[8]; uniform vec3 uSpotCol[8]; uniform vec3 uCam;
   uniform vec4 uBall; uniform float uBallRot;
   varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vFade; varying float vH; varying float vSkin;
+  #ifdef HAS_MAP
+  uniform sampler2D uMap; varying vec2 vUv; varying vec2 vLook;
+  #endif
+  ${LOOK}
   float bayer(vec2 p) { vec2 q = mod(floor(p), 4.0); return mod(q.x * 2.0 + q.y * 3.0 + q.x * q.y * 5.0, 16.0) / 16.0; }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main() {
@@ -120,11 +142,21 @@ const FS = /* glsl */`
     }
     // strobe from the rig: tops of heads and shoulders
     L += vec3(uStrobe) * (0.15 + 0.85 * max(0.0, N.y));
+    vec3 base = vCol; float skinF = vSkin;
+    #ifdef HAS_MAP
+    // Tripo bodies: the same look, worked out per pixel on the photo texture
+    base = look(pow(texture2D(uMap, vUv).rgb, vec3(2.2)), vLook, skinF, true);
+    #endif
     // skin sheen: dark skin reads by its highlights, not by being lifted to grey
     vec3 H = normalize(Lk + V), Hr = normalize(Lr + V);
     float fres = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(N, V)), 5.0);
-    vec3 sheen = (uKey * (0.5 + 1.4 * near) * pow(max(0.0, dot(N, H)), 28.0) * 1.6 + uRim * pow(max(0.0, dot(N, Hr)), 16.0) * 0.9 + uWash * 0.25 * fres) * vSkin;
-    vec3 c = (vCol * L * mix(vec3(1.0), vec3(1.12, 0.96, 0.9), vSkin) + sheen * 0.8 + S * (0.15 + 0.5 * vSkin)) * uExposure;
+    vec3 sheen = (uKey * (0.5 + 1.4 * near) * pow(max(0.0, dot(N, H)), 28.0) * 1.6 + uRim * pow(max(0.0, dot(N, Hr)), 16.0) * 0.9 + uWash * 0.25 * fres) * skinF;
+    #ifdef HAS_MAP
+    // photo-textured bodies already carry their skin shading: a strong sheen turns them into chrome statues
+    vec3 c = (base * L * mix(vec3(1.0), vec3(1.06, 0.98, 0.94), skinF) + sheen * 0.25 + S * (0.12 + 0.12 * skinF)) * uExposure;
+    #else
+    vec3 c = (base * L * mix(vec3(1.0), vec3(1.12, 0.96, 0.9), skinF) + sheen * 0.8 + S * (0.15 + 0.5 * skinF)) * uExposure;
+    #endif
     float fd = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
     c = mix(c, uFog, fd * 0.7);
     gl_FragColor = vec4(c, 1.0);
@@ -136,9 +168,22 @@ function rngf(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B
 export class Crowd {
   constructor() { this.group = new THREE.Group(); this.people = []; this.meshes = []; this.ready = false; }
   async load(base) {
-    const [man, bin] = await Promise.all([fetch(base + 'crowd/crowd.json').then(r => r.json()), fetch(base + 'crowd/crowd.bin').then(r => r.arrayBuffer())]);
+    // 3D-scanned crowd (ChatGPT turnarounds made 3D in Higgsfield, photo-textured), packed separately. It replaces the
+    // MakeHuman crowd; ?tp=0 shows the old crowd only, ?tp=mix shows both. The old crowd is only downloaded when needed.
+    const tpMode = new URLSearchParams(location.search).get('tp');
+    let tp = null;
+    if (tpMode !== '0') {
+      try {
+        const [tm, tb] = await Promise.all([fetch(base + 'crowd/tp.json').then(r => r.ok ? r.json() : null), fetch(base + 'crowd/tp.bin').then(r => r.ok ? r.arrayBuffer() : null)]);
+        if (tm && tb && tm.bodies.length) tp = { man: tm, bin: tb };
+      } catch (e) { tp = null; }
+    }
+    const useOld = !tp || tpMode === 'mix';
+    let man = tp && tp.man, bin = null;
+    if (useOld) [man, bin] = await Promise.all([fetch(base + 'crowd/crowd.json').then(r => r.json()), fetch(base + 'crowd/crowd.bin').then(r => r.arrayBuffer())]);
+    const texLoader = new THREE.TextureLoader();
     this.man = man; this.F = man.frames;
-    const view = (T, [off, n]) => new T(bin, off, n);
+    const viewIn = (B) => (T, [off, n]) => new T(B, off, n);
     this.uniforms = {
       uBeat: { value: 0 }, uTime: { value: 0 }, uBounce: { value: 0 }, uFrames: { value: man.frames },
       uWash: { value: new THREE.Color(0.05, 0.01, 0.01) }, uKey: { value: new THREE.Color(0.06, 0.05, 0.05) },
@@ -149,7 +194,9 @@ export class Crowd {
       uSpotCol: { value: Array.from({ length: 8 }, () => new THREE.Color()) },
       uBall: { value: new THREE.Vector4() }, uBallRot: { value: 0 }, uClips: { value: man.clips.length },
     };
-    this.bodies = man.bodies.map(b => {
+    const list = [...(useOld ? man.bodies.map(b => [b, bin]) : []), ...(tp ? tp.man.bodies.map(b => [b, tp.bin]) : [])];
+    this.bodies = list.map(([b, B]) => {
+      const view = viewIn(B);
       const g = new THREE.InstancedBufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(view(Float32Array, b.pos), 3));
       g.setAttribute('normal', new THREE.BufferAttribute(view(Int8Array, b.nrm), 3, true));
@@ -169,7 +216,15 @@ export class Crowd {
       });
       const tex = new THREE.DataTexture(data, nb * 3, F * nc, THREE.RGBAFormat, THREE.FloatType);
       tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
-      const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...this.uniforms, uBones: { value: tex } }, side: THREE.DoubleSide });
+      const uni = { ...this.uniforms, uBones: { value: tex } }, defines = {};
+      if (b.uv && b.tex) {
+        g.setAttribute('uv', new THREE.BufferAttribute(view(Uint16Array, b.uv), 2, true));
+        g.setAttribute('aSkin', new THREE.BufferAttribute(b.skin ? view(Uint8Array, b.skin) : new Uint8Array(b.verts), 1, true));
+        const map = texLoader.load(base + 'crowd/' + b.tex);
+        map.flipY = false; map.colorSpace = THREE.NoColorSpace; map.anisotropy = 2;
+        uni.uMap = { value: map }; defines.HAS_MAP = 1;
+      }
+      const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: uni, defines, side: THREE.DoubleSide });
       return { info: b, geo: g, mat, tex };
     });
     this.ready = true;
@@ -182,6 +237,7 @@ export class Crowd {
     const gender = r() < WOMEN ? 'female' : 'male';
     let pool = this.bodies.filter(b => b.info.ethnic === eth && b.info.gender === gender);
     if (!pool.length) pool = this.bodies.filter(b => b.info.ethnic === eth);
+    if (!pool.length) pool = this.bodies;
     return pool[Math.floor(r() * pool.length)];
   }
   // spread `n` people over the venue's floor polygon, nearest first in the list = last to leave

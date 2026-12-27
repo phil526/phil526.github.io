@@ -1,0 +1,131 @@
+{
+ "_note": "Tripo crowd (Philip 27 Dec 2026: replace the crowd with Tripo models). ChatGPT 4-view sheets -> 3D from Higgsfield multiview (Hunyuan 3D v3.1, 17 credits each; src higgsfield = weld + rebake colour). Free Tripo (TripoSG) was tried for dancers 1-3 but fused the fingers to the hips, so all 16 use Higgsfield -> tripo_clubber.py -> pack_tp.py. like = the MakeHuman body whose skeleton is fitted.",
+ "ff_dancer1": {
+  "gender": "female",
+  "ethnic": "black",
+  "height": 1.68,
+  "like": "zainab",
+  "look": "box braids, black crop top, olive cargos",
+  "src": "higgsfield"
+ },
+ "ff_dancer2": {
+  "gender": "male",
+  "ethnic": "black",
+  "height": 1.88,
+  "like": "kwame",
+  "look": "low fade, white tee, black cargos",
+  "src": "higgsfield"
+ },
+ "ff_dancer3": {
+  "gender": "female",
+  "ethnic": "black",
+  "height": 1.65,
+  "like": "kemi",
+  "look": "short afro, gold satin slip dress",
+  "src": "higgsfield"
+ },
+ "ff_dancer4": {
+  "gender": "female",
+  "ethnic": "white",
+  "height": 1.7,
+  "like": "ellie",
+  "look": "long blonde hair, black slip dress",
+  "src": "higgsfield"
+ },
+ "ff_dancer5": {
+  "gender": "male",
+  "ethnic": "black",
+  "height": 1.8,
+  "like": "dion",
+  "look": "bucket hat, black oversized tee, grey joggers",
+  "src": "higgsfield"
+ },
+ "ff_dancer6": {
+  "gender": "female",
+  "ethnic": "black",
+  "height": 1.72,
+  "like": "precious",
+  "look": "sleek long hair, red halter top, black wide trousers",
+  "src": "higgsfield"
+ },
+ "ff_dancer7": {
+  "gender": "female",
+  "ethnic": "black",
+  "height": 1.6,
+  "like": "jade",
+  "look": "bantu knots, white tee, cycling shorts",
+  "src": "higgsfield"
+ },
+ "ff_dancer8": {
+  "gender": "female",
+  "ethnic": "asian",
+  "height": 1.62,
+  "like": "mei",
+  "look": "long black hair, white crop top, pleated mini skirt",
+  "src": "higgsfield"
+ },
+ "ff_dancer9": {
+  "gender": "female",
+  "ethnic": "mixed",
+  "height": 1.68,
+  "like": "layla",
+  "look": "curly hair, lilac co-ord",
+  "src": "higgsfield"
+ },
+ "ff_dancer10": {
+  "gender": "female",
+  "ethnic": "black",
+  "height": 1.75,
+  "like": "adaeze",
+  "look": "bleached buzz cut, silver halter top, black flares",
+  "src": "higgsfield"
+ },
+ "ff_dancer11": {
+  "gender": "female",
+  "ethnic": "white",
+  "height": 1.66,
+  "like": "chloe",
+  "look": "brunette bob, black sequin cami, baggy light jeans",
+  "src": "higgsfield"
+ },
+ "ff_dancer12": {
+  "gender": "male",
+  "ethnic": "black",
+  "height": 1.83,
+  "like": "marcus",
+  "look": "beard, black vest, beige chinos",
+  "src": "higgsfield"
+ },
+ "ff_dancer13": {
+  "gender": "male",
+  "ethnic": "black",
+  "height": 1.78,
+  "like": "jerome",
+  "look": "shaved head, green and cream print shirt, black jeans",
+  "src": "higgsfield"
+ },
+ "ff_dancer14": {
+  "gender": "male",
+  "ethnic": "white",
+  "height": 1.8,
+  "like": "tom",
+  "look": "brown hair, navy tee, light jeans",
+  "src": "higgsfield"
+ },
+ "ff_dancer15": {
+  "gender": "male",
+  "ethnic": "mixed",
+  "height": 1.77,
+  "like": "karim",
+  "look": "curly hair, beard, black shirt, grey trousers",
+  "src": "higgsfield"
+ },
+ "ff_dancer16": {
+  "gender": "female",
+  "ethnic": "black",
+  "height": 1.68,
+  "like": "shanice",
+  "look": "braids in a high bun, emerald satin shirt, black trousers",
+  "src": "higgsfield"
+ }
+}

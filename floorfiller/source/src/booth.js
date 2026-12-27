@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const MM = 0.001;
 const DESK_Y = 0.98;
@@ -61,6 +63,26 @@ export class Booth {
     M.glass = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.05, metalness: 0.0 });
     return M;
   }
+  loadProps(hp, cup) {
+    const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
+    ld.load('models/booth_props.glb', g => {
+      const find = n => { let o = null; g.scene.traverse(c => { if (!o && c.isMesh && c.name.toLowerCase().includes(n)) o = c; }); return o; };
+      const swap = (old, mesh, size) => {
+        if (!mesh) return;
+        g.scene.updateMatrixWorld(true); mesh.geometry = mesh.geometry.clone(); mesh.geometry.applyMatrix4(mesh.matrixWorld);
+        mesh.removeFromParent(); mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1);
+        mesh.geometry.computeBoundingBox(); const bb = mesh.geometry.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+        mesh.geometry.translate(-c.x, -bb.min.y, -c.z);
+        mesh.scale.setScalar(size / Math.max(sz.x, sz.z));
+        mesh.material.envMapIntensity = 0.6;
+        const grp = new THREE.Group(); grp.add(mesh);
+        grp.position.copy(old.position); grp.position.y = DESK_Y + 0.001; grp.rotation.copy(old.rotation);
+        old.parent.add(grp); old.removeFromParent();
+      };
+      swap(hp, find('headphone'), 0.2);
+      swap(cup, find('cup'), 0.075);
+    }, undefined, () => {});
+  }
   build() {
     const M = this.M = this.mats();
     const s = this.scene;
@@ -77,6 +99,8 @@ export class Booth {
     hp.position.set(-0.68, DESK_Y + 0.02, -0.78); hp.rotation.y = 0.3; s.add(hp);
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.11, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.25, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
     cup.scale.setScalar(0.62); cup.position.set(0.74, DESK_Y + 0.035, -0.66); s.add(cup);
+    // photo-real headphones and cup from NVIDIA's SimReady library (CC BY 4.0) replace the stand-ins once loaded
+    this.loadProps(hp, cup);
     const usb = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.008, 0.05), new THREE.MeshStandardMaterial({ color: 0xc02030, roughness: 0.4 })); usb.position.set(0.66, DESK_Y + 0.004, -0.62); usb.rotation.y = 0.7; s.add(usb);
     // lights: a warm gooseneck from behind the mixer, plus colour spill from the room that the game drives
     const key = new THREE.SpotLight(0xffe2c0, 3.2, 3, 0.9, 0.7, 1.2); key.position.set(0, DESK_Y + 0.55, -0.98); key.target.position.set(0, DESK_Y, -0.45); s.add(key, key.target);
