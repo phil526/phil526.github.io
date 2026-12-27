@@ -362,7 +362,7 @@ function buildCrate() {
     const busy = store.busy.has(t.id) ? `pressing ${Math.round((store.progress.get(t.id) || 0) * 100)}%` : '';
     const played = (app.session && app.session.played.has(t.id)) || engine.decks.some(d => d.track && d.track.id === t.id);
     li.className = (played ? 'played ' : '') + (i === crateSel ? 'f' : '');
-    li.innerHTML = `<div><span class="t">${t.title}</span><span class="a">${t.artist}</span></div><span>${t.genre === 'tribal' ? 'Tribal' : 'UKG'}</span><span>${t.bpm}</span><span class="k ${kc}">${t.camelot}</span><span class="len">3:15</span><span class="en">${'▮'.repeat(t.energy)}<span style="opacity:.2">${'▮'.repeat(9 - t.energy)}</span></span><span class="ld"><button data-d="0">◀ DECK 1</button><button data-d="1">DECK 2 ▶</button></span>${busy ? `<span class="busy">${busy}</span>` : ''}`;
+    li.innerHTML = `<div><span class="t">${t.title}</span><span class="a">${t.artist}</span></div><span>${t.genre === 'tribal' ? 'Tribal' : 'UKG'}</span><span>${t.bpm}</span><span class="k ${kc}">${t.camelot}</span><span class="len">${Math.floor(t.seconds / 60)}:${String(Math.round(t.seconds % 60)).padStart(2, '0')}</span><span class="en">${'▮'.repeat(t.energy)}<span style="opacity:.2">${'▮'.repeat(9 - t.energy)}</span></span><span class="ld"><button data-d="0">◀ DECK 1</button><button data-d="1">DECK 2 ▶</button></span>${busy ? `<span class="busy">${busy}</span>` : ''}`;
     li.querySelectorAll('button').forEach(b => b.onclick = ev => { ev.stopPropagation(); loadTo(+b.dataset.d, t.id); });
     li.onclick = () => { crateSel = i; [...ol.children].forEach((x, k) => x.classList.toggle('f', k === i)); };
     ol.appendChild(li);

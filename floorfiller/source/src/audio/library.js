@@ -33,9 +33,20 @@ export const TRACKS = [
     style: { bass: 'wobble', chords: 'organ', vox: 'yeah', speed: true, mood: 'bump', swing: 0.15 } },
 ];
 
+// Recorded versions made in ChatGPT (v0.7). A track listed here plays the MP3 in public/music/;
+// the rest (or every track with ?synth) are synthesised in the browser as before.
+export const RECORDED = {
+  bermondsey: 'bermondsey_drums_124.mp3', gaunt: 'gaunt_street_ritual_125.mp3', southwark: 'southwark_stomp_126.mp3',
+  congaline: 'conga_line_se1_126.mp3', thamestribe: 'thames_tribe_127.mp3', bassritual: 'bass_ritual_128.mp3',
+  sundayroast: 'sunday_roast_shuffle_130.mp3', pirate: 'pirate_frequencies_131.mp3', rooftop: 'peckham_rooftop_132.mp3',
+  twostep: 'two_step_lover_132.mp3', oldkent: 'old_kent_road_bump_133.mp3', palace: 'crystal_palace_skank_134.mp3',
+};
+const forceSynth = typeof location !== 'undefined' && /[?&]synth\b/.test(location.search);
 for (const t of TRACKS) {
   t.camelot = CAMELOT_MINOR[t.key];
   t.keyName = NAMES[t.key] + 'm';
+  t.seconds = 104 * 4 * 60 / t.bpm;
+  if (RECORDED[t.id] && !forceSynth) t.file = 'music/' + RECORDED[t.id];
 }
 
 export function trackById(id) { return TRACKS.find(t => t.id === id); }
