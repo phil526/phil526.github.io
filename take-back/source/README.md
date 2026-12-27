@@ -95,6 +95,8 @@ armL_hand (has the 'open' shape key), armR, parmL, parmR.
 Textures: CC0 Poly Haven finishes (via npm fitout-assets). Grime detail: three Nano Banana images made in
 ElevenLabs (flow 87d9Jj52zrYtrxZIAYTD), turned into tileable high-pass detail maps. Soldiers and carbine sounds copied from Nightfall.
 New sounds: ElevenLabs, see public/audio/CREDITS.txt.
+Props: NVIDIA SimReady Assets (huggingface.co/datasets/nvidia/simready-assets), CC BY 4.0. Simplified and re-textured for TAKE BACK
+(models/nvidia_props.glb, placed with src/simready.js; the credit is also on the end card).
 
 ### Round 4b: textures and simpler controls (26 Dec 2026)
 - `mats.js` surfaces now use each finish's ORM map (AO in crevices, roughness break-up), plus plaster hairline cracks, aged/cracked tiles with grimy edges, scuffed and dusty floors, road repair patches, cracks, sealant lines and oil stains, and leak tide-marks on ceilings. The house carpet and gallery runner use the burlap weave.
@@ -237,3 +239,19 @@ Options > Blood and gore: Full / Blood only (no limbs off) / Off. Developer > "L
 - Test drivers (not in the repo): one enemy at a time, frame sequences at 0-4 s plus close-ups; a motion check for
   pops, back-and-forth jitter and bodies that never settle. Hide `G.crumbs` (the floor route arrows) in test shots or
   they show up as a white glow on the ground.
+
+## Ten improvements (27 Dec)
+- RAVEN makes low passes straight over you (camera shake), the crash fireball lights the ground, and Varga's car drives in to pick you up (ch4.js).
+- Blender models: tools/make_plane.py (cargo plane, VAREK CARGO livery drawn on a canvas in maps/airfield.js), tools/make_launcher.py (the launcher).
+  Pack with `npx gltfpack -i tools/raw/... -o models/... -cc -kn -km -kv -vtf` (without -kv -vtf the UVs are dropped). Packed meshes load as
+  mesh_N under a named node, so name them by the parent.
+- The tower cab glass leans out like a real control tower; rain runs down it.
+- Hale: grey hair, a fuller beret, his mouth moves on his lines and Soldier.gesture() turns his arms for an explaining hand and open hands.
+- Skies (maps/common.js sky): `dawn` (0..1, raised through Chapter 4 and by the RAVEN fight) and `storm` (a cloud deck lit from below; `flash` for lightning, faded on game time by whoever sets it). Chapter 5 throws lightning and thunder every 20-40 s.
+- Wet world (src/wet.js): lamps smear streaks of light across wet ground towards the camera; rain rings round your feet.
+- Voices: tools/voice-lines-ch45.md lists all 56 Chapter 4-5 lines with keys and cast voices. Voiced lines duck the ambience bed (audio.js say()).
+- Graphics: Options > Graphics Fast / Smooth / Sharp (Fast: 0.8 resolution cap, no shadows, no AO, lighter rain), Options > Frame rate.
+  Measured in Chapters 4-5: Smooth 880-1,270 draw calls and 1.4-2.3 M triangles a frame; Fast 260-715 and about 0.5 M.
+- Dead men drop their rifles (actors.js dropGun: the rifle triangles are the islands of the soldier mesh moved only by hand_r; the dead
+  man gets a copy of the mesh without them, sharing the vertex buffers). Stumps have skin and fat, muscle fibres, a broken bone with marrow, torn flaps.
+- Debug only: G.dmgLog counts the damage you'd have taken per objective (even in god mode), for difficulty runs.

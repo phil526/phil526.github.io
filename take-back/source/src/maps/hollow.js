@@ -7,6 +7,7 @@
 import * as T from 'three'
 import { V, kitMats, crate, pallet, drum, sandbags, barrier, debris, fence, truck, locker, table, chair, pendant, glow, sign, grass, trees, rnd, rr } from '../kit.js'
 import { prop, emissive } from '../mats.js'
+import { sr } from '../simready.js'
 import { LOOK, sky, slab, ground, mats } from './common.js'
 import { crowTag, halberdCrate } from '../storykit.js'
 
@@ -211,6 +212,13 @@ export function build(w, opts) {
   sign(w, 'ARMS STORE', 11.68, 2.15, -153, -Math.PI / 2, { w: 1.6, h: .5, bg: '#1e2a1e', fg: '#d8d0a0', size: 52 })
   for (const sd of [-1, 1]) { const L = w.lamp(V(7, 2.6, -153 + sd * 4.6), 0xffe6c0, 22, 5, { spot: true, shadow: false }); L.target = V(7, .9, -153 + sd * 6.1); L.angle = .7 }
   for (const [x, z, r] of [[4.3, -149.8, .2], [4.6, -156.2, -.15]]) { crate(w, m, x, 0, z, 1, r); crate(w, m, x + .1, .8, z, .7, r + .3) }
+  // real kit from the SimReady set: fuel and tools along the walls, an extinguisher by the door, cases on the crates
+  sr(w, [['oil_drum', 10.9, 0, -158.9, .3], ['oil_drum', 10.2, 0, -159.2, 1.4], ['jerry_can', 9.3, 0, -159.3, .1, 1.5], ['jerry_can', 9.0, 0, -159.35, -.05, 1.5],
+    ['tool_chest', 11.35, 0, -147.1, -Math.PI / 2], ['cable_reel', 2.4, 0, -159.3, .6], ['fire_extinguisher', 1.85, 0, -146.6, Math.PI / 2, 1.4],
+    ['plastic_tote', 4.4, 1.36, -149.8, .25, 1, false], ['plastic_tote', 4.7, 1.36, -156.2, -.1, 1, false], ['gas_cylinder', 10.8, 0, -147.9, 0, 1.3]])
+  // the barracks: a storage rack of kit by the back wall, boxes, a bin, a ladder left by the bunks
+  sr(w, [['storage_rack', -4.6, 0, -175.2, 0], ['plastic_tote', -5.3, .52, -175.2, .05, 1, false], ['cardboard_box', -3.9, .52, -175.25, -.08, .8, false], ['cardboard_box', -4.7, 1.3, -175.2, .1, .7, false],
+    ['cardboard_box', -2.4, 0, -174.9, .3], ['cardboard_box', -2.45, .51, -174.85, -.2, .85, false], ['waste_bin', -2.1, 0, -157.1, .4, 1.4], ['step_ladder', -8.6, 0, -157, Math.PI]])
   // the washroom door stays shut
   w.box(m.paintMetal, XC + .02, 0, -168, .06, 2.1, 1, { collide: false })
 
@@ -276,16 +284,11 @@ export function build(w, opts) {
       for (let j = 0; j < 3; j++) { const g = new T.ConeGeometry(r * (1 - j * .22), hgt * (.55 - j * .08), 9); g.translate(x, hgt * (.42 + j * .2), z); w.batch(pine, g) }
       const tg = new T.CylinderGeometry(.18, .25, hgt * .3, 6); tg.translate(x, hgt * .15, z); w.batch(trunk, tg) } }
 
-  // the first grey in the east: a glow low over the hills beyond the airstrip, the rest of the sky still night
-  { const c = document.createElement('canvas'); c.width = 16; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256)
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.55, 'rgba(70,52,52,.35)'); gr.addColorStop(.8, 'rgba(150,92,62,.75)'); gr.addColorStop(.93, 'rgba(210,130,72,.95)'); gr.addColorStop(1, 'rgba(120,70,44,1)')
-    g.fillStyle = gr; g.fillRect(0, 0, 16, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
-    const card = new T.Mesh(new T.PlaneGeometry(900, 110), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending }))
-    card.position.set(0, 34, -390); card.renderOrder = -9; w.add(card) }
+  // the first grey in the east is in the sky itself now (sky dawn, raised through the chapter)
   const env = { ...LOOK.night, fog: 0x10141c, fogD: .016, hemi: [0x3a4a64, 0x100e0b, .3], sun: [0xffa070, .32, [-.1, .22, -1]], ex: 1.75, exIn: 1.8, wet: .4, bloom: .6, bloomT: 1.5, motes: [0xffe6c8, .04], env: .12 }
   return {
     title: 'Hollow Ground', night: true, env, amb: 'amb-night', fade: true,
-    sky: sky(true, { top: 0x0a1020, hor: 0x2a2a36 }),
+    sky: sky(true, { top: 0x0a1020, hor: 0x2a2a36, dawn: .05, sunDir: V(.25, 0, -1) }),
     spawn: { p: V(0, 0, 10), yaw: 0 },
     zone: p => p.x > -12 && p.x < 12 && p.z < CZ0 && p.z > CZ1,
     masts, bowser: BOW, runway: RZ,
