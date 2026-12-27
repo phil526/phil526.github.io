@@ -14,6 +14,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildTextures } from './textures.js';
+import { HazePass } from './haze.js';
 import { HallAudio } from './audio.js';
 
 const T = window.TrocaderoGames;
@@ -93,6 +94,7 @@ const rowZ = r => -1.9 - r*0.80 - Math.floor(r/5)*1.05;
 const LAST_Z = rowZ(ROWS - 1);
 const END_Z = LAST_Z - 3.2;          // far wall
 const ZMAX = 1.1, ZMIN = LAST_Z - 0.9;
+const INTRO_Z = 4.75, INTRO_LEN = 8.2; // the walk-in starts on the street steps (4th step down)
 const XMAX = 1.18;
 
 /* ---------------- materials ---------------- */
@@ -268,6 +270,7 @@ function archFace(z, facing, openW, openH, mat){
 }
 const endFace = archFace(zBack, 1, 1.7, 2.7, M.brick);
 const frontFace = archFace(zFront, -1, 2.3, 3.0, M.brick);
+const outsideLamp = new THREE.Vector3(), exitGlow = new THREE.Vector3(); // for the haze
 { // beyond the far opening: a short back corridor to a fire door under a green exit sign
   const er = endFace.hr, es = endFace.hs, eLen = 2.8, ez = zBack - 0.45;
   const ev = new THREE.CylinderGeometry(er, er, eLen, 20, 1, true, -Math.PI/2, Math.PI);
@@ -285,7 +288,7 @@ const frontFace = archFace(zFront, -1, 2.3, 3.0, M.brick);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(1.02, 2.1, 0.03), new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.6 })); frame.position.set(0, 1.05, ez - eLen + 0.012); room.add(frame);
   const ex = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.05), [M.black, M.black, M.black, M.black, new THREE.MeshBasicMaterial({ map: TX.exitSign, color: new THREE.Color(1.6, 1.6, 1.6) }), M.black]);
   ex.position.set(0, 2.32, ez - eLen + 0.05); room.add(ex);
-  const exL = new THREE.PointLight(0x40ff70, 1.6, 3.5, 2); exL.position.set(0, 2.2, ez - eLen + 0.4); room.add(exL);
+  const exL = new THREE.PointLight(0x40ff70, 1.6, 3.5, 2); exL.position.set(0, 2.2, ez - eLen + 0.4); room.add(exL); exitGlow.copy(exL.position);
   const warm = new THREE.PointLight(0xffb070, 2.5, 4.5, 2); warm.position.set(0, es + er - 0.25, ez - 1.2); room.add(warm);
   const wb = new THREE.Mesh(bulbGeo0, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.6, 0.25).multiplyScalar(4) })); wb.position.copy(warm.position); wb.position.y += 0.05; room.add(wb);
   // street darkness behind the entrance
@@ -305,7 +308,7 @@ const frontFace = archFace(zFront, -1, 2.3, 3.0, M.brick);
   sky.position.set(0, (ps + pr)/2 + 0.6, z0 + pLen - 0.01); sky.rotation.y = Math.PI; room.add(sky);
   const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 0.9, 1.0).multiplyScalar(2.2) }));
   lamp.position.set(0, ps + pr - 0.12, z0 + 1.4); lamp.rotation.x = Math.PI/2; room.add(lamp);
-  const cold = new THREE.PointLight(0xdfe4ff, 8, 7, 2); cold.position.set(0, ps + pr - 0.35, z0 + 1.6); room.add(cold);
+  const cold = new THREE.PointLight(0xdfe4ff, 8, 7, 2); cold.position.set(0, ps + pr - 0.35, z0 + 1.6); room.add(cold); outsideLamp.copy(cold.position);
   // sodium street light spilling down the steps from outside, so the way out reads as a way out
   const street = new THREE.PointLight(0xffb468, 14, 6, 2); street.position.set(0.3, ps + pr - 0.2, z0 + pLen - 0.3); room.add(street);
   // wet stone nosings catch the light on each step
@@ -364,11 +367,6 @@ for (let z = zFront - 1.2; z > zBack + 0.6; z -= 2.1, bk++) {
     halo.scale.setScalar(0.34); halo.position.copy(b.position).y -= 0.035; room.add(halo);
   }
 }
-const haze = []; // soft haze sheets that catch the light (off: they milked out the blacks)
-if (false) for (let z = zFront - 2; z > zBack + 1; z -= 3.2) {
-  const h = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.6), new THREE.MeshBasicMaterial({ map: TX.haze, color: 0x6a5038, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  h.position.set(0, 1.6, z); room.add(h); haze.push(h);
-}
 const signLight = new THREE.PointLight(0xff2030, 5, 6, 1.6); signLight.position.set(0, 2.6, zBack + 0.9); scene.add(signLight);
 const tealLight = new THREE.PointLight(0x30ffe0, 2.2, 5.5, 1.6); tealLight.position.set(-1.2, 2.6, (zFront + zBack)/2 + 2); scene.add(tealLight);
 // cabinet screen lights: a small pool that follows the nearest cabinets
@@ -399,6 +397,21 @@ function neonSign(tex, w, h, colour){
 }
 { // small sign by the door
   const s = neonSign(TX.neonFar, 1.3, 0.42, new THREE.Color(2.0, 2.0, 2.0)); s.position.set(0, frontFace.hs + frontFace.hr + 0.25, zFront - 0.03); s.rotation.y = Math.PI; scene.add(s);
+}
+// red neon tube round the entrance arch, on the passage side: the first thing you see coming down the steps
+const doorNeonLights = [];
+{
+  const r = frontFace.hr - 0.07, hs = frontFace.hs, z = zFront + 0.62, pts = []; // just inside the passage mouth
+  pts.push(new THREE.Vector3(-r, 0.22, z));
+  for (let k = 0; k <= 24; k++) { const a = Math.PI - Math.PI*k/24; pts.push(new THREE.Vector3(Math.cos(a)*r, hs + Math.sin(a)*r, z)); }
+  pts.push(new THREE.Vector3(r, 0.22, z));
+  const path = new THREE.CurvePath(); for (let k = 0; k < pts.length - 1; k++) path.add(new THREE.LineCurve3(pts[k], pts[k + 1]));
+  const tubeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.07, 0.1).multiplyScalar(7) });
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(path, 120, 0.013, 6, false), tubeMat));
+  // clips holding it to the brick, and soft red light on the brick around it
+  for (let k = 0; k < pts.length; k += 4) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), M.black); c.position.copy(pts[k]).multiplyScalar(1).setX(pts[k].x*1.04); c.position.y = hs + (pts[k].y - hs)*1.04; if (pts[k].y <= hs) c.position.y = pts[k].y; scene.add(c); }
+  const wash = new THREE.PointLight(0xff2034, 0.7, 3.0, 1.8); wash.position.set(0, hs + 0.2, z + 0.6); scene.add(wash);
+  doorNeonLights.push(new THREE.Vector3(-r, 1.0, z), new THREE.Vector3(r, 1.0, z), new THREE.Vector3(0, hs + r, z));
 }
 
 /* ---------------- posters, rubbish ---------------- */
@@ -698,8 +711,12 @@ Promise.all([...cabinets.map(c => c.artReady), propsReady, texReady]).then(() =>
 
 /* ---------------- post-processing ---------------- */
 const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: HI ? 4 : 0 });
+rt.depthTexture = new THREE.DepthTexture(1, 1); // the haze reads scene depth
 const composer = new EffectComposer(renderer, rt);
-composer.addPass(new RenderPass(scene, camera));
+const scenePass = new RenderPass(scene, camera);
+{ const draw = scenePass.render.bind(scenePass); scenePass.render = (r, w, read, dt, mask) => { sceneDepth = read.depthTexture; draw(r, w, read, dt, mask); }; }
+let sceneDepth = null; // the composer swaps targets, so note which one the scene went into this frame
+composer.addPass(scenePass);
 // Compile every shader up front, in parallel where the browser allows (KHR_parallel_shader_compile), while the
 // boot card is up; drawing only starts once they're ready, so the first frames don't stall on compiles.
 let warmed = false;
@@ -728,6 +745,21 @@ if (HI) {
   composer.addPass(gtao);
   propsReady.then(() => { hide.length = 0; });
 }
+/* smoky haze: every bulb, neon and screen light glows through drifting smoke (haze.js) */
+const hazeLights = [];
+const addHaze = (p, c, k) => { const L = { p, c: new THREE.Color(c).multiplyScalar(k) }; hazeLights.push(L); return L; };
+const WARM = new THREE.Color(1.0, 0.56, 0.26);
+for (const p of BULB_POS) addHaze(p, WARM, 0.022);
+addHaze(signLight.position, 0xff2a30, 0.035);                                  // TROCADERO over the far arch
+addHaze(new THREE.Vector3(0, APEX - 0.62, rowZ(6) + 0.3), 0xff3046, 0.05);     // hanging ARCADE box
+addHaze(tealLight.position, 0x30ffe0, 0.035);
+for (const L of doorNeonLights) addHaze(L, 0xff1830, 0.028);                   // red neon round the entrance
+addHaze(outsideLamp, 0xdfe4ff, 0.05);                                          // cold bulkhead lamp in the passage
+addHaze(exitGlow, 0x40ff70, 0.03);                                             // exit sign down the back corridor
+const hazeScreens = LO ? [] : screenLights.map(L => addHaze(L.position, 0x000000, 1));
+const hazePass = new HazePass(camera, hazeLights, { scale: HI ? 0.5 : LO ? 0.33 : 0.4, density: 1, ambient: new THREE.Color(0.014, 0.010, 0.008) });
+{ const draw = hazePass.render.bind(hazePass); hazePass.render = (r, w, read, dt, mask) => { hazePass.depthTexture = sceneDepth; draw(r, w, read, dt, mask); }; }
+composer.addPass(hazePass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), LO ? 0.35 : 0.42, 0.42, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -866,7 +898,7 @@ if (fromGame && lastIdx >= 0) {
 } else if (seen || reduce || CAPTURE) {
   pos.set(0, 1.62, -0.6); yaw = 0;
 } else {
-  pos.set(0, 1.62, 2.6); yaw = 0; pitch = -0.02; introT = 0;
+  pos.set(0, 1.62 + (INTRO_Z - 3.55)*0.5667, INTRO_Z); yaw = -0.02; pitch = -0.14; introT = 0;
   $('h-skip').classList.add('on');
 }
 sstore.set('arcade.hall.seen', '1');
@@ -975,7 +1007,7 @@ $('h-play').addEventListener('click', () => play());
 function dist(i){ const c = cabinets[i]; return Math.hypot(c.screenWorld.x - pos.x, c.screenWorld.z - pos.z); }
 const KEEP_OUT = [[0.9, rowZ(3) + 0.3, 0.42], [-1.62, (rowZ(4) + rowZ(5))/2 - 0.05, 0.5]]; // wet floor sign, mop bucket
 function clampPos(){
-  pos.x = THREE.MathUtils.clamp(pos.x, -XMAX, XMAX); pos.z = THREE.MathUtils.clamp(pos.z, ZMIN, introT >= 0 ? 3 : ZMAX);
+  pos.x = THREE.MathUtils.clamp(pos.x, -XMAX, XMAX); pos.z = THREE.MathUtils.clamp(pos.z, ZMIN, introT >= 0 ? INTRO_Z + 0.1 : ZMAX);
   for (const [kx, kz, kr] of KEEP_OUT) { const dx = pos.x - kx, dz = pos.z - kz, d = Math.hypot(dx, dz); if (d < kr && d > 1e-4) { pos.x = kx + dx/d*kr; pos.z = kz + dz/d*kr; } }
 }
 
@@ -1093,9 +1125,12 @@ function tick(dt, draw = true){
   // intro walk through the door
   if (introT >= 0) {
     if (!held) introT += dt;
-    const k = Math.min(1, introT/4.2), e = k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
-    pos.set(Math.sin(introT*1.6)*0.02, 1.62 + Math.sin(introT*7.5)*0.012, THREE.MathUtils.lerp(2.6, -0.6, e));
-    yaw = Math.sin(introT*0.7)*0.06; pitch = -0.02 + Math.sin(introT*0.9)*0.015;
+    // a beat at the top of the street steps, then down through the haze, under the red neon and in
+    const k = Math.min(1, introT/INTRO_LEN), w = Math.max(0, (introT - 1.1)/(INTRO_LEN - 1.1)), e = w < 0.5 ? 2*w*w : 1 - Math.pow(-2*w + 2, 2)/2;
+    const z = THREE.MathUtils.lerp(INTRO_Z, -0.6, e);
+    const ground = Math.max(0, z - 3.55)*0.5667, onStep = z > 3.7 ? Math.pow(Math.sin(Math.PI*(z - 3.7)/0.3), 2) : 0;
+    pos.set(Math.sin(introT*1.3)*0.03, 1.62 + ground - onStep*0.012 + (z < 3.6 ? Math.sin(z*8.7)*0.01 : 0), z);
+    yaw = Math.sin(introT*0.55)*0.05 - 0.02; pitch = THREE.MathUtils.lerp(-0.02, -0.14, THREE.MathUtils.smoothstep(z, 3.0, 4.6)) + Math.sin(introT*0.9)*0.012;
     if (k >= 1) { introT = -1; $('h-skip').classList.remove('on'); }
   }
 
@@ -1158,7 +1193,8 @@ function tick(dt, draw = true){
   });
   // fluorescent flicker on one tube
   bulbMat.color.setRGB(1.0, 0.55, 0.2).multiplyScalar(9 * (0.96 + 0.04*Math.sin(elapsed*23) * Math.sin(elapsed*7.3)));
-  haze.forEach((h, k) => { h.material.opacity = 0.13 + 0.04*Math.sin(elapsed*0.4 + k); h.position.x = Math.sin(elapsed*0.07 + k)*0.3; });
+  hazePass.uniforms.time.value = elapsed;
+  hazeScreens.forEach((H, k) => { const L = screenLights[k]; H.c.copy(L.color).multiplyScalar(L.intensity*0.0045); });
 
   if (floor.material.uniforms?.time) floor.material.uniforms.time.value = elapsed;
   grade.uniforms.time.value = elapsed;

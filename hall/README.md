@@ -13,6 +13,11 @@ Props: NVIDIA SimReady Assets (huggingface.co/datasets/nvidia/simready-assets), 
 
 Capture hooks for screenshots: open with `?hallcapture`, then `__hall.ready()`, `__hall.manual(true)`, `__hall.pose(x, z, yaw, pitch)`, `__hall.intro()` (first frame of the walk-in), `__hall.advance(dt, n)`.
 
+## Haze and walk-in
+
+- `src/haze.js`: smoky haze. Every bulb, neon and the nearest screens glow through drifting smoke, worked out per pixel at reduced resolution from the depth buffer (closed-form point-light scattering, no ray march). Strength per light is set where the lights are listed in `src/hall.js` (`addHaze`).
+- The walk-in (first visit each session, about 8 s, any key skips) starts on the street steps, comes down the passage under the red neon arch and into the hall. `INTRO_Z` and `INTRO_LEN` in `src/hall.js`.
+
 ## Fast start (aim: a picture in under a second, live soon after)
 
 - `poster/`: stills of the exact first view (door = first visit, in = already seen; landscape and portrait). The page shows one the moment it opens and fades it away once the live hall has drawn its first frame. Re-render them with `tools/poster.cjs` after any visible change to the hall, or the switch will show a jump.
