@@ -1,9 +1,9 @@
-// The crowd: 16 MakeHuman clubbers (tools/make_clubbers.py), drawn with instanced GPU skinning.
+// The crowd: 29 MakeHuman clubbers (tools/make_clubbers.py), drawn with instanced GPU skinning.
 // Each body is one InstancedMesh; the bone matrices for every clip live in a float texture and every person
 // samples their own clip, blended between two clips while they change mood, locked to the master deck's beat.
 import * as THREE from 'three';
 
-export const CLIP = { idle: 0, groove: 1, bounce: 2, hands: 3 };
+export const CLIP = { idle: 0, groove: 1, bounce: 2, hands: 3, sway: 4, shuffle: 5, point: 6 };
 // Philip's mix (27 Dec): about 60% Black, 20% white, 5% Asian, 15% mixed and other backgrounds; 60% women.
 const MIX = { black: 0.60, white: 0.20, asian: 0.05, mixed: 0.15 };
 const WOMEN = 0.60;
@@ -11,18 +11,19 @@ const WOMEN = 0.60;
 const VS = /* glsl */`
   precision highp float;
   precision highp sampler2D;
-  uniform sampler2D uBones; uniform float uFrames, uBeat, uTime;
+  uniform sampler2D uBones; uniform float uFrames, uBeat, uTime, uClips;
   attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec3 color;
   attribute vec4 iPose;   // x, z, yaw, scale
+  attribute float iLift;  // standing height (balcony), metres
   attribute vec4 iAnim;   // clipA, clipB, blend, phase (beats)
   attribute vec4 iLook;   // tint hue shift, brightness, fade (0..1), mirror (+1 / -1)
-  varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vFade; varying float vH;
+  varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vFade; varying float vH; varying float vSkin;
   mat4 bone(float clip, float frame, float b) {
     float y = clip * uFrames + frame + 0.5;
     float x = b * 3.0;
-    vec4 r0 = texture2D(uBones, vec2((x + 0.5) / 66.0, y / (uFrames * 4.0)));
-    vec4 r1 = texture2D(uBones, vec2((x + 1.5) / 66.0, y / (uFrames * 4.0)));
-    vec4 r2 = texture2D(uBones, vec2((x + 2.5) / 66.0, y / (uFrames * 4.0)));
+    vec4 r0 = texture2D(uBones, vec2((x + 0.5) / 66.0, y / (uFrames * uClips)));
+    vec4 r1 = texture2D(uBones, vec2((x + 1.5) / 66.0, y / (uFrames * uClips)));
+    vec4 r2 = texture2D(uBones, vec2((x + 2.5) / 66.0, y / (uFrames * uClips)));
     return mat4(vec4(r0.x, r1.x, r2.x, 0.0), vec4(r0.y, r1.y, r2.y, 0.0), vec4(r0.z, r1.z, r2.z, 0.0), vec4(r0.w, r1.w, r2.w, 1.0));
   }
   mat4 skin(float clip, float f0, float f1, float t) {
@@ -47,7 +48,7 @@ const VS = /* glsl */`
     float c = cos(iPose.z), s = sin(iPose.z);
     p = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
     n = vec3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z);
-    vec3 w = p + vec3(iPose.x, 0.0, iPose.y);
+    vec3 w = p + vec3(iPose.x, iLift, iPose.y);
     vW = w; vN = normalize(n); vH = position.y;
     // vertex colours are sRGB bytes -> linear, with a per-person tint so outfits never repeat exactly
     vec3 col = pow(color, vec3(2.2));
@@ -66,6 +67,7 @@ const VS = /* glsl */`
     float h = iLook.x * (1.0 - skin);
     vec3 rot = sat * cos(h) + cross(vec3(0.577), sat) * sin(h) + vec3(0.577) * dot(vec3(0.577), sat) * (1.0 - cos(h));
     vCol = max(vec3(0.0), (lum + rot) * mix(iLook.y * 0.8, 1.0, skin));
+    vSkin = skin;
     vFade = iLook.z;
     gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
   }`;
@@ -74,29 +76,52 @@ const FS = /* glsl */`
   precision highp float;
   uniform vec3 uWash, uKey, uRim, uRimDir, uFog; uniform float uFogNear, uFogFar, uStrobe, uExposure;
   uniform vec4 uSpots[8]; uniform vec3 uSpotCol[8]; uniform vec3 uCam;
-  varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vFade; varying float vH;
+  uniform vec4 uBall; uniform float uBallRot;
+  varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vFade; varying float vH; varying float vSkin;
   float bayer(vec2 p) { vec2 q = mod(floor(p), 4.0); return mod(q.x * 2.0 + q.y * 3.0 + q.x * q.y * 5.0, 16.0) / 16.0; }
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main() {
     if (vFade < 0.999 && bayer(gl_FragCoord.xy) > vFade) discard;
     vec3 N = normalize(vN); vec3 V = normalize(uCam - vW);
-    vec3 L = vec3(0.0);
+    if (dot(N, V) < -0.2) N = -N;
+    float dist = length(uCam - vW);
+    vec3 L = vec3(0.0), S = vec3(0.0);
     // soft wash from the room, darker towards the feet
     L += uWash * (0.55 + 0.45 * N.y) * (0.35 + 0.65 * smoothstep(0.0, 1.6, vH));
-    // booth lights from the front (the camera side)
-    L += uKey * max(0.0, dot(N, normalize(uCam - vW + vec3(0.0, 1.5, 0.0)))) * 0.9;
+    // booth spill: only the first rows catch it
+    vec3 Lk = normalize(uCam - vW + vec3(0.0, 1.2, 0.0));
+    float near = 1.0 / (1.0 + 0.05 * dist * dist);
+    L += uKey * max(0.0, dot(N, Lk)) * (0.4 + 2.2 * near);
     // rim light from the rig behind and above: the classic club silhouette
-    float rim = pow(1.0 - max(0.0, dot(N, V)), 2.2);
-    L += uRim * (max(0.0, dot(N, normalize(uRimDir))) * 0.7 + rim * 1.2);
-    // pools of light on the floor (moving-head spots) light whoever stands in them
+    vec3 Lr = normalize(uRimDir);
+    float rim = pow(1.0 - max(0.0, dot(N, V)), 2.4);
+    L += uRim * (max(0.0, dot(N, Lr)) * 0.6 + rim * smoothstep(-0.2, 0.6, N.y + 0.3) * 1.1);
+    // pools of light on the floor (moving-head spots) light whoever stands in them, mostly from above
     for (int i = 0; i < 8; i++) {
       vec4 s = uSpots[i]; if (s.w <= 0.0) continue;
       float d = length(vW.xz - s.xy);
       float k = exp(-d * d / (s.z * s.z)) * s.w;
-      L += uSpotCol[i] * k * (0.4 + 0.6 * max(0.0, N.y + 0.3));
+      L += uSpotCol[i] * k * (0.3 + 0.7 * max(0.0, N.y + 0.2));
+      S += uSpotCol[i] * k * 0.5 * pow(max(0.0, dot(N, normalize(vec3(0.0, 1.0, 0.0) + V))), 18.0);
     }
-    L += vec3(uStrobe) * (0.35 + 0.65 * max(0.0, dot(N, V)));
-    vec3 c = vCol * L * uExposure;
-    float fd = clamp((length(vW - uCam) - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
+    // mirror-ball dots crawl over people too
+    if (uBall.w > 0.0) {
+      vec3 v = vW + vec3(0.0, vH * 0.0, 0.0) - uBall.xyz; float db = length(v); v /= db;
+      float az = atan(v.z, v.x) + uBallRot, el = asin(clamp(v.y, -1.0, 1.0));
+      vec2 g = vec2(az * 26.0 * max(0.2, cos(el)), el * 26.0);
+      vec2 cell = floor(g), f = fract(g) - 0.5;
+      float h = hash(cell);
+      float dot1 = smoothstep(0.26, 0.1, length(f + (vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5) * 0.3));
+      L += vec3(1.0, 0.95, 0.9) * dot1 * step(0.25, h) * (0.5 + h) * uBall.w * max(0.0, dot(N, -v)) * 6.0 / (db * db + 2.0);
+    }
+    // strobe from the rig: tops of heads and shoulders
+    L += vec3(uStrobe) * (0.15 + 0.85 * max(0.0, N.y));
+    // skin sheen: dark skin reads by its highlights, not by being lifted to grey
+    vec3 H = normalize(Lk + V), Hr = normalize(Lr + V);
+    float fres = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(N, V)), 5.0);
+    vec3 sheen = (uKey * (0.4 + 2.2 * near) * pow(max(0.0, dot(N, H)), 28.0) * 1.6 + uRim * pow(max(0.0, dot(N, Hr)), 16.0) * 0.9 + uWash * 0.25 * fres) * vSkin;
+    vec3 c = (vCol * L + sheen * 0.55 + S * (0.15 + 0.5 * vSkin)) * uExposure;
+    float fd = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
     c = mix(c, uFog, fd * 0.7);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
@@ -118,6 +143,7 @@ export class Crowd {
       uStrobe: { value: 0 }, uExposure: { value: 1 }, uCam: { value: new THREE.Vector3(0, 1.7, 0) },
       uSpots: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
       uSpotCol: { value: Array.from({ length: 8 }, () => new THREE.Color()) },
+      uBall: { value: new THREE.Vector4() }, uBallRot: { value: 0 }, uClips: { value: man.clips.length },
     };
     this.bodies = man.bodies.map(b => {
       const g = new THREE.InstancedBufferGeometry();
@@ -164,14 +190,21 @@ export class Crowd {
     const minx = Math.min(...poly.map(p => p[0])), maxx = Math.max(...poly.map(p => p[0]));
     const minz = Math.min(...poly.map(p => p[1])), maxz = Math.max(...poly.map(p => p[1]));
     const pts = [];
-    const spacing = venue === undefined ? 0.6 : (n > 300 ? 0.55 : 0.75);
+    const big = n > 300, spacing = n > 600 ? 0.5 : big ? 0.47 : 0.75;
     let tries = 0;
     while (pts.length < n && tries < n * 400) {
       tries++;
       // denser towards the booth: sample z with a bias
-      const u = r();
-      const z = maxz - (maxz - minz) * Math.pow(u, n > 300 ? 0.9 : 0.75);
-      const x = minx + (maxx - minx) * r();
+      let x, z;
+      if (pts.length && r() < 0.55) {
+        // people come in groups: stand next to someone already there
+        const o = pts[Math.floor(r() * pts.length)], a = r() * Math.PI * 2, d = spacing * (1.05 + 0.4 * r());
+        x = o.x + Math.cos(a) * d; z = o.z + Math.sin(a) * d;
+      } else {
+        const u = r();
+        z = maxz - (maxz - minz) * Math.pow(u, n > 600 ? 1.5 : big ? 1.05 : 0.75);
+        x = minx + (maxx - minx) * r();
+      }
       if (!inPoly(x, z)) continue;
       if (keep.some(([x0, z0, x1, z1]) => x > Math.min(x0, x1) && x < Math.max(x0, x1) && z < Math.max(z0, z1) && z > Math.min(z0, z1))) continue;
       const sp = spacing * (0.8 + 0.4 * r()) * (1 + (-z) * 0.01);
@@ -180,14 +213,24 @@ export class Crowd {
     }
     // order: closest to the floor's centre front first (they arrive first and leave last)
     for (const p of pts) p.k = Math.hypot(p.x * 0.55, p.z - maxz) + r() * 4.5;
+    // balcony: a loose row along the rail, standing up there; they drift in through the night
+    const bal = venue.balcony;
+    if (bal) {
+      const m = Math.round(bal.n * Math.min(1, n / venue.crowd.max)); let bt = 0;
+      while (m > 0 && pts.filter(p => p.y).length < m && bt++ < m * 200) {
+        const z = bal.z0 + (bal.z1 - bal.z0) * Math.pow(r(), 1.6), x = bal.x0 + (bal.x1 - bal.x0) * r();
+        if (pts.some(p => p.y && (p.x - x) ** 2 + (p.z - z) ** 2 < 0.36)) continue;
+        pts.push({ x, z, y: bal.y, k: 3 + r() * 16 });
+      }
+    }
     pts.sort((a, b) => a.k - b.k);
     const byBody = new Map();
     pts.forEach((p, i) => {
       const body = this.pickBody(r);
-      const face = Math.atan2(-p.x, -p.z) + (r() - 0.5) * 0.7;     // towards the booth, roughly
+      const face = Math.atan2(-p.x, -p.z) + (r() - 0.5) * (p.y ? 0.3 : 0.7);     // towards the booth, roughly
       const social = r() < 0.18;                                     // some turn to their mates
-      const person = { i, body, x: p.x, z: p.z, yaw: face + (social ? (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.8) : 0),
-        scale: 0.94 + r() * 0.1, phase: (r() < 0.5 ? 0 : 2) + (r() - 0.5) * 0.18, hue: (r() - 0.5) * 0.8, bright: 0.8 + r() * 0.35,
+      const person = { i, body, x: p.x, z: p.z, y: p.y || 0, yaw: face + (social ? (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.8) : 0),
+        scale: 0.94 + r() * 0.1, phase: Math.floor(r() * 4) + (r() - 0.5) * 0.2, style: r(), delay: 0, hue: (r() - 0.5) * 0.8, bright: 0.8 + r() * 0.35,
         mirror: r() < 0.5 ? -1 : 1, clip: CLIP.idle, target: CLIP.idle, blend: 0, prev: CLIP.idle, fade: i < present ? 1 : 0, want: 0, lazy: r(), keen: r(), slot: -1 };
       this.people.push(person);
       if (!byBody.has(body)) byBody.set(body, []);
@@ -200,13 +243,27 @@ export class Crowd {
       g.setAttribute('iPose', new THREE.InstancedBufferAttribute(pose, 4).setUsage(THREE.DynamicDrawUsage));
       g.setAttribute('iAnim', new THREE.InstancedBufferAttribute(anim, 4).setUsage(THREE.DynamicDrawUsage));
       g.setAttribute('iLook', new THREE.InstancedBufferAttribute(look, 4).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('iLift', new THREE.InstancedBufferAttribute(new Float32Array(list.map(p => p.y)), 1));
       g.instanceCount = N;
       const mesh = new THREE.Mesh(g, body.mat); mesh.frustumCulled = false; mesh.userData = { list };
       list.forEach((p, k) => { p.slot = k; p.mesh = mesh; });
       this.meshes.push(mesh); this.group.add(mesh);
     }
+    // contact shadows: one soft dark disc under each person, hidden while they're not on the floor
+    if (this.shadows) { this.group.remove(this.shadows); this.shadows.geometry.dispose(); }
+    const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2);
+    const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: venue.crowd.max > 600 ? 0.5 : 0.62 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float uK; varying vec2 vUv; void main() { float r = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.0, 0.0, 0.0, uK * smoothstep(1.0, 0.15, r)); }' });
+    this.shadows = new THREE.InstancedMesh(sg, sm, this.people.length); this.shadows.frustumCulled = false; this.shadows.renderOrder = -1;
+    this.group.add(this.shadows); this.shadowT = 0; this.updateShadows();
     this.writeAll();
     return pts.length;
+  }
+  updateShadows() {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    this.people.forEach((p, k) => { const s = p.fade > 0.5 ? 0.62 * p.scale : 0; m.compose(v.set(p.x, p.y + 0.004, p.z), q, sc.set(s, 1, s * 0.85)); this.shadows.setMatrixAt(k, m); });
+    this.shadows.instanceMatrix.needsUpdate = true;
   }
   writeAll() {
     for (const m of this.meshes) {
@@ -228,18 +285,23 @@ export class Crowd {
     for (let k = 0; k < n; k++) {
       const p = this.people[k];
       p.want = k < present ? 1 : 0;
-      p.fade += Math.sign(p.want - p.fade) * Math.min(Math.abs(p.want - p.fade), dt * 0.6);
-      // what this person feels like doing at this energy (some are keener than others)
-      const e = energy + (p.keen - 0.5) * 0.35;
-      let t = e < 0.22 ? CLIP.idle : e < 0.55 ? CLIP.groove : e < 0.8 ? CLIP.bounce : CLIP.groove;
-      if (drop > 0 && p.keen > 0.25) t = CLIP.hands;
-      else if (e > 0.8) t = (p.lazy > 0.4) ? CLIP.bounce : CLIP.hands;
+      p.fade += Math.sign(p.want - p.fade) * Math.min(Math.abs(p.want - p.fade), dt * 3);
+      // what this person feels like doing at this energy: everyone has a style (some shuffle, some sway, some point)
+      const e = energy + (p.keen - 0.5) * 0.35, st = p.style;
+      let t;
+      if (e < 0.22) t = st < 0.5 ? CLIP.idle : CLIP.sway;
+      else if (e < 0.55) t = st < 0.45 ? CLIP.groove : st < 0.75 ? CLIP.sway : CLIP.shuffle;
+      else if (e < 0.8) t = st < 0.35 ? CLIP.bounce : st < 0.65 ? CLIP.shuffle : st < 0.85 ? CLIP.groove : CLIP.point;
+      else t = p.keen > 0.78 ? CLIP.hands : st < 0.4 ? CLIP.bounce : st < 0.7 ? CLIP.shuffle : CLIP.point;
+      // on a drop about a third throw their hands up, others point, the rest keep doing their thing
+      if (drop > 0) { if (p.keen > 0.72) t = CLIP.hands; else if (p.keen > 0.58) t = CLIP.point; }
       if (t !== p.target && p.blend === 0) {
-        // change on the next downbeat-ish moment, not all at once
-        if (Math.random() < dt * (2 + 3 * p.keen)) { p.target = t; p.prev = p.clip; p.clip = t; p.blend = 0.0001; p.dir = 1; }
+        // changes ripple through the room over a couple of bars instead of all at once
+        if (Math.random() < dt * (0.5 + 1.5 * p.keen) * (drop > 0 ? 3 : 1)) { p.target = t; p.prev = p.clip; p.clip = t; p.blend = 0.0001; p.dir = 1; }
       }
       if (p.blend > 0) { p.blend += dt * 2.5; if (p.blend >= 1) { p.blend = 0; p.prev = p.clip; } }
     }
+    if (this.shadows && (this.shadowT += dt) > 0.3) { this.shadowT = 0; this.updateShadows(); }
     for (const m of this.meshes) {
       const { list } = m.userData; const g = m.geometry;
       const A = g.attributes.iAnim.array, L = g.attributes.iLook.array;

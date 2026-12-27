@@ -390,13 +390,13 @@ export function renderTrack(t, sr = 44100, onProgress = () => {}) {
   for (let h = 0; h < nh; h++) {
     let a = 0, b = 0, c = 0; const s0 = h * hop, s1 = Math.min(len, s0 + hop);
     for (let i = s0; i < s1; i++) {
-      const lo = kick[i] + bass[i] * 0.8;
+      const lo = kick[i] + bass[i] * 0.55;
       const mi = muL[i] + vxL[i] + drL[i] * 0.7 + pcL[i] * 0.7 + fxL[i] * 0.5;
       const hi = hiL[i] * 2.2 + drL[i] * 0.2;
       a += lo * lo; b += mi * mi; c += hi * hi;
     }
     const n = Math.max(1, s1 - s0);
-    low[h] = clamp(Math.sqrt(a / n) * gain * 330, 0, 255); mid[h] = clamp(Math.sqrt(b / n) * gain * 520, 0, 255); high[h] = clamp(Math.sqrt(c / n) * gain * 900, 0, 255);
+    low[h] = clamp(Math.sqrt(a / n) * gain * 215, 0, 255); mid[h] = clamp(Math.sqrt(b / n) * gain * 520, 0, 255); high[h] = clamp(Math.sqrt(c / n) * gain * 1150, 0, 255);
   }
   const energy = new Float32Array(bars);
   for (let bar = 0; bar < bars; bar++) {

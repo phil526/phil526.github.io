@@ -27,6 +27,8 @@ export const VENUES = {
     floor: [[-9.5, -2.4], [9.5, -2.4], [13.2, -15.0], [-13.2, -15.0]],
     keepOut: [],
     crowd: { start: 380, max: 520 },
+    // balcony along the back wall (rail front at z -15.8, floor 3.45 m, rail top 4.5 m), worked out from the plate
+    balcony: { y: 3.45, front: -15.8, z0: -16.1, z1: -17.4, x0: -8.6, x1: 9.7, n: 40, top: 4.5 },
     view: { u: 0.5, hz: 0.6, zoom: 1.0 },
     led: [1.0, 0.1, 0.05], wash: [0.7, 0.07, 0.04],
     lights: {

@@ -68,6 +68,15 @@ export class Booth {
     const lip = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.05), M.desk); lip.position.set(0, DESK_Y + 0.03, -1.02); s.add(lip);
     this.strip = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.008, 0.008), new THREE.MeshBasicMaterial({ color: 0xff2010 }));
     this.strip.position.set(0, DESK_Y + 0.088, -1.0); s.add(this.strip);
+    // rubber mat under the gear, and what's always on a booth desk: headphones, a cup, a USB stick
+    const mat = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.004, 0.56), M.rubber); mat.position.set(0, DESK_Y + 0.002, -0.53); s.add(mat);
+    const hp = new THREE.Group();
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.009, 8, 32, Math.PI), new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.5 })); band.rotation.x = -Math.PI / 2; hp.add(band);
+    for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 24), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45, metalness: 0.3 })); cup.position.set(sx * 0.085, 0.0, 0.0); hp.add(cup); }
+    hp.position.set(-0.68, DESK_Y + 0.02, -0.78); hp.rotation.y = 0.3; s.add(hp);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.11, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.25, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+    cup.scale.setScalar(0.62); cup.position.set(0.74, DESK_Y + 0.035, -0.66); s.add(cup);
+    const usb = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.008, 0.05), new THREE.MeshStandardMaterial({ color: 0xc02030, roughness: 0.4 })); usb.position.set(0.66, DESK_Y + 0.004, -0.62); usb.rotation.y = 0.7; s.add(usb);
     // lights: a warm gooseneck from behind the mixer, plus colour spill from the room that the game drives
     const key = new THREE.SpotLight(0xffe2c0, 3.2, 3, 0.9, 0.7, 1.2); key.position.set(0, DESK_Y + 0.55, -0.98); key.target.position.set(0, DESK_Y, -0.45); s.add(key, key.target);
     this.spill = new THREE.DirectionalLight(0xff2010, 0.8); this.spill.position.set(0.3, 2.5, -3); s.add(this.spill);
@@ -182,7 +191,7 @@ export class Booth {
       for (let i = 0; i <= 8; i++) { const zz = L.tempo.z0 + (L.tempo.z1 - L.tempo.z0) * i / 8; g.fillRect(L.tempo.x - 11, zz - 0.25, i === 4 ? 7 : 4, 0.5); }
       g.fillText('−', L.tempo.x - 16, L.tempo.z0 + 3); g.fillText('+', L.tempo.x - 16, L.tempo.z1 - 3);
       g.font = `700 10px ${FONT}`; g.fillStyle = '#8c9098'; g.textAlign = 'left';
-      g.fillText(d === 0 ? 'DECK 1' : 'DECK 2', 8, 410);
+      g.textAlign = 'left'; g.fillText(d === 0 ? 'DECK 1' : 'DECK 2', 62, 412); g.textAlign = 'center';
       g.textAlign = 'center'; g.fillStyle = '#5c6068'; g.font = `600 7px ${FONT}`;
       g.fillText('FF-3K  MULTI PLAYER', 160, 412);
       // jog ring print
@@ -194,8 +203,8 @@ export class Booth {
     const padCol = [0xff2a5a, 0x2ad1ff, 0x7dff3a, 0xffa21a];
     L.pads.forEach((pd, i) => this.button(u, `${d}.hot${i}`, pd.x + pd.w / 2 - 22 + 22, pd.z, pd.w, pd.h, padCol[i], { label: 'ABCD'[i], body: 0x141518 }));
     L.loops.forEach(l => this.button(u, `${d}.${l.id}`, l.x + 22, l.z, l.w, l.h, 0xffb020, { label: l.lab }));
-    this.button(u, `${d}.cue`, L.cue.x, L.cue.z, L.cue.r, L.cue.r, 0xff8a00, { round: true, label: 'CUE', hold: true });
-    this.button(u, `${d}.play`, L.play.x, L.play.z, L.play.r, L.play.r, 0x22ff55, { round: true, label: '▶ ❚❚' });
+    this.button(u, `${d}.cue`, L.cue.x, L.cue.z, L.cue.r, L.cue.r, 0xff9a10, { round: true, label: 'CUE', hold: true });
+    this.button(u, `${d}.play`, L.play.x, L.play.z, L.play.r, L.play.r, 0x22ff55, { round: true, label: '▶/II' });
     this.button(u, `${d}.sync`, L.sync.x, L.sync.z, L.sync.w, L.sync.h, 0x3aa8ff, { label: 'SYNC' });
     this.button(u, `${d}.range`, L.range.x, L.range.z, L.range.w, L.range.h, 0xff3a3a, { label: '±8%' });
     p.tempo = this.fader(u, `${d}.tempo`, L.tempo.x, L.tempo.z0 + 6, L.tempo.z1 - 6, false, 0.5);
@@ -208,20 +217,20 @@ export class Booth {
       g.font = `600 6.5px ${FONT}`;
       L.ch.forEach((cx, i) => {
         for (const [lab, z] of [['TRIM', L.trim], ['HI', L.hi], ['MID', L.mid], ['LOW', L.low], ['FILTER', L.filter]]) {
-          g.fillText(lab, cx, z - 16);
+          g.fillText(lab, cx, z + 21);
           // tick ring around each knob
           for (let k = 0; k <= 10; k++) { const a = (-135 + 27 * k) * Math.PI / 180 - Math.PI / 2; g.fillRect(cx + Math.cos(a) * 15 - 0.3, z + Math.sin(a) * 15 - 0.3, 0.6, 0.6); }
         }
         g.font = `700 11px ${FONT}`; g.fillText(String(i + 1), cx, L.fader[1] + 9); g.font = `600 6.5px ${FONT}`;
         g.fillText('CUE', cx, L.cue - 12);
         for (let k = 0; k <= 10; k++) { const zz = L.fader[0] + (L.fader[1] - L.fader[0]) * k / 10; g.fillRect(cx - 14, zz - 0.2, k % 5 ? 3 : 5, 0.4); }
-        g.fillText('LP', cx - 13, L.filter + 15); g.fillText('HP', cx + 13, L.filter + 15);
+        g.fillText('LP', cx - 16, L.filter + 12); g.fillText('HP', cx + 16, L.filter + 12);
       });
       g.fillText('HEADPHONES', L.left.x, L.left.phmix - 24); g.fillText('CUE ⟷ MASTER', L.left.x, L.left.phmix - 16); g.fillText('LEVEL', L.left.x, L.left.phlvl - 16);
       g.fillText('SPLIT', L.left.x, L.left.split - 11); g.fillText('SAMPLER', L.left.x, L.left.horn - 14);
       g.fillText('BEAT FX', L.right.x, L.right.types[0] - 15); g.fillText('BEATS', L.right.x, L.right.beats[0] - 12);
       g.fillText('CH', L.right.x, L.right.target[0] - 12); g.fillText('DEPTH', L.right.x, L.right.depth - 16);
-      g.fillText('CROSSFADER', (L.xf.x0 + L.xf.x1) / 2, L.xf.z - 11);
+      g.fillText('CROSSFADER', (L.xf.x0 + L.xf.x1) / 2, L.xf.z + 10);
       g.fillStyle = '#5c6068'; g.font = `700 8px ${FONT}`; g.fillText('FF-M2  CLUB MIXER', W / 2, 14);
       // meter windows
       g.fillStyle = '#050505'; for (const mx of L.meters.x) g.fillRect(mx - 4, L.meters.z0 - 2, 8, L.meters.z1 - L.meters.z0 + 4);
@@ -309,8 +318,9 @@ export class Booth {
         if (c.horizontal) c.cap.position.x = off; else c.cap.position.z = c.id.endsWith('tempo') ? off : -off;
       } else if (c.type === 'button') {
         const lit = state.lit[c.id] || 0;
-        const k = (c.pressed ? 0.7 : 0) + lit;
-        c.mat.emissiveIntensity = 0.04 + 1.8 * k;
+        const k = Math.min(1, (c.pressed ? 0.6 : 0) + lit);
+        c.mat.emissiveIntensity = 0.03 + 0.9 * k;
+        c.mat.color.setHex(0x1e1f23).lerp(c.color, 0.25 * k);
         if (c.ring) c.ring.material.color.copy(c.color).multiplyScalar(0.15 + 0.85 * lit);
         c.mesh.children[0].position.y = (c.pressed ? 1.5 : 3) * MM;
       } else if (c.type === 'jog') {
@@ -331,7 +341,7 @@ export class Booth {
     });
     this.spill.color.copy(state.spill); this.spill.intensity = 0.4 + 1.6 * state.spillI;
     this.strip.material.color.copy(state.spill).multiplyScalar(0.6 + 0.8 * state.spillI);
-    this.flash.intensity = state.strobe * 30;
+    this.flash.intensity = state.strobe * 5;
   }
   render(r, x, y, w, h) {
     r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.setScissorTest(true);
