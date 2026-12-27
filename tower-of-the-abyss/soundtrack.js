@@ -3,7 +3,9 @@
    recording yet fall back to the live synth score (score.js). */
 function createSoundtrack(ctx, output, score) {
   'use strict';
-  const realm = ['ember', 'briar', 'rime', 'eclipse', 'tide', 'storm', 'sakura', 'abyss'];
+  // Drowned Shrine and Ghost Sakura borrow a sister realm's theme until their own
+  // recordings arrive (ChatGPT's download links for those two expired).
+  const realm = ['ember', 'briar', 'rime', 'eclipse', 'rime', 'storm', 'briar', 'abyss'];
   const battles = ['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd'];
   const bosses = ['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd'];
   // Where a track's loop begins when it has an intro (in seconds).

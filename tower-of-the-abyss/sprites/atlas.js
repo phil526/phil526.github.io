@@ -73,6 +73,16 @@ window.SPRITE_ATLAS = {
   }
  },
  "monsters": {
+  "bat": {
+   "src": "sprites/bat.webp",
+   "w": 351,
+   "h": 263,
+   "ax": 178.7,
+   "ay": 257.6,
+   "body": 200,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
   "brute": {
    "src": "sprites/brute.webp",
    "w": 362,
@@ -103,6 +113,16 @@ window.SPRITE_ATLAS = {
    "face": "right",
    "tone": "#ff7a2f"
   },
+  "fox": {
+   "src": "sprites/fox.webp",
+   "w": 291,
+   "h": 209,
+   "ax": 136.1,
+   "ay": 206.9,
+   "body": 200,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
   "hawk": {
    "src": "sprites/hawk.webp",
    "w": 383,
@@ -123,6 +143,16 @@ window.SPRITE_ATLAS = {
    "face": "right",
    "tone": "#ffd27a"
   },
+  "knight": {
+   "src": "sprites/knight.webp",
+   "w": 435,
+   "h": 301,
+   "ax": 191.6,
+   "ay": 298.2,
+   "body": 250,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
   "kuzunoha": {
    "src": "sprites/kuzunoha.webp",
    "w": 358,
@@ -132,6 +162,26 @@ window.SPRITE_ATLAS = {
    "body": 280,
    "face": "right",
    "tone": "#6fb8ff"
+  },
+  "lantern": {
+   "src": "sprites/lantern.webp",
+   "w": 272,
+   "h": 221,
+   "ax": 128.3,
+   "ay": 213.7,
+   "body": 200,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
+  "maw": {
+   "src": "sprites/maw.webp",
+   "w": 452,
+   "h": 304,
+   "ax": 216.7,
+   "ay": 298.5,
+   "body": 250,
+   "face": "right",
+   "tone": "#ffd27a"
   },
   "mizuchi": {
    "src": "sprites/mizuchi.webp",
@@ -173,6 +223,26 @@ window.SPRITE_ATLAS = {
    "face": "right",
    "tone": "#8dff5a"
   },
+  "samurai": {
+   "src": "sprites/samurai.webp",
+   "w": 295,
+   "h": 255,
+   "ax": 129.1,
+   "ay": 252.9,
+   "body": 250,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
+  "slime": {
+   "src": "sprites/slime.webp",
+   "w": 408,
+   "h": 288,
+   "ax": 195.2,
+   "ay": 280.3,
+   "body": 240,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
   "sovereign": {
    "src": "sprites/sovereign.webp",
    "w": 334,
@@ -183,6 +253,16 @@ window.SPRITE_ATLAS = {
    "face": "right",
    "tone": "#a64dff"
   },
+  "spark": {
+   "src": "sprites/spark.webp",
+   "w": 375,
+   "h": 248,
+   "ax": 184.1,
+   "ay": 236.2,
+   "body": 200,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
   "titan": {
    "src": "sprites/titan.webp",
    "w": 346,
@@ -192,6 +272,36 @@ window.SPRITE_ATLAS = {
    "body": 280,
    "face": "right",
    "tone": "#7fe6ff"
+  },
+  "voidknight": {
+   "src": "sprites/voidknight.webp",
+   "w": 375,
+   "h": 269,
+   "ax": 170.5,
+   "ay": 264.4,
+   "body": 250,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
+  "wisp": {
+   "src": "sprites/wisp.webp",
+   "w": 342,
+   "h": 280,
+   "ax": 154.3,
+   "ay": 259.1,
+   "body": 200,
+   "face": "right",
+   "tone": "#ffd27a"
+  },
+  "wraith": {
+   "src": "sprites/wraith.webp",
+   "w": 373,
+   "h": 266,
+   "ax": 182.9,
+   "ay": 262.5,
+   "body": 250,
+   "face": "right",
+   "tone": "#ffd27a"
   }
  }
 };
