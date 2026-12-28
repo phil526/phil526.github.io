@@ -1,7 +1,8 @@
-/* Five battle-interface styles for Philip to choose from (28 Dec): sleek,
+/* Five interface styles made for Philip to choose from (28 Dec): sleek,
    simple fantasy looks of our own instead of the reference clip's diamonds and
-   dark bars. Off unless <html data-ui="..."> is set (?ui=moon etc., kept in
-   localStorage 'abyss-ui'). Each only restyles; layout and controls stay. */
+   dark bars. He picked CELESTIAL ('star'), which index.html now sets by default;
+   the others stay as ?ui=moon etc. previews and ?ui=classic is the old look.
+   Each only restyles; layout and controls stay. */
 
 /* ---------- shared resets for every style ---------- */
 html[data-ui] .diamond {
@@ -126,10 +127,12 @@ html[data-ui='moon'] .tactics .command:focus-visible {
   background: linear-gradient(90deg, #ffffff3a, #ffffff08);
   border-radius: 10rem;
 }
-html[data-ui='moon'] .reading {
-  left: 270rem;
-  right: 24rem;
-  bottom: 12rem;
+@media (min-aspect-ratio: 9/10) {
+  html[data-ui='moon'] .reading {
+    left: 270rem;
+    right: 24rem;
+    bottom: 12rem;
+  }
 }
 html[data-ui='moon'] .roomcount,
 html[data-ui='moon'] .orderbox > span {
@@ -234,10 +237,12 @@ html[data-ui='vellum'] .tactics .command:focus-visible {
 html[data-ui='vellum'] .tactics :is(.command-extra, .command-mana, .stance-type, .cost) {
   color: #7a5222 !important;
 }
-html[data-ui='vellum'] .reading {
-  left: 270rem;
-  right: 24rem;
-  bottom: 12rem;
+@media (min-aspect-ratio: 9/10) {
+  html[data-ui='vellum'] .reading {
+    left: 270rem;
+    right: 24rem;
+    bottom: 12rem;
+  }
 }
 html[data-ui='vellum'] .roomcount,
 html[data-ui='vellum'] .orderbox > span {
@@ -439,10 +444,12 @@ html[data-ui='ember'] .tactics .command:focus-visible {
   background: linear-gradient(90deg, #ff8a3d55, #ff8a3d00);
   box-shadow: inset 4rem 0 0 var(--ember);
 }
-html[data-ui='ember'] .reading {
-  left: 270rem;
-  right: 24rem;
-  bottom: 12rem;
+@media (min-aspect-ratio: 9/10) {
+  html[data-ui='ember'] .reading {
+    left: 270rem;
+    right: 24rem;
+    bottom: 12rem;
+  }
 }
 html[data-ui='ember'] .roomcount,
 html[data-ui='ember'] .orderbox > span {
@@ -544,12 +551,116 @@ html[data-ui='star'] .tactics .command:focus-visible {
   background: linear-gradient(90deg, #f3d48a40, #f3d48a05);
   border-radius: 4rem;
 }
-html[data-ui='star'] .reading {
-  left: 270rem;
-  right: 24rem;
-  bottom: 12rem;
+@media (min-aspect-ratio: 9/10) {
+  html[data-ui='star'] .reading {
+    left: 270rem;
+    right: 24rem;
+    bottom: 12rem;
+  }
 }
 html[data-ui='star'] .roomcount,
 html[data-ui='star'] .orderbox > span {
   color: var(--gold) !important;
+}
+
+/* ---------- Celestial outside battle (Philip picked it 28 Dec) ----------
+   Same midnight blue and star gold on the menus, party cards, formation,
+   inn, map and traders, in place of the old brown-black panels. */
+html[data-ui='star'] .tool {
+  background: #0e1533cc;
+}
+html[data-ui='star'] #hud .tool.innlink {
+  background: linear-gradient(120deg, #26306af5, #121a45e3);
+}
+html[data-ui='star'] #hud .tool.innlink:is(.hover, .focus, :focus-visible),
+html[data-ui='star'] .dialog .x:is(.focus, .hover, :focus-visible) {
+  background: #33407e;
+}
+html[data-ui='star'] .roster .charter {
+  background: #0b1029;
+}
+html[data-ui='star'] .classseal {
+  background: #10173aef;
+}
+html[data-ui='star'] .roster .charter:is(.hover, .focus, :focus-visible) .classseal {
+  background: #26306a;
+}
+html[data-ui='star'] .keys kbd {
+  background: #0e1533b0;
+}
+html[data-ui='star'] .destination {
+  background: linear-gradient(120deg, #1e2858ee, #0b1029ee);
+}
+html[data-ui='star'] .main-choice:after {
+  background: linear-gradient(90deg, transparent, #0b1029 23%, #18214a 70%, transparent);
+}
+html[data-ui='star'] .form-row {
+  background: linear-gradient(180deg, #141c3ecc, #0b1029e6);
+}
+html[data-ui='star'] .form-row.front {
+  background: linear-gradient(180deg, #1e2452cc, #0b1029e6);
+}
+html[data-ui='star'] .form-card {
+  background: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--c, #c9a36a) 22%, #141a3a), #0a0e24 80%);
+}
+html[data-ui='star'] :is(.char-level, .inn-purse) {
+  background: #0b1029d4;
+}
+html[data-ui='star'] .inn-choice {
+  background: linear-gradient(120deg, #1e2858f2, #0b1029ed 79%);
+}
+html[data-ui='star'] .inn-choice.unavailable {
+  background: #10142ee6;
+}
+html[data-ui='star'] .inn-choice:is(.hover, .focus, :focus-visible) {
+  background: linear-gradient(120deg, #2c3874fa, #121a45ef);
+  border-color: #f3d48a;
+}
+html[data-ui='star'] :is(.inn-choice, .hire-card, .file-button) {
+  box-shadow:
+    inset 0 0 0 3rem #0b1029,
+    inset 0 0 0 4rem #f3d48a44,
+    0 5rem 14rem #02041099;
+}
+html[data-ui='star'] .hire-card {
+  background: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--c, #c9a36a) 22%, #141a3a), #0a0e24 78%);
+}
+html[data-ui='star'] .file-button {
+  background: linear-gradient(100deg, #141c3e, #0b1029ea);
+}
+html[data-ui='star'] .file-button:is(.focus, .hover, :focus-visible) {
+  background: linear-gradient(100deg, #2c3874, #121a45eb);
+}
+html[data-ui='star'] .inn-signet {
+  background: #0b1029;
+}
+html[data-ui='star'] .inn-talk {
+  background: linear-gradient(90deg, transparent, #0b1029d9 8%, #0e1533ec 92%, transparent);
+}
+html[data-ui='star'] .inn-tabs {
+  background: #0b102991;
+}
+html[data-ui='star'] .hero-pick {
+  background: linear-gradient(120deg, #161d40, #0b1029d6);
+}
+html[data-ui='star'] .hero-pick.on {
+  background: linear-gradient(90deg, #26306a, #33407e);
+}
+html[data-ui='star'] .weapon-link {
+  background: linear-gradient(90deg, #1a2350, #121a45);
+}
+html[data-ui='star'] .branch {
+  background: linear-gradient(120deg, #1e285899, #0b1029);
+}
+html[data-ui='star'] .atlas .atlas-enter {
+  background: linear-gradient(#2e3a80, #151c4a);
+}
+html[data-ui='star'] .atlas-border i:after {
+  background: #2e3a80b5;
+}
+html[data-ui='star'] .tr-panel {
+  background: radial-gradient(ellipse at 45% -30%, var(--grain), transparent 68%), #0b1029ed;
+}
+html[data-ui='star'] .tr-tile {
+  background: radial-gradient(ellipse at center 30%, var(--grain), transparent 76%), #10163a;
 }
