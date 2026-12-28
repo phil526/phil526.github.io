@@ -36,6 +36,9 @@ export function guess(name,agent=navigator.userAgent){
 }
 const asked=new URLSearchParams(location.search).get('quality'),card=cardName()
 let most=recall('ceiling');if(!Number.isInteger(most)||most<0||most>3)most=3
+// Until 28 Dec the floors he had left were never let go, so the card filled up the longer he played
+// and every lost picture pushed Automatic down a step for good. Each device gets one fresh start.
+if(recall('fresh')!==1){most=3;keep('ceiling',most);keep('fresh',1)}
 // He was playing and the page went without saying goodbye: the browser or the whole card came down.
 let crashed=false
 // The old "Lighter graphics" box: ticked by hand, or by the game after it had lost the picture
