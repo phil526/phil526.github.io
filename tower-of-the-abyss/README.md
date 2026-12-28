@@ -1,6 +1,8 @@
-# Tales of the Abyss
+# Spire of the Fallen Star
 
-Legend promises the power of the gods to anyone who reaches the summit of the Transcendent Tower. Few return. Choose four heroes and take a support ally through three floors of this single-player, turn-based browser RPG.
+(Called "Tales of the Abyss" until 28 Dec 2026.)
+
+Legend promises the power of the gods to anyone who reaches the summit of the Transcendent Tower. Few return. Choose four heroes and take a support ally through eight realms of this single-player, turn-based browser RPG.
 
 [Play in your browser](https://phil526.github.io/tower-of-the-abyss/) · [Trocadero Arcade](https://phil526.github.io/)
 

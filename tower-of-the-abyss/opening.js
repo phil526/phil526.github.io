@@ -55,13 +55,13 @@ const Opening = (() => {
       );
     return (
       '<section class="start-menu"><div class="masthead">' +
-      '<h1 aria-label="Tales of the Abyss"><span>Tales</span> ' +
+      '<h1 aria-label="Spire of the Fallen Star"><span>Spire</span> ' +
       '<span class="royal-caption">' +
       royalLine() +
       'of the' +
       royalLine() +
       '</span> ' +
-      '<span>Abyss</span></h1></div><div class="title-options">' +
+      '<span>Fallen Star</span></h1></div><div class="title-options">' +
       option('newgame', 'New Game', 'Duel', !games) +
       option('loadgame', 'Load Game', 'book', games) +
       option('prologue', 'Prologue', 'moon', false) +

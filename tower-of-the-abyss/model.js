@@ -1,4 +1,4 @@
-/* Tales of the Abyss • data and turn rules. All run state is JSON serializable. */
+/* Spire of the Fallen Star (was Tales of the Abyss) • data and turn rules. All run state is JSON serializable. */
 const DB = (() => {
   const classes = [
     {

@@ -389,7 +389,7 @@
     const logo =
       '<div class="crest">' +
       row(royalLine() + '<i></i>' + royalLine(), 'subtitle') +
-      '<h1>Tales <span>of the</span> Abyss</h1></div>';
+      '<h1>Spire <span>of the</span> Fallen Star</h1></div>';
     const headline = row('<i></i>Choose your party' + span('0 / 4', 'count') + '<i></i>', 'assemble');
     stage.innerHTML = stack(
       logo +
@@ -2883,7 +2883,7 @@
       Story.show(Story.ending(leader), {
         kind: 'epilogue',
         title: 'Epilogue',
-        subtitle: 'Tales of the Abyss',
+        subtitle: 'Spire of the Fallen Star',
         done: () =>
           Story.roll(() => {
             hud.inert = stage.inert = false;
