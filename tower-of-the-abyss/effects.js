@@ -188,6 +188,44 @@
     const flash = at(tt, 0.46, 0.5) * (1 - at(tt, 0.5, 0.62));
     halo(add(foot, 0, -r * 0.2), r * 1.1, col[2], flash * 0.6);
   }
+  // Sword trail (Philip 28 Dec): a crescent that follows the blade round the
+  // melee hero's swing, thick and bright at the blade, thinning to the tail.
+  // o = pivot, R = blade reach, a0 -> a1 the sweep, u 0..1 the swing (fades
+  // out until 1.6), w = blade width.
+  function swordTrail(o, R, a0, a1, u, col, w) {
+    if (u <= 0 || u >= 1.6) return;
+    const head = ease(min(1, u));
+    const tail = ease(clamp((u - 0.25) / 1.05));
+    const fade = u > 1 ? 1 - (u - 1) / 0.6 : 1;
+    const arc = (from, k0, width) => {
+      const outer = [], inner = [];
+      for (let k = 0; k <= 20; k++) {
+        const f = k0 + ((1 - k0) * k) / 20;
+        const a = a0 + (a1 - a0) * (tail + (head - tail) * f);
+        const th = width * f ** 0.8;
+        outer.push(ray(o, a, R + th * 0.15));
+        inner.unshift(ray(o, a, R - th));
+      }
+      return outer.concat(inner);
+    };
+    if (head - tail < 0.01) return;
+    lit(() => path(arc(0, 0, w * 2.2), col[2], 0.6 * fade));
+    path(arc(0, 0, w), col[1], 0.7 * fade);
+    path(arc(0, 0.25, w * 0.85), col[2], 0.85 * fade);
+    path(arc(0, 0.55, w * 0.6), col[3] || '#fff', 0.95 * fade);
+    path(arc(0, 0.82, w * 0.3), '#ffffff', fade);
+  }
+  function trails(fx, actor, target, col, t) {
+    const dir = target.x < actor.x ? -1 : 1;
+    const flip = (a) => (dir < 0 ? a : PI - a);
+    const o = add(actor, dir * actor.h * 0.08, -actor.h * 0.1);
+    const R = actor.h * (fx.type === 'Blunt' ? 0.7 : 0.62);
+    const w = actor.h * (fx.type === 'Dagger' || fx.type === 'Piercing' ? 0.15 : 0.26);
+    // Overhead down-cut into the target; specials add a rising return cut.
+    swordTrail(o, R, flip(-PI / 2 + 0.55), flip(-PI - 0.85), (t - 0.37) / 0.12, col, w);
+    if (fx.skill > 0 && fx.name !== 'Strike')
+      swordTrail(add(o, 0, actor.h * 0.04), R * 1.05, flip(-PI + 0.95), flip(-PI / 2 - 0.35), (t - 0.5) / 0.11, col, w * 1.1);
+  }
   function path(points, color, opacity = 1, stroke = 0) {
     if (opacity <= 0) return;
     c.globalAlpha = clamp(opacity);
@@ -1203,6 +1241,8 @@
     const blow = skill ? 1 : grand ? 1.1 : enemy ? 0.45 : 0.55;
     const element = type === 'Fire' || name === 'Inferno' ? 'fire' : type === 'Dark' ? 'dark' : '';
     if (actor && (targets.length || !enemy)) stage(actor, col, t, power);
+    const melee = ['Slash', 'Dagger', 'Piercing', 'Blunt'].includes(type) || name === 'Strike';
+    if (actor && !enemy && melee && targets.length) trails(fx, actor, targets[0], col, t);
     if (cast && (targets.length || !enemy)) {
       if (name === 'Inferno') inferno(cast, targets, t);
       else
