@@ -365,6 +365,13 @@ export class Booth {
     }
     return best ? { c: best, p: null } : null;
   }
+  // where a control sits on screen, in CSS pixels (the lesson's pointing hand uses it)
+  screenPos(id, vp, H) {
+    const c = this.byId[id]; if (!c || !c.mesh.visible) return null;
+    const v = new THREE.Vector3(); c.mesh.getWorldPosition(v); v.project(this.camera);
+    if (Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) return null;
+    return { x: vp.x + (v.x + 1) / 2 * vp.w, y: H - (vp.y + (v.y + 1) / 2 * vp.h) };
+  }
   planePoint(ndc, u) {
     this.ray.setFromCamera(ndc, this.camera);
     const n = new THREE.Vector3(0, 1, 0); const y = u.position.y + u.userData.top;

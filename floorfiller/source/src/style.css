@@ -145,3 +145,24 @@ body.xbox .card p { font-size: 16px; } body.xbox nav button small { font-size: 1
 #home .hnav button { background: rgba(20,20,24,.9); border: 1px solid #33343a; padding: 10px 16px; min-height: 44px; font: 700 14px var(--font); letter-spacing: .08em; }
 #home .hnav button.sel, #home .hnav button:hover { border-color: #ff2a3a; color: #fff; background: rgba(255,42,58,.18); }
 #home .hmsg { font: 500 13px var(--mono); color: #9a9ca5; flex: 1; text-align: right; }
+
+/* v0.10: lesson hand, floor panel (requests + events), trick pops, request badges */
+#hand { position: absolute; z-index: 30; pointer-events: none; transform: translate(-8px, -4px); }
+#hand::before { content: ''; position: absolute; left: -20px; top: -22px; width: 40px; height: 40px; border: 3px solid #ffcf4a; border-radius: 50%; box-shadow: 0 0 18px #ffcf4a; animation: handring 1.1s ease-out infinite; }
+#hand svg { position: absolute; left: -2px; top: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,.7)); animation: handtap 1.1s ease-in-out infinite; }
+@keyframes handring { 0% { transform: scale(.6); opacity: 1 } 100% { transform: scale(1.5); opacity: 0 } }
+@keyframes handtap { 0%,100% { transform: translate(0,0) } 45% { transform: translate(-4px,-6px) } }
+#life { position: absolute; right: 12px; width: min(300px, 32vw); display: flex; flex-direction: column; gap: 6px; pointer-events: none; font: 500 13px var(--mono); }
+#life .split { background: rgba(6,6,8,.72); padding: 6px 10px; border-right: 3px solid var(--red); }
+#life .split .bar { display: flex; height: 6px; margin-top: 4px; background: #222; }
+#life .split .bar i { display: block; height: 100%; background: #e0913a; } #life .split .bar b { display: block; height: 100%; flex: 1; background: #3aa9e0; }
+#life .split .lab { display: flex; justify-content: space-between; color: #cfcdca; } #life .split .lab .hot { color: #ff4a50; animation: blink .8s steps(2) infinite; }
+#life .lcard { background: rgba(6,6,8,.86); padding: 7px 10px; border-right: 3px solid #ffcf4a; color: #eee; }
+#life .lcard b { display: block; font: 700 18px var(--font); letter-spacing: .05em; color: #ffcf4a; } #life .lcard.ev b { color: #fff; }
+#life .lcard small { display: block; color: #bbb; margin-top: 2px; } #life .lcard .lt { height: 3px; background: #333; margin-top: 5px; } #life .lcard .lt i { display: block; height: 100%; background: #ffcf4a; }
+@keyframes blink { 50% { opacity: .35 } }
+.pop.trick { color: #ffcf4a; font-size: clamp(26px, 3vw, 44px); } .pop.trick::before { content: '★ '; font-size: .6em; vertical-align: .25em; } .pop.info { color: #9fd8ff; }
+#tracks li .rq { background: #ffcf4a; color: #1a1000; font: 700 11px var(--mono); padding: 1px 5px; margin-left: 6px; border-radius: 2px; }
+body.xbox #life { font-size: 17px; width: min(380px, 34vw); } body.xbox #life .lcard b { font-size: 22px; }
+.res-sub { font: 500 13px var(--mono); color: #bbb; margin: -4px 0 10px; } .res-row.best span:last-child { color: #ffcf4a; }
+#panel table.best td { padding: 3px 10px 3px 0; } #panel table.best td.sc { color: #ffcf4a; text-align: right; }

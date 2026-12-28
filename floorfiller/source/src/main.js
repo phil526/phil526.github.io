@@ -10,6 +10,7 @@ import { Hud, drawPlayerScreen, drawJog, drawFxScreen } from './hud.js';
 import { Session, LEVELS } from './game.js';
 import { VENUES } from './venues.js';
 import { Home } from './home.js';
+import { DIFFICULTY, rng } from './setlife.js';
 
 const $ = id => document.getElementById(id);
 const BASE = import.meta.env.BASE_URL || './';
@@ -28,7 +29,7 @@ window.addEventListener('error', e => { const el = $('err'); if (el) el.textCont
 window.addEventListener('unhandledrejection', e => { const el = $('err'); if (el) el.textContent += 'Promise: ' + (e.reason?.message || e.reason) + '\n'; });
 
 const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
-save.stars ??= {}; save.assist ??= 'tempo'; save.best ??= {}; save.flash ??= 'reduced'; save.decks ??= 'cdj';
+save.stars ??= {}; save.assist ??= 'tempo'; save.best ??= {}; save.flash ??= 'reduced'; save.decks ??= 'cdj'; save.diff ??= 'normal'; save.sets ??= {}; save.daily ??= {};
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
 
 // ------------------------------------------------------------ app state
@@ -111,6 +112,7 @@ function placeOverlay() {
   $('goals').style.top = top + 'px';
   $('coach').style.top = top + 'px';
   $('padhint').style.top = top + 'px';
+  Object.assign($('life').style, { top: top + 'px', right: (12 + G.sf) + 'px' });
   $('crate').style.top = top + 'px';
   Object.assign($('zoomTabs').style, { top: Math.max(top, seam - 50) + 'px' });
   $('crate').style.maxHeight = `calc(100vh - ${top + 20}px)`;
@@ -203,7 +205,8 @@ function rewind() {
   const iv = setInterval(() => { t += 0.03; d.scratchVel(-3.2 * Math.min(1, t * 4) * Math.max(0, 1 - t / 0.9)); if (t >= 0.9) { clearInterval(iv); d.scratchEnd(); d.seek(sec.start * 4 * d.data.spb); } }, 30);
   engine.playCrowd('horn', 0.7);
   if (s) {
-    if (!s.rewound.has(d.track.id) && (sec.name === 'Drop' || sec.name === 'Groove')) { s.rewound.add(d.track.id); s.energy = Math.min(1, s.energy + 0.1); s.score += 250 * s.mult; s.toast('REWIND!', 'good', 'pull up selecta'); setTimeout(() => engine.playCrowd('cheerM', 0.9), 900); }
+    const ok = !s.rewound.has(d.track.id) && (sec.name === 'Drop' || sec.name === 'Groove'); s.life.onRewind(ok);
+    if (ok) { s.rewound.add(d.track.id); s.energy = Math.min(1, s.energy + 0.1); s.score += 250 * s.mult; s.toast('REWIND!', 'good', 'pull up selecta'); setTimeout(() => engine.playCrowd('cheerM', 0.9), 900); }
     else { s.energy -= 0.08; s.toast('NOT AGAIN', 'bad', 'one rewind per record'); }
   }
 }
@@ -387,7 +390,8 @@ function buildCrate() {
     const busy = store.busy.has(t.id) ? `pressing ${Math.round((store.progress.get(t.id) || 0) * 100)}%` : '';
     const played = (app.session && app.session.played.has(t.id)) || engine.decks.some(d => d.track && d.track.id === t.id);
     li.className = (played ? 'played ' : '') + (i === crateSel ? 'f' : '');
-    li.innerHTML = `<div><span class="t">${t.title}</span><span class="a">${t.artist}</span></div><span>${t.genre === 'tribal' ? 'Tribal' : 'UKG'}</span><span>${t.bpm}</span><span class="k ${kc}">${t.camelot}</span><span class="len">${Math.floor(t.seconds / 60)}:${String(Math.round(t.seconds % 60)).padStart(2, '0')}</span><span class="en">${'▮'.repeat(t.energy)}<span style="opacity:.2">${'▮'.repeat(9 - t.energy)}</span></span><span class="ld"><button data-d="0">◀ DECK 1</button><button data-d="1">DECK 2 ▶</button></span>${busy ? `<span class="busy">${busy}</span>` : ''}`;
+    const rq = app.session && app.session.life.req && app.session.life.req.badge(t) && !played ? '<span class="rq">REQ</span>' : '';
+    li.innerHTML = `<div><span class="t">${t.title}${rq}</span><span class="a">${t.artist}</span></div><span>${t.genre === 'tribal' ? 'Tribal' : 'UKG'}</span><span>${t.bpm}</span><span class="k ${kc}">${t.camelot}</span><span class="len">${Math.floor(t.seconds / 60)}:${String(Math.round(t.seconds % 60)).padStart(2, '0')}</span><span class="en">${'▮'.repeat(t.energy)}<span style="opacity:.2">${'▮'.repeat(9 - t.energy)}</span></span><span class="ld"><button data-d="0">◀ DECK 1</button><button data-d="1">DECK 2 ▶</button></span>${busy ? `<span class="busy">${busy}</span>` : ''}`;
     li.querySelectorAll('button').forEach(b => b.onclick = ev => { ev.stopPropagation(); loadTo(+b.dataset.d, t.id); });
     li.onclick = () => { crateSel = i; [...ol.children].forEach((x, k) => x.classList.toggle('f', k === i)); };
     ol.appendChild(li);
@@ -442,23 +446,45 @@ function prefetch(keep) {
 
 // ------------------------------------------------------------ coach (level one teaches mixing)
 const COACH = [
-  { id: 'start', text: '<b>YOU\'RE ON</b> Deck 1 is playing. Deck 2 has the next record loaded. Press <b>CUE</b> on the mixer\'s channel 2 to hear it in your headphones.', done: s => engine.ch[1].cueOn },
-  { id: 'play', text: '<b>DROP IT IN</b> Wait for a bar to start (the white line on deck 1\'s waveform), then press <b>PLAY</b> on deck 2 — its fader is still down, so the crowd can\'t hear it yet.', done: s => engine.decks[1].playing },
-  { id: 'match', text: '<b>MATCH IT</b> Watch the two beat grids. If they drift, nudge deck 2 by spinning the jog wheel\'s outer ring (or press SYNC). When the lines sit together, you\'re matched.', done: s => s.phaseMs != null && s.phaseMs < 20 || (engine.decks[1].playing && engine.decks[0].playing && Math.abs(engine.decks[0].bpm() - engine.decks[1].bpm()) < 0.05 && app._matchT > 4) },
-  { id: 'fader', text: '<b>BRING IT UP</b> At the start of a 16-bar phrase (red line), turn deck 2\'s <b>LOW</b> down, slide its <b>fader</b> up, then swap the lows over and pull deck 1 out.', done: s => s.mixes > 0 },
-  { id: 'next', text: '<b>NICE</b> Open the <b>CRATE</b> and load your next record on the free deck. Green keys mix in key with what\'s playing.', done: s => engine.decks.some(d => !d.playing && d.data && !s.played.has(d.track.id)) },
+  { id: 'start', text: '<b>YOU\'RE ON</b> Deck 1 is playing. Deck 2 has the next record loaded. Press <b>CUE</b> on the mixer\'s channel 2 to hear it in your headphones.', done: s => engine.ch[1].cueOn, hl: () => '1.chcue' },
+  { id: 'play', text: '<b>DROP IT IN</b> Wait for a bar to start (the white line on deck 1\'s waveform), then press <b>PLAY</b> on deck 2 — its fader is still down, so the crowd can\'t hear it yet.', done: s => engine.decks[1].playing, hl: () => '1.play' },
+  { id: 'match', text: '<b>MATCH IT</b> Watch the two beat grids. If they drift, nudge deck 2 by spinning the jog wheel\'s outer ring (or press SYNC). When the lines sit together, you\'re matched.', done: s => s.phaseMs != null && s.phaseMs < 20 || (engine.decks[1].playing && engine.decks[0].playing && app._matchT > 8), hl: () => '1.jog' },
+  { id: 'fader', text: '<b>BRING IT UP</b> At the start of a 16-bar phrase (red line), turn deck 2\'s <b>LOW</b> down, slide its <b>fader</b> up, then swap the lows over in one move (a <b>bass swap</b>) and pull deck 1 out.', done: s => s.mixes > 0, hl: () => {
+    const l1 = engine.ch[1].eq[0], f1 = values['1.fader'] ?? 0, l0 = engine.ch[0].eq[0];
+    if (f1 < 0.5 && l1 > 0.25) return '1.low'; if (f1 < 0.7) return '1.fader'; if (l1 < 0.4) return '1.low'; if (l0 > 0.22) return '0.low'; return '0.fader';
+  } },
+  { id: 'next', text: '<b>NICE</b> Open the <b>CRATE</b> and load your next record on the free deck. Green keys mix in key with what\'s playing.', done: s => engine.decks.some(d => !d.playing && d.data && !s.played.has(d.track.id)), hl: () => '#bCrate' },
+];
+// the lesson goes on to the tricks
+const LESSON = [
+  { id: 'filter', text: '<b>FILTER BUILD</b> When the playing record reaches its <b>BUILD</b> (shown on its waveform), turn its <b>FILTER</b> knob right to thin it out, then snap it back to the middle just as the drop lands.', done: s => s.life.trickLog.has('filterbuild'), hl: () => { const m = engine.masterDeck(); return `${m ? m.idx : 0}.filter`; } },
+  { id: 'echo', text: '<b>ECHO OUT</b> In your next mix, press <b>FX ON</b> with ECHO selected just before you pull the old record\'s fader down. Its last beat echoes away under the new one.', done: s => s.life.trickLog.has('echoout'), hl: () => (engine.fx.on ? (() => { const m = engine.masterDeck(); return m ? `${1 - m.idx}.fader` : 'fxon'; })() : 'fxon') },
 ];
 function coachStep() {}
+function coachSteps() { return app.level === 'lesson' ? COACH.concat(LESSON) : COACH; }
 function updateCoach(dt) {
-  const el = $('coach'), s = app.session;
-  if (!s || app.level !== 'loft' || app.coachDone) { el.hidden = true; return; }
+  const el = $('coach'), s = app.session, hand = $('hand');
+  if (!s || (app.level !== 'loft' && app.level !== 'lesson') || app.coachDone) { el.hidden = true; hand.hidden = true; if (s) s.quiet = false; return; }
+  s.quiet = true;
   if (engine.decks[0].playing && engine.decks[1].playing) app._matchT = (app._matchT || 0) + dt;
+  const steps = coachSteps();
   let i = app.coachI || 0;
-  while (i < COACH.length && COACH[i].done(s)) i++;
+  while (i < steps.length && steps[i].done(s)) i++;
   app.coachI = i;
-  if (i >= COACH.length) { app.coachDone = true; el.hidden = true; return; }
-  if (el.dataset.i !== String(i)) { el.innerHTML = COACH[i].text; el.dataset.i = i; }
+  if (i >= steps.length) {
+    app.coachDone = true; el.hidden = true; hand.hidden = true; s.quiet = false;
+    if (app.level === 'lesson') { s.toast('LESSON COMPLETE', 'good', 'you can mix. The Loft\'s first night is waiting'); save.lesson = true; persist(); }
+    return;
+  }
+  if (el.dataset.i !== String(i) || el.dataset.l !== app.level) { el.innerHTML = steps[i].text; el.dataset.i = i; el.dataset.l = app.level; }
   el.hidden = app.crateOpen;
+  // the gold hand points at the control to use
+  const id = steps[i].hl && steps[i].hl();
+  let pos = null;
+  if (id && id[0] === '#') { const r = $(id.slice(1)).getBoundingClientRect(); if (r.width) pos = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+  else if (id) pos = booth.screenPos(booth.mode === 'vinyl' && id.endsWith('.sync') ? id.replace('sync', 'jog') : id, views().booth, app.layout.H);
+  hand.hidden = !pos || app.crateOpen || app.camUp > 0.5;
+  if (pos) { hand.style.left = pos.x + 'px'; hand.style.top = pos.y + 'px'; }
 }
 
 // ------------------------------------------------------------ menus
@@ -501,8 +527,11 @@ function showMenu() {
   $('levelCards').hidden = true; $('panel').hidden = true; $('mainNav').hidden = false;
   const items = [
     { label: 'Play the career', sub: 'three nights, from a quiet Tuesday to the main stage', go: showLevels },
+    { label: 'Learn to mix', sub: save.lesson ? 'the step-by-step lesson (done ✓)' : 'a step-by-step lesson with a gold hand showing you where', go: () => soundcheck('lesson') },
+    { label: 'Daily set', sub: dailySub(), go: () => { LEVELS.daily = dailyLevel(); soundcheck('daily'); } },
     { label: 'Free play', sub: 'any room, any records, no goals', go: showFree },
     { label: 'Your flat', sub: 'make your own tracks in the home studio', go: openHome },
+    { label: 'Best sets', go: showBest },
     { label: 'How to play', go: () => showPanel(HOWTO) },
     { label: 'Settings', go: showSettings },
   ];
@@ -543,12 +572,52 @@ function showFree() {
   });
   navI = 0; markNav(); app.back = showMenu;
 }
+// ------------------------------------------------------------ the daily set: same room, records and goals for everyone today
+function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function dailySub() { const b = save.daily[todayKey()]; return b ? `today's best: ${b.toLocaleString('en-GB')}` : 'today\'s room, records and goals: one shot at a best score'; }
+function dailyLevel() {
+  const key = todayKey(); let h = 2166136261; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const r = rng(h >>> 0), pick = a => a[Math.floor(r() * a.length)];
+  const venue = pick(['loft', 'box', 'field']);
+  const pool = TRACKS.filter(t => !String(t.id).startsWith('home') && (venue !== 'loft' || t.energy <= 7) && (venue !== 'box' || t.energy >= 5));
+  const a = pick(pool), b = pick(pool.filter(t => t.id !== a.id && keyDistance(a, t) <= 2)) || pick(pool.filter(t => t.id !== a.id));
+  const G = [
+    () => { const n = 3 + Math.floor(r() * 3); return { id: 'mixes', n, text: `Mix in ${n} records` }; },
+    () => { const n = 2 + Math.floor(r() * 3); return { id: 'tricks', n, text: `Pull off ${n} tricks` }; },
+    () => { const n = 1 + Math.floor(r() * 2); return { id: 'reqs', n, text: `Answer ${n} request${n > 1 ? 's' : ''} from the floor` }; },
+    () => { const n = 1 + Math.floor(r() * 2); return { id: 'inkey', n, text: `${n} mix${n > 1 ? 'es' : ''} in key (A+)` }; },
+    () => { const n = 1 + Math.floor(r() * 2); return { id: 'drops', n, text: `Land ${n} drop${n > 1 ? 's' : ''} on the phrase` }; },
+    () => ({ id: 'peak', p: 0.8, text: 'Hit 80% crowd energy' }),
+    () => ({ id: 'events', n: 1, text: 'Handle 1 thing going wrong' }),
+  ];
+  const goals = []; const used = new Set();
+  while (goals.length < 3) { const k = Math.floor(r() * G.length); if (used.has(k)) continue; used.add(k); goals.push(G[k]()); }
+  const V = VENUES[venue];
+  return { venue, title: `Daily set · ${key}`, when: V.name, brief: `Today's set, the same for everyone: ${V.name}, starting with ${a.title} into ${b.title}. ${goals.map(g => g.text).join(', ')}.`,
+    goals, start: [a.id, b.id], night: venue === 'field', crowdGrow: venue === 'loft', seed: h >>> 0, daily: key };
+}
+function showBest() {
+  const names = { loft: 'The Loft', box: 'The Box', field: 'Estuary Weekender', daily: 'Daily sets' };
+  let html = '<h2>BEST SETS</h2>';
+  for (const k of ['loft', 'box', 'field', 'daily']) {
+    const list = save.sets[k] || [];
+    html += `<h3>${names[k]}</h3>` + (list.length ? `<table class="best">${list.map((x, i) => `<tr><td>${i + 1}.</td><td>${x.date}</td><td>${x.grade || ''}</td><td>${DIFFICULTY[x.diff]?.label || ''}</td><td>${x.decks === 'vinyl' ? 'vinyl' : 'CDJs'}</td><td class="sc">${x.score.toLocaleString('en-GB')}</td></tr>`).join('')}</table>` : '<p>No sets yet.</p>');
+  }
+  showPanel(html);
+}
+function recordSet(key, score, grade) {
+  const list = save.sets[key] || (save.sets[key] = []);
+  const entry = { score, grade, date: todayKey(), diff: app.session.diff === DIFFICULTY.pro ? 'pro' : app.session.diff === DIFFICULTY.easy ? 'easy' : 'normal', decks: booth.mode };
+  list.push(entry); list.sort((a, b) => b.score - a.score); list.length = Math.min(5, list.length);
+  persist(); return list.indexOf(entry);
+}
 function showPanel(html) { $('mainNav').hidden = true; const p = $('panel'); p.hidden = false; p.innerHTML = html + '<p><br>Press Esc / B to go back.</p>'; navItems = []; app.back = showMenu; }
 function showSettings() {
   $('mainNav').hidden = true; const p = $('panel'); p.hidden = false;
   const opts = [['off', 'Off'], ['tempo', 'Tempo'], ['full', 'Tempo + beat']];
   const fl = [['reduced', 'Reduced'], ['full', 'Full strobe']];
-  p.innerHTML = `<h2>SETTINGS</h2><div class="opt"><b>Mixing help</b>${opts.map(([k, l]) => `<button data-a="${k}" class="${save.assist === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  p.innerHTML = `<h2>SETTINGS</h2><div class="opt"><b>Difficulty</b>${Object.entries(DIFFICULTY).map(([k, d]) => `<button data-x="${k}" class="${save.diff === k ? 'on' : ''}">${d.label}</button>`).join('')}</div>
+  <p>Easy: the crowd forgives more and less goes wrong. Pro: no mixing help, things go wrong more often, the crowd cools faster and every score is worth 1.5 times as much.</p><div class="opt"><b>Mixing help</b>${opts.map(([k, l]) => `<button data-a="${k}" class="${save.assist === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <p>Off: you match tempo and beats yourself (score bonus). Tempo: the incoming record's tempo is matched for you; you still have to start it on the beat. Tempo + beat: it also starts in time.</p>
   <div class="opt"><b>Flashing lights</b>${fl.map(([k, l]) => `<button data-f="${k}" class="${save.flash === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="opt"><b>Crowd</b>${[['on', 'Filmed'], ['off', '3D']].map(([k, l]) => `<button data-v="${k}" class="${(save.video || 'on') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -557,7 +626,7 @@ function showSettings() {
   <p>Filmed: real-looking clubbers from video clips that react to your mixing (the default). 3D: the older computer-drawn crowd, lighter on slow machines. Takes effect from the next set.</p>
   <p>Reduced keeps the strobe to one short flash per beat at most. Full adds the fast strobe chase on drops. It may affect people with photosensitive epilepsy.</p>`;
   navItems = [...p.querySelectorAll('button')];
-  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } if (b.dataset.d) setDecks(b.dataset.d); if (b.dataset.v) { save.video = b.dataset.v; room.videoOK = Q.get('video') !== '0' && save.video !== 'off'; } persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
+  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.x) save.diff = b.dataset.x; if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } if (b.dataset.d) setDecks(b.dataset.d); if (b.dataset.v) { save.video = b.dataset.v; room.videoOK = Q.get('video') !== '0' && save.video !== 'off'; } persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
   navI = Math.max(0, opts.findIndex(o => o[0] === save.assist)); markNav();
   app.back = showMenu;
 }
@@ -576,6 +645,8 @@ const HOWTO = `<h2>HOW TO PLAY</h2>
 <tr><td>LT / RT</td><td>nudge slower / faster</td></tr><tr><td>Left stick</td><td>↕ channel fader · ↔ filter</td></tr>
 <tr><td>Right stick</td><td>↔ crossfader · ↕ tempo</td></tr><tr><td>D-pad</td><td>↕ pick EQ band · ↔ turn it · R3 kill it · L3 4-beat loop</td></tr>
 <tr><td>View · Menu</td><td>crate · pause</td></tr></table>
+<h3>TRICKS</h3><p>Score extra (small gold stars) for: a <b>bass swap</b> (trade the two LOW knobs in one move mid-mix), a <b>filter build</b> (sweep the FILTER through the build, snap it back on the drop), an <b>echo out</b> (ECHO on as the old record's fader comes down), a <b>loop roll</b> (loop down to a beat or less in the build), a <b>loop mix</b> (mix out of a 4+ beat loop) and, on vinyl, <b>cuts</b> (three short scratches in a groove).</p>
+<h3>THE FLOOR</h3><p>Two crowds share the floor: tribal heads and the garage crowd. Play one style too long and the other gets restless (it flashes red, top right) and the room holds back. They shout requests too, with a timer: <b>REQ</b> marks matching records in the crate. Things go wrong (a needle jump, a power dip — hit the air horn), the MC asks for a drop, the next DJ watches your mix, last orders tempts people to the bar.</p>
 <h3>THE CROWD</h3><p>Two records out of time ("trainwreck"), two basslines on top of each other, keys that clash, dead air, or records too hard for a warm-up all cool the floor. Clean mixes on the phrase, drops that land, and the odd well-timed air horn or rewind heat it up.</p>`;
 
 // ------------------------------------------------------------ level flow
@@ -584,7 +655,7 @@ async function soundcheck(levelKey, venueOverride) {
   app.level = levelKey; app.levelDef = L;
   app.mode = 'soundcheck'; $('menu').hidden = true; $('soundcheck').hidden = false; $('scGo').hidden = true;
   const V = VENUES[L.venue];
-  $('scTitle').textContent = L.free ? V.name.toUpperCase() : L.title.toUpperCase(); $('scWhen').textContent = L.free ? V.sub : L.when; $('scBrief').textContent = L.brief;
+  const showV = L.free && !L.lesson; $('scTitle').textContent = showV ? V.name.toUpperCase() : L.title.toUpperCase(); $('scWhen').textContent = showV ? V.sub : L.when; $('scBrief').textContent = L.brief;
   for (const d of engine.decks) { d.pause(); }
   const p0 = room.setVenue(L.venue);
   engine.setVenue(VENUES[L.venue].acoustics);
@@ -601,7 +672,9 @@ function startSet() {
   const L = app.levelDef; const k = app.level;
   $('soundcheck').hidden = true; $('game').hidden = false;
   app.mode = 'play'; app.coachI = 0; app.coachDone = false; app._matchT = 0; app.crateOpen = false; $('crate').hidden = true;
-  const s = app.session = new Session(engine, store, L, { assist: save.assist });
+  const diff = L.lesson ? 'easy' : (save.diff || 'normal');
+  const s = app.session = new Session(engine, store, L, { assist: diff === 'pro' ? 'off' : save.assist, difficulty: diff, seed: L.seed });
+  s.log = [];
   s.present = VENUES[L.venue].crowd.start;
   // mixer to a known state
   for (let i = 0; i < 2; i++) { for (const b of ['hi', 'mid', 'low', 'filter', 'trim']) act(`${i}.${b}`, 'move', 0.5); engine.setCue(i, false); }
@@ -638,10 +711,17 @@ function endSet() {
   const grade = met === goals.length ? 'A' : met >= goals.length - 1 ? 'B' : met > 0 ? 'C' : 'D';
   if (!app.levelDef.free && stars > (save.stars[app.level] || 0)) { save.stars[app.level] = stars; persist(); }
   save.best[app.level] = Math.max(save.best[app.level] || 0, Math.round(s.score)); persist();
+  const L = app.levelDef, setKey = L.daily ? 'daily' : L.lesson ? null : L.free ? null : app.level;
+  const rank = setKey ? recordSet(setKey, Math.round(s.score), grade) : -1;
+  if (L.daily) { save.daily[L.daily] = Math.max(save.daily[L.daily] || 0, Math.round(s.score)); persist(); }
+  const life = s.life;
   $('resBox').innerHTML = `<div class="res-grade">${app.levelDef.free ? '' : grade}</div><h2>${app.levelDef.free ? 'SET OVER' : 'SET COMPLETE'}</h2><p>${app.levelDef.title}</p>
     <div class="res-row"><span>Score</span><span>${Math.round(s.score)}</span></div>
     <div class="res-row"><span>Mixes</span><span>${s.mixes}</span></div><div class="res-row"><span>Drops</span><span>${s.drops}</span></div>
     <div class="res-row"><span>Peak crowd</span><span>${Math.round(s.peak * 100)}%</span></div>
+    <div class="res-row"><span>Tricks</span><span>${life.tricks}${life.trickLog.size ? ' · ' + [...life.trickLog].map(t => TRICK_NAMES[t] || t).join(', ') : ''}</span></div>
+    <div class="res-row"><span>Requests</span><span>${life.reqsDone} answered${life.reqsMissed ? ` · ${life.reqsMissed} missed` : ''}</span></div>
+    ${rank >= 0 ? `<div class="res-row best"><span>${rank === 0 ? 'NEW BEST SET' : 'Best sets'}</span><span>#${rank + 1}</span></div>` : ''}
     ${goals.map(g => `<div class="res-row ${g.done ? 'done' : ''}"><span>${g.text}</span><span>${g.done ? '✓' : g.prog}</span></div>`).join('')}
     <nav id="resNav" style="margin-top:16px"></nav>`;
   $('results').hidden = false;
@@ -650,6 +730,7 @@ function endSet() {
     { label: 'Play it again', go: () => { $('results').hidden = true; soundcheck(app.level, app.levelDef.venue); } }, { label: 'Menu', go: () => { $('results').hidden = true; quit(); } }]);
   app.back = () => { $('results').hidden = true; quit(); };
 }
+const TRICK_NAMES = { bassswap: 'bass swap', filterbuild: 'filter build', echoout: 'echo out', looproll: 'loop roll', loopmix: 'loop mix', cuts: 'cuts' };
 function back() {
   if (app.mode === 'play') { if (app.crateOpen) toggleCrate(false); else pause(); return; }
   if (app.mode === 'home') { home.input('back'); return; }
@@ -747,6 +828,13 @@ function updateGame(dt) {
     p.shown = true; const el = document.createElement('div'); el.className = 'pop ' + p.kind; el.innerHTML = p.text + (p.sub ? `<small>${p.sub}</small>` : '');
     const box = $('pops'); box.innerHTML = ''; box.appendChild(el);
   }
+  // the floor: who's on it, what they're asking for, what's going on
+  const L2 = s.life, ts = Math.round(L2.tribalShare * 100), rest = L2.restless();
+  const cards = L2.cards();
+  const lh = `<div class="split"><div class="lab"><span class="${rest === 'tribal' ? 'hot' : ''}">TRIBAL ${ts}%</span><span class="${rest === 'garage' ? 'hot' : ''}">GARAGE ${100 - ts}%</span></div><div class="bar"><i style="width:${ts}%"></i><b></b></div></div>`
+    + cards.map(c => `<div class="lcard ${c.k}"><b>${c.text}</b>${c.sub ? `<small>${c.sub}</small>` : ''}<div class="lt"><i style="width:${Math.round(c.p * 100)}%"></i></div></div>`).join('');
+  if ($('life').dataset.h !== lh) { $('life').innerHTML = lh; $('life').dataset.h = lh; }
+  $('life').hidden = app.crateOpen || !!app.levelDef.lesson && !app.coachDone;
   // all goals met: say so once
   if (gl.length && gl.every(g => g.done) && !s.allDone) { s.allDone = true; s.toast('SET NAILED', 'good', 'finish the record, then end the set from the pause menu'); }
 }
