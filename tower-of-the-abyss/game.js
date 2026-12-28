@@ -2441,7 +2441,9 @@
     const locs = formations[g.enemies.length - 1];
     const points = heros.map(([x, raw], i) => {
       const foot = grounded(raw, small);
-      const h = (small ? 72 : 79) + i * 2 + (g.heroes[i].id === 1 ? 4 : 0);
+      // Every hero stands the same size in every slot (Philip 28 Dec); the
+      // painted sheets are evened out per hero and per frame in sprites.js.
+      const h = small ? 75 : 82;
       return { x: x - (i === g.order[0] ? 26 : 0), y: foot - h * 0.5, h, foot };
     });
     g.enemies.forEach((e, i) => {
