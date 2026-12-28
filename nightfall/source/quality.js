@@ -57,6 +57,9 @@ export const start=STEPS[loaded]
 export const plain=loaded<2
 // iPads, iPhones and Macs build many shaders side by side without trouble
 export const brisk=/apple/i.test(card)
+// Machines that are better off with the opening as a video than drawing it live: the lower levels, the
+// Xbox, and iPads and iPhones, where the film and the street together were more than a tab may hold.
+export const filmed=/[?&]film=video/.test(location.search)||!/[?&]film=live/.test(location.search)&&(loaded<2||/xbox/i.test(navigator.userAgent)||brisk&&navigator.maxTouchPoints>1)
 export const current=()=>step
 // Remembers that this step was too much for the card, and leaves it to Automatic from here on.
 export function lower(from=step){

@@ -37,6 +37,7 @@ const css=`
 #story{transition:opacity .45s}
 #story.leaving{opacity:0;pointer-events:none}
 #story.film{background:none}
+#story.reel{background:#000}#story .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
 #story .veil{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 #story.film .bar{transition:height 1.1s ease}
 #story.film.open .bar{height:0}
@@ -116,6 +117,32 @@ export function playLive(scene,hooks){
  // Let the menu start to fade before any heavy work.
  setTimeout(()=>{if(state!==mine)return;Promise.resolve().then(()=>hooks.ready(()=>state===mine)).then(()=>{mine.ready=true}).catch(e=>{console.error(e);if(state===mine)finish()})},60)
 }
+// The opening as a ready-made video, for the machines that should not draw it live. reel: the
+// video's address and the sounds heard along the way ([seconds, 'scene' or 'say', ...]); hooks:
+// heard(sound), tick(t,dt) and done(). The words and the black bars are in the picture.
+export function playReel(reel,hooks){
+ if(!root)build()
+ const clip=document.createElement('video');clip.className='clip';clip.muted=true;clip.playsInline=true;clip.setAttribute('playsinline','');clip.preload='auto';clip.src=reel.src
+ root.insertBefore(clip,root.firstChild)
+ state={film:{clip,events:reel.events,length:reel.length},hooks,sub:null,t:0,next:0,waited:0,go:true,padPrev:[true,true,true,true]}
+ root.hidden=false;root.who.textContent=root.line.textContent=''
+ root.classList.remove('leaving');root.classList.add('film','open','reel')
+ root.card.classList.remove('on');root.alarm.classList.remove('on')
+ root.imgs.forEach(i=>i.classList.remove('on'));root.veil.style.opacity=0;root.lead.classList.remove('on')
+ root.skip.textContent=document.documentElement.classList.contains('gamepad')?'A  /  B  SKIP':matchMedia('(pointer:coarse)').matches?'SKIP  ›':'ENTER  /  ESC  SKIP'
+ document.body.className='filming'
+ const mine=state;clip.onerror=()=>{if(state===mine)finish()}
+ clip.play()?.catch(()=>{})
+}
+function tickReel(dt){
+ const f=state.film,clip=f.clip,t=clip.currentTime
+ // Nothing after a long wait (no network, a blocked video): straight into the game
+ if(!t&&(state.waited+=dt)>20){finish();return}
+ if(clip.paused&&!clip.ended&&t)clip.play()?.catch(()=>{})
+ while(state.next<f.events.length&&f.events[state.next][0]<=t)state.hooks.heard?.(f.events[state.next++])
+ state.hooks.tick?.(t,dt)
+ if(clip.ended||t>=f.length-.03)finish()
+}
 // A scene that is put together behind the black says what it holds once it is ready.
 export const subtitles=(subs,length)=>{if(state?.film)Object.assign(state.film,{subs,length})}
 // A name across the picture while a film runs: the machine or the man, and how it is said.
@@ -137,6 +164,7 @@ function speaking(subs,t){
 }
 function stays(subs,i){const q=subs[i],long=lasts(q[3],q[2]);return long<=q[1]-q[0]?q[1]:Math.min(q[0]+long+.1,(subs[i+1]?.[0]??q[1]+.7)-.1)}
 function tickFilm(dt){
+ if(state.film.clip){tickReel(dt);return}
  if(!state.go){titles(dt);return}
  dt*=speaking(state.film.subs,state.t)?.pace??1;state.t+=dt
  const t=state.t,s=speaking(state.film.subs,t)?.q||null
@@ -186,6 +214,7 @@ function finish(){
  hushLine()
  if(!state)return
  const done=state.hooks.done
+ if(state.film?.clip){const clip=state.film.clip;setTimeout(()=>{clip.pause();clip.removeAttribute('src');clip.load();clip.remove();root.classList.remove('reel')},460)}
  if(state.film){
   // The last picture stays until the game takes over; without one the menu comes back
   if(!state.film.titles)document.body.className='play';else if(!state.go)document.body.className=''

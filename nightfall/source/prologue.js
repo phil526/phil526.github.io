@@ -40,7 +40,9 @@ export const PARKED=[2.15,115.6],START=[.45,115.4]
 // How far down the car's seat takes him: his hair clears the roof lining by a hand.
 const SEAT=-.07
 const beam={value:0},clock={value:0}
-export const prologueReady=Promise.all([loadHero(),loadHome(),carReady,cityReady])
+// Only when the film is drawn live: as a video (quality.js filmed) the hunter and his flat never load.
+let asked=null
+export const prologueReady=()=>asked??=Promise.all([loadHero(),loadHome(),carReady,cityReady])
 // The caller is only light: a man in a long coat, a black hole for a face, torn by static.
 const ghost=(part,real)=>{
  if(!['cloth','metal','skin','hair'].includes(part))return null
