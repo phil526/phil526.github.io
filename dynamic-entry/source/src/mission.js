@@ -19,6 +19,9 @@ const EXEC = { easy: 14, normal: 10, hard: 7.5, veteran: 5.5 }
 const GIVE = { easy: .38, normal: .28, hard: .2, veteran: .14 }
 const YELLS = ['POLICE! DROP THE WEAPON!', 'SWAT! GET ON THE GROUND!', 'POLICE! HANDS! SHOW ME YOUR HANDS!', 'DROP IT! DROP IT NOW!', 'POLICE! DOWN ON THE FLOOR!']
 const PLEAS = ['Please don\'t shoot!', 'Help us! Over here!', 'Oh thank God...', 'Don\'t hurt us!', 'Please, I have kids!']
+// the hostages' voices: a woman's or a man's, by who they are (ChatGPT recordings, de-hf-* and de-hm-*)
+const FEMALE = { dana: 1, ruth: 1 }
+const hv = (c, k) => `de-h${FEMALE[c.look] ? 'f' : 'm'}-${k}`
 const GIVEUP = ['Okay! Okay! Don\'t shoot!', 'I give up! I give up!', 'Alright, alright!', 'Don\'t shoot, I\'m done!']
 const REFUSE = ['Screw you, pig!', 'Not happening!', 'Come and get me!']
 const EXECW = ['Back off or she dies!', 'One more step and I shoot her!', 'You want them dead? Keep coming!']
@@ -75,10 +78,12 @@ export class Mission {
     for (const k in map.rooms || {}) this.st.rooms[k] = { ...map.rooms[k], execT: null, exec: null, hostage: null, warned: false, armed: 0 }
     this.total = G.civs.length
     this.hostHud()
+    // Control clears the team in over the radio
+    setTimeout(() => { if (this.st && G.state === 'play') G.comms('c', 'start', true) }, 2500)
   }
   objective(i) {
     const ob = this.G.map.objectives[i]
-    if (ob?.cond && /hostage/i.test(ob.text)) setTimeout(() => this.G.comms('any', 'clear', true) || this.sub('RICHARDS: Hostages secure. Moving on.', 2.4), 500)
+    if (ob?.cond && /hostage/i.test(ob.text)) setTimeout(() => this.G.comms('r', 'secure', true) || this.G.comms('o', 'clear', true), 500)
   }
 
   // ------------------------------------------------------------------------------------- hostages
@@ -94,7 +99,11 @@ export class Mission {
       // which read as mannequins stretching
       c.play('cower', .3)
       c.face(P.pos, dt, 2.5)
-      if (c.pleaT <= 0 && d < 4) { c.pleaT = 7 + Math.random() * 5; c.talk = 1.2; if (Math.random() < .6) this.sub(`HOSTAGE: ${PLEAS[Math.random() * PLEAS.length | 0]}`, 1.8) }
+      if (c.pleaT <= 0 && d < 4) {
+        c.pleaT = 7 + Math.random() * 5; c.talk = 1.2
+        const i = Math.random() * PLEAS.length | 0
+        if (A.plea(hv(c, i + 1), c.headP)) this.sub(`HOSTAGE: ${PLEAS[i]}`, 1.8)
+      }
     } else c.play('cower', .5)
     c.mixer.update(0); this.kneel(c)
     if (near && !(c.shy && d > 2.2)) this.armsPose(c, 'show', c.tremble = (c.tremble ?? Math.random() * 9) + dt)
@@ -102,11 +111,15 @@ export class Mission {
     // the cower clip buries the face in the chest; lift it so you see who you're saving: up to the officer when he's
     // close, eyes half-down otherwise. Eased so the head doesn't snap.
     c.lookK = (c.lookK ?? 0) + ((near ? 1 : 0) - (c.lookK ?? 0)) * Math.min(1, dt * 3)
-    this.liftHead(c, .28 + .42 * c.lookK)
+    this.liftHead(c, .45 + .75 * c.lookK)
   }
   // tip the neck and head back by `a` radians about the body's side axis (world space, after the clip has posed them)
   liftHead(s, a) {
     if (!s.neck || !s.head) return
+    // the cower clip has no keys for the neck and head, so nothing resets them between frames: start each frame from
+    // the pose they had before we first turned them, or the turn piles up frame on frame and the head nods wildly
+    if (!s.neckQ0) { s.neckQ0 = s.neck.quaternion.clone(); s.headQ0 = s.head.quaternion.clone() }
+    s.neck.quaternion.copy(s.neckQ0); s.head.quaternion.copy(s.headQ0)
     const side = V(Math.cos(s.yaw), 0, -Math.sin(s.yaw))
     s.g.updateMatrixWorld(true)
     for (const [b, k] of [[s.neck, .45], [s.head, .55]]) {
@@ -138,12 +151,12 @@ export class Mission {
     if (c.dead) return
     c.damage(dmg, head, this.G.player.pos, info)
     if (c.dead) { this.st.civKilledByYou++; this.lose(c, 'You shot a hostage') }
-    else this.sub('HOSTAGE: <i>Aaagh!</i> Stop shooting!', 1.8)
+    else { A.plea(hv(c, 'hurt'), c.headP, 1.8); this.sub('HOSTAGE: <i>Aaagh!</i> Stop shooting!', 1.8) }
   }
   lose(c, why) {
     const S = this.st; if (!S || c.lostCounted) return
     c.lostCounted = true; S.lost++
-    this.G.comms('r', 'mandown', true) || 0
+    this.G.comms('r', 'lost', true)
     this.h.ui.toast(`HOSTAGE KILLED · ${why}`)
     this.hostHud()
     if (S.lost > this.total / 2 && !S.failed) {
@@ -198,12 +211,15 @@ export class Mission {
     if (b.kind === 'hostage') {
       who.hState = 'secured'; S.saved++
       this.h.ui.toast(`HOSTAGE SECURED · ${S.saved} / ${this.total}`)
-      if (Math.random() < .5) this.sub('YOU: You\'re safe. Stay down, stay here.', 2)
+      // you tell them they're safe (some of the time), and they thank you
+      const talk = Math.random() < .5
+      if (talk) { A.play('de-y-safe', { vol: 1.1, vary: 0 }); this.sub('YOU: You\'re safe. Stay down, stay here.', 2) }
+      setTimeout(() => { if (!who.dead && A.plea(hv(who, 'thanks'), who.headP)) this.sub('HOSTAGE: Thank you... thank you.', 1.8) }, talk ? 2300 : 400)
       this.hostHud()
     } else {
       who.cuffed = true; S.arrests++
       this.h.ui.toast('SUSPECT ARRESTED')
-      this.sub('YOU: Suspect in custody.', 1.8)
+      A.play('de-y-custody', { vol: 1.1, vary: 0 }); this.sub('YOU: Suspect in custody.', 1.8)
     }
   }
 
@@ -211,7 +227,8 @@ export class Mission {
   yell(P) {
     const G = this.G, S = this.st; if (!S || S.yellT > 0) return
     S.yellT = 1.4
-    this.sub(`YOU: ${YELLS[Math.random() * YELLS.length | 0]}`, 1.6)
+    const yi = Math.random() * YELLS.length | 0
+    A.play(`de-y-${yi + 1}`, { vol: 1.3, vary: 0 }); this.sub(`YOU: ${YELLS[yi]}`, 1.8)
     const eye = P.eye, f = P.fwd, base = GIVE[G.last?.diff] ?? GIVE.normal
     for (const e of G.enemies) {
       if (e.dead || e.gaveUp || e.team !== 'enemy') continue
@@ -311,7 +328,7 @@ export class Mission {
       if (e.stun > 0) { r.execT = full; continue }
       const near = r.hostage && e.g.position.distanceTo(r.hostage.g.position) < 1.6
       if (!near) continue
-      if (!r.warned) { r.warned = true; this.h.ui.bark(`SUSPECT: ${EXECW[Math.random() * EXECW.length | 0]}`, e.g.position.distanceTo(G.player.pos)); setTimeout(() => this.sub(`RICHARDS: He's got a gun on a hostage in the ${r.name}! Take him!`, 2.6), 900) }
+      if (!r.warned) { r.warned = true; this.h.ui.bark(`SUSPECT: ${EXECW[Math.random() * EXECW.length | 0]}`, e.g.position.distanceTo(G.player.pos)); const hh = r.hostage; setTimeout(() => { if (hh && !hh.dead) A.plea(hv(hh, 'held'), hh.headP, 1.8) }, 600); setTimeout(() => this.G.comms('r', 'exec', true) || this.sub(`He's got a gun on a hostage in the ${r.name}! Take him!`, 2.6), 2200) }
       r.execT -= dt
       warn = { name: r.name, t: r.execT, k: r.execT / full }
       if (r.execT <= 0) {

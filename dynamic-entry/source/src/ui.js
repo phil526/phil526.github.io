@@ -6,7 +6,7 @@ import { buildDev, syncDev } from './dev.js'
 
 const $ = id => document.getElementById(id)
 const ARCADE = ['phil526.github.io', 'trocaderoarcade.com', 'www.trocaderoarcade.com'].includes(location.hostname) || /[?&]arcade\b/.test(location.search)
-const goArcade = () => { A.menuGo(); setTimeout(() => location.href = 'https://phil526.github.io/', 200) }
+const goArcade = () => { A.menuGo(); setTimeout(() => location.href = (/trocaderoarcade\.com$/.test(location.hostname) ? location.origin + '/' : 'https://www.trocaderoarcade.com/'), 200) }
 
 export class UI {
   constructor(G, act) {
