@@ -506,7 +506,7 @@ function showMenu() {
     { label: 'How to play', go: () => showPanel(HOWTO) },
     { label: 'Settings', go: showSettings },
   ];
-  if (ARCADE) items.push({ label: 'Back to arcade', go: () => { location.href = 'https://phil526.github.io/'; } });
+  if (ARCADE) items.push({ label: 'Back to arcade', go: () => { location.href = (/trocaderoarcade\.com$/.test(location.hostname) ? location.origin + '/' : 'https://www.trocaderoarcade.com/'); } });
   setNav($('mainNav'), items);
   menuScene();
 }
@@ -625,7 +625,7 @@ function pause() { if (app.mode !== 'play') return; app.mode = 'pause'; $('pause
   { label: 'Resume', go: resume }, { label: 'End the set', sub: 'see how you did', go: endSet },
   { label: 'Restart', go: () => { $('pause').hidden = true; for (const d of engine.decks) d.pause(); soundcheck(app.level, app.levelDef.venue); } },
   { label: 'How to play', go: () => { $('pause').hidden = true; app.mode = 'menu'; $('menu').hidden = false; showPanel(HOWTO); app.back = () => { $('menu').hidden = true; app.mode = 'pause'; $('pause').hidden = false; pause2(); }; } },
-  { label: 'Quit to menu', go: quit }, ...(ARCADE ? [{ label: 'Back to arcade', go: () => location.href = 'https://phil526.github.io/' }] : []),
+  { label: 'Quit to menu', go: quit }, ...(ARCADE ? [{ label: 'Back to arcade', go: () => location.href = (/trocaderoarcade\.com$/.test(location.hostname) ? location.origin + '/' : 'https://www.trocaderoarcade.com/') }] : []),
 ]); app.back = resume; }
 function pause2() { app.mode = 'play'; pause(); }
 function resume() { $('pause').hidden = true; app.mode = 'play'; }

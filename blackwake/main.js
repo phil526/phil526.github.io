@@ -632,7 +632,7 @@ showTitle()
 // Title card (Monday check, 28 Dec 2026): after the departure the ship waits under a small title menu with
 // Set sail, Back to arcade (on the arcade's addresses only) and the full screen button at the top right.
 const ARCADE=['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)
-const goArcade=()=>setTimeout(()=>{location.href='https://phil526.github.io/'},200)
+const goArcade=()=>setTimeout(()=>{location.href=(/trocaderoarcade\.com$/.test(location.hostname) ? location.origin + '/' : 'https://www.trocaderoarcade.com/')},200)
 let titleUp=false
 for(const id of ['toArcade','menuArcade'])$(id).hidden=!ARCADE
 $('toArcade').onclick=$('menuArcade').onclick=goArcade
