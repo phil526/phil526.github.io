@@ -284,10 +284,16 @@ export function vaultDoor(w, x, y, z, open = 1.9) {
   for (let i = 0; i < 3; i++) { const sp = new T.Mesh(new T.CylinderGeometry(.025, .025, 1.1, 8), M.steel); sp.position.set(R + .1, 0, -.95); sp.rotation.z = i / 3 * Math.PI; g.add(sp) }
   const arm = new T.Mesh(new T.BoxGeometry(.25, .5, .25), M.darkSteel); arm.position.set(.05, 0, -.4); g.add(arm)
   }
-  // the door blocks the floor where it stands
-  const ex = Math.sin(open) * (R + .1), ez = Math.cos(open) * (R + .1)
-  const cx = x - R - .1 + ex, cz = z - ez * -1 - .4
-  w.solid(Math.min(x - R - .1, cx) - .4, y, Math.min(z, cz - .4), Math.max(x - R - .1, cx) + .4, y + 2.6, Math.max(z, cz) + .1)
+  // the door blocks the floor where it actually stands: the corners of its slab (hinge arm to far rim, front to
+  // back), swung with the group. (This used to be worked out with the wrong sign and put an invisible wall across
+  // the doorway itself, which also stopped bullets.)
+  g.updateMatrix()
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9
+  for (const lx of [-.15, 2 * R + .25]) for (const lz of [-.82, 0]) {
+    const p = new T.Vector3(lx, 0, lz).applyMatrix4(g.matrix)
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z)
+  }
+  w.solid(x0, y, z0, x1, y + 2.6, z1)
 }
 // the robbers' thermal lance rig: gas bottles on a trolley, hose, lance propped on the cage door, sparks
 export function drillRig(w, x, y, z, rot = 0) {

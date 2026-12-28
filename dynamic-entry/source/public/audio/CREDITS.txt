@@ -1,4 +1,4 @@
-TAKE BACK sound
+DYNAMIC ENTRY sound (the sound effects came over with the engine from TAKE BACK)
 
 carbine1-3, carbine-room, carbine-street, guard1-3, guard-far, reload, reload-done, dry, cock, glass:
   ElevenLabs sound-effect takes from Philip's own account, made for The Dons of London and Nightfall and copied in.
@@ -7,48 +7,24 @@ amb-night, amb-day, amb-inside, amb-hospital, pistol, impact1-2, flesh1-2, step-
 hurt1-2, die1-2, shout1-3:
   ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound", 25 Dec 2026.
 
-vo-*.mp3 (Chapter 1 voice lines):
-  ElevenLabs speech (eleven_v4), Philip's account, flow "Take Back Chapter 1 voices" (Xw1uqcjfftGkOZSvzfQe), 25-26 Dec 2026, about 420 credits.
-  Voices: Richards = "Jacob L. - Military & Tactical Commander"; Owens = "Josh - Expressive Character Actor";
-  Matthews = "Connery - Expressive, Tense & Scared"; radio voice = "Mike Mills - Deep, Dramatic & Cinematic" (radio filter added with ffmpeg);
-  medic = "Nads"; doctor = "Shihaoran". Trimmed and loudness-matched with ffmpeg.
-
 frag, flashbang, ring, pin, bounce, nvon (round 2 kit):
   ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow Xw1uqcjfftGkOZSvzfQe, 26 Dec 2026.
-
-cm-*.mp3 (squad comms, round 2):
-  ElevenLabs speech (eleven_v4), same flow and voices as the Chapter 1 lines (r = Richards, o = Owens, m = Matthews), 26 Dec 2026.
-  Radio band filter and compression added with ffmpeg.
 
 kick, door-burst, door-open, casing, whiz, hit-me, hmg, butt, ammo, medic, glass2, torch, nvoff, ui-tick, ui-go, siren, heli (round 3):
   ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound" (N1ZXtaH0rHWtDrbAY1QD), 26 Dec 2026.
   They replace every sound the game used to make in code (casings, bullet whiz, siren, helicopter rotor, menu bleeps, torch click).
   Trimmed, faded and peak-normalised with ffmpeg.
 
-cm-r-mandown, cm-r-revive, cm-o-mandown, cm-o-revive, cm-r-ammo (revive and ammo calls, round 3):
-  ElevenLabs speech (eleven_v4), flow Xw1uqcjfftGkOZSvzfQe, same voices as Richards and Owens, 26 Dec 2026, about 160 credits.
-  Band filter and compression added with ffmpeg.
-
 heart, smoke, blowout, breath, heli-close, debris (round 4: smoke grenade, trap window blow-out, slipping in and out of consciousness):
   ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound" (N1ZXtaH0rHWtDrbAY1QD), 26 Dec 2026, about 62 credits.
   Loudness-normalised with ffmpeg.
 
-v2-*.mp3, v3-*.mp3, vo-sold2, vo-ow-house (Chapters 2 and 3, and the new OVERWATCH lines in Chapter 1):
-  ElevenLabs speech (eleven_v4), Philip's account, flow "Take Back Chapter 1 voices" (Xw1uqcjfftGkOZSvzfQe), 26 Dec 2026, about 1,900 credits.
-  Voices: Matthews = "Connery"; OVERWATCH = "Mike Mills"; Dr Lena Varga = "Danai"; Voss (Halberd lead) = "Alex";
-  the Brigade captain = "Maxim"; Nadia Kerr = "Yasmin Butera"; newsreader = "Jay".
-  vo-doctor1 and vo-doctor2 were re-recorded in Varga's voice (she is the surgeon on the trolley at the end of Chapter 1).
-  Trimmed, loudness-matched (-16 LUFS) and made mono with ffmpeg; radio lines got a 320-3300 Hz band and compression.
-
-amb-rain, drone, amb-engine, truck, powerdown, crash, rope, drone-die (Chapters 2 and 3):
+amb-rain, drone, amb-engine, truck, powerdown, crash, rope, drone-die (from TAKE BACK Chapters 2 and 3):
   ElevenLabs sound effects (eleven_text_to_sound_v3), Philip's account, flow "Take Back sound" (N1ZXtaH0rHWtDrbAY1QD), 26 Dec 2026, about 75 credits.
   Loops loudness-normalised to -20 LUFS with ffmpeg.
 
-v2-varga1 (re-recorded), v2-varga15, v2-nurse1, v2-nurse2 (Chapter 2 opens in Theatre Two):
-  ElevenLabs speech, Philip's account, flow "Take Back Chapter 1 voices" (Xw1uqcjfftGkOZSvzfQe), 26 Dec 2026, about 195 credits.
-  Voices: Varga = "Danai"; theatre nurse = "British South London Female".
-  Trimmed, loudness-matched (-16 LUFS) and made mono with ffmpeg.
-
-models/voss, ishii, okoro, tanaka (Varga and the theatre staff):
-  Copied from Nightfall's doctor models (nightfall/source/models/troops, made there with tools/make_doctors.py
-  from MakeHuman, CC0). No credits spent.
+de-*.mp3 (police radio, your shouts and the hostages, 28 Dec 2026; replace TAKE BACK's Richards/Owens/Matthews squad calls):
+  Made in Philip's ChatGPT (Sound tool), one chat per voice, fictional voices ChatGPT created or picked: Sergeant Reyes (de-r-*),
+  Officer Kowalski (de-k-*), the Control dispatcher (de-c-*), you, the officer, shouting (de-y-*), a woman hostage (de-hf-*) and a
+  man hostage (de-hm-*). Every line checked against the script with faster-whisper. Trimmed, loudness-matched and made mono with
+  ffmpeg; the team and Control got a 320-3300 Hz radio band. The script and keys are in tools/voice-lines.md. No credits spent.
