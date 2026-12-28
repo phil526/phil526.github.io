@@ -36,6 +36,11 @@ function createSamples(ctx, output) {
     hurt: 1,
     boss_roar: 1,
     boss_slam: 1,
+    // Kenney "Impact Sounds" (CC0): layered under the hits for weight
+    // (Philip 28 Dec: sword clangs and impactful hits on spells and melee).
+    clang: 5,
+    thump: 5,
+    armor: 3,
   };
   const buffers = {};
   let loading = null;
@@ -46,7 +51,7 @@ function createSamples(ctx, output) {
       for (let i = 1; i <= n; i++) {
         const name = set + '_' + i;
         jobs.push(
-          fetch('sfx/' + name + '.mp3?v=abyss22')
+          fetch('sfx/' + name + '.mp3?v=abyss28')
             .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
             .then((data) => new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)))
             .then((buffer) => (buffers[name] = buffer))
@@ -65,12 +70,12 @@ function createSamples(ctx, output) {
     return null;
   };
   const has = (set) => !!pick(set);
-  function play(set, at, level = 1, pan = 0, pitch = 0.05) {
+  function play(set, at, level = 1, pan = 0, pitch = 0.05, rate = 1) {
     const buffer = pick(set);
     if (!buffer) return false;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitch;
+    src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * pitch);
     const vol = ctx.createGain();
     vol.gain.value = level;
     let tail = vol;
@@ -132,6 +137,27 @@ function createSamples(ctx, output) {
     if (weapon && !enemy) play('whoosh', contact - 0.16, 0.55, -pan, 0.08);
     if (enemy && area && fx.boss && has('boss_slam')) play('boss_slam', contact, 1, 0, 0.02);
     else play(main, contact, critical ? 1.05 : 0.95, pan * -1, weapon ? 0.07 : 0.04);
+    // Impact layers: a body thump on every connecting hit (one per target,
+    // a beat apart), a sword clang on weapon specials, crits and blocks, and a
+    // deep thump under spells landing.
+    const struck = hits.filter((h) => h[2] === 'hurt' || h[2] === 'crit').length;
+    const special = !enemy && fx.skill > 0 && fx.name !== 'Strike';
+    if (blocked) {
+      turn++;
+      play('clang', contact, 0.55, pan * -1, 0.06);
+      play('armor', contact + 0.02, 0.35, pan * -1, 0.05);
+    }
+    for (let k = 0; k < Math.min(3, struck); k++) {
+      turn++;
+      const at = contact + k * 0.07;
+      if (weapon) {
+        play('thump', at + 0.005, (enemy ? 0.42 : 0.55) * (k ? 0.7 : 1), pan * -1, 0.08, enemy ? 0.85 : 1);
+        if (!enemy && (special || critical || turn % 3 === 0)) play('clang', at, special ? 0.42 : 0.3, pan * -1, 0.08);
+        if (!enemy && special && fx.type === 'Blunt') play('armor', at + 0.01, 0.4, pan * -1, 0.06);
+      } else if (spell && !['Heal', 'Buff', 'Rally', 'Guard'].includes(kind)) {
+        play('thump', at + 0.01, (k ? 0.38 : 0.5) * (enemy ? 0.8 : 1), pan * -1, 0.05, 0.7);
+      }
+    }
     if (critical) play('crit', contact + 0.01, 0.75, pan * -1, 0.04);
     if (critical && !enemy) play('hurt', contact + 0.12, 0.6, pan * -1, 0.1);
     if (broke) play('shatter', contact + 0.06, 0.8, pan * -1, 0.03);

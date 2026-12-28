@@ -3060,6 +3060,15 @@
         phase = clamp((p - 0.5) / 0.42);
         dx += (hero ? 16 : -16) * recoil;
         dy -= 7 * recoil;
+        // Knockback (Philip 28 Dec): a melee hero's special shoves the enemy
+        // back a step with a small hop, then it skids home. Bosses budge less.
+        if (!hero && strike && fx.source < 4 && fx.skill > 0 && fx.name !== 'Strike') {
+          const shove = ease(clamp((p - 0.5) / 0.09));
+          const home = ease(clamp((p - 0.68) / 0.28));
+          const k = shove * (1 - home) * (g.enemy.type === 'boss' ? 0.45 : 1) * (hit[2] === 'crit' ? 1.3 : 1);
+          dx -= 48 * k;
+          dy -= 12 * Math.sin(Math.PI * clamp((p - 0.5) / 0.15)) * (1 - home);
+        }
       }
       if (!body.hp && (!hit || p > 0.79)) pose = 'fallen';
       if (hero && body.hp && pose === 'idle' && (body.buffs.guard || body.buffs.taunt)) {
