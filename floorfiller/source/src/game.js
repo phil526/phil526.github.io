@@ -32,6 +32,17 @@ export const LEVELS = {
     brief: 'The room is yours before doors open. A step-by-step lesson: headphones, starting a record on the beat, matching it, the bass swap, then the tricks — a filter build and an echo out. Gold hands show you where to press.',
     goals: [], start: ['bermondsey', 'gaunt'], free: true,
   },
+  b2b: {
+    venue: 'box', title: 'Back to back with Lady Saffron', when: 'Thursday, Garage Thursdays in The Box', b2b: 'cpu',
+    brief: 'One record each with Lady Saffron, the resident. She mixes hers in on her turn; you bring in the next one on yours. Every mix is graded: out-mix her.',
+    goals: [{ id: 'b2bmix', n: 2, text: 'Mix in 2 records on your turns' }, { id: 'b2bwin', text: 'Out-score Lady Saffron' }, { id: 'peak', p: 0.75, text: 'Hit 75% crowd energy' }],
+    start: ['sundayroast', 'pirate'], minEnergy: 4,
+  },
+  b2b2p: {
+    venue: 'box', title: 'Back to back: 2 players', when: 'The Box, one set, two DJs', b2b: '2p', free: true,
+    brief: 'Two DJs, one set. Take turns on the same decks: each of you brings in a record on your turn, and every mix is graded. Most points wins.',
+    goals: [], start: ['congaline', 'thamestribe'],
+  },
   free: { venue: 'box', title: 'Free play', when: '', brief: 'No goals. Just play.', goals: [], start: ['southwark', 'sundayroast'], free: true },
 };
 
@@ -67,7 +78,7 @@ export class Session {
     const hasKick = m.data.kickBars ? m.data.kickBars[bar] : 1;
     this.kick = hasKick ? Math.exp(-bf * 7) : 0;
     this.lastBeatV = beat;
-    return { playing: true, beat, bar, energy, section: sec.name, build, breakdown: sec.name === 'Breakdown', kick: this.kick, dropHit: this.dropHit, deck: m.idx };
+    return { playing: true, beat, bar, energy, section: sec.name, build, breakdown: sec.name === 'Breakdown', kick: this.kick, dropHit: this.dropHit, deck: m.idx, anthem: !!this.anthem && m.track.id === this.anthem };
   }
   // ------------------------------------------------------------ per frame
   update(dt) {
@@ -173,6 +184,13 @@ export class Session {
     this.energy = clamp(this.energy + (grade.startsWith('A') ? 0.06 : grade === 'D' ? -0.15 : 0), 0, 1);
     this.log?.push({ t: this.time, kind: 'mix', grade, from: from.track.id, to: to.track.id });
     this.life.onMix(from, to, grade);
+    // v0.12 anthems: a record from your home studio that this crowd has heard before gets sung back
+    const plays = this.opts.anthems?.[to.track.id] || 0;
+    if (String(to.track.id).startsWith('home')) {
+      this.ownTracks = (this.ownTracks || 0) + 1;
+      if (plays >= 1) { this.anthem = to.track.id; this.energy = clamp(this.energy + 0.05 * Math.min(3, plays), 0, 1); this.score += 250 * Math.min(3, plays) * this.mult; this.e.playCrowd(this.L.venue === 'loft' ? 'cheerS' : 'cheerL', 0.9); this.toast(plays >= 3 ? 'ANTHEM!' : 'THEY KNOW THIS ONE', 'trick', to.track.title); }
+      else this.toast('YOUR OWN RECORD', 'info', 'play it out again and they\'ll learn it');
+    } else this.anthem = null;
   }
   drop(deck, mi) {
     // did the drop come at the end of a full phrase of the mix (i.e. the record was played, not dropped in mid-breakdown)?
@@ -208,6 +226,8 @@ export class Session {
       if (g.id === 'reqs') { done = this.life.reqsDone >= g.n; prog = `${Math.min(this.life.reqsDone, g.n)}/${g.n}`; }
       if (g.id === 'inkey') { done = this.aplus >= g.n; prog = `${Math.min(this.aplus, g.n)}/${g.n}`; }
       if (g.id === 'events') { done = this.life.evDone >= g.n; prog = `${Math.min(this.life.evDone, g.n)}/${g.n}`; }
+      if (g.id === 'b2bmix') { const n = this.b2b ? this.b2b.mixes[0].length : 0; done = n >= g.n; prog = `${Math.min(n, g.n)}/${g.n}`; }
+      if (g.id === 'b2bwin') { const r = this.b2b && this.b2b.score; done = !!r && r[0] > r[1]; prog = r ? `${r[0]}–${r[1]}` : '—'; }
       if (g.id === 'peak') { done = this.peak >= g.p; prog = `${Math.round(this.peak * 100)}%`; }
       out.push({ ...g, done, prog });
     }
