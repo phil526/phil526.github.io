@@ -3,13 +3,15 @@
    recording yet fall back to the live synth score (score.js). */
 function createSoundtrack(ctx, output, score) {
   'use strict';
-  // Drowned Shrine and Ghost Sakura borrow a sister realm's theme until their own
-  // recordings arrive (ChatGPT's download links for those two expired).
-  const realm = ['ember', 'briar', 'rime', 'eclipse', 'rime', 'storm', 'briar', 'abyss'];
+  // One exploration theme per realm (28 Dec soundtrack, in the vein of early-90s
+  // action-RPG scores; Drowned Shrine and Ghost Sakura now have their own).
+  const realm = ['ember', 'briar', 'rime', 'eclipse', 'tide', 'storm', 'sakura', 'abyss'];
   const battles = ['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd'];
   const bosses = ['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd'];
-  // Where a track's loop begins when it has an intro (in seconds).
-  const intros = { final_boss: 373553 / 44100 };
+  // Where a track's loop begins when it has an intro, in seconds after its
+  // first sound (so decoders that keep or strip MP3 padding agree).
+  // final_boss: 8 s intro, loop 8-104 s; its last 60 ms blend into the loop start.
+  const intros = { final_boss: 350796 / 44100 };
   function file(id) {
     if (id === 'menu') return 'title_theme';
     if (id === 'prologue') return 'prologue';
@@ -31,7 +33,7 @@ function createSoundtrack(ctx, output, score) {
       buffers.set(name, p);
       return p;
     }
-    const p = fetch('music/' + name + '.mp3')
+    const p = fetch('music/' + name + '.mp3?v=abyss33')
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
       .then((bytes) => new Promise((ok, no) => ctx.decodeAudioData(bytes, ok, no)))
       .catch(() => {
@@ -53,7 +55,7 @@ function createSoundtrack(ctx, output, score) {
       b = data.length - 1;
     while (a < limit && Math.abs(data[a]) < 2e-4) a++;
     while (b > data.length - limit && Math.abs(data[b]) < 2e-4) b--;
-    const start = intros[name] ?? a / rate;
+    const start = a / rate + (intros[name] ?? 0);
     buffer.loopBounds = [start, (b + 1) / rate, a / rate];
     return buffer.loopBounds;
   }
