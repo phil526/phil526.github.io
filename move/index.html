@@ -51,16 +51,25 @@ const OLD='phil526.github.io', NEW_HOSTS=['trocaderoarcade.com','www.trocaderoar
 const out=document.getElementById('out');
 const host=location.hostname;
 const onOld=host===OLD, onNew=NEW_HOSTS.includes(host);
+/* 28 Dec 2026: the arcade answers on both http:// and https:// at trocaderoarcade.com, and browsers keep saves
+   separately for each. Opened on http://, this page packs the saves into its own link on https://, which unpacks them.
+   SECURE is where they go. */
+const SECURE='https://www.trocaderoarcade.com';
+const onHttp=onNew&&location.protocol==='http:';
 const SKIP=new Set(['arcade.pushed']); /* only a cache */
 const GAMES=[
  [/^elevens/,'Elevens'],[/^palax/,'PALAX'],[/^chalkcourt/,'Chalk Court'],[/^hh_/,'Harlow Heat'],
  [/^skyforge/,"Rocket Ronnie's Adventures"],[/^(ldnrush|rush)/,'Rush Hour'],[/^deadair/,'DEAD AIR'],[/^dms_/,"Dead Man's Swing"],
  [/^nw_/,'NEON WARD'],[/^orderup/,'ORDER UP!'],[/^oc_/,'The Overgrown City'],[/^tollbreakers/,'Toll Breakers'],
- [/^halvane/,'Halvane in Bloom'],[/^hedgehold/,'Hedgehold'],[/^powderpanic/,'Powder Panic'],[/^arcade\./,'Arcade settings']
+ [/^halvane/,'Halvane in Bloom'],[/^hedgehold/,'Hedgehold'],[/^powderpanic/,'Powder Panic'],
+ [/^de\./,'Dynamic Entry'],[/^tb\./,'Take Back'],[/^abyss/,'Spire of the Fallen Star'],[/^sloggers/,'Sloggers'],[/^squeakshot/,'Squeakshot'],
+ [/^kagura/,'Kagura Line'],[/^(nightsortie|night-sortie|ns\.)/,'Night Sortie'],[/^ravenscourt/,'Ravenscourt'],[/^(gangs|dons)/,'The Dons of London'],
+ [/^arcade\./,'Arcade settings']
 ];
-const nameOf=k=>{for(const [re,n] of GAMES)if(re.test(k))return n;return 'Other settings'};
+const nameOf=k=>{for(const [re,n] of GAMES)if(re.test(k))return n;return 'Other games and settings'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const names=keys=>[...new Set(keys.map(nameOf))].sort((a,b)=>(a==='Other settings')-(b==='Other settings')||a.localeCompare(b));
+const OTHER='Other games and settings';
+const names=keys=>[...new Set(keys.map(nameOf))].sort((a,b)=>(a===OTHER)-(b===OTHER)||a.localeCompare(b));
 const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const unb64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 async function pack(obj){
@@ -90,17 +99,59 @@ if(onNew&&data){
   else if(cur===v)done.push(k);
   else kept.push(k);
  }
+ const fromHttp=new URLSearchParams(location.search).has('from');
  history.replaceState(null,'',location.pathname);
- ls.set('arcade.moved',String(Date.now()));
+ ls.set(fromHttp?'arcade.movedHttps':'arcade.moved',String(Date.now()));
  const got=names(done);
- out.innerHTML=`<h1 class="good">Saves unpacked!</h1>
- <p class="big">Your progress is now on <strong>trocaderoarcade.com</strong> on this device.</p>
+ out.innerHTML=`<h1 class="good">${fromHttp?'Saves moved!':'Saves unpacked!'}</h1>
+ <p class="big">Your progress is now on ${fromHttp?'the <strong>secure</strong> address':'<strong>trocaderoarcade.com</strong>'} on this device.</p>
  ${got.length?`<ul class="list">${got.map(n=>`<li class="ok">${esc(n)}</li>`).join('')}</ul>`:''}
- ${kept.length?`<p class="warn">You'd already played ${esc(names(kept).join(', '))} on the new address on this device, so that newer progress was kept.</p>`:''}
+ ${kept.length?`<p class="warn">${esc(names(kept).join(', '))} already had saves here, so those were kept and the carried copies were left out.</p>
+ <p>If the carried copy has your better progress, you can use it instead. You get an undo link first.</p>
+ <button class="btn alt" id="swap" type="button">Use the carried copies</button><div id="undo"></div>`:''}
  ${failed.length?`<p class="warn">The browser refused to store ${esc(names(failed).join(', '))} (storage full or private browsing).</p>`:''}
- <p>You can delete the bookmark now. Do the same on your other devices.</p>
- <a class="btn" href="${home}">Play</a>`;
+ <p>${fromHttp?'Do the same on your other devices: PC, iPad and Xbox.':'You can delete the bookmark now. Do the same on your other devices.'}</p>
+ <a class="btn" id="play" href="${home}">Play</a>`;
+ const sw=document.getElementById('swap');
+ if(sw)sw.addEventListener('click',async()=>{
+  /* keep what is replaced: an undo link that puts these values back, and a copy in this browser if there is room */
+  const old={};kept.forEach(k=>{const v=ls.get(k);if(v!==null)old[k]=v});
+  const undo=await pack(old),undoLink=`${location.origin}${location.pathname}?undo#u=${undo}`;
+  try{localStorage.setItem('arcade.swapUndo',undo)}catch(e){}
+  kept.forEach(k=>ls.set(k,saves[k]));
+  sw.remove();
+  document.getElementById('undo').innerHTML=`<p class="good">Done: the carried copies are in use for ${esc(names(kept).join(', '))}.</p><p>Changed your mind? <a href="${esc(undoLink)}">This undo link</a> puts the earlier saves back. Bookmark it to keep it.</p>`;
+ });
+ (sw||document.getElementById('play')).focus();
+ return;
+}
+
+if(onNew&&!onHttp&&hash.get('u')){
+ /* ---------- undo a swap ---------- */
+ let old;try{old=await unpack(hash.get('u'))}catch(e){out.innerHTML=`<h1>That link got cut short</h1><a class="btn" href="${home}">Go to the arcade</a>`;return}
+ Object.entries(old).forEach(([k,v])=>ls.set(k,v));
+ history.replaceState(null,'',location.pathname);
+ out.innerHTML=`<h1 class="good">Earlier saves put back</h1><ul class="list">${names(Object.keys(old)).map(n=>`<li class="ok">${esc(n)}</li>`).join('')}</ul><a class="btn" href="${home}">Play</a>`;
  document.querySelector('.btn').focus();
+ return;
+}
+
+if(onHttp){
+ /* ---------- pack on http:// and carry to https:// ---------- */
+ const keys=ls.keys().filter(k=>k&&!SKIP.has(k)&&!k.startsWith('arcade.intro'));
+ if(!keys.length){
+  out.innerHTML=`<h1>Nothing to move here</h1><p class="big">This browser has no saved games on the non-secure address, so there's nothing to carry over.</p><a class="btn" href="${SECURE}/">Go to the arcade</a>`;
+  document.querySelector('.btn').focus();
+  return;
+ }
+ const saves={};keys.forEach(k=>{const v=ls.get(k);if(v!==null)saves[k]=v});
+ const link=`${SECURE}/move/?from=http#s=${await pack(saves)}`;
+ out.innerHTML=`<h1>Move my saves</h1>
+ <p class="big">This device has saves on the arcade's <strong>non-secure</strong> address for:</p>
+ <ul class="list">${names(keys).map(n=>`<li>${esc(n)}</li>`).join('')}</ul>
+ <p>Press the button to carry them to the secure address. Saves that are only here get copied across. Where a game already has saves on the secure address, those stay and you can choose on the next page. Nothing here is deleted.</p>
+ <a class="btn" id="go" href="${esc(link)}">Move my saves</a>`;
+ document.getElementById('go').focus();
  return;
 }
 
@@ -108,6 +159,7 @@ if(onNew){
  out.innerHTML=`<h1>The arcade has moved</h1>
  <p class="big">This is the new address. To bring saves across, open the bookmark (or the tab) you made on the old address and reload it. It comes straight here with your saves.</p>
  <p>No bookmark? Saves made on the old address can't be reached any more, so the games start fresh on this device.</p>
+ <p>Saves on the arcade's non-secure address? Open <strong>http://www.trocaderoarcade.com/move/</strong> on this device and press Move my saves.</p>
  <a class="btn" href="${home}">Go to the arcade</a>`;
  return;
 }
