@@ -3,6 +3,7 @@
 // silence, the drop landing on the phrase, keys that clash, and whether the energy suits the room and the hour.
 import { keyDistance } from './audio/library.js';
 import { TRACKS } from './tracks.js';
+import { SetLife } from './setlife.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (x, m) => ((x % m) + m) % m;
@@ -26,6 +27,11 @@ export const LEVELS = {
     goals: [{ id: 'mixes', n: 4, text: 'Mix in 4 records' }, { id: 'night', text: 'Land a drop after dark' }, { id: 'peak', p: 0.85, text: 'Hit 85% crowd energy' }],
     start: ['rooftop', 'twostep'], night: true,
   },
+  lesson: {
+    venue: 'loft', title: 'Learn to mix', when: 'Afternoon, The Loft before doors', lesson: true, crowdGrow: true,
+    brief: 'The room is yours before doors open. A step-by-step lesson: headphones, starting a record on the beat, matching it, the bass swap, then the tricks — a filter build and an echo out. Gold hands show you where to press.',
+    goals: [], start: ['bermondsey', 'gaunt'], free: true,
+  },
   free: { venue: 'box', title: 'Free play', when: '', brief: 'No goals. Just play.', goals: [], start: ['southwark', 'sundayroast'], free: true },
 };
 
@@ -41,7 +47,8 @@ export class Session {
     this.hornT = -99; this.rewound = new Set(); this.night = 0;
     this.present = 0; this.lastBeat = {};
     this.goalState = {};
-    this.kick = 0; this.dropHit = 0;
+    this.kick = 0; this.dropHit = 0; this.aplus = 0; this.lastKeyDist = 9;
+    this.life = new SetLife(this); this.diff = this.life.diff;
   }
   toast(text, kind = 'info', sub = '') { this.popups.push({ text, kind, sub, t: 0 }); }
   // ------------------------------------------------------------ the music, as the lights and crowd need it
@@ -92,7 +99,7 @@ export class Session {
       const ms = Math.abs(d) * (spbA / A.data.sr) * 1000;
       this.phaseMs = ms; this.tempoDiff = tempoDiff;
       const weight = Math.min(a[0], a[1]) / Math.max(a[0], a[1]);
-      if (ms > 60 || tempoDiff > 0.015) { this.wreck += dt * weight; q -= 0.9 * weight; }
+      if (ms > this.diff.wreckMs || tempoDiff > 0.015) { this.wreck += dt * weight; q -= 0.9 * weight; }
       else if (ms > 22) { this.flam += dt * weight; q -= 0.35 * weight * (ms - 22) / 38; }
       else { this.wreck = Math.max(0, this.wreck - dt * 2); this.flam = Math.max(0, this.flam - dt); }
       // basslines on top of each other
@@ -121,18 +128,20 @@ export class Session {
     if (master) this.lastMaster = master;
     if (master && !this.played.has(master.track.id) && a[master.idx] > 0.3) this.played.add(master.track.id);
     // --- drops
-    if (master && mi.section === 'Drop' && this.lastSection === 'Breakdown' && master === this.lastSecDeck) this.drop(master, mi);
+    if (master && mi.section === 'Drop' && (this.lastSection === 'Breakdown' || this.lastSection === 'Build') && master === this.lastSecDeck) this.drop(master, mi);
     this.lastSection = mi.section; this.lastSecDeck = master;
+    this.life.update(dt, mi, master, a);
+    target *= this.life.floorFactor();
     // --- crowd energy follows the target, quicker down than up
     const goal = clamp(target * clamp(q, 0, 1), 0, 1);
-    const rate = goal < this.energy ? 0.55 : 0.12;
+    const rate = goal < this.energy ? 0.55 * this.diff.cool : 0.12;
     this.energy += (goal - this.energy) * Math.min(1, dt * rate);
     this.peak = Math.max(this.peak, this.energy);
     if (this.energy > 0.7) this.hotTime += dt;
     // night falls at the festival over the set
     if (this.L.night) this.night = clamp((this.mixes - 1.2) / 2.2 + (this.time / 600), 0, 1);
     // score
-    if (mi.playing) this.score += dt * 10 * this.energy * this.mult * (this.synced ? 0.85 : 1);
+    if (mi.playing) this.score += dt * 10 * this.energy * this.mult * (this.synced ? 0.85 : 1) * this.diff.score;
     // floor count: the loft fills up as you play well
     const v = this.L.venue;
     for (const p of this.popups) p.t += dt;
@@ -155,12 +164,15 @@ export class Session {
     if (grade === 'A' && kd <= 1) { grade = 'A+'; notes.push('in key'); }
     if (phrase && grade !== 'D') notes.push('on the phrase');
     const pts = { 'A+': 500, A: 380, B: 220, C: 100, D: 0 }[grade];
-    this.score += pts * this.mult;
+    this.score += pts * this.mult * this.diff.score;
+    this.lastKeyDist = kd; if (grade === 'A+') this.aplus++;
     this.mult = grade === 'D' ? 1 : Math.min(4, this.mult + (grade.startsWith('A') ? 0.5 : 0.25));
     this.mixes++;
     this.toast(grade === 'D' ? 'MESSY MIX' : grade.startsWith('A') ? 'CLEAN MIX' : 'MIX', grade === 'D' ? 'bad' : 'good', `${grade} · ${notes.join(' · ')}`);
     if (grade.startsWith('A')) this.e.playCrowd('cheerS', 0.6);
     this.energy = clamp(this.energy + (grade.startsWith('A') ? 0.06 : grade === 'D' ? -0.15 : 0), 0, 1);
+    this.log?.push({ t: this.time, kind: 'mix', grade, from: from.track.id, to: to.track.id });
+    this.life.onMix(from, to, grade);
   }
   drop(deck, mi) {
     // did the drop come at the end of a full phrase of the mix (i.e. the record was played, not dropped in mid-breakdown)?
@@ -171,12 +183,14 @@ export class Session {
       this.e.playCrowd(this.L.venue === 'loft' ? 'cheerS' : 'cheerL', this.L.venue === 'loft' ? 0.5 : 1);
       this.energy = clamp(this.energy + 0.12, 0, 1);
       this.toast('DROP', 'good', deck.track.title);
+      this.life.onDrop(deck);
       if (this.L.night && this.night > 0.75) { this.nightDrop = true; this.fireworks = 1; }
     }
   }
   horn() {
     if (this.time - this.hornT < 6) { this.energy -= 0.03; this.toast('EASY ON THE HORN', 'bad'); }
     else if (this.lastSection === 'Drop') { this.energy = clamp(this.energy + 0.03, 0, 1); this.score += 40; }
+    this.life.onHorn(true);
     this.hornT = this.time;
     this.e.playCrowd('horn', 0.8);
   }
@@ -190,6 +204,10 @@ export class Session {
       if (g.id === 'drops') { done = this.drops >= g.n; prog = `${Math.min(this.drops, g.n)}/${g.n}`; }
       if (g.id === 'hot') { const p = this.time > 0 ? this.hotTime / this.time : 0; done = p >= 0.6 && this.time > 120; prog = `${Math.round(p * 100)}%`; }
       if (g.id === 'night') { done = this.nightDrop; prog = done ? 'yes' : '—'; }
+      if (g.id === 'tricks') { done = this.life.tricks >= g.n; prog = `${Math.min(this.life.tricks, g.n)}/${g.n}`; }
+      if (g.id === 'reqs') { done = this.life.reqsDone >= g.n; prog = `${Math.min(this.life.reqsDone, g.n)}/${g.n}`; }
+      if (g.id === 'inkey') { done = this.aplus >= g.n; prog = `${Math.min(this.aplus, g.n)}/${g.n}`; }
+      if (g.id === 'events') { done = this.life.evDone >= g.n; prog = `${Math.min(this.life.evDone, g.n)}/${g.n}`; }
       if (g.id === 'peak') { done = this.peak >= g.p; prog = `${Math.round(this.peak * 100)}%`; }
       out.push({ ...g, done, prog });
     }
