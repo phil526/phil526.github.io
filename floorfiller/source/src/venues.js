@@ -26,13 +26,15 @@ export const VENUES = {
       view: { u: 0.5, hz: 0.36, zoom: 1.0 },
       clips: {
         quiet_bored: 'video/loft/quiet_bored.mp4', quiet_groove: 'video/loft/quiet_groove.mp4', quiet_build: 'video/loft/quiet_build.mp4',
-        busy_groove: 'video/loft/busy_groove.mp4', busy_drop: 'video/loft/busy_drop.mp4', busy_singalong: 'video/loft/busy_singalong.mp4',
+        busy_groove: 'video/loft/busy_groove.mp4', busy_drop: 'video/loft/busy_drop.mp4', busy_singalong: 'video/loft/busy_singalong.mp4', busy_build: 'video/loft/busy_build.mp4',
       },
       sets: {
         quiet: { poster: 'video/loft/quiet.jpg', moods: { bored: 'quiet_bored', groove: 'quiet_groove', steady: 'quiet_groove', build: 'quiet_build', drop: 'quiet_build', singalong: 'quiet_build' } },
-        busy: { poster: 'video/loft/busy.jpg', moods: { groove: 'busy_groove', steady: 'busy_groove', bored: 'busy_groove', build: 'busy_groove', drop: 'busy_drop', singalong: 'busy_singalong' } },
+        busy: { poster: 'video/loft/busy.jpg', moods: { groove: 'busy_groove', steady: 'busy_groove', bored: 'busy_groove', build: 'busy_build', drop: 'busy_drop', singalong: 'busy_singalong' } },
       },
       // the six little spots on the beams and the mirror ball, from the still (pixel x, y, height in m)
+      // v0.11: a filmed floor-view shot the game cuts to on big drops
+      cutaway: 'video/cut/loft.mp4',
       heads: [[257, 67, 2.9], [1042, 67, 2.9], [416, 160, 2.9], [869, 160, 2.9], [470, 197, 2.8], [805, 197, 2.8]],
       ball: [647, 152, 2.5],
     },
@@ -65,10 +67,11 @@ export const VENUES = {
       view: { u: 0.5, hz: 0.3, zoom: 1.0 },
       clips: {
         groove: 'video/box/groove.mp4', steady: 'video/box/steady.mp4', drop: 'video/box/drop.mp4', build: 'video/box/build.mp4',
-        bored: 'video/box/bored.mp4', wince: 'video/box/wince.mp4', singalong: 'video/box/singalong.mp4', breakdown: 'video/box/breakdown.mp4',
+        bored: 'video/box/bored.mp4', wince: 'video/box/wince.mp4', singalong: 'video/box/singalong.mp4', breakdown: 'video/box/breakdown.mp4', drop2: 'video/box/drop2.mp4',
       },
       // moods with more than one take: play them in turn
-      alt: { groove: ['steady', 'groove'] },
+      alt: { groove: ['steady', 'groove'], drop: ['drop', 'drop2'] },
+      cutaway: 'video/cut/box.mp4',
       // moving heads on the truss in the still (pixel x, y, height in m)
       heads: [[395, 102, 5.2], [474, 79, 5.4], [551, 72, 5.5], [650, 76, 5.5], [754, 88, 5.5], [828, 79, 5.4], [917, 66, 5.4]],
     },
@@ -92,13 +95,14 @@ export const VENUES = {
       view: { u: 0.5, hz: 0.24, zoom: 1.0 },
       clips: {
         sunset_groove: 'video/fest/sunset_groove.mp4', sunset_build: 'video/fest/sunset_build.mp4', sunset_drop: 'video/fest/sunset_drop.mp4',
-        night_groove: 'video/fest/night_groove.mp4', night_drop: 'video/fest/night_drop.mp4', night_singalong: 'video/fest/night_singalong.mp4',
+        night_groove: 'video/fest/night_groove.mp4', night_drop: 'video/fest/night_drop.mp4', night_singalong: 'video/fest/night_singalong.mp4', night_build: 'video/fest/night_build.mp4',
       },
       sets: {
         sunset: { poster: 'video/fest/sunset.jpg', moods: { groove: 'sunset_groove', steady: 'sunset_groove', bored: 'sunset_groove', build: 'sunset_build', drop: 'sunset_drop', singalong: 'sunset_drop' } },
-        night: { poster: 'video/fest/night.jpg', moods: { groove: 'night_groove', steady: 'night_groove', bored: 'night_groove', build: 'night_groove', drop: 'night_drop', singalong: 'night_singalong' } },
+        night: { poster: 'video/fest/night.jpg', moods: { groove: 'night_groove', steady: 'night_groove', bored: 'night_groove', build: 'night_build', drop: 'night_drop', singalong: 'night_singalong' } },
       },
       // the lamps on the two delay towers (pixel x, y, height in m, 1 = a tower with four heads)
+      cutaway: 'video/cut/fest.mp4',
       heads: [[386, 125, 9.0, 1], [898, 125, 9.0, 1]],
     },
     acoustics: 'festival', energyTarget: [0.65, 1.0],

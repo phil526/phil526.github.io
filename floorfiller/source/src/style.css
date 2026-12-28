@@ -163,6 +163,17 @@ body.xbox .card p { font-size: 16px; } body.xbox nav button small { font-size: 1
 @keyframes blink { 50% { opacity: .35 } }
 .pop.trick { color: #ffcf4a; font-size: clamp(26px, 3vw, 44px); } .pop.trick::before { content: '★ '; font-size: .6em; vertical-align: .25em; } .pop.info { color: #9fd8ff; }
 #tracks li .rq { background: #ffcf4a; color: #1a1000; font: 700 11px var(--mono); padding: 1px 5px; margin-left: 6px; border-radius: 2px; }
+#tracks li .rq.new { background: transparent; color: var(--red); border: 1px solid var(--red); }
 body.xbox #life { font-size: 17px; width: min(380px, 34vw); } body.xbox #life .lcard b { font-size: 22px; }
 .res-sub { font: 500 13px var(--mono); color: #bbb; margin: -4px 0 10px; } .res-row.best span:last-child { color: #ffcf4a; }
 #panel table.best td { padding: 3px 10px 3px 0; } #panel table.best td.sc { color: #ffcf4a; text-align: right; }
+
+/* v0.11 camera cuts: a filmed floor-view shot over the room view on big drops */
+#cutaway { position: fixed; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .6s ease-out; background: #000; }
+#cutaway.on { opacity: 1; transition: opacity .12s ease-in; }
+#cutaway video { width: 100%; height: 100%; object-fit: cover; transform: scale(1.02); transition: transform 3.6s linear; }
+#cutaway.on video { transform: scale(1.09); }
+#cutaway span { position: absolute; left: 14px; bottom: 12px; font: 600 11px/1 var(--mono); letter-spacing: .18em; color: #fff; opacity: .75; padding: 4px 7px; background: rgba(0,0,0,.45); border-left: 2px solid var(--red); }
+/* v0.11 the flat's cat: asleep on the sofa, breathing */
+#home .hcat { position: absolute; left: 806px; top: 566px; width: 126px; pointer-events: none; transform-origin: 50% 92%; filter: brightness(.6) saturate(.8) sepia(.28) drop-shadow(0 6px 5px rgba(0,0,0,.55)); animation: catbreathe 3.8s ease-in-out infinite; }
+@keyframes catbreathe { 0%, 100% { transform: scale(1, 1); } 45% { transform: scale(1.012, 1.03); } }

@@ -221,9 +221,9 @@ export class Home {
   }
   build() {
     const el = this.el; el.innerHTML = '';
-    el.innerHTML = `<div class="hw"><img class="hp" alt=""><canvas class="hfx" width="836" height="471"></canvas><div class="hspots"></div><canvas class="happ" width="1368" height="652"></canvas></div>
+    el.innerHTML = `<div class="hw"><img class="hp" alt=""><img class="hcat" alt="" hidden><canvas class="hfx" width="836" height="471"></canvas><div class="hspots"></div><canvas class="happ" width="1368" height="652"></canvas></div>
       <div class="hbar"><div class="hnav"></div><div class="hmsg"></div></div>`;
-    this.wrap = el.querySelector('.hw'); this.img = el.querySelector('.hp'); this.fx = el.querySelector('.hfx'); this.fg = this.fx.getContext('2d');
+    this.wrap = el.querySelector('.hw'); this.img = el.querySelector('.hp'); this.cat = el.querySelector('.hcat'); this.cat.src = this.base + 'home/cat.png'; this.fx = el.querySelector('.hfx'); this.fg = this.fx.getContext('2d');
     this.spotsEl = el.querySelector('.hspots'); this.app = el.querySelector('.happ'); this.ag = this.app.getContext('2d');
     this.nav = el.querySelector('.hnav'); this.msg = el.querySelector('.hmsg');
     this.app.addEventListener('pointerdown', e => this.appPointer(e));
@@ -239,6 +239,7 @@ export class Home {
     this.stop(); this.room = room; const R = ROOMS[room];
     this.img.src = this.base + R.img; this.zoom = room === 'flat' ? 0 : 1; this.zoomT = 0;   // studios: start on the room, then lean in to the screen
     this.app.hidden = room === 'flat'; this.spotsEl.innerHTML = '';
+    this.cat.hidden = room !== 'flat';
     this.isRec = room === 'rec';
     if (room === 'flat') {
       const items = R.spots.map(s => {
@@ -321,11 +322,27 @@ export class Home {
     const twinkle = (pts) => { for (const [x, y, c, sp] of pts) { const a = 0.5 + 0.5 * Math.sin(t * sp + x); if (c === 'red') { if ((t * 0.8 + x * 0.01) % 1 < 0.35) glow(x, y, 9, '255,40,40', 0.9); } else glow(x, y, 5, '255,210,150', 0.35 * a); } };
     g.globalCompositeOperation = 'lighter';
     if (this.room === 'flat') {
+      // v0.11: the windows follow your own clock (or the career week's day): grey London daylight, an orange dusk, night
+      const now = new Date(), hr = this.hour ?? (now.getHours() + now.getMinutes() / 60);
+      const ss = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+      const day = ss(6.5, 8.5, hr) * (1 - ss(16.5, 18.5, hr)), dusk = Math.max(0, 1 - Math.abs(hr - 17.6) / 1.2) + Math.max(0, 1 - Math.abs(hr - 7.2) / 1) * 0.6;
+      this.dayLight = day;
+      if (day > 0.01 || dusk > 0.01) {
+        for (const [x0, y0, x1, y1] of [[292, 100, 632, 448], [692, 100, 1073, 448], [1147, 100, 1463, 448]]) {
+          const gr = g.createLinearGradient(0, y0 * k, 0, y1 * k);
+          gr.addColorStop(0, `rgba(${Math.round(150 + 60 * dusk)},${Math.round(165 - 30 * dusk)},${Math.round(185 - 90 * dusk)},${0.5 * day + 0.3 * dusk})`);
+          gr.addColorStop(1, `rgba(${Math.round(110 + 80 * dusk)},${Math.round(120 - 20 * dusk)},${Math.round(135 - 70 * dusk)},${0.32 * day + 0.2 * dusk})`);
+          g.fillStyle = gr; g.fillRect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
+        }
+        glow(880, 760, 420, '150,165,185', 0.12 * day); glow(1300, 640, 300, '150,165,185', 0.08 * day);
+      }
       rain([[292, 100, 632, 448], [692, 100, 1073, 448], [1147, 100, 1463, 448]], 260);
-      twinkle([[1018, 208, 'red'], [893, 275, 'red'], [430, 352, 'w', 1.3], [760, 265, 'w', 0.7], [905, 360, 'w', 1.1], [1180, 300, 'w', 0.9], [1352, 340, 'w', 1.7], [1300, 230, 'w', 0.5], [640, 390, 'w', 2.1], [995, 330, 'w', 0.8]]);
+      if (day < 0.8) twinkle([[1018, 208, 'red'], [893, 275, 'red'], [430, 352, 'w', 1.3], [760, 265, 'w', 0.7], [905, 360, 'w', 1.1], [1180, 300, 'w', 0.9], [1352, 340, 'w', 1.7], [1300, 230, 'w', 0.5], [640, 390, 'w', 2.1], [995, 330, 'w', 0.8]]);
       glow(790, 425, 70, '255,190,110', 0.22 * flick(1));
       glow(665, 620, 40, '255,170,80', 0.35 * flick(2)); glow(1625, 835, 70, '255,170,80', 0.3 * flick(3)); glow(18, 548, 50, '255,170,80', 0.3 * flick(4));
-      glow(492, 428, 70, '90,140,255', 0.12 + 0.04 * Math.sin(t * 2));
+      // the studio monitor: its picture changes now and then, and the glow on the wall with it
+      if (!(this.monT > t)) { this.monT = t + 0.5 + Math.random() * 2.5; this.monA = 0.09 + Math.random() * 0.1; this.monC = Math.random() < 0.25 ? '255,150,90' : '90,140,255'; }
+      glow(492, 428, 70, this.monC || '90,140,255', (this.monA || 0.12) + 0.02 * Math.sin(t * 9)); glow(492, 470, 120, this.monC || '90,140,255', (this.monA || 0.12) * 0.35);
       const p = 0.5 + 0.5 * Math.sin(t * 1.6); g.fillStyle = `rgba(160,60,255,${0.08 + 0.1 * p})`; g.fillRect(0, 452 * k, 330 * k, 18 * k);
       glow(1375, 300, 60, '255,190,120', 0.1 * flick(5)); glow(1445, 285, 60, '255,190,120', 0.1 * flick(6));
     } else if (this.room === 'studio') {

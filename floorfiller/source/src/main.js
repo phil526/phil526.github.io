@@ -11,6 +11,8 @@ import { Session, LEVELS } from './game.js';
 import { VENUES } from './venues.js';
 import { Home } from './home.js';
 import { DIFFICULTY, rng } from './setlife.js';
+import { Cutaway } from './cutaway.js';
+import { Hands } from './hands.js';
 
 const $ = id => document.getElementById(id);
 const BASE = import.meta.env.BASE_URL || './';
@@ -29,12 +31,12 @@ window.addEventListener('error', e => { const el = $('err'); if (el) el.textCont
 window.addEventListener('unhandledrejection', e => { const el = $('err'); if (el) el.textContent += 'Promise: ' + (e.reason?.message || e.reason) + '\n'; });
 
 const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
-save.stars ??= {}; save.assist ??= 'tempo'; save.best ??= {}; save.flash ??= 'reduced'; save.decks ??= 'cdj'; save.diff ??= 'normal'; save.sets ??= {}; save.daily ??= {};
+save.stars ??= {}; save.assist ??= 'tempo'; save.best ??= {}; save.flash ??= 'reduced'; save.decks ??= 'cdj'; save.diff ??= 'normal'; save.sets ??= {}; save.daily ??= {}; save.cuts ??= 'on'; save.hands ??= 'on';
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
 
 // ------------------------------------------------------------ app state
 const app = { mode: 'boot', session: null, level: null, camUp: 0, camTarget: 0, crateOpen: false, focusDeck: 0, eqSel: 1, padUsed: false, coach: [] };
-let renderer, room, booth, hud, engine, store, home;
+let renderer, room, booth, hud, engine, store, home, hands;
 
 async function boot() {
   if (TOUCH) document.body.classList.add('touch');
@@ -49,7 +51,7 @@ async function boot() {
   engine = new Engine(); await engine.init();
   store = new TrackStore(); store.onError = m => { $('err').textContent += m + '\n'; };
   room = new Room(renderer); room.videoOK = Q.get('video') !== '0' && save.video !== 'off'; room.crowdScale = lowEnd ? 0.6 : 1; room.fullFlash = save.flash === 'full'; await room.init(BASE);
-  booth = new Booth(renderer); booth.onAction = act; booth.touch = TOUCH;
+  booth = new Booth(renderer); booth.onAction = act; booth.touch = TOUCH; hands = new Hands(booth, BASE); hands.on = save.hands !== 'off';
   // the flat and the home studio (their tracks join the record bag)
   home = new Home({ base: BASE, engine, save, persist,
     onPractice: () => { showMenu(); showFree(); }, onCareer: () => { showMenu(); showLevels(); }, onExit: () => { home.close(); showMenu(); },
@@ -125,6 +127,7 @@ function deckOf(id) { return engine.decks[+id[0]]; }
 function other(d) { return engine.decks[1 - d.idx]; }
 function act(id, phase, v) {
   engine.resume();
+  if (phase !== 'up' && app.mode === 'play') hands?.touch(id);
   const s = app.session;
   const [a, b] = id.includes('.') ? id.split('.') : [null, id];
   const isDeck = a === '0' || a === '1';
@@ -390,8 +393,8 @@ function buildCrate() {
     const busy = store.busy.has(t.id) ? `pressing ${Math.round((store.progress.get(t.id) || 0) * 100)}%` : '';
     const played = (app.session && app.session.played.has(t.id)) || engine.decks.some(d => d.track && d.track.id === t.id);
     li.className = (played ? 'played ' : '') + (i === crateSel ? 'f' : '');
-    const rq = app.session && app.session.life.req && app.session.life.req.badge(t) && !played ? '<span class="rq">REQ</span>' : '';
-    li.innerHTML = `<div><span class="t">${t.title}${rq}</span><span class="a">${t.artist}</span></div><span>${t.genre === 'tribal' ? 'Tribal' : 'UKG'}</span><span>${t.bpm}</span><span class="k ${kc}">${t.camelot}</span><span class="len">${Math.floor(t.seconds / 60)}:${String(Math.round(t.seconds % 60)).padStart(2, '0')}</span><span class="en">${'▮'.repeat(t.energy)}<span style="opacity:.2">${'▮'.repeat(9 - t.energy)}</span></span><span class="ld"><button data-d="0">◀ DECK 1</button><button data-d="1">DECK 2 ▶</button></span>${busy ? `<span class="busy">${busy}</span>` : ''}`;
+    const rq = app.session && app.session.life.req && app.session.life.req.badge(t) && !played ? '<span class="rq">REQ</span>' : ''; const nw = t.file2 && !rq ? '<span class="rq new">NEW</span>' : '';
+    li.innerHTML = `<div><span class="t">${t.title}${rq}${nw}</span><span class="a">${t.artist}</span></div><span>${t.genre === 'tribal' ? 'Tribal' : 'UKG'}</span><span>${t.bpm}</span><span class="k ${kc}">${t.camelot}</span><span class="len">${Math.floor(t.seconds / 60)}:${String(Math.round(t.seconds % 60)).padStart(2, '0')}</span><span class="en">${'▮'.repeat(t.energy)}<span style="opacity:.2">${'▮'.repeat(9 - t.energy)}</span></span><span class="ld"><button data-d="0">◀ DECK 1</button><button data-d="1">DECK 2 ▶</button></span>${busy ? `<span class="busy">${busy}</span>` : ''}`;
     li.querySelectorAll('button').forEach(b => b.onclick = ev => { ev.stopPropagation(); loadTo(+b.dataset.d, t.id); });
     li.onclick = () => { crateSel = i; [...ol.children].forEach((x, k) => x.classList.toggle('f', k === i)); };
     ol.appendChild(li);
@@ -621,12 +624,14 @@ function showSettings() {
   <p>Off: you match tempo and beats yourself (score bonus). Tempo: the incoming record's tempo is matched for you; you still have to start it on the beat. Tempo + beat: it also starts in time.</p>
   <div class="opt"><b>Flashing lights</b>${fl.map(([k, l]) => `<button data-f="${k}" class="${save.flash === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="opt"><b>Crowd</b>${[['on', 'Filmed'], ['off', '3D']].map(([k, l]) => `<button data-v="${k}" class="${(save.video || 'on') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="opt"><b>Camera cuts</b>${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button data-c="${k}" class="${save.cuts === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="opt"><b>Your hands</b>${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button data-h="${k}" class="${save.hands === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="opt"><b>Decks</b>${[['cdj', 'CDJs'], ['vinyl', 'Vinyl']].map(([k, l]) => `<button data-d="${k}" class="${save.decks === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <p>CDJs have hot cues, loops and sync. Vinyl is two direct-drive turntables: grab the record to hold or scratch it, push the platter edge to nudge it, and match the tempo by ear. Switch any time with V, the VINYL button, or LB+RB together on a pad.</p>
-  <p>Filmed: real-looking clubbers from video clips that react to your mixing (the default). 3D: the older computer-drawn crowd, lighter on slow machines. Takes effect from the next set.</p>
+  <p>Filmed: real-looking clubbers from video clips that react to your mixing (the default). 3D: the older computer-drawn crowd, lighter on slow machines. Takes effect from the next set. Camera cuts: big drops cut to a filmed shot from the dancefloor for a few seconds.</p>
   <p>Reduced keeps the strobe to one short flash per beat at most. Full adds the fast strobe chase on drops. It may affect people with photosensitive epilepsy.</p>`;
   navItems = [...p.querySelectorAll('button')];
-  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.x) save.diff = b.dataset.x; if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } if (b.dataset.d) setDecks(b.dataset.d); if (b.dataset.v) { save.video = b.dataset.v; room.videoOK = Q.get('video') !== '0' && save.video !== 'off'; } persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
+  navItems.forEach((b, i) => { b.onclick = () => { if (b.dataset.x) save.diff = b.dataset.x; if (b.dataset.a) save.assist = b.dataset.a; if (b.dataset.f) { save.flash = b.dataset.f; room.fullFlash = save.flash === 'full'; } if (b.dataset.d) setDecks(b.dataset.d); if (b.dataset.c) save.cuts = b.dataset.c; if (b.dataset.h) { save.hands = b.dataset.h; hands.on = save.hands !== 'off'; } if (b.dataset.v) { save.video = b.dataset.v; room.videoOK = Q.get('video') !== '0' && save.video !== 'off'; } persist(); const keep = i; showSettings(); navI = keep; markNav(); }; b.onmouseenter = () => { navI = i; markNav(); }; });
   navI = Math.max(0, opts.findIndex(o => o[0] === save.assist)); markNav();
   app.back = showMenu;
 }
@@ -706,6 +711,8 @@ function quit() { for (const d of engine.decks) d.pause(); app.session = null; s
 function endSet() {
   const s = app.session; $('pause').hidden = true; app.mode = 'results';
   for (const d of engine.decks) d.pause();
+  // v0.11 festival finale: fireworks over the estuary as the weekend ends (the crowd roars)
+  if (app.levelDef.venue === 'field' && room.fw) { room.fw.show(11); engine.playCrowd?.('cheerL', 0.9); }
   const goals = s.goals(); const met = goals.filter(g => g.done).length;
   const stars = app.levelDef.free ? 0 : Math.min(3, met + (s.score > 3000 ? 0 : 0));
   const grade = met === goals.length ? 'A' : met >= goals.length - 1 ? 'B' : met > 0 ? 'C' : 'D';
@@ -764,6 +771,16 @@ function loop(now, fixedDt) {
   const V = views();
   if (!app._lastRoomH || Math.abs(app._lastRoomH - V.room.h) > 0.5 || app._lastW !== V.room.w) { room.layout(V.room, app.layout.waveH); placeOverlay(); booth.layout(V.booth.w, Math.max(1, V.booth.h)); app._lastRoomH = V.room.h; app._lastW = V.room.w; }
   room.update(dt, mi);
+  // v0.11 camera cuts: a filmed floor-view shot on big drops (filmed crowd only, not in the lesson)
+  if (!app.cut) app.cut = new Cutaway($('cutaway'), BASE);
+  app.cut.prepare(room.video && room.v ? room.v.cutaway : null); app.cut.place(V.room, app.layout.H);
+  if (s && app.mode === 'play') {
+    const dh = s.dropHit || 0;
+    if (dh > 0.95 && !(app._dh > 0.95) && save.cuts !== 'off' && !app.levelDef.lesson && !app.crateOpen && (s.drops || 0) % 2 === 1) app.cut.show(3.4);
+    app._dh = dh;
+  } else if (app.cut.on) app.cut.stop();
+  app.cut.update(dt);
+  if (hands) { if (app.mode === 'play') hands.update(dt); else hands.hide(); }
   booth.tickZoom(dt);
   if (app._pm !== app.mode) { app._pm = app.mode; document.body.classList.toggle('playing', app.mode === 'play'); if (app.mode === 'menu') setBoothZoom(0); }
   // booth visuals

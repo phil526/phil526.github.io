@@ -43,7 +43,7 @@ export class TrackStore {
       const src = t.make ? t.make() : (t.file && !this.noFile.has(id) ? this.fetchAudio(t) : null);
       if (src) src.then(a => {
         this.progress.set(id, 0.8);
-        w.postMessage({ t: 'analyse', id, L: a.L, R: a.R, sr: a.sr, track: { id: t.id, bpm: t.bpm, key: t.key, genre: t.genre, energy: t.energy } }, [a.L.buffer, a.R.buffer]);
+        w.postMessage({ t: 'analyse', id, L: a.L, R: a.R, sr: a.sr, track: { id: t.id, bpm: t.bpm, key: t.key, genre: t.genre, energy: t.energy, arr: t.arr } }, [a.L.buffer, a.R.buffer]);
       }).catch(e => { console.warn('track audio failed', id, e); if (t.make) { w.idle = true; this.busy.delete(id); this.pump(); return; } this.noFile.add(id); w.postMessage({ t: 'render', id }); });
       else w.postMessage({ t: 'render', id });
     }
