@@ -141,7 +141,7 @@ const Story = (() => {
     ];
   }
   const credits = [
-    ['Tales of the Abyss', 'A Trocadero Arcade game'],
+    ['Spire of the Fallen Star', 'A Trocadero Arcade game'],
     ['Story, design and code', 'Trocadero Arcade, made with Claude'],
     ['Paintings, sprites, voices and music', 'Made with ChatGPT'],
     ['Animated films', 'Higgsfield (Kling) from ChatGPT key frames'],
@@ -155,7 +155,7 @@ const Story = (() => {
       {
         kind: 'credits',
         title: 'The End',
-        subtitle: 'Tales of the Abyss',
+        subtitle: 'Spire of the Fallen Star',
         done,
       },
     );

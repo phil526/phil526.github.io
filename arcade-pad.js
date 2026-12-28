@@ -167,7 +167,7 @@
     "note": "Use the left stick or D-pad to fight. Tap View in Training to change the drill."
   },
   "tower-of-the-abyss": {
-    "title": "Tales of the Abyss",
+    "title": "Spire of the Fallen Star",
     "sticks": [
       "Navigate",
       ""
