@@ -2573,7 +2573,8 @@
     const living = g.enemies
       .map((e, i) => (e.hp ? i + 4 : -1))
       .filter((i) => i > 0)
-      .sort((a, b) => currentBattle.points[a].x - currentBattle.points[b].x);
+      // Sorted by where they stand on screen: the lens is mirrored, so by -x.
+      .sort((a, b) => currentBattle.points[b].x - currentBattle.points[a].x);
     const index = living.indexOf(g.target);
     if (living.length > 1) pickTarget(living[(index + living.length + step) % living.length]);
   }
@@ -2732,10 +2733,11 @@
     } else show.lift = Math.max(0, (show.lift || 0) * 0.8);
     // Bring the subject most of the way to the centre as the lens closes in.
     const pull = Math.min(1, (zoom - 1) / 0.4) * 0.75;
-    const tx = (cx - focus.x) * zoom * pull + sx;
+    // The lens is mirrored (heroes on the left), so aim at the mirrored x.
+    const tx = (cx - (scene.w - focus.x)) * zoom * pull + sx;
     const ty = (cy - fy) * zoom * pull + sy + (show.lift || 0);
     scene.lens.style.transform =
-      'translate(' + tx.toFixed(1) + 'rem,' + ty.toFixed(1) + 'rem) scale(' + zoom.toFixed(3) + ')';
+      'translate(' + tx.toFixed(1) + 'rem,' + ty.toFixed(1) + 'rem) scale(' + zoom.toFixed(3) + ') scaleX(-1)';
   }
   // Where the top of the boss's painted body sits on screen now, in stage
   // units from the top of the battle box. The sprite box has empty space
