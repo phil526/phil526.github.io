@@ -1,0 +1,60 @@
+/* Heroes on the LEFT, enemies on the right (Philip 28 Dec). The battle is
+   laid out heroes-right in stage units; the lens is mirrored about the stage
+   centre (camera.js / game.js), and words inside it are turned back round. */
+.lens {
+  transform: scaleX(-1);
+}
+.lens .hitlabel {
+  transform: translateX(-50%) scaleX(-1);
+}
+.lens .nameplate {
+  transform: scaleX(-1);
+}
+/* Landscape: the party panel and the command menu follow the heroes left. */
+@media (min-aspect-ratio: 9/10) {
+  .statuslist {
+    right: auto;
+    left: 0;
+  }
+  .commands {
+    left: 450rem;
+  }
+  .commands.tactics {
+    left: 500rem;
+  }
+}
+@media (min-aspect-ratio: 9/10) {
+  /* The party cards fade out toward the middle of the screen, not the edge. */
+  .vital {
+    background: linear-gradient(270deg, transparent, #120e0ad9 23%, #151215d9 88%, #0e0b0c44);
+    padding: 8rem 38rem 13rem 21rem;
+  }
+  .vital.current {
+    background: linear-gradient(270deg, transparent, #286478df 20%, #1d4557ee 70%, #1d455799);
+  }
+}
+/* Formation screen: foes now stand to the right, so the columns read
+   back row, front row, foes (the arrow points right, at them). */
+.form-field {
+  grid-template-columns: 470rem 470rem 86rem;
+}
+.form-field > .form-foes {
+  order: 3;
+}
+.form-field > :nth-child(2) {
+  order: 2;
+}
+.form-field > :nth-child(3) {
+  order: 1;
+}
+.form-foes span {
+  transform: none;
+}
+@media (max-aspect-ratio: 9/10) {
+  .form-field {
+    grid-template-columns: 290rem 290rem;
+  }
+  .form-field > .form-foes {
+    order: 0;
+  }
+}

@@ -241,13 +241,17 @@ const BattleCam = (() => {
     // Philip 27 Dec: like the clip, the big move stays straight on, the blow
     // travelling right to left; only the painted set changes angle. So the
     // lens is never mirrored (the code path stays for reference).
-    const mirror = false;
-    const axis = mirror && sh.target ? sh.target.x : w / 2;
+    // Philip 28 Dec: heroes on the LEFT, enemies on the right. The battle is
+    // still laid out heroes-right in stage units; the lens is mirrored about
+    // the stage centre for every frame (game.js), so the camera aims at the
+    // mirrored focus. The party panel now sits on the left of the frame.
+    const mirror = true;
+    const axis = w / 2;
     if (mirror) focus = { x: 2 * axis - focus.x, y: focus.y };
     const aim = sh.target && mirror ? { x: 2 * axis - sh.target.x, y: sh.target.y } : sh.target;
     // On a big skill the subject sits a little lower, so the back row's heads
     // stay clear of the top bar in the close-up.
-    const pc = { x: w * 0.42, y: h * (sh.tier === 'big' ? 0.53 : 0.47) };
+    const pc = { x: w * (mirror ? 0.58 : 0.42), y: h * (sh.tier === 'big' ? 0.53 : 0.47) };
     const sx = c.x + (focus.x - c.x) * (1 - center) + (pc.x - c.x) * center,
       sy = c.y + (focus.y - c.y) * (1 - center) + (pc.y - c.y) * center;
     let tx = sx - (c.x + (focus.x - c.x) * zoom),
@@ -258,16 +262,17 @@ const BattleCam = (() => {
         gy = c.y + (aim.y - c.y) * zoom + ty;
       // On the reverse angle the target lands on the right, next to the party
       // panel: hold it nearer the middle so the blow is not jammed against it.
-      const right = mirror ? 0.6 : 0.72;
-      tx += clamp(w * 0.12 - gx, 0, w) - clamp(gx - w * right, 0, w);
+      const left = mirror ? 0.28 : 0.12,
+        right = mirror ? 0.88 : 0.72;
+      tx += clamp(w * left - gx, 0, w) - clamp(gx - w * right, 0, w);
       ty += clamp(h * 0.2 - gy, 0, h) - clamp(gy - h * 0.75, 0, h);
     }
     // Never pan past the stage edge: the fighters' and spells' layers end there.
     // (Mirrored, the layers span 2·axis − w … 2·axis instead of 0 … w.)
     // Mirrored, allow a little past the far edge so the target can sit in the
     // open middle; the backdrop is overscanned and the effects fade before it.
-    const L = mirror ? 2 * axis - w : 0,
-      R = L + w + (mirror ? 220 : 0);
+    const L = 2 * axis - w,
+      R = L + w;
     tx = clamp(tx, w - c.x - (R - c.x) * zoom, -c.x - (L - c.x) * zoom);
     ty = clamp(ty, -(h - c.y) * (zoom - 1), c.y * (zoom - 1));
     return {

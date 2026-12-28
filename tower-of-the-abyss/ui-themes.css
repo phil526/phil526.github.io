@@ -1,0 +1,555 @@
+/* Five battle-interface styles for Philip to choose from (28 Dec): sleek,
+   simple fantasy looks of our own instead of the reference clip's diamonds and
+   dark bars. Off unless <html data-ui="..."> is set (?ui=moon etc., kept in
+   localStorage 'abyss-ui'). Each only restyles; layout and controls stay. */
+
+/* ---------- shared resets for every style ---------- */
+html[data-ui] .diamond {
+  transform: none;
+}
+html[data-ui] .facet {
+  transform: none;
+  inset: 0;
+}
+html[data-ui] .diamond .face {
+  inset: -8% -30% -70% -30%;
+}
+html[data-ui] .vital:before,
+html[data-ui] .vital:after,
+html[data-ui] .tactics.main-list h2:before,
+html[data-ui] .tactics.main-list h2:after {
+  display: none;
+}
+html[data-ui] .bridge {
+  border: 0;
+  height: 1rem;
+}
+html[data-ui] .bridge:before,
+html[data-ui] .bridge:after {
+  display: none;
+}
+
+/* =====================================================================
+   1. MOONGLASS: frosted glass cards, silver hairlines, soft lilac light.
+   ===================================================================== */
+html[data-ui='moon'] {
+  --ui-ink: #f4f1ff;
+  --ui-soft: #c9c3e6;
+  --ui-accent: #c8b6ff;
+}
+html[data-ui='moon'] :is(.vital, .commands.tactics, .reading, .nameplate, .callout, .tool) {
+  background: linear-gradient(160deg, #3a3466b8, #15122ed0) !important;
+  backdrop-filter: blur(10rem) saturate(1.2);
+  border: 1rem solid #ffffff38 !important;
+  border-radius: 14rem;
+  box-shadow: 0 8rem 24rem #0b082055 !important;
+  color: var(--ui-ink);
+}
+html[data-ui='moon'] .tool {
+  --face: transparent;
+  --stroke: transparent;
+}
+html[data-ui='moon'] .statuslist {
+  gap: 8rem;
+  padding: 0 0 0 12rem;
+}
+html[data-ui='moon'] .vital {
+  padding: 10rem 18rem 12rem;
+  min-height: 92rem;
+}
+html[data-ui='moon'] .vital.current {
+  background: linear-gradient(160deg, #7b68d0c8, #3a2f86d8) !important;
+  border-color: #e6ddffaa !important;
+  box-shadow: 0 0 0 1rem #ffffff22, 0 10rem 30rem #6d58d555 !important;
+}
+html[data-ui='moon'] .vital h3,
+html[data-ui='moon'] .tactics h2 {
+  font-family: Book, serif;
+  font-weight: 600;
+  letter-spacing: 1rem;
+}
+html[data-ui='moon'] .thread {
+  height: 5rem;
+  border-radius: 9rem;
+  background: #ffffff1c;
+  box-shadow: none;
+}
+html[data-ui='moon'] .thread i {
+  border-radius: 9rem;
+  background: linear-gradient(90deg, #9ff0c8, #e7fff2);
+}
+html[data-ui='moon'] .thread.mp i {
+  background: linear-gradient(90deg, #a5b8ff, #eef1ff);
+}
+html[data-ui='moon'] .thread.foehp i {
+  background: linear-gradient(90deg, #ff9fb0, #ffe5ea);
+}
+html[data-ui='moon'] .diamond {
+  border-radius: 50%;
+  border: 1rem solid #ffffff88;
+  background: #ffffff18;
+  box-shadow: 0 4rem 12rem #0006;
+}
+html[data-ui='moon'] .diamond.lead {
+  box-shadow: 0 0 0 3rem #ffffff30, 0 0 22rem #c8b6ffaa;
+  border-color: #fff;
+}
+html[data-ui='moon'] .diamond.hostile {
+  border-color: #ffb3c1;
+}
+html[data-ui='moon'] .facet {
+  background: linear-gradient(#2b2745, #5b5487);
+}
+html[data-ui='moon'] .hostile .facet {
+  background: linear-gradient(#3b2232, #8a4a5f);
+}
+html[data-ui='moon'] .bridge {
+  background: linear-gradient(90deg, transparent, #ffffff88, transparent);
+}
+html[data-ui='moon'] .bridge i {
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border: 0;
+  width: 7rem;
+  height: 7rem;
+}
+html[data-ui='moon'] .commands.tactics {
+  border-radius: 16rem;
+  overflow: hidden;
+}
+html[data-ui='moon'] .tactics .command {
+  border-top-color: #ffffff14;
+}
+html[data-ui='moon'] .tactics .command.pointed,
+html[data-ui='moon'] .tactics .command:focus-visible {
+  background: linear-gradient(90deg, #ffffff3a, #ffffff08);
+  border-radius: 10rem;
+}
+html[data-ui='moon'] .reading {
+  left: 270rem;
+  right: 24rem;
+  bottom: 12rem;
+}
+html[data-ui='moon'] .roomcount,
+html[data-ui='moon'] .orderbox > span {
+  font-family: Book, serif;
+  color: var(--ui-soft) !important;
+  letter-spacing: 2rem;
+}
+
+/* =====================================================================
+   2. GILDED VELLUM: ivory parchment, ink lettering, thin gold rules.
+   ===================================================================== */
+html[data-ui='vellum'] :is(.vital, .commands.tactics, .reading, .nameplate, .callout, .tool) {
+  background: linear-gradient(#f6eedb, #e6d7b4) !important;
+  border: 1rem solid #b08a3e !important;
+  box-shadow:
+    inset 0 0 0 3rem #f6eedb,
+    inset 0 0 0 4rem #c9a55c88,
+    0 6rem 14rem #1a0f0466 !important;
+  color: #3a2614 !important;
+  border-radius: 3rem;
+}
+html[data-ui='vellum'] .tool {
+  --face: transparent;
+  --stroke: transparent;
+}
+html[data-ui='vellum'] :is(.tool, .tool *, .reading *, .tactics .command, .tactics .sigil, .tactics .stance, .boost-label) {
+  color: #3a2614 !important;
+  text-shadow: none !important;
+}
+html[data-ui='vellum'] .reading :is(.good, .weakness, strong) {
+  color: #2f6b2a !important;
+}
+html[data-ui='vellum'] :is(.vital h3, .tactics h2, .tactics h2 small, .callout, .resourcebar span, .resourcebar small, .reading, .reading h3, .weakline small, .tagname) {
+  color: #3a2614 !important;
+  text-shadow: none !important;
+}
+html[data-ui='vellum'] .statuslist {
+  gap: 7rem;
+  padding-left: 10rem;
+}
+html[data-ui='vellum'] .vital {
+  padding: 9rem 18rem 11rem;
+  min-height: 90rem;
+}
+html[data-ui='vellum'] .vital.current {
+  background: linear-gradient(#fff8e4, #f0dfb5) !important;
+  box-shadow:
+    inset 0 0 0 3rem #fff8e4,
+    inset 0 0 0 4rem #c99a3c,
+    0 0 0 2rem #8c6420,
+    0 8rem 18rem #1a0f0477 !important;
+}
+html[data-ui='vellum'] .thread {
+  height: 6rem;
+  background: #3a26141f;
+  box-shadow: inset 0 0 0 1rem #6b4c2655;
+  border-radius: 1rem;
+}
+html[data-ui='vellum'] .thread i {
+  background: #5f8a3a;
+}
+html[data-ui='vellum'] .thread.mp i {
+  background: #3d6c9e;
+}
+html[data-ui='vellum'] .thread.foehp i {
+  background: #a3322b;
+}
+html[data-ui='vellum'] .diamond {
+  border-radius: 50%;
+  border: 2rem solid #c9a55c;
+  box-shadow: 0 0 0 2rem #6e4c1d, 0 3rem 6rem #0008;
+}
+html[data-ui='vellum'] .diamond.lead {
+  box-shadow: 0 0 0 3rem #8c6420, 0 0 0 5rem #f2dc9b, 0 4rem 12rem #000a;
+}
+html[data-ui='vellum'] .diamond.hostile {
+  border-color: #b5463c;
+  box-shadow: 0 0 0 2rem #5a1a14, 0 3rem 6rem #0008;
+}
+html[data-ui='vellum'] .facet {
+  background: radial-gradient(#f3e6c6, #cfb57d);
+}
+html[data-ui='vellum'] .hostile .facet {
+  background: radial-gradient(#f0c9b8, #a8574a);
+}
+html[data-ui='vellum'] .bridge {
+  background: linear-gradient(90deg, transparent, #f2dc9b, transparent);
+  height: 2rem;
+}
+html[data-ui='vellum'] .bridge i {
+  background: #f2dc9b;
+  border-color: #8c6420;
+}
+html[data-ui='vellum'] .tactics .command {
+  border-top-color: #b08a3e44;
+  color: #3a2614;
+}
+html[data-ui='vellum'] .tactics .command.pointed,
+html[data-ui='vellum'] .tactics .command:focus-visible {
+  background: linear-gradient(90deg, #c99a3c66, #c99a3c11);
+}
+html[data-ui='vellum'] .tactics :is(.command-extra, .command-mana, .stance-type, .cost) {
+  color: #7a5222 !important;
+}
+html[data-ui='vellum'] .reading {
+  left: 270rem;
+  right: 24rem;
+  bottom: 12rem;
+}
+html[data-ui='vellum'] .roomcount,
+html[data-ui='vellum'] .orderbox > span {
+  color: #f6e6bd !important;
+}
+
+/* =====================================================================
+   3. RUNELINE: no boxes, words float on soft shadow, thin glowing rune lines.
+   ===================================================================== */
+html[data-ui='rune'] {
+  --rune: #7fe6ff;
+}
+html[data-ui='rune'] :is(.vital, .reading, .nameplate, .callout) {
+  background: linear-gradient(90deg, #050b14e0, #050b14b0 60%, #050b1400) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-ui='rune'] .commands.tactics {
+  background: linear-gradient(90deg, #050b14e6, #050b14aa 70%, #050b1400) !important;
+  border: 0 !important;
+  border-left: 2rem solid var(--rune) !important;
+  box-shadow: -6rem 0 18rem -6rem var(--rune) !important;
+}
+html[data-ui='rune'] .tool {
+  --face: #050b1499;
+  --stroke: #7fe6ff55;
+  border-radius: 0;
+}
+html[data-ui='rune'] .vital {
+  border-left: 2rem solid #7fe6ff33 !important;
+  padding: 6rem 18rem 8rem 16rem;
+  min-height: 84rem;
+}
+html[data-ui='rune'] .vital.current {
+  border-left: 3rem solid var(--rune) !important;
+  background: linear-gradient(90deg, #0b3a4ff0, #0b3a4fb0 60%, #050b1400) !important;
+}
+html[data-ui='rune'] .vital h3,
+html[data-ui='rune'] .tactics h2,
+html[data-ui='rune'] .callout {
+  letter-spacing: 3rem;
+  text-transform: uppercase;
+  font-size: 15rem;
+  color: #e9fbff;
+  text-shadow: 0 0 8rem #7fe6ff88;
+}
+html[data-ui='rune'] .callout {
+  font-size: 22rem;
+}
+html[data-ui='rune'] .thread {
+  height: 2rem;
+  background: #7fe6ff22;
+  box-shadow: none;
+}
+html[data-ui='rune'] .thread i {
+  background: #b8ffcf;
+  box-shadow: 0 0 6rem #b8ffcf;
+}
+html[data-ui='rune'] .thread.mp i {
+  background: var(--rune);
+  box-shadow: 0 0 6rem var(--rune);
+}
+html[data-ui='rune'] .thread.foehp i {
+  background: #ff8a8a;
+  box-shadow: 0 0 6rem #ff8a8a;
+}
+html[data-ui='rune'] .diamond {
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  border: 0;
+  background: var(--rune);
+  padding: 2rem;
+  box-shadow: none;
+}
+html[data-ui='rune'] .diamond.hostile {
+  background: #ff8a8a;
+}
+html[data-ui='rune'] .diamond.lead {
+  background: #fff;
+  box-shadow: none;
+  filter: drop-shadow(0 0 8rem var(--rune));
+}
+html[data-ui='rune'] .facet {
+  inset: 2rem;
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  background: linear-gradient(#06121c, #12324a);
+}
+html[data-ui='rune'] .hostile .facet {
+  background: linear-gradient(#1c0608, #4a1216);
+}
+html[data-ui='rune'] .bridge {
+  background: linear-gradient(90deg, transparent, var(--rune), transparent);
+}
+html[data-ui='rune'] .bridge i {
+  background: var(--rune);
+  border: 0;
+  box-shadow: 0 0 8rem var(--rune);
+}
+html[data-ui='rune'] .tactics .command {
+  border-top-color: #7fe6ff14;
+}
+html[data-ui='rune'] .tactics .command.pointed,
+html[data-ui='rune'] .tactics .command:focus-visible {
+  background: linear-gradient(90deg, #7fe6ff33, #7fe6ff00);
+  box-shadow: inset 2rem 0 0 var(--rune);
+}
+html[data-ui='rune'] .roomcount,
+html[data-ui='rune'] .orderbox > span {
+  color: #bdf3ff !important;
+  letter-spacing: 3rem;
+}
+
+/* =====================================================================
+   4. EMBER CREST: black lacquer, ember orange, shield portraits, cut corners.
+   ===================================================================== */
+html[data-ui='ember'] {
+  --ember: #ff8a3d;
+  --cut: polygon(12rem 0, 100% 0, 100% calc(100% - 12rem), calc(100% - 12rem) 100%, 0 100%, 0 12rem);
+}
+html[data-ui='ember'] :is(.vital, .commands.tactics, .reading, .callout, .tool) {
+  background: linear-gradient(135deg, #17100cf2, #0c0909e8) !important;
+  border: 0 !important;
+  clip-path: var(--cut);
+  box-shadow: inset 0 -2rem 0 #ff8a3d55 !important;
+}
+html[data-ui='ember'] .nameplate {
+  background: linear-gradient(90deg, transparent, #0c0909e0 15%, #0c0909e0 85%, transparent) !important;
+}
+html[data-ui='ember'] .tool {
+  --face: transparent;
+  --stroke: transparent;
+}
+html[data-ui='ember'] .statuslist {
+  gap: 6rem;
+}
+html[data-ui='ember'] .vital {
+  padding: 9rem 20rem 12rem 22rem;
+  min-height: 88rem;
+}
+html[data-ui='ember'] .vital.current {
+  background: linear-gradient(135deg, #4a1f0cf5, #1a0d08ee) !important;
+  box-shadow: inset 4rem 0 0 var(--ember), inset 0 -2rem 0 var(--ember) !important;
+}
+html[data-ui='ember'] .vital h3,
+html[data-ui='ember'] .tactics h2 {
+  color: #ffe3c8;
+  letter-spacing: 1.5rem;
+}
+html[data-ui='ember'] .thread {
+  height: 7rem;
+  background: #2a1a12;
+  box-shadow: none;
+  transform: skewX(-25deg);
+}
+html[data-ui='ember'] .thread i {
+  background: linear-gradient(#ffe08a, #f0a02a);
+}
+html[data-ui='ember'] .thread.mp i {
+  background: linear-gradient(#ffb48a, #e2522a);
+}
+html[data-ui='ember'] .thread.foehp i {
+  background: linear-gradient(#ff9c8a, #b8221a);
+}
+html[data-ui='ember'] .diamond {
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+  border: 0;
+  background: #6b4a35;
+  padding: 2rem;
+  box-shadow: none;
+}
+html[data-ui='ember'] .diamond.lead {
+  background: var(--ember);
+  box-shadow: none;
+  filter: drop-shadow(0 0 10rem #ff8a3daa);
+}
+html[data-ui='ember'] .diamond.hostile {
+  background: #b8221a;
+}
+html[data-ui='ember'] .facet {
+  inset: 2rem;
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+  background: linear-gradient(#1b120d, #3e2516);
+}
+html[data-ui='ember'] .hostile .facet {
+  background: linear-gradient(#1b0a08, #4a120d);
+}
+html[data-ui='ember'] .bridge {
+  background: linear-gradient(90deg, transparent, var(--ember), transparent);
+  height: 2rem;
+}
+html[data-ui='ember'] .bridge i {
+  background: var(--ember);
+  border: 0;
+}
+html[data-ui='ember'] .tactics .command {
+  border-top-color: #ff8a3d1f;
+}
+html[data-ui='ember'] .tactics .command.pointed,
+html[data-ui='ember'] .tactics .command:focus-visible {
+  background: linear-gradient(90deg, #ff8a3d55, #ff8a3d00);
+  box-shadow: inset 4rem 0 0 var(--ember);
+}
+html[data-ui='ember'] .reading {
+  left: 270rem;
+  right: 24rem;
+  bottom: 12rem;
+}
+html[data-ui='ember'] .roomcount,
+html[data-ui='ember'] .orderbox > span {
+  color: #ffc89a !important;
+}
+
+/* =====================================================================
+   5. CELESTIAL: midnight blue, star-gold rings, crescent accents.
+   ===================================================================== */
+html[data-ui='star'] {
+  --gold: #f3d48a;
+}
+html[data-ui='star'] :is(.vital, .commands.tactics, .reading, .nameplate, .callout, .tool) {
+  background: linear-gradient(#141c3ef0, #0b1029ee) !important;
+  border: 1rem solid #f3d48a66 !important;
+  box-shadow: inset 0 0 0 3rem #0b1029, inset 0 0 0 4rem #f3d48a22, 0 6rem 18rem #02041099 !important;
+  border-radius: 6rem;
+}
+html[data-ui='star'] .tool {
+  --face: transparent;
+  --stroke: transparent;
+}
+html[data-ui='star'] .statuslist {
+  gap: 8rem;
+  padding-left: 10rem;
+}
+html[data-ui='star'] .vital {
+  padding: 9rem 18rem 11rem 22rem;
+  min-height: 90rem;
+}
+html[data-ui='star'] .vital.current {
+  border-color: var(--gold) !important;
+  background: linear-gradient(#26306a, #121a45) !important;
+  box-shadow: inset 0 0 0 3rem #121a45, inset 0 0 0 4rem #f3d48a55, 0 0 18rem #f3d48a44 !important;
+}
+html[data-ui='star'] .vital.current:before {
+  display: block;
+  content: '✦';
+  position: absolute;
+  left: 7rem;
+  top: 9rem;
+  height: auto;
+  background: none;
+  color: var(--gold);
+  font-size: 12rem;
+}
+html[data-ui='star'] .vital h3,
+html[data-ui='star'] .tactics h2,
+html[data-ui='star'] .callout {
+  color: #fbecc2;
+  letter-spacing: 1.5rem;
+}
+html[data-ui='star'] .thread {
+  height: 4rem;
+  border-radius: 4rem;
+  background: #ffffff14;
+  box-shadow: 0 0 0 1rem #f3d48a33;
+}
+html[data-ui='star'] .thread i {
+  border-radius: 4rem;
+  background: linear-gradient(90deg, #7fd8a0, #d8ffd0);
+}
+html[data-ui='star'] .thread.mp i {
+  background: linear-gradient(90deg, #6a8cff, #cfdcff);
+}
+html[data-ui='star'] .thread.foehp i {
+  background: linear-gradient(90deg, #ff7a8a, #ffd0d6);
+}
+html[data-ui='star'] .diamond {
+  border-radius: 50%;
+  border: 2rem solid var(--gold);
+  box-shadow: 0 0 0 2rem #0b1029, 0 3rem 8rem #000a;
+}
+html[data-ui='star'] .diamond.lead {
+  box-shadow: 0 0 0 3rem #0b1029, 0 0 0 4rem var(--gold), 0 0 22rem #f3d48a88;
+}
+html[data-ui='star'] .diamond.hostile {
+  border-color: #d98a9a;
+}
+html[data-ui='star'] .facet {
+  background: radial-gradient(circle at 50% 30%, #2e3c80, #0b1029);
+}
+html[data-ui='star'] .hostile .facet {
+  background: radial-gradient(circle at 50% 30%, #6a2a44, #1a0b16);
+}
+html[data-ui='star'] .bridge {
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+html[data-ui='star'] .bridge i {
+  background: var(--gold);
+  border: 0;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0.8);
+}
+html[data-ui='star'] .tactics .command {
+  border-top-color: #f3d48a1a;
+}
+html[data-ui='star'] .tactics .command.pointed,
+html[data-ui='star'] .tactics .command:focus-visible {
+  background: linear-gradient(90deg, #f3d48a40, #f3d48a05);
+  border-radius: 4rem;
+}
+html[data-ui='star'] .reading {
+  left: 270rem;
+  right: 24rem;
+  bottom: 12rem;
+}
+html[data-ui='star'] .roomcount,
+html[data-ui='star'] .orderbox > span {
+  color: var(--gold) !important;
+}
