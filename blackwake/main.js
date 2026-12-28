@@ -627,7 +627,22 @@ phase='sailing';clock=duration;hero.position.set(0,0,0);speed=0;tracks.length=0;
 $('cinema').hidden=true;$('hud').hidden=false
 $('tip').textContent='';notice=0
 beginLeg()
+showTitle()
 }
+// Title card (Monday check, 28 Dec 2026): after the departure the ship waits under a small title menu with
+// Set sail, Back to arcade (on the arcade's addresses only) and the full screen button at the top right.
+const ARCADE=['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com'].includes(location.hostname)||/[?&]arcade\b/.test(location.search)
+const goArcade=()=>setTimeout(()=>{location.href='https://phil526.github.io/'},200)
+let titleUp=false
+for(const id of ['toArcade','menuArcade'])$(id).hidden=!ARCADE
+$('toArcade').onclick=$('menuArcade').onclick=goArcade
+$('setSail').onclick=()=>hideTitle()
+function showTitle(){if(titleUp)return;titleUp=true;keys={};taps={};$('hud').hidden=true;$('title').hidden=false;$('setSail').focus()}
+function hideTitle(){if(!titleUp)return;titleUp=false;$('title').hidden=true;$('hud').hidden=false;helmPad.block=true}
+function titleButtons(){return [...$('title').querySelectorAll('button')].filter(b=>!b.hidden)}
+function titleMove(d){const b=titleButtons(),i=b.indexOf(document.activeElement);b[(i<0?0:i+d+b.length)%b.length].focus()}
+function titleChoose(){const b=titleButtons();(b.includes(document.activeElement)?document.activeElement:b[0]).click()}
+globalThis.FSB?.when(()=>titleUp)
 function beginLeg(){
 phase='sailing';legOrigin.copy(hero.position);bearing=angle
 $('boss').hidden=true;$('wave').textContent='0'+level
@@ -1013,13 +1028,22 @@ function handleHelm(){
   if(edge(0)||edge(9)||edge(7)){sail();helmPad.block=true}
   return
  }
+ if(titleUp){
+  if(edge(0)||edge(9)){titleChoose();helmPad.block=true}
+  else if(edge(12)||edge(13)||Math.abs(p.axes[1]||0)>.65){titleMove(edge(12)||(p.axes[1]||0)<0?-1:1);helmPad.block=true}
+  return
+ }
  if(paused){
   const resume=$('resume').style.display==='grid'
   if(edge(1)||edge(9)){if(resume)$('resume').click()}
-  else if(edge(0))(document.activeElement===$('restart')||!resume?$('restart'):$('resume')).click()
-  else if(resume&&(edge(12)||edge(13)||edge(14)||edge(15)||p.axes.slice(0,2).some(v=>Math.abs(v)>.65))){
-   ;(document.activeElement===$('restart')?$('resume'):$('restart')).focus()
-   helmPad.block=true
+  else{
+   const list=[...$('menu').querySelectorAll('button')].filter(b=>!b.hidden&&b.style.display!=='none'),i=list.indexOf(document.activeElement)
+   if(edge(0))(i<0?list[0]:list[i]).click()
+   else if(edge(12)||edge(13)||edge(14)||edge(15)||p.axes.slice(0,2).some(v=>Math.abs(v)>.65)){
+    const d=edge(12)||edge(14)||(p.axes[1]||0)<-.65||(p.axes[0]||0)<-.65?-1:1
+    list[(i<0?0:i+d+list.length)%list.length].focus()
+    helmPad.block=true
+   }
   }
   return
  }
@@ -1047,12 +1071,17 @@ $('restart').onclick=()=>location.reload()
 $('resume').onclick=()=>{$('menu').close();paused=false}
 $('menu').oncancel=e=>e.preventDefault()
 $('sound').onclick=()=>{muted=!muted;$('waves').setAttribute('d',muted?'M16 9l6 6m0-6l-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')}
-function press(k){if(paused)return
+function press(k){if(paused||titleUp)return
 if(phase==='departure')sail()
 if(!helm&&'wasde'.includes(k)){helm=true;speed=k==='s'?0:12;tell('Follow the red marker or explore')}
 audio??=new AudioContext;running=true;keys[k]=taps[k]=true}
 $('skip').onclick=()=>sail()
 onkeydown=e=>{let k=e.key.toLowerCase()
+if(titleUp){
+ if(['enter',' ','gamepada'].includes(k)){e.preventDefault();if(!e.repeat)titleChoose()}
+ else if(['arrowup','w','gamepaddpadup'].includes(k)){e.preventDefault();titleMove(-1)}
+ else if(['arrowdown','s','gamepaddpaddown'].includes(k)){e.preventDefault();titleMove(1)}
+ return}
 if(phase==='departure'&&['escape','enter',' '].includes(k)){e.preventDefault();sail();return}
 if(k==='escape'&&!e.repeat){if(!paused)menu('Battle paused');else if($('resume').style.display==='grid')$('resume').click()}
 if(k.length===1&&'wasdqe '.includes(k)&&!paused){e.preventDefault();press(k)}}
