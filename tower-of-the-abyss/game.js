@@ -2322,7 +2322,9 @@
       (h.hp ? '' : 'down') +
       '" style="--c:' +
       classes[h.id].color +
-      '">' +
+      '"><span class="vface" aria-hidden="true">' +
+      face(h.id) +
+      '</span>' +
       row('<h3>' + heroName(h) + '</h3>' + span(h.hp ? badges(h) : 'Fallen', 'effects')) +
       ['hp', 'mp']
         .map((k) =>
@@ -2335,6 +2337,46 @@
         )
         .join('') +
       '</section>'
+    );
+  }
+  // The acting hero's portrait for the see-through command band (Philip 28 Dec,
+  // after an Eternal Anima clip): a big bust that swaps on every turn.
+  function bust(h) {
+    if (!h) return '';
+    const bar = (k) =>
+      row(span(k.toUpperCase()) + meter(h[k], h['max' + k], k) + span(h[k] + '<small> / ' + h['max' + k] + '</small>'), 'resourcebar');
+    return (
+      '<i class="hudfade" aria-hidden="true"></i><div class="bust" style="--c:' +
+      classes[h.id].color +
+      '"><div class="bustart">' +
+      face(h.id) +
+      '</div><div class="bustinfo"><h3>' +
+      heroName(h) +
+      '<small>' +
+      classes[h.id].name +
+      '</small></h3>' +
+      bar('hp') +
+      bar('mp') +
+      '</div></div>'
+    );
+  }
+  // The move banner: who is acting (their portrait) and the move's name.
+  function callout(fx, text) {
+    const src = fx.source,
+      enemy = src >= 4,
+      who = enemy ? g.enemies[src - 4] : g.heroes[src];
+    if (!who) return '<span class="cname"><b>' + text + '</b></span>';
+    const name = enemy ? foes[who.id][0] : heroName(who);
+    return (
+      '<span class="cport' +
+      (enemy ? ' hostile' : '') +
+      '" aria-hidden="true">' +
+      (enemy ? '<canvas width="88" height="88" data-monster="' + who.id + '"></canvas>' : face(who.id)) +
+      '</span><span class="cname"><small>' +
+      name +
+      '</small><b>' +
+      text +
+      '</b></span>'
     );
   }
   function turns(order, now) {
@@ -2636,6 +2678,7 @@
       timeline +
       party +
       orderTitle +
+      bust(who) +
       Commands.list(g, currentBattle, { sigil, updateFocus, cycleTarget }) +
       reading +
       '<div class="callout"></div></section>';
@@ -2953,7 +2996,7 @@
     shot.zap = window.spellIsLightning?.(fx) ? 0.35 : window.spellLayered?.(fx) ? 0.5 : 0;
     action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
     $('.battleview').classList.add('animated');
-    $('.callout').textContent = fx.duo != null ? 'Duo · ' + fx.name : fx.name;
+    $('.callout').innerHTML = callout(fx, fx.duo != null ? 'Duo · ' + fx.name : fx.name);
     $('.callout').classList.toggle('duo', fx.duo != null);
     if (fx.duo != null && !reduced.matches) HD2D.flash?.(0.5);
     $('#announce').textContent = g.log;
@@ -2991,7 +3034,7 @@
         }
       }
     } else {
-      $('.callout').textContent = fx.name + ' ' + fx.hits.map((h) => h[1]).join('  ');
+      $('.callout').innerHTML = callout(fx, fx.name + ' ' + fx.hits.map((h) => h[1]).join('  '));
     }
     fx.boss = fx.source >= 4 && g.enemies[fx.source - 4]?.type === 'boss';
     music.action(fx, duration, g.heroes[fx.source]?.id);
