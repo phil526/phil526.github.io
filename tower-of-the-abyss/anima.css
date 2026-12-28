@@ -1,0 +1,362 @@
+/* See-through command band with the acting hero's portrait (Philip 28 Dec,
+   after an Eternal Anima battle clip): "a bit transparent and there's a
+   character portrait which changes with each attack".
+   Celestial only (the default look). Landscape: a soft midnight band along the
+   bottom holds the hero's bust, the commands and the move/target readout; the
+   party cards and plates turn see-through. Portrait screens: each party card
+   carries a small face instead. Every move opens a banner with the actor's
+   portrait and the move name. */
+
+html[data-ui='star'] {
+  --glass: #0b1029a8;
+  --glass-hi: #1a2450b8;
+}
+/* Panels: lighter glass, so the painted stage shows through. */
+html[data-ui='star'] :is(.vital, .commands.tactics, .reading, .nameplate) {
+  background: linear-gradient(#141c3e9c, #0b1029b8) !important;
+  border-color: #f3d48a4d !important;
+  box-shadow: inset 0 0 0 3rem #0b102955, inset 0 0 0 4rem #f3d48a1a, 0 6rem 18rem #0204104d !important;
+}
+html[data-ui='star'] .vital.current {
+  background: linear-gradient(#26306ab8, #121a45c4) !important;
+}
+html[data-ui='star'] .nameplate {
+  background: linear-gradient(#141c3e85, #0b1029a3) !important;
+}
+
+/* ---------- the move banner (every attack, heroes and foes) ---------- */
+html[data-ui='star'] .battleview .callout {
+  top: auto;
+  bottom: 70rem;
+  left: auto;
+  right: 0;
+  translate: none;
+  min-width: 0;
+  width: 560rem;
+  height: 74rem;
+  padding: 0 40rem 0 112rem;
+  display: none;
+  align-items: center;
+  text-align: left;
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  background: linear-gradient(90deg, transparent, #0b1029c4 22%, #0b1029d9 70%, #0b10298c) !important;
+  font: 700 25rem Display, serif;
+  letter-spacing: 1.5rem;
+}
+html[data-ui='star'] .callout:before {
+  content: '';
+  position: absolute;
+  left: 60rem;
+  right: 0;
+  top: 0;
+  height: 1rem;
+  background: linear-gradient(90deg, transparent, #f3d48aaa 30%, #f3d48a44);
+}
+html[data-ui='star'] .battleview.animated .callout {
+  display: flex;
+  animation: anima-call 0.22s ease-out;
+}
+@keyframes anima-call {
+  from {
+    opacity: 0;
+    transform: translateX(30rem);
+  }
+}
+html[data-ui='star'] .cport {
+  position: absolute;
+  left: 34rem;
+  top: 50%;
+  width: 66rem;
+  height: 66rem;
+  translate: 0 -50%;
+  rotate: 45deg;
+  overflow: hidden;
+  border: 2rem solid var(--gold);
+  background: radial-gradient(circle at 50% 30%, #2e3c80, #0b1029);
+  box-shadow: 0 0 0 3rem #0b1029, 0 0 18rem #f3d48a66;
+  animation: anima-port 0.32s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+html[data-ui='star'] .cport.hostile {
+  border-color: #d98a9a;
+  background: radial-gradient(circle at 50% 30%, #6a2a44, #1a0b16);
+  box-shadow: 0 0 0 3rem #1a0b16, 0 0 18rem #ff6a8a55;
+}
+html[data-ui='star'] .cport > * {
+  position: absolute;
+  inset: -22%;
+  rotate: -45deg;
+  width: auto;
+  height: auto;
+}
+html[data-ui='star'] .cport .face {
+  inset: -20% -20% auto;
+  height: 230%;
+  background-size: 500% auto;
+}
+html[data-ui='star'] .cport .face.recruit {
+  background-size: 400% auto;
+}
+html[data-ui='star'] .cport .face.alchemist {
+  background-size: 100% auto;
+  background-position: center 4% !important;
+}
+html[data-ui='star'] .cport canvas {
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+}
+@keyframes anima-port {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+html[data-ui='star'] .cname {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  color: #fbecc2;
+  white-space: nowrap;
+}
+html[data-ui='star'] .cname small {
+  font: 600 13rem Book, serif;
+  letter-spacing: 1rem;
+  color: #c9d3ff;
+}
+html[data-ui='star'] .callout.duo .cname b {
+  color: #fff0f8;
+}
+
+/* ---------- landscape: the band ---------- */
+html[data-ui='star'] .hudfade,
+html[data-ui='star'] .bust,
+.vface {
+  display: none;
+}
+@media (min-aspect-ratio: 9/10) {
+  html[data-ui='star'] .hudfade {
+    display: block;
+    position: absolute;
+    left: -200rem;
+    right: -200rem;
+    bottom: -160rem;
+    height: 390rem;
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(0deg, #070b1fe6 0%, #070b1fe6 31%, #0b1029c2 54%, #0b10296b 77%, transparent);
+    transition: opacity 0.25s;
+  }
+  html[data-ui='star'] .hudfade:after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 92rem;
+    height: 1rem;
+    display: none;
+    background: linear-gradient(90deg, transparent 10%, #f3d48a59 30%, #f3d48a59 70%, transparent 90%);
+  }
+  html[data-ui='star'] .bust {
+    display: block;
+    position: absolute;
+    left: 14rem;
+    bottom: 8rem;
+    width: 262rem;
+    height: 300rem;
+    z-index: 5;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    animation: anima-bust 0.35s cubic-bezier(0.2, 1, 0.3, 1);
+  }
+  @keyframes anima-bust {
+    from {
+      opacity: 0;
+      transform: translateX(-34rem);
+    }
+  }
+  html[data-ui='star'] .bustart {
+    position: absolute;
+    inset: 0 0 66rem;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(0deg, transparent, #000 26%), linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(0deg, transparent, #000 26%), linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    mask-composite: intersect;
+  }
+  html[data-ui='star'] .bustart .face {
+    inset: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3/5;
+  }
+  html[data-ui='star'] .bustart .face.alchemist {
+    background-size: 100% auto;
+    background-position: center top !important;
+  }
+  html[data-ui='star'] .bustinfo {
+    position: absolute;
+    left: 10rem;
+    right: 10rem;
+    bottom: 0;
+    padding: 6rem 12rem 8rem;
+    background: linear-gradient(90deg, transparent, #0b1029cc 14%, #0b1029cc 86%, transparent);
+    border-top: 1rem solid #f3d48a66;
+  }
+  html[data-ui='star'] .bustinfo h3 {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 9rem;
+    font: 700 18rem/1.4 Display, serif;
+    letter-spacing: 1.5rem;
+    color: #fbecc2;
+  }
+  html[data-ui='star'] .bustinfo h3 small {
+    font: 600 12rem Book, serif;
+    letter-spacing: 1rem;
+    color: var(--c);
+  }
+  html[data-ui='star'] .bustinfo .resourcebar {
+    font-size: 14rem;
+    gap: 8rem;
+  }
+  /* The band: commands in the middle, readout on the right, both see-through. */
+  html[data-ui='star'] .battleview .commands.tactics {
+    top: auto !important;
+    bottom: 10rem;
+    left: 292rem;
+    width: 320rem;
+    --row-size: 34rem;
+    padding: 2rem 6rem 4rem;
+    background: linear-gradient(90deg, #0b10294d, #0b102973 50%, #0b10294d) !important;
+    border: 0 !important;
+    border-left: 1rem solid #f3d48a40 !important;
+    box-shadow: none !important;
+  }
+  html[data-ui='star'] .commands.tactics:before,
+  html[data-ui='star'] .commands.tactics:after {
+    display: none;
+  }
+  html[data-ui='star'] .tactics.main-list h2 {
+    display: none;
+  }
+  html[data-ui='star'] .tactics .command {
+    font-size: 16rem;
+  }
+  html[data-ui='star'] .battleview .reading {
+    z-index: 6;
+    left: 636rem;
+    right: 20rem;
+    bottom: 10rem;
+    min-height: 0;
+    padding: 10rem 20rem 8rem;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    align-items: start;
+    gap: 6rem 22rem;
+    background: linear-gradient(90deg, #0b10294d, #0b102973 30%, #0b102973 80%, transparent) !important;
+    border: 0 !important;
+    border-left: 1rem solid #f3d48a40 !important;
+    box-shadow: none !important;
+  }
+  html[data-ui='star'] .battleview .reading:before,
+  html[data-ui='star'] .battleview .reading:after {
+    display: none;
+  }
+  html[data-ui='star'] .reading .cycle {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+  html[data-ui='star'] .reading .intel {
+    border-right: 1rem solid #f3d48a33;
+    padding-right: 16rem;
+  }
+  /* Party cards: smaller and see-through, under the turn order. */
+  html[data-ui='star'] .statuslist {
+    top: 162rem;
+    width: 214rem;
+    gap: 5rem;
+  }
+  html[data-ui='star'] .vital {
+    min-height: 0;
+    padding: 4rem 14rem 6rem 22rem;
+    gap: 1rem;
+  }
+  html[data-ui='star'] .vital h3 {
+    font-size: 15rem;
+    line-height: 1.25;
+  }
+  html[data-ui='star'] .vital .resourcebar {
+    font-size: 12rem;
+    line-height: 1.2;
+  }
+  html[data-ui='star'] .vital.current:before {
+    top: 5rem;
+  }
+  /* While a move plays the band steps away, so the action and banner read. */
+  html[data-ui='star'] :is(.animated, .battleview:has(.bossshow)) :is(.hudfade, .bust) {
+    opacity: 0;
+  }
+}
+
+/* ---------- portrait screens: a face on each party card ---------- */
+@media (max-aspect-ratio: 9/10) {
+  html[data-ui='star'] .vital {
+    padding-left: 84rem;
+    overflow: hidden;
+  }
+  html[data-ui='star'] .vface {
+    display: block;
+    position: absolute;
+    left: 5rem;
+    top: 5rem;
+    bottom: 5rem;
+    width: 70rem;
+    overflow: hidden;
+    border-radius: 5rem;
+    box-shadow: 0 0 0 1rem #f3d48a55;
+    -webkit-mask-image: linear-gradient(90deg, #000 70%, transparent);
+    mask-image: linear-gradient(90deg, #000 70%, transparent);
+  }
+  html[data-ui='star'] .vital.current .vface {
+    box-shadow: 0 0 0 2rem var(--gold), 0 0 14rem #f3d48a88;
+    animation: anima-face 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  @keyframes anima-face {
+    from {
+      scale: 0.7;
+    }
+  }
+  html[data-ui='star'] .vface .face {
+    inset: -4rem 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3/5;
+  }
+  html[data-ui='star'] .vface .face.alchemist {
+    background-size: 100% auto;
+    background-position: center top !important;
+  }
+  html[data-ui='star'] .vital.down .vface {
+    filter: grayscale(1) brightness(0.6);
+  }
+  html[data-ui='star'] .vital.current:before {
+    left: auto;
+    right: 8rem;
+  }
+  html[data-ui='star'] .callout {
+    bottom: auto;
+    top: 470rem;
+    width: 470rem;
+    height: 66rem;
+    padding-left: 100rem;
+    font-size: 22rem;
+  }
+  html[data-ui='star'] .cport {
+    left: 28rem;
+    width: 58rem;
+    height: 58rem;
+  }
+}
