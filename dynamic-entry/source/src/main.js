@@ -259,18 +259,22 @@ G.nades = new Throwables(G, scene)
 G.breach = new Breach(G)
 // squad comms: a short call over the radio from a team mate (or you), with a subtitle; never two at once
 const COMMS = {
-  r: { name: 'RICHARDS', contact: ['cm-r-contact', 'Contact front!'], flankL: ['cm-r-flankL', 'Flanker, left side!'], flankR: ['cm-r-flankR', 'Flanker, right side!'], clear: ['cm-r-clear', 'Room clear. Moving up.'], down: ['cm-r-down', 'Tango down.'], mandown: ['cm-r-mandown', "Man down! Hang on, Matthews, I'm coming to you!"], revive: ['cm-r-revive', "Got you. You're good. On your feet, soldier."], ammo: ['cm-r-ammo', 'Ammo crate here. Top up.'] },
-  o: { name: 'OWENS', contact: ['cm-o-contact', 'Contact! Contact!'], flankL: ['cm-o-flankL', 'Flanker on the left!'], flankR: ['cm-o-flankR', 'Flanker on the right!'], reload: ['cm-o-reload', 'Reloading! Cover me!'], clear: ['cm-o-clear', "Clear! We're clear."], down: ['cm-o-down', 'Got him.'], mandown: ['cm-o-mandown', "Matthews is down! I'm on him, cover me!"], revive: ['cm-o-revive', "Stay with me... there. You're patched up. Get up, get up!"] },
-  m: { name: 'MATTHEWS', frag: ['cm-m-frag', 'Frag out!'], flash: ['cm-m-flash', 'Flashbang!'] },
+  // Team Two on the police radio: Sergeant Reyes leads, Officer Kowalski; you call your own grenades out loud
+  r: { name: 'REYES', contact: ['de-r-contact', 'Contact! Armed suspect, front!'], flankL: ['de-r-flankL', 'Suspect moving left!'], flankR: ['de-r-flankR', 'Suspect moving right!'], clear: ['de-r-clear', 'Room clear. Moving up.'], down: ['de-r-down', 'Suspect down.'], mandown: ['de-r-mandown', "Officer down! Hang on, I'm coming to you!"], revive: ['de-r-revive', "I've got you. You're okay. Back on your feet."], ammo: ['de-r-ammo', 'Spare mags here. Top up.'], secure: ['de-r-secure', 'Hostages secure. Moving on.'], exec: ['de-r-exec', "He's got a gun on a hostage! Take him down!"], lost: ['de-r-lost', 'Control, Team Two. We have a hostage down.'] },
+  o: { name: 'KOWALSKI', contact: ['de-k-contact', 'Shots fired! Shots fired!'], flankL: ['de-k-flankL', "He's flanking left!"], flankR: ['de-k-flankR', "He's flanking right!"], reload: ['de-k-reload', 'Reloading! Cover me!'], clear: ['de-k-clear', "Clear! This room's clear."], down: ['de-k-down', "He's down."], mandown: ['de-k-mandown', "Officer down! I'm on him, cover me!"], revive: ['de-k-revive', "Stay with me... okay, you're patched up. Up you get!"] },
+  m: { name: 'YOU', frag: ['de-y-frag', 'Grenade out!'], flash: ['de-y-flash', 'Flashbang out!'] },
+  c: { name: 'CONTROL', start: ['de-c-start', "All units, 211 in progress, First Sterling Bank, Harbor Avenue. Team Two, you're cleared to go in."], end: ['de-c-end', 'Team Two, Control. Copy, building secure. Paramedics are moving in.'] },
 }
 G.commsT = 0
 G.comms = (who, what, force) => {
   if (G.state !== 'play' || (!force && G.commsT > 0)) return false
   if (who === 'any') { const alive = ['r', 'o'].filter((k, i) => G.allies[i] && !G.allies[i].dead); if (!alive.length) return false; who = alive[Math.random() * alive.length | 0] }
   const c = COMMS[who]?.[what]; if (!c) return false
-  if (who !== 'm') { const a = G.allies[who === 'r' ? 0 : 1]; if (!a || a.dead) return false }
-  A.ear(c[0], 1); G.chapter.sub(`${COMMS[who].name}: ${c[1]}`, 2.2)
-  G.commsT = 3.2
+  if (who === 'r' || who === 'o') { const a = G.allies[who === 'r' ? 0 : 1]; if (!a || a.dead) return false }
+  // your own shouts are in the room with you; the team and Control come over the radio
+  if (who === 'm') A.play(c[0], { vol: 1.2, vary: 0 }); else A.ear(c[0], 1)
+  G.chapter.sub(`${COMMS[who].name}: ${c[1]}`, Math.max(2.2, c[1].length / 14))
+  G.commsT = Math.max(3.2, c[1].length / 14 + .6)
   return true
 }
 // enemy callouts: what the other side shouts to each other, as a short caption and a shout from where he stands
@@ -318,7 +322,7 @@ function updatePlayer(dt) {
     P.downT -= dt
     if (!G.reviver || G.reviver.dead) { G.reviver = pickReviver(); if (G.reviver) G.reviver.rpath = null }
     if (P.downT <= 0 || !G.reviver) { P.down = false; P.dead = true; P.deadT = 1.1; clearAim(); ui.down(false); A.voice('die'); return }
-    ui.down(true, P.downT, P.reviveK > 0 ? null : (G.reviver.slot ? 'OWENS' : 'RICHARDS'))
+    ui.down(true, P.downT, P.reviveK > 0 ? null : (G.reviver.slot ? 'KOWALSKI' : 'REYES'))
     if (P.reviveK > 0) $('downT').textContent = `Being patched up · ${Math.round(P.reviveK * 100)}%`
     P.yaw -= I.look.x * .5; P.pitch = Math.max(-.7, Math.min(.6, P.pitch - I.look.y * .5))
     camera.position.set(P.pos.x, P.pos.y + 1.42 - e * 1.1 + Math.sin(G.time * 1.3) * .01, P.pos.z)
@@ -541,7 +545,8 @@ const _wp = new T.Vector3(), _wq = new T.Vector3(), _eye = new T.Vector3()
 const RT = { obj: -1, map: null, pts: [], rem: [], k: 0, losT: 0, best: 1e9, bestT: 0, showT: 0, navT: 0, local: false }
 const crumbs = (() => {
   const sh = new T.Shape(); sh.moveTo(-.26, -.12); sh.lineTo(0, .12); sh.lineTo(.26, -.12); sh.lineTo(.26, -.24); sh.lineTo(0, -.02); sh.lineTo(-.26, -.24); sh.closePath()
-  const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2)
+  // the shape's tip is +Y; laid flat that becomes -Z, so turn it round to point along +Z (the way the route goes)
+  const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI)
   const mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })
   const im = new T.InstancedMesh(g, mat, 16); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.frustumCulled = false; im.renderOrder = 5
   im.setColorAt(0, new T.Color()); scene.add(im); G.crumbs = im; return im
@@ -550,7 +555,7 @@ const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _sc = new T.Vector3(1, 1, 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 function sees(a, b) { _eye.copy(a); _eye.y += 1.5; _wq.copy(b); _wq.y += 1.1; G.world.noDoors = true; const ok = G.world.clear(_eye, _wq); G.world.noDoors = false; return ok }
 function routeReset(ob) {
-  RT.obj = G.obj; RT.map = G.map; RT.k = 0; RT.best = 1e9; RT.bestT = G.time; RT.showT = G.time + 9; RT.navT = 0; RT.local = false
+  RT.obj = G.obj; RT.map = G.map; RT.k = 0; RT.best = 1e9; RT.bestT = G.time; RT.showT = G.time + 20; RT.navT = 0; RT.local = false
   const baked = ROUTES[G.last?.map]?.[ob.text]
   RT.pts = baked ? baked.map(p => new T.Vector3(p[0], p[1], p[2])) : []
   if (ob.reach && (ob.reach[0] || ob.reach[2])) {
@@ -638,7 +643,7 @@ function updateMarker() {
       if (ob.reach && d < 1.5) at = null
     }
     // stood about without getting any closer: show the chevrons again
-    if (d < RT.best - 1) { RT.best = d; RT.bestT = G.time } else if (G.time - RT.bestT > 12 && quiet) { RT.showT = G.time + 6; RT.bestT = G.time }
+    if (d < RT.best - 1) { RT.best = d; RT.bestT = G.time } else if (G.time - RT.bestT > 6 && quiet) { RT.showT = G.time + 10; RT.bestT = G.time }
   }
   showCrumbs(!!at && kind === 'goal' && (G.dev.route || G.time < RT.showT && quiet))
   if (!at) return ui.marker(0, 0, '', false)
@@ -701,6 +706,8 @@ G.devAct = a => {
   if (G.state === 'pause') resume()
 }
 function finish() {
+  // Control signs off over the radio as the debrief comes up
+  A.ear('de-c-end', 1); G.chapter.sub('CONTROL: Team Two, Control. Copy, building secure. Paramedics are moving in.', 5)
   G.state = 'done'
   G.mission.debrief()
   if (document.pointerLockElement) document.exitPointerLock()

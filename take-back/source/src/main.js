@@ -518,7 +518,8 @@ const RT = { obj: -1, map: null, pts: [], rem: [], k: 0, losT: 0, best: 1e9, bes
 G.rtReset = () => { RT.obj = -1 }   // a script that moves an objective's goal asks for the route to be worked out again
 const crumbs = (() => {
   const sh = new T.Shape(); sh.moveTo(-.26, -.12); sh.lineTo(0, .12); sh.lineTo(.26, -.12); sh.lineTo(.26, -.24); sh.lineTo(0, -.02); sh.lineTo(-.26, -.24); sh.closePath()
-  const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2)
+  // the shape's tip is +Y; laid flat that becomes -Z, so turn it round to point along +Z (the way the route goes)
+  const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI)
   const mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })
   const im = new T.InstancedMesh(g, mat, 16); im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.count = 0; im.frustumCulled = false; im.renderOrder = 5
   im.setColorAt(0, new T.Color()); scene.add(im); G.crumbs = im; return im

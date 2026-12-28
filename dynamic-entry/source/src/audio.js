@@ -4,17 +4,18 @@ const base = (import.meta.env.BASE_URL || './') + 'audio/'
 let ctx, master, dull, sfx, amb, vo, buffers = {}, ambNode = null, unlocked = false
 const NAMES = ['carbine1', 'carbine2', 'carbine3', 'carbine-room', 'carbine-street', 'guard1', 'guard2', 'guard3', 'guard-far', 'reload', 'reload-done', 'dry', 'cock', 'glass',
   'amb-night', 'amb-day', 'amb-inside', 'amb-hospital', 'pistol', 'shout1', 'shout2', 'shout3', 'hurt1', 'hurt2', 'die1', 'die2', 'impact1', 'impact2', 'flesh1', 'flesh2', 'step-dirt', 'step-hard',
-  // Chapter 1 voice lines (ElevenLabs speech)
-  'vo-spotted', 'vo-spotted-day', 'vo-push', 'vo-inside', 'vo-offices', 'vo-topfloor', 'vo-empty', 'vo-signs', 'vo-staged', 'vo-heli', 'vo-radio', 'vo-sold', 'vo-medic', 'vo-doctor1', 'vo-doctor2',
   // kit and squad comms
   'frag', 'flashbang', 'ring', 'pin', 'bounce', 'nvon',
-  'cm-r-contact', 'cm-r-flankL', 'cm-r-flankR', 'cm-r-clear', 'cm-r-down', 'cm-o-contact', 'cm-o-flankL', 'cm-o-flankR', 'cm-o-reload', 'cm-o-clear', 'cm-o-down', 'cm-m-frag', 'cm-m-flash', 'cm-r-mandown', 'cm-r-revive', 'cm-o-mandown', 'cm-o-revive', 'cm-r-ammo',
+  // police radio (Team Two: Reyes, Kowalski; Control), your own shouts, and the hostages (ChatGPT voices, see tools/voice-lines.md)
+  'de-r-contact', 'de-r-flankL', 'de-r-flankR', 'de-r-clear', 'de-r-down', 'de-r-mandown', 'de-r-revive', 'de-r-ammo', 'de-r-secure', 'de-r-exec', 'de-r-lost',
+  'de-k-contact', 'de-k-flankL', 'de-k-flankR', 'de-k-reload', 'de-k-clear', 'de-k-down', 'de-k-mandown', 'de-k-revive', 'de-c-start', 'de-c-end',
+  'de-y-1', 'de-y-2', 'de-y-3', 'de-y-4', 'de-y-5', 'de-y-custody', 'de-y-safe', 'de-y-frag', 'de-y-flash',
+  'de-hf-1', 'de-hf-2', 'de-hf-3', 'de-hf-4', 'de-hf-5', 'de-hf-hurt', 'de-hf-thanks', 'de-hf-held',
+  'de-hm-1', 'de-hm-2', 'de-hm-3', 'de-hm-4', 'de-hm-5', 'de-hm-hurt', 'de-hm-thanks', 'de-hm-held',
   // round 3: doors, melee, pickups, revive, and recordings in place of the old synthesised sounds
   'kick', 'door-burst', 'door-open', 'casing', 'whiz', 'hit-me', 'hmg', 'butt', 'ammo', 'medic', 'glass2', 'torch', 'nvoff', 'ui-tick', 'ui-go', 'siren', 'heli',
   // round 4: smoke grenade, trap blow-out, half-conscious breathing and heartbeat
   'heart', 'smoke', 'blowout', 'breath', 'heli-close', 'debris',
-  // Chapters 2 and 3 (and the Chapter 1 tie-ins): voice lines and the sounds of the hospital escape, the chase and the city
-  'v2-varga1', 'v2-varga15', 'v2-nurse1', 'v2-nurse2', 'v2-matt1', 'v2-varga2', 'v2-varga3', 'v2-varga4', 'v2-varga5', 'v2-capt1', 'v2-matt2', 'v2-varga6', 'v2-capt2', 'v2-voss1', 'v2-matt3', 'v2-matt4', 'v2-matt5', 'v2-varga7', 'v2-varga8', 'v2-voss2', 'v2-varga9', 'v2-varga10', 'v2-varga11', 'v2-varga12', 'v2-varga13', 'v2-voss3', 'v2-varga14', 'v2-ow1', 'v3-news1', 'v3-varga1', 'v3-matt1', 'v3-matt2', 'v3-varga2', 'v3-varga3', 'v3-nadia1', 'v3-matt4', 'v3-nadia2', 'v3-voss4', 'v3-nadia3', 'v3-nadia4', 'v3-matt5', 'vo-sold2', 'vo-ow-house', 'v3-matt3',
   'amb-rain', 'drone', 'amb-engine', 'truck', 'powerdown', 'crash', 'rope', 'drone-die']
 export const S = { vol: .9, ready: false }
 
@@ -58,6 +59,14 @@ export function play(name, o = {}) {
   return src
 }
 // (the old synthesised noise and tone helpers are gone: every sound is a recording)
+// a frightened hostage speaking from where they kneel: one hostage line at a time, so two never talk over each other
+let hostLine = null
+export function plea(name, pos, vol = 1.5) {
+  if (!ctx || !buffers[name]) return false
+  try { hostLine?.stop() } catch (e) { }
+  hostLine = play(name, { pos, vol, vary: .02 })
+  return true
+}
 // Ambience bed: a recorded loop. If it is still loading, it starts as soon as it arrives.
 export function ambience(name, vol = .5) {
   if (!ctx) return

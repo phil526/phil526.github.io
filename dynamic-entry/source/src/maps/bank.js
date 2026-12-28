@@ -402,14 +402,15 @@ export function build(w, opts) {
   w.wall(baseWall, 'z', -90, -80.5, 2, YB, HB, .2, [{ at: -86.2, w: 1.0, y0: 0, y1: 2.15 }])
   w.wall(baseWall, 'z', -90, -80.5, -8, YB, HB, .3); w.wall(baseWall, 'z', -90, -80.5, 8, YB, HB, .3)
   w.wall(baseWall, 'x', -8, -2, -90, YB, HB, .3); w.wall(baseWall, 'x', 2, 8, -90, YB, HB, .3)
-  // the grille gate across the antechamber, swung back
-  for (let i = 0; i < 9; i++) w.box(M.darkSteel, -1.9 + i * .475, YB, -90, .04, 2.6, .04, { collide: false })
+  // the grille gate across the antechamber, swung back against the wall (open: the way into the vault is clear)
   { const g = new T.Group(); g.position.set(-1.95, YB, -90.1); g.rotation.y = -1.6; w.add(g)
     for (let i = 0; i < 9; i++) { const b = new T.Mesh(new T.BoxGeometry(.03, 2.5, .03), M.darkSteel); b.position.set(.2 + i * .2, 1.25, 0); g.add(b) }
     for (const y of [.15, 1.25, 2.4]) { const b = new T.Mesh(new T.BoxGeometry(1.8, .04, .04), M.darkSteel); b.position.set(1, y, 0); g.add(b) } }
   w.box(M.darkSteel, 0, YB + 2.6, -90, 4, .1, .1, { collide: false })
   for (const sd of [-1, 1]) w.wall(vaultWall, 'z', -93, -90, sd * 3, YB, HB, .3)
-  slab(w, baseFloor, -3, -90, 3, -93, YB, .3)
+  // the antechamber floor runs on through the thick vault wall's doorway (there was a gap under the doorway, so the
+  // floor there read as missing and you could not step through)
+  slab(w, baseFloor, -3, -90, 3, -93.85, YB, .3)
   bulkhead(w, 0, YB + 3.0, -90.25, Math.PI, 1.4)
   // vault wall (thick) with the round door standing open
   w.wall(vaultWall, 'x', -5.5, 5.5, -93.4, YB, HB, .8, [{ at: 0, w: 2.3, y0: 0, y1: 2.5, open: true }])
