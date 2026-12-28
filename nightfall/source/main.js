@@ -11,6 +11,7 @@ import {neonEnvironment} from './viewmodel'
 import {reflex,resetReflex,engage,step,launch,incoming} from './reflex'
 import {uniforms,pulseShader,resetPulse,emit,analyse} from './pulse'
 import {floors,buildFloor,sentinel} from './tower'
+import {freeFloor} from './release'
 import {weapons,armoury,cloak,supply,magazines,POUCH} from './arsenal'
 import {muster,battle,release,noiseAt} from './battle'
 import {setupTrails,resetTrails,tickTrails} from './machines'
@@ -306,6 +307,7 @@ const say=(text,time=2.6)=>{note=text;noteLeft=Math.max(time,lasts(text));S.sayL
 // how: {car} rides on in the car he is standing in, {kind} starts again inside
 // one of that kind with its doors opening, neither means he came by the stairs.
 function enter(n,{car,kind,z,at}={}){
+ const left=level
  if(n)callTroops()
  resetStance();if(!car)resetDrive();resetPulse();resetReflex();S.resetDrones()
  floor=n;S.hushLine();S.fetchSpoken(n)
@@ -339,6 +341,8 @@ function enter(n,{car,kind,z,at}={}){
  loading=damage=kick=cool=hit=0
  take=false;trap=0;handle=null;$('alarm').hidden=true
  $('take').hidden=true
+ // What only the place he left needed goes back to the graphics card's free memory
+ if(left&&left!==level)freeFloor(left,[level.world,post])
 }
 // The doors open on a new level: tell him where he is and remember it.
 function arrive(){
