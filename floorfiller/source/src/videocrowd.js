@@ -68,6 +68,7 @@ export class VideoCrowd {
     if ((m.wreck || 0) > 0.8) return 'wince';
     if (m.breakdown) return 'breakdown';
     if (m.build > 0.45) return 'build';
+    if (m.anthem && (m.section === 'Drop' || m.section === 'Groove')) return 'singalong';
     if (m.section === 'Drop') return (m.heat ?? 0.7) > 0.72 && (this.dropCount++ % 2) ? 'singalong' : 'drop';
     if ((m.heat ?? 0.6) < 0.32) return 'bored';
     return 'groove';

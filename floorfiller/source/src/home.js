@@ -252,7 +252,8 @@ export class Home {
       });
       this.spotBtns = items;
       this.setNav([['STUDIO DESK', () => this.pick('studio')], ['DECKS', () => this.pick('decks')], ['GO OUT', () => this.pick('out')], ['STUDIO A', () => this.pick('rec')], ['BACK', () => this.onExit()]]);
-      this.say(this.save.home.tracks.length ? `${this.save.home.tracks.length} of your own track${this.save.home.tracks.length > 1 ? 's are' : ' is'} in your record bag.` : 'Rain on the windows. Make a track at the desk, practise on the decks, or go out and play.');
+      const st = this.status?.() || '';
+      this.say(st + (st ? '  ' : '') + (this.save.home.tracks.length ? `${this.save.home.tracks.length} of your own track${this.save.home.tracks.length > 1 ? 's are' : ' is'} in your record bag.` : 'Rain on the windows. Make a track at the desk, practise on the decks, or go out and play.'));
     } else {
       const S = R.screen; Object.assign(this.app.style, { left: S.x + 'px', top: S.y + 'px', width: S.w + 'px', height: S.h + 'px' });
       this.setNav([['PLAY', () => this.toggle()], ['BOUNCE TO BAG', () => this.doBounce()], [this.zoom ? 'LEAN BACK' : 'SIT DOWN', () => this.lean()], ['BACK TO THE FLAT', () => this.go('flat')]]);
