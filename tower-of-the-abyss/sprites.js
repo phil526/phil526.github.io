@@ -69,6 +69,10 @@
   function paint(ctx, img, info, f, x, y, scale, mirror, alpha = 1) {
     const sw = info.w,
       sh = info.h;
+    // Evens out the painted sheets (Philip 28 Dec): k brings a hero drawn
+    // larger than the rest into line, fs[f] holds each pose frame to the
+    // idle frame's size (measured by matching the head), about the feet.
+    scale *= (info.k || 1) * (info.fs?.[f] || 1);
     ctx.save();
     ctx.globalAlpha *= alpha;
     ctx.translate(x, y);

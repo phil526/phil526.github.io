@@ -9,7 +9,22 @@ window.SPRITE_ATLAS = {
    "ay": 301.7,
    "body": 240,
    "face": "left",
-   "tone": "#ff6a3a"
+   "tone": "#ff6a3a",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    0.98,
+    1.02,
+    0.98,
+    1.01,
+    0.952,
+    0.952,
+    0.98,
+    0.98
+   ],
+   "k": 0.9
   },
   "1": {
    "src": "sprites/hero-1.webp",
@@ -19,7 +34,22 @@ window.SPRITE_ATLAS = {
    "ay": 243.8,
    "body": 240,
    "face": "left",
-   "tone": "#7fb6ff"
+   "tone": "#7fb6ff",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    1.042,
+    1.064,
+    0.98,
+    0.98,
+    0.98,
+    1.064,
+    0.98,
+    0.98
+   ],
+   "k": 1
   },
   "2": {
    "src": "sprites/hero-2.webp",
@@ -29,7 +59,22 @@ window.SPRITE_ATLAS = {
    "ay": 266.0,
    "body": 240,
    "face": "left",
-   "tone": "#ffd76a"
+   "tone": "#ffd76a",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    0.962,
+    0.909,
+    0.943,
+    0.877,
+    0.943,
+    0.962,
+    0.943,
+    0.943
+   ],
+   "k": 1
   },
   "3": {
    "src": "sprites/hero-3.webp",
@@ -39,7 +84,22 @@ window.SPRITE_ATLAS = {
    "ay": 275.6,
    "body": 240,
    "face": "left",
-   "tone": "#7dff6a"
+   "tone": "#7dff6a",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    0.99,
+    1.111,
+    1.042,
+    1.064,
+    1.02,
+    1.053,
+    1.042,
+    1.042
+   ],
+   "k": 0.8
   },
   "4": {
    "src": "sprites/hero-4.webp",
@@ -49,7 +109,22 @@ window.SPRITE_ATLAS = {
    "ay": 243.4,
    "body": 240,
    "face": "left",
-   "tone": "#d07bff"
+   "tone": "#d07bff",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    0.962,
+    0.962,
+    1.053,
+    1.031,
+    0.962,
+    0.935,
+    0.962,
+    0.962
+   ],
+   "k": 1
   },
   "5": {
    "src": "sprites/hero-5.webp",
@@ -59,7 +134,22 @@ window.SPRITE_ATLAS = {
    "ay": 251.3,
    "body": 240,
    "face": "left",
-   "tone": "#9dff6a"
+   "tone": "#9dff6a",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    0.99,
+    0.98,
+    0.962,
+    0.98,
+    1.01,
+    0.98,
+    0.98,
+    0.98
+   ],
+   "k": 0.95
   },
   "6": {
    "src": "sprites/hero-6.webp",
@@ -69,7 +159,22 @@ window.SPRITE_ATLAS = {
    "ay": 244.8,
    "body": 240,
    "face": "left",
-   "tone": "#9aa8ff"
+   "tone": "#9aa8ff",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    0.917,
+    0.952,
+    0.935,
+    0.962,
+    1.01,
+    0.99,
+    0.952,
+    0.952
+   ],
+   "k": 1
   },
   "7": {
    "src": "sprites/hero-7.webp",
@@ -79,7 +184,22 @@ window.SPRITE_ATLAS = {
    "ay": 278.0,
    "body": 240,
    "face": "left",
-   "tone": "#ff9fb4"
+   "tone": "#ff9fb4",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    1.01,
+    1.01,
+    1.01,
+    0.971,
+    1.01,
+    1.01,
+    1.01,
+    1.01
+   ],
+   "k": 1
   },
   "8": {
    "src": "sprites/hero-8.webp",
@@ -89,7 +209,22 @@ window.SPRITE_ATLAS = {
    "ay": 275.4,
    "body": 240,
    "face": "left",
-   "tone": "#ff6a5c"
+   "tone": "#ff6a5c",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    0.971,
+    0.952,
+    0.971,
+    0.99,
+    0.99,
+    0.99,
+    0.971,
+    0.971
+   ],
+   "k": 1
   },
   "9": {
    "src": "sprites/hero-9.webp",
@@ -99,7 +234,22 @@ window.SPRITE_ATLAS = {
    "ay": 242.5,
    "body": 240,
    "face": "left",
-   "tone": "#a8e6ff"
+   "tone": "#a8e6ff",
+   "fs": [
+    1,
+    1,
+    1,
+    1,
+    0.935,
+    0.917,
+    0.935,
+    0.901,
+    0.935,
+    0.952,
+    0.935,
+    0.935
+   ],
+   "k": 1
   }
  },
  "monsters": {
