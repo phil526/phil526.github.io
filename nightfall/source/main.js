@@ -1,4 +1,5 @@
-import {q,start as quality,running,onChange,lower,current} from './quality'
+import {q,start as quality,running,onChange,lower,current,filmed} from './quality'
+import reel from './opening.json'
 import {stance,resetStance,body,posture,peek,releaseLean} from './stance'
 import {roadX,waypoint} from './route'
 import * as breakout from './breakout'
@@ -430,14 +431,15 @@ let warm=null
 function warmUp(){
  if(warm)return warm
  const job=warm={off:false,ahead:false,going:()=>!job.off&&!isLost()}
- job.film=prologueReady.then(()=>{if(!job.going())return;stage();return opening.prepare(job.going,()=>{})})
+ // With the opening as a video only the street is made ready
+ job.film=filmed?Promise.resolve().then(()=>{if(job.going())stage()}):prologueReady().then(()=>{if(!job.going())return;stage();return opening.prepare(job.going,()=>{})})
  job.film.then(()=>followUp(job)).catch(e=>console.error(e)).then(()=>callTroops())
  return job
 }
 // The rest, more slowly if he is already watching.
 async function followUp(job){
  const rest=()=>story.playing()?70:0
- const steps=[()=>opening.later(rest()),()=>Promise.race([peopleReady,new Promise(r=>setTimeout(r,12000))]),()=>ready(renderer,[street()],undefined,rest()),()=>ready(renderer,[[post,cam,null]]),()=>ready(renderer,[foresee()],undefined,rest())]
+ const steps=[()=>filmed||opening.later(rest()),()=>Promise.race([peopleReady,new Promise(r=>setTimeout(r,12000))]),()=>ready(renderer,[street()],undefined,rest()),()=>ready(renderer,[[post,cam,null]]),()=>ready(renderer,[foresee()],undefined,rest())]
  for(const s of steps){if(!job.going()||level!==levels[0])return;await s()}
  if(!job.going()||settle.seen)return
  // One picture of the city beyond the lifts, taken in a frame of its own
@@ -454,7 +456,8 @@ function deploy(controller=false,skipIntro=false,from=null){
  // Been somewhere else first: the street has to be set up again
  if(warm?.off)warm=null
  if(!controller&&matchMedia('(pointer:fine)').matches)grab()
- story.playLive({...film,tick:(t,d)=>{S.letRain(12);opening.tick(t,d)}},{ready:()=>warmUp().film,done:()=>{warm.off=true;opening?.stop();deploy(controller||pad.using,true)}})
+ if(filmed){warmUp();story.playReel({...reel,src:'opening/opening.mp4?v=1'},{heard:([,kind,a,b])=>kind==='say'?S.sayLine(a,b):S.scene(a,b),tick:()=>S.letRain(12),done:()=>{if(warm)warm.off=true;S.scene('hum',false);deploy(controller||pad.using,true)}})}
+ else story.playLive({...film,tick:(t,d)=>{S.letRain(12);opening.tick(t,d)}},{ready:()=>warmUp().film,done:()=>{warm.off=true;opening?.stop();deploy(controller||pad.using,true)}})
  return
  }
  if(!renderer)try{init()}catch(e){console.error(e);brief('This browser cannot draw Nightfall: it needs WebGL 2.');return}

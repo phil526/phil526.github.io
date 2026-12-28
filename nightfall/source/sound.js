@@ -65,6 +65,7 @@ export function fetchSpoken(floor){
 }
 export function hushLine(){if(speaker){const {s,g}=speaker;speaker=null;g.gain.setTargetAtTime(0,ctx.currentTime,.04);try{s?.stop(ctx.currentTime+.2)}catch{}}}
 export async function sayLine(text,who){
+ globalThis.__tape?.('say',text,who)
  const key=ctx&&recordingOf(text,who);if(!key)return
  hushLine();if(!takes.has(key))fetchSpoken(99)
  const mine=speaker={s:null,g:ctx.createGain()},raw=await takes.get(key);if(!raw||speaker!==mine)return
@@ -230,6 +231,7 @@ export function storyMix(on){
 // voice is already in his recordings, so they only need playing.
 let humming=null
 export function scene(kind,v){
+ globalThis.__tape?.('scene',kind,v)
  if(!ctx)return
  const t=ctx.currentTime,line=(...n)=>{n.reduce((a,b)=>a.connect(b));return n[0]}
  const osc=(type,f,at=t)=>{const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,at);o.start(at);return o},amp=k=>{const g=ctx.createGain();g.gain.value=k;return g}
