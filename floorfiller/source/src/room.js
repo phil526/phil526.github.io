@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { VENUES, pixToWorld, worldToPix } from './venues.js';
 import { Crowd } from './crowd.js';
 import { VideoCrowd } from './videocrowd.js';
+import { Lasers } from './lasers.js';
+import { Fireworks } from './fireworks.js';
 
 const BG_VS = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const BG_FS = /* glsl */`
@@ -210,6 +212,9 @@ export class Room {
       glow.position.copy(mesh.position); glow.scale.setScalar(key === 'field' ? 2.2 : 0.9); this.scene.add(glow); this.glows.push(glow);
       this.beams.push({ mesh, mat, hmat, glow, home: h, tower: !!h.tower, sp: null, i, dir: new THREE.Vector3(0, -1, 0), pan: 0, tilt: 0, len: 10, I: 0, side: h.x < 0 ? -1 : 1, small: key === 'loft' });
     });
+    this.buildLasers(key, v, useVideo);
+    if (this.fw) { this.scene.remove(this.fw.pts); this.fw = null; }
+    if (key === 'field') this.fw = new Fireworks(this.scene);
     this.crowd.populate(v, Math.round(v.crowd.max * (v.crowd.max > 100 ? (this.crowdScale || 1) : 1)), key.length * 101, this.instantCrowd ?? v.crowd.start);
     this.present = v.crowd.start;
     this.crowd.group.visible = !useVideo; this.poster = plate;
@@ -217,6 +222,22 @@ export class Room {
     cu.uCam.value.set(0, v.h, 0);
     cu.uFogNear.value = key === 'field' ? 15 : 4; cu.uFogFar.value = key === 'field' ? 90 : (v.box ? -v.box.z1 * 1.6 : 30);
     this.layout(this.vp || { w: 16, h: 9 });
+  }
+  // v0.11 lasers: emitters on the back wall (club) or over the stage behind the camera (festival), fanning over the crowd
+  buildLasers(key, v, useVideo) {
+    if (this.lz) { this.lz.dispose(); this.lz = null; }
+    const toCam = (p, y, z = 1.5) => new THREE.Vector3(-p.x * 0.4, y - p.y, z - p.z);
+    const em = [];
+    if (key === 'field') {
+      for (const x of [-4.5, 4.5]) em.push({ x, y: 8.5, z: 1.2, aim: new THREE.Vector3(-x * 0.2, -1.2, -40), spread: 0.75, n: 10, len: 150, r: 0.09, gain: 0.9 });
+    } else if (useVideo && key === 'box') {
+      for (const px of [470, 810]) { const p = pixToWorld(v, px, 62, 5.6); em.push({ ...p, aim: toCam(p, 2.05), spread: 0.85, n: 10, len: 22, r: 0.018 }); }
+    } else if (useVideo && key === 'loft') {
+      const p = pixToWorld(v, 647, 135, 2.75); em.push({ ...p, aim: toCam(p, 1.7), spread: 0.8, n: 6, len: 10, r: 0.012, gain: 0.6 });
+    } else if (v.box) {
+      for (const x of [-3, 3]) { const p = { x, y: v.box.y1 * 0.7, z: v.box.z1 + 0.5 }; em.push({ ...p, aim: toCam(p, Math.min(3.2, v.box.y1 * 0.5)), spread: 0.85, n: key === 'loft' ? 6 : 10, len: -v.box.z1 * 1.3, r: 0.014, gain: key === 'loft' ? 0.55 : 1 }); }
+    }
+    if (em.length) this.lz = new Lasers(this.scene, em, { cut: useVideo ? (key === 'field' ? 3.2 : 1.9) : 0, camY: v.h });
   }
   // fit the plate crop to the viewport's shape: the widest view the photo allows, then zoom and pan inside it
   // The front of the booth (or the stage deck at the festival), right in front of the DJ: it sits along the bottom of
@@ -314,7 +335,9 @@ export class Room {
     U.uLed.value.lerp(c1, Math.min(1, dt * 3));
     if (this.frontLed) { this.frontLed.color.copy(U.uLed.value).multiplyScalar(0.5 + 0.5 * U.uLedGain.value); this.frontTop.color.setRGB(0.008, 0.008, 0.009).lerp(U.uLed.value, 0.008); this.frontEdge.color.setRGB(0.03, 0.03, 0.034).lerp(U.uLed.value, 0.05); }
     U.uLedGain.value = 0.35 + 0.65 * (0.25 + 0.75 * e) * (0.55 + 0.45 * (m.kick || 0));
-    U.uHaze.value = 0.015 + 0.05 * e; U.uHazeCol.value.copy(c1).multiplyScalar(0.35);
+    if (this.fw) this.fw.update(dt);
+    if (this.lz) { if (this.key === 'field') this.lz.scale = 0.12 + 0.88 * (this.look.night || 0); this.lz.update(dt, m, this.fullFlash); }
+    U.uHaze.value = 0.015 + 0.05 * e + (this.lz ? 0.05 * this.lz.level : 0); U.uHazeCol.value.copy(c1).multiplyScalar(0.35);
     U.uTime.value = this.t;
     // the rig
     const nb = this.beams.length; let si = 0;

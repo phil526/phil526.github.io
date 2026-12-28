@@ -56,6 +56,9 @@ export class VideoCrowd {
     }
     this.cur = name; this.mood = mood || name;
     try { v.currentTime = 0; } catch (e) { /* not seekable yet */ }
+    // v0.11: a repeat of the same take runs a touch faster or slower, so the same people don't move in lockstep twice
+    const again = name === this.lastName; this.lastName = name;
+    v.playbackRate = again ? (Math.random() < 0.5 ? 0.9 : 1.1) : 0.96 + Math.random() * 0.08;
     const p = v.play(); if (p && p.catch) p.catch(() => { this.blocked = true; });
     this.ready = true;
   }
@@ -69,10 +72,16 @@ export class VideoCrowd {
     if ((m.heat ?? 0.6) < 0.32) return 'bored';
     return 'groove';
   }
-  // the clip to play for a mood in a set: alternate takes, then fallbacks, then the set's groove
+  // the clip to play for a mood in a set: a random take that isn't the one just played (when there's a choice),
+  // then fallbacks, then the set's groove
   pick(mood, set = this.set) {
     const alt = this.cfg.alt && this.cfg.alt[mood];
-    if (alt) { this.altI = (this.altI || 0) + 1; const a = alt[this.altI % alt.length]; if (this.has(this.clipFor(a, set))) mood = a; }
+    if (alt) {
+      const ok = alt.map(a => this.clipFor(a, set)).filter(c => this.has(c));
+      const fresh = ok.filter(c => c !== this.cur);
+      const pool = fresh.length ? fresh : ok;
+      if (pool.length) return pool[Math.floor(Math.random() * pool.length)];
+    }
     let n = mood, k = 0;
     while (!this.has(this.clipFor(n, set)) && k++ < 3) n = FALLBACK[n];
     const c = this.clipFor(n, set);

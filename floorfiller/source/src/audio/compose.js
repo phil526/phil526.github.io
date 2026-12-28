@@ -7,10 +7,16 @@ const MINOR = [0, 2, 3, 5, 7, 8, 10];
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
 const PENTA = [0, 3, 5, 7, 10];
 
-export const ARRANGEMENT = [
-  { name: 'Intro', bars: 16 }, { name: 'Groove', bars: 16 }, { name: 'Build', bars: 8 },
-  { name: 'Breakdown', bars: 16 }, { name: 'Drop', bars: 32 }, { name: 'Outro', bars: 16 },
-];
+// the shapes a record can take (v0.12 crate: the ChatGPT tracks were made to one of these)
+const A = (...p) => p.map(([name, bars]) => ({ name, bars }));
+export const ARRANGEMENTS = {
+  std: A(['Intro', 16], ['Groove', 16], ['Build', 8], ['Breakdown', 16], ['Drop', 32], ['Outro', 16]),             // 104 bars
+  long: A(['Intro', 16], ['Groove', 32], ['Build', 8], ['Breakdown', 16], ['Drop', 32], ['Outro', 16]),            // 120: a long groove
+  double: A(['Intro', 16], ['Groove', 16], ['Build', 8], ['Breakdown', 8], ['Drop', 16], ['Breakdown', 16], ['Build', 8], ['Drop', 24], ['Outro', 16]),  // 128: two drops
+  short: A(['Intro', 16], ['Groove', 8], ['Build', 8], ['Breakdown', 8], ['Drop', 24], ['Outro', 16]),             // 80: a quick tool
+};
+export const ARRANGEMENT = ARRANGEMENTS.std;
+export const arrBars = arr => (ARRANGEMENTS[arr] || ARRANGEMENT).reduce((s, a) => s + a.bars, 0);
 
 function sectionTable() {
   const out = []; let b = 0;

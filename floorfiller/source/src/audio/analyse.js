@@ -2,11 +2,11 @@
 // synthesised track carries: beat grid, sections, a 3-band waveform, energy per bar and which bars have
 // kick and bass. The tracks were made to a fixed tempo with beat 1 of bar 1 on the first sample, so the grid
 // comes from the known BPM; only a small encoder delay at the start is trimmed.
-import { ARRANGEMENT } from './compose.js';
+import { ARRANGEMENTS } from './compose.js';
 import { Biquad, clamp } from './dsp.js';
 
 export function analyseTrack(t, L, R, sr) {
-  const bpm = t.bpm, spb = sr * 60 / bpm;
+  const bpm = t.bpm, spb = sr * 60 / bpm, ARRANGEMENT = ARRANGEMENTS[t.arr] || ARRANGEMENTS.std;
   // trim encoder padding: the first kick is the first loud sample (look in the first 80 ms only)
   let off = 0; const look = Math.min(L.length, Math.round(sr * 0.08));
   for (let i = 0; i < look; i++) { if (Math.abs(L[i]) + Math.abs(R[i]) > 0.04) { off = Math.max(0, i - 8); break; } }
