@@ -1130,3 +1130,13 @@ body[data-scene='combat'] #hud {
     0 0 26rem #ffc35f;
   letter-spacing: 3rem;
 }
+
+/* Finishing blow (Philip 29 Dec): the number that ends the battle lands big. */
+.hitlabel.finisher {
+  font-size: 52rem;
+  color: #fff1b8;
+  text-shadow:
+    0 3rem 0 #170a14,
+    0 0 10rem #ff9a2e,
+    0 0 26rem #ffcf6e;
+}

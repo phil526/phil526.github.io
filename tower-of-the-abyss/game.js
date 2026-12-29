@@ -2994,7 +2994,24 @@
     shot.melee = melee; // a melee hero is already beside the target: no foreground double
     // Lightning and library-layered moves: a dimmer white-out so the bolt shows.
     shot.zap = window.spellIsLightning?.(fx) ? 0.35 : window.spellLayered?.(fx) ? 0.5 : 0;
-    action = { fx, source, target, melee, pose, start: performance.now(), duration, shot };
+    // Hit stop (Philip 29 Dec, after a pixel-art "impact" clip): the whole fight
+    // freezes for a moment as the blow lands, longer for crits and specials and
+    // longest on the blow that ends the battle. Kept short (Philip likes his
+    // freezes tight): 3 frames on a plain hit.
+    const struck = fx.hits.filter(([slot, , kind]) => slot !== fx.source && ['hurt', 'crit'].includes(kind));
+    const lethal = struck.some(([slot]) => slot >= 4 && !g.enemies[slot - 4]?.hp);
+    const finale = lethal && g.enemies.every((e) => !e.hp);
+    const stop =
+      reduced.matches || !struck.length
+        ? 0
+        : finale
+          ? 170
+          : lethal || struck.some(([, , kind]) => kind === 'crit')
+            ? 95
+            : fx.skill > 0 && fx.name !== 'Strike'
+              ? 70
+              : 50;
+    action = { fx, source, target, melee, pose, start: performance.now(), duration, shot, stop, lethal, finale };
     $('.battleview').classList.add('animated');
     $('.callout').innerHTML = callout(fx, fx.duo != null ? 'Duo · ' + fx.name : fx.name);
     $('.callout').classList.toggle('duo', fx.duo != null);
@@ -3008,7 +3025,7 @@
         // Extra words on one fighter (Break!, Shatter!) rise in a column above the number.
         const tier = (stack[slot] = (stack[slot] ?? -1) + 1);
         const label = document.createElement('div');
-        label.className = 'hitlabel ' + kind;
+        label.className = 'hitlabel ' + kind + (finale && slot >= 4 && !g.enemies[slot - 4]?.hp && ['hurt', 'crit'].includes(kind) ? ' finisher' : '');
         const word = txt.split(' ');
         label.innerHTML = (word.length > 1 ? '<small>' + word[0] + '</small>' : '') + word.at(-1);
         label.style.cssText =
@@ -3020,7 +3037,8 @@
           // On a big move the number waits for the white flash to clear.
           (duration * (shot.tier === 'big' ? 0.62 : 0.54) +
             60 * fx.hits.findIndex(([s]) => s === slot) +
-            130 * tier) +
+            130 * tier +
+            stop) +
           'ms;--life:' +
           duration * 0.56 +
           'ms';
@@ -3028,7 +3046,7 @@
       }
       for (const f of figures) {
         if (!f.body.hp && fx.hits.some(([slot]) => slot === f.id)) {
-          f.el.style.setProperty('--drop', duration * 0.62 + 'ms');
+          f.el.style.setProperty('--drop', duration * 0.62 + stop + 'ms');
           f.el.style.setProperty('--dissolve', duration * 0.36 + 'ms');
           f.el.classList.add('vanquished');
         }
@@ -3038,7 +3056,41 @@
     }
     fx.boss = fx.source >= 4 && g.enemies[fx.source - 4]?.type === 'boss';
     music.action(fx, duration, g.heroes[fx.source]?.id);
-    setTimeout(() => finishAction(fx), duration);
+    setTimeout(() => finishAction(fx), duration + stop);
+  }
+  // Finishing blow: a felled enemy bursts into a chunky cloud of smoke.
+  function finisherPuff(ctx, fx, points, p, big) {
+    const q = clamp((p - 0.53) / 0.45);
+    if (q <= 0 || q >= 1) return;
+    const ox = SPELL_OX;
+    ctx.save();
+    for (const [slot, , kind] of fx.hits) {
+      if (slot < 4 || g.enemies[slot - 4]?.hp || !['hurt', 'crit'].includes(kind)) continue;
+      const pt = points[slot];
+      if (!pt) continue;
+      // Stage units; the lens's own mirror flips it with everything else.
+      const cx = pt.x + ox,
+        cy = pt.foot - pt.h * 0.42;
+      const n = big ? 15 : 10;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + i * 0.7;
+        const spread = (big ? 120 : 85) * (1 - (1 - q) ** 2.4);
+        const r = (big ? 46 : 34) * (0.55 + 0.45 * Math.sin(i * 3.1) ** 2) * (0.6 + q * 0.7);
+        const x = cx + Math.cos(a) * spread * (0.6 + (i % 3) * 0.25) + (i % 2 ? 8 : -6) * q * 10;
+        const y = cy + Math.sin(a) * spread * 0.55 - q * 34;
+        const fade = 1 - q ** 1.6;
+        ctx.globalAlpha = 0.9 * fade;
+        ctx.fillStyle = '#b6aec9';
+        ctx.beginPath();
+        ctx.arc(x, y + r * 0.18, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f2eef8';
+        ctx.beginPath();
+        ctx.arc(x - r * 0.18, y - r * 0.12, r * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
   function playBattle(t) {
     const scene = currentBattle;
@@ -3046,7 +3098,11 @@
     if (autoBattle && !autoTimer && !busy && !dialog && !show && screen() === 'combat' && DB.current(g))
       autoTimer = setTimeout(autoStep, 450 / speed);
     const motion = action && !reduced.matches ? action : null;
-    const p = motion ? clamp((t - motion.start) / motion.duration) : 0;
+    // The action clock holds at the moment of contact (p = 0.5) for the hit stop.
+    const contact = motion ? motion.start + motion.duration * 0.5 : 0;
+    const held = motion ? Math.min(Math.max(t - contact, 0), motion.stop || 0) : 0;
+    const frozen = !!motion && t >= contact && t < contact + (motion.stop || 0);
+    const p = motion ? clamp((t - motion.start - held) / motion.duration) : 0;
     if (!motion && !show && t - (scene.lastPaint || -100) < 55) return;
     scene.lastPaint = t;
     const time = reduced.matches ? 0 : t * 0.001;
@@ -3107,14 +3163,25 @@
         phase = clamp((p - 0.5) / 0.42);
         dx += (hero ? 16 : -16) * recoil;
         dy -= 7 * recoil;
-        // Knockback (Philip 28 Dec): a melee hero's special shoves the enemy
-        // back a step with a small hop, then it skids home. Bosses budge less.
-        if (!hero && strike && fx.source < 4 && fx.skill > 0 && fx.name !== 'Strike') {
+        // Knockback (Philip 28-29 Dec): every blow on an enemy shoves it back,
+        // a melee special a full step with a small hop, any other hit a short
+        // skid; then it slides home. Bosses budge less, crits and finishers more.
+        if (!hero && fx.source < 4 && hit[2] !== 'dot') {
+          const special = strike && fx.skill > 0 && fx.name !== 'Strike';
           const shove = ease(clamp((p - 0.5) / 0.09));
           const home = ease(clamp((p - 0.68) / 0.28));
-          const k = shove * (1 - home) * (g.enemy.type === 'boss' ? 0.45 : 1) * (hit[2] === 'crit' ? 1.3 : 1);
-          dx -= 48 * k;
-          dy -= 12 * Math.sin(Math.PI * clamp((p - 0.5) / 0.15)) * (1 - home);
+          const k =
+            shove *
+            (1 - home) *
+            (g.enemy.type === 'boss' ? 0.45 : 1) *
+            (hit[2] === 'crit' ? 1.3 : 1) *
+            (!body.hp ? 1.35 : 1);
+          dx -= (special ? 48 : strike ? 22 : 14) * k;
+          dy -= (special ? 12 : 4) * Math.sin(Math.PI * clamp((p - 0.5) / 0.15)) * (1 - home);
+        } else if (hero && hit[2] !== 'dot') {
+          // Heroes rock back a little when an enemy lands a blow.
+          const k = ease(clamp((p - 0.5) / 0.09)) * (1 - ease(clamp((p - 0.68) / 0.28)));
+          dx += 12 * k;
         }
       }
       if (!body.hp && (!hit || p > 0.79)) pose = 'fallen';
@@ -3139,7 +3206,10 @@
           ink.canvas.style.filter = on
             ? 'brightness(2.4) saturate(0.3) drop-shadow(0 0 12rem #8fe9ff)'
             : 'brightness(0.45) contrast(1.8) sepia(1) hue-rotate(170deg) saturate(3) drop-shadow(0 0 9rem #3aa8ff)';
-        } else
+        } else if (hit && !blocking && hit[2] !== 'dot' && (frozen || (p >= 0.5 && p < 0.53)))
+          // Hit flash (Philip 29 Dec): a pure white silhouette while the blow lands.
+          ink.canvas.style.filter = 'brightness(0) invert(1) drop-shadow(0 0 6rem #fff)';
+        else
           ink.canvas.style.filter =
             hit && p > 0.5 && p < 0.65 ? 'brightness(1.9) sepia(0.45) drop-shadow(0 0 10rem #ffca6e)' : '';
       }
@@ -3181,6 +3251,7 @@
     light.clearRect(0, 0, w + 2 * SPELL_OX, h);
     floor.clearRect(0, 0, w + 2 * SPELL_OX, h);
     drawSpell(effect, fx, points, p, light, floor);
+    if (motion.lethal) finisherPuff(effect, fx, points, p, motion.finale);
     // HD-2D camera (camera.js): push in on the caster, swing to the target, shake
     // on the blow, hard cut back to the wide shot. The interface stays anchored.
     lens.style.transform =
