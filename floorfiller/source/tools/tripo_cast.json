@@ -1,5 +1,5 @@
 {
- "_note": "Tripo crowd (Philip 27 Dec 2026: replace the crowd with Tripo models). ChatGPT 4-view sheets -> 3D from Higgsfield multiview (Hunyuan 3D v3.1, 17 credits each; src higgsfield = weld + rebake colour). Free Tripo (TripoSG) was tried for dancers 1-3 but fused the fingers to the hips, so all 16 use Higgsfield -> tripo_clubber.py -> pack_tp.py. like = the MakeHuman body whose skeleton is fitted.",
+ "_note": "Tripo crowd (Philip 27 Dec 2026: replace the crowd with Tripo models). ChatGPT 4-view sheets -> 3D from Higgsfield multiview (Hunyuan 3D v3.1, 17 credits each; src higgsfield = weld + rebake colour). Free Tripo (TripoSG) was tried for dancers 1-3 but fused the fingers to the hips, so all 16 use Higgsfield -> tripo_clubber.py -> pack_tp.py. like = the MakeHuman body whose skeleton is fitted. OpenGame (29 Dec): 8 bodies from the free OpenGame Game Character Database (opengame.io/gcd; free in sold games, no credit, raw files may not be redistributed, so only the slimmed baked crowd data ships). src opengame = strip rig (keep the A-pose bind mesh), weld, fast quadric simplify (--fsimp), rebake colour; the library's own animations are NOT used.",
  "ff_dancer1": {
   "gender": "female",
   "ethnic": "black",
@@ -127,5 +127,69 @@
   "like": "shanice",
   "look": "braids in a high bun, emerald satin shirt, black trousers",
   "src": "higgsfield"
+ },
+ "og_amina_ndiaye": {
+  "gender": "female",
+  "ethnic": "black",
+  "height": 1.7,
+  "like": "zainab",
+  "look": "braids, grey vest top, orange running shorts",
+  "src": "opengame"
+ },
+ "og_clarisse_uwimana": {
+  "gender": "female",
+  "ethnic": "black",
+  "height": 1.68,
+  "like": "kemi",
+  "look": "braids, brown jacket, cream trousers, shoulder bag",
+  "src": "opengame"
+ },
+ "og_seoyeon_park": {
+  "gender": "female",
+  "ethnic": "asian",
+  "height": 1.66,
+  "like": "mei",
+  "look": "dark bob, white blazer, burgundy trousers, heels",
+  "src": "opengame"
+ },
+ "og_noa_ben": {
+  "gender": "female",
+  "ethnic": "white",
+  "height": 1.67,
+  "like": "chloe",
+  "look": "dark ponytail, black tee, khaki trousers",
+  "src": "opengame"
+ },
+ "og_kofi_essien": {
+  "gender": "male",
+  "ethnic": "black",
+  "height": 1.85,
+  "like": "kwame",
+  "look": "short hair, dark zip jacket",
+  "src": "opengame"
+ },
+ "og_kofi_owusu": {
+  "gender": "male",
+  "ethnic": "black",
+  "height": 1.8,
+  "like": "marcus",
+  "look": "vest top, cargo trousers",
+  "src": "opengame"
+ },
+ "og_dante_ferraro": {
+  "gender": "male",
+  "ethnic": "white",
+  "height": 1.8,
+  "like": "tom",
+  "look": "leather jacket, grey tee, jeans",
+  "src": "opengame"
+ },
+ "og_soraya_nassar": {
+  "gender": "female",
+  "ethnic": "mixed",
+  "height": 1.68,
+  "like": "layla",
+  "look": "auburn hair, brown leather jacket, beige trousers, boots",
+  "src": "opengame"
  }
 }
