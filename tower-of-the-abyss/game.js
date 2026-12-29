@@ -3103,6 +3103,16 @@
     const held = motion ? Math.min(Math.max(t - contact, 0), motion.stop || 0) : 0;
     const frozen = !!motion && t >= contact && t < contact + (motion.stop || 0);
     const p = motion ? clamp((t - motion.start - held) / motion.duration) : 0;
+    // Hit flash (Philip 29 Dec, after an Eternal Anima clip): the struck body
+    // washes almost white, still showing its shape, holds about a quarter of a
+    // second with a soft white glow, then snaps back. The killing blow burns
+    // fully white with a warm rim and holds a little longer.
+    const since = motion ? t - contact : -1;
+    const flashFor = (dead) => {
+      if (since < 0) return 0;
+      const hold = dead ? 330 : 240;
+      return since < hold ? 1 : Math.max(0, 1 - (since - hold) / 90);
+    };
     if (!motion && !show && t - (scene.lastPaint || -100) < 55) return;
     scene.lastPaint = t;
     const time = reduced.matches ? 0 : t * 0.001;
@@ -3117,6 +3127,7 @@
     if (show && staged) stageShow(scene, staged, t);
     for (const f of scene.figures) {
       const { id, hero, point, body, ink, el } = f;
+      f.flash = 0;
       if (f.aura) {
         // The boss's aura: full blaze during the power-up, a steady burn once enraged.
         const boss = body.form === 2 ? 0.95 : body.enraged ? 0.55 : 0;
@@ -3206,12 +3217,12 @@
           ink.canvas.style.filter = on
             ? 'brightness(2.4) saturate(0.3) drop-shadow(0 0 12rem #8fe9ff)'
             : 'brightness(0.45) contrast(1.8) sepia(1) hue-rotate(170deg) saturate(3) drop-shadow(0 0 9rem #3aa8ff)';
-        } else if (hit && !blocking && hit[2] !== 'dot' && (frozen || (p >= 0.5 && p < 0.53)))
-          // Hit flash (Philip 29 Dec): a pure white silhouette while the blow lands.
-          ink.canvas.style.filter = 'brightness(0) invert(1) drop-shadow(0 0 6rem #fff)';
-        else
-          ink.canvas.style.filter =
-            hit && p > 0.5 && p < 0.65 ? 'brightness(1.9) sepia(0.45) drop-shadow(0 0 10rem #ffca6e)' : '';
+        } else if ((f.flash = hit && !blocking && hit[2] !== 'dot' ? flashFor(!body.hp) : 0) > 0) {
+          const k = f.flash;
+          ink.canvas.style.filter = body.hp
+            ? 'drop-shadow(0 0 ' + (12 * k).toFixed(1) + 'rem rgba(235,244,255,' + (0.9 * k).toFixed(2) + '))'
+            : 'drop-shadow(0 0 ' + (14 * k).toFixed(1) + 'rem rgba(255,196,120,' + k.toFixed(2) + '))';
+        } else ink.canvas.style.filter = '';
       }
       if (staged && !hero && body.type === 'boss') {
         const k = staged.beat.kind;
@@ -3238,6 +3249,16 @@
         // A second form stands a little taller.
         drawMonster(ink, body.id, 260, 354, body.form === 2 ? 214 : 200, time + id * 0.33, pose, phase);
         ink.restore();
+      }
+      if (f.flash > 0) {
+        // Wash the painted body toward white, keeping a ghost of its shading.
+        ink.save();
+        ink.globalCompositeOperation = 'source-atop';
+        ink.fillStyle = body.hp ? 'rgba(250,250,255,' + (0.68 * f.flash).toFixed(3) + ')' : 'rgba(255,253,246,' + (0.92 * f.flash).toFixed(3) + ')';
+        ink.fillRect(0, 0, 520, 360);
+        ink.restore();
+      }
+      if (!hero) {
         if (body.form === 2 && body.hp && pose !== 'fallen')
           StatusFX.form(ink, time, BossFight.info(body.id).tone, 'f' + body.id);
       }
