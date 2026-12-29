@@ -184,10 +184,31 @@ if REBAKE:
     bm.to_mesh(tp.data); bm.free(); tp.data.update()
     print('welded to', len(tp.data.vertices), 'verts', flush=True)
     hi = tp.copy(); hi.data = tp.data.copy(); bpy.context.collection.objects.link(hi)
+    if '--fsimp' in args:
+        # many open shells and UV seams (OpenGame characters) stop Blender's decimator around 10k triangles and leave
+        # spikes; a plain quadric simplifier on the welded positions reaches the budget cleanly (colour is rebaked)
+        import numpy as np, fast_simplification
+        tp.data.calc_loop_triangles()
+        P = np.array([v.co[:] for v in tp.data.vertices], dtype=np.float32)
+        F = np.array([t.vertices[:] for t in tp.data.loop_triangles], dtype=np.int64)
+        for agg in (7, 10, 14, 20):
+            P2, F2 = fast_simplification.simplify(P, F, target_reduction=1 - TRIS / len(F), agg=agg)
+            if len(F2) <= TRIS * 1.1: break
+            print('fast simplify stopped at', len(F2), 'with agg', agg, flush=True)
+        me = bpy.data.meshes.new(NAME + '_lo'); me.from_pydata(P2.tolist(), [], F2.tolist()); me.update()
+        old = tp.data; tp.data = me; tp.data.materials.append(old.materials[0] if old.materials else None)
+        tp.data.uv_layers.new(name='UVMap')
+        print('fast simplify', len(F), '->', len(F2), 'tris', flush=True)
 nt = mp.tris(tp)
-if nt > TRIS:
+# collapse stops early on models made of many separate pieces (OpenGame characters: jacket, shirt, bag, eyes as
+# their own shells), so go again on what's left, a few times at most
+for _ in range(4):
+    if nt <= TRIS * 1.08: break
     md = tp.modifiers.new('dec', 'DECIMATE'); md.ratio = TRIS / nt; md.use_collapse_triangulate = True
-    bpy.ops.object.modifier_apply(modifier='dec')
+    bpy.ops.object.modifier_apply(modifier='dec'); nt2 = mp.tris(tp)
+    print('decimated', nt, '->', nt2, flush=True)
+    if nt2 > nt * 0.95: break
+    nt = nt2
 if REBAKE and img:
     sel([tp]); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0.004)
