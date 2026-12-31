@@ -166,8 +166,8 @@ function scopeLensMat(tex) {
 }
 
 export const SPECS = {
-  carbine: { name: 'Rifle', mag: 20, reserve: 120, rpm: 640, auto: true, dmg: 50, spread: .012, adsSpread: .0018, kick: .028, reload: 2.4, sound: 'carbine' },
-  pistol: { name: 'Pistol', mag: 15, reserve: 60, rpm: 420, auto: false, dmg: 30, spread: .018, adsSpread: .006, kick: .03, reload: 1.5, sound: 'pistol' },
+  carbine: { name: 'Rifle', mag: 50, reserve: 120, rpm: 640, auto: true, dmg: 50, spread: .012, adsSpread: .0018, kick: .028, reload: 1.6, sound: 'carbine' },
+  pistol: { name: 'Pistol', mag: 15, reserve: 60, rpm: 420, auto: false, dmg: 30, spread: .018, adsSpread: .006, kick: .03, reload: 1, sound: 'pistol' },
 }
 
 export class Weapons {
@@ -246,7 +246,7 @@ export class Weapons {
   // Returns true when a shot leaves the barrel this frame.
   tryFire(dt, held, tapped) {
     this.t.fire -= dt
-    if (this.t.reload > 0 || this.next || this.t.swap > 0 || this.t.sprint > .4) return false
+    if (this.t.reload > 0 || this.next || this.t.swap > 0) return false   // fires on the move too, even out of a sprint (pulling the trigger drops the sprint)
     const s = this.spec, a = this.ammo
     if (!(s.auto ? held : tapped)) return false
     if (this.t.fire > 0) return false

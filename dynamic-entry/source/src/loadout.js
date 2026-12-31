@@ -8,8 +8,8 @@ import shotgunImg from '../ui/shotgun.png'
 
 const BASE = JSON.parse(JSON.stringify(SPECS))
 export const RIFLE = {
-  std: { name: 'Standard', note: '20-round magazines', mod: {} },
-  ext: { name: 'Extended mags', note: '30 rounds, slower reload', mod: { mag: 30, reload: 3.05 } },
+  std: { name: 'Standard', note: '50-round magazines', mod: {} },
+  ext: { name: 'Extended mags', note: '75 rounds, slower reload', mod: { mag: 75, reload: 2.03 } },
   ap: { name: 'Armour-piercing', note: 'hits harder, fewer spare rounds', mod: { dmg: 68, reserve: 80 } },
 }
 export const SIDE = {
@@ -111,9 +111,9 @@ export function openLoadout(G, ui, map, opts) {
     const am = k => map.ammo?.[k]
     el.querySelector('#loSum').innerHTML = `
       <div class="tile ${lk.rifle ? 'gone' : ''}">${RIFLE_SVG}<div><b>${RIFLE_NAME}</b>${lk.rifle ? '<span>Taken</span>' : `<span>${am('carbine') ? Math.min(am('carbine').ammo, c.mag) : c.mag} / ${am('carbine')?.reserve ?? c.reserve}</span>`}
-        <dl><dt>Damage</dt><dd>${bar(c.dmg, 70)}</dd><dt>Magazine</dt><dd>${bar(c.mag, 30)}</dd><dt>Reload</dt><dd>${bar(3.4 - c.reload, 2)}</dd></dl></div></div>
+        <dl><dt>Damage</dt><dd>${bar(c.dmg, 70)}</dd><dt>Magazine</dt><dd>${bar(c.mag, 75)}</dd><dt>Reload</dt><dd>${bar(2.4 - c.reload, 1.4)}</dd></dl></div></div>
       <div class="tile ${lk.side ? 'gone' : ''}">${SHOT_SVG}<div><b>${SHOT_NAME}</b><span>${am('shotgun') ? Math.min(am('shotgun').ammo, p.mag) : p.mag} / ${am('shotgun')?.reserve ?? p.reserve}</span>
-        <dl><dt>Damage</dt><dd>${bar(p.dmg * (p.pellets || 1) * .5, 70)}</dd><dt>Magazine</dt><dd>${bar(p.mag, 30)}</dd><dt>Reload</dt><dd>${bar(3.4 - (.35 + p.reload * p.mag) * .6, 2)}</dd></dl></div></div>
+        <dl><dt>Damage</dt><dd>${bar(p.dmg * (p.pellets || 1) * .5, 70)}</dd><dt>Magazine</dt><dd>${bar(p.mag, 30)}</dd><dt>Reload</dt><dd>${bar(2.4 - (.233 + p.reload * p.mag) * .6, 1.4)}</dd></dl></div></div>
       <div class="tile row2"><div class="nades">${['frag', 'flash', 'smoke'].map(k => `<span class="${kit[k] ? '' : 'out'}">${NADE_SVG[k]}${{ frag: 'Frag', flash: 'Flash', smoke: 'Smoke' }[k]} ×${kit[k] || 0}</span>`).join('')}</div>
         <dl><dt>Armour</dt><dd>${lk.armour ? 'none' : ar.name}</dd><dt>Protection</dt><dd>${bar(1.45 - ar.dmg, .7)}</dd><dt>Speed</dt><dd>${bar(ar.speed - .75, .35)}</dd></dl></div>`
     Object.assign(SPECS.carbine, JSON.parse(save).carbine); Object.assign(SPECS.shotgun, JSON.parse(save).shotgun)
