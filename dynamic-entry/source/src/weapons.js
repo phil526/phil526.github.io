@@ -187,8 +187,8 @@ function scopeLensMat(tex) {
 }
 
 export const SPECS = {
-  carbine: { name: 'Rifle', mag: 20, reserve: 120, rpm: 640, auto: true, dmg: 50, spread: .012, adsSpread: .0018, kick: .028, reload: 2.4, sound: 'carbine' },
-  shotgun: { name: 'Shotgun', mag: 7, reserve: 28, rpm: 75, auto: false, dmg: 19, pellets: 9, spread: .045, adsSpread: .032, kick: .085, reload: .52, shell: true, sound: 'shotgun' },
+  carbine: { name: 'Rifle', mag: 50, reserve: 120, rpm: 640, auto: true, dmg: 50, spread: .012, adsSpread: .0018, kick: .028, reload: 1.6, sound: 'carbine' },
+  shotgun: { name: 'Shotgun', mag: 7, reserve: 28, rpm: 75, auto: false, dmg: 19, pellets: 9, spread: .045, adsSpread: .032, kick: .085, reload: .347, shell: true, sound: 'shotgun' },
 }
 
 export class Weapons {
@@ -274,7 +274,7 @@ export class Weapons {
   startReload() {
     const a = this.ammo, s = this.spec; if (this.t.reload > 0 || this.next || a.ammo >= s.mag || a.reserve <= 0) return false
     // the shotgun loads one shell at a time: the time grows with the shells it needs (fire stops the reload)
-    const len = s.shell ? .35 + s.reload * Math.min(s.mag - a.ammo, a.reserve) : s.reload
+    const len = s.shell ? .233 + s.reload * Math.min(s.mag - a.ammo, a.reserve) : s.reload
     this.t.reload = len; this.reloadLen = len; this.loaded = 0; return true
   }
   // Returns true when a shot leaves the barrel this frame.
@@ -282,7 +282,7 @@ export class Weapons {
     this.t.fire -= dt
     const s = this.spec, a = this.ammo
     if (s.shell && this.t.reload > 0 && tapped && a.ammo > 0) { this.t.reload = 0; this.t.fire = .15 }   // fire breaks off a shell reload
-    if (this.t.reload > 0 || this.next || this.t.swap > 0 || this.t.sprint > .4 || this.t.pump > 0) return false
+    if (this.t.reload > 0 || this.next || this.t.swap > 0 || this.t.pump > 0) return false   // fires on the move too, even out of a sprint (pulling the trigger drops the sprint)
     if (!(s.auto ? held : tapped)) return false
     if (this.t.fire > 0) return false
     if (a.ammo <= 0) { this.t.fire = .25; this.dry = true; return false }
@@ -323,7 +323,7 @@ export class Weapons {
       const s = this.spec, a = this.ammo
       if (s.shell) {
         // a shell goes into the tube every `reload` seconds after a short lift
-        const due = Math.min(s.mag - a.ammo + this.loaded, Math.floor(Math.max(0, this.reloadLen - t.reload - .3) / s.reload + 1e-4))
+        const due = Math.min(s.mag - a.ammo + this.loaded, Math.floor(Math.max(0, this.reloadLen - t.reload - .2) / s.reload + 1e-4))
         while (this.loaded < due && a.ammo < s.mag && a.reserve > 0) { a.ammo++; a.reserve--; this.loaded++; this.shellIn = true }
         reloadDip = Math.min(1, Math.min(k * 6, (1 - k) * 6)) * .55
         magOut = 0
@@ -370,7 +370,7 @@ export class Weapons {
         const k = shot && t.reload > 0 ? 1 - t.reload / this.reloadLen : 0
         const feed = shot && t.reload > 0 ? Math.min(1, Math.min(k * 8, (1 - k) * 8)) : 0
         sg.pump.position.z = pump * .072
-        const bounce = feed ? feed * Math.abs(Math.sin(((this.reloadLen || 0) - t.reload - .3) / SPECS.shotgun.reload * Math.PI)) : 0   // (0 * NaN before the first reload hid the hand)
+        const bounce = feed ? feed * Math.abs(Math.sin(((this.reloadLen || 0) - t.reload - .2) / SPECS.shotgun.reload * Math.PI)) : 0   // (0 * NaN before the first reload hid the hand)
         sg.armL.position.set(P.sHand.x + .012 * feed, P.sHand.y - .085 * feed + .03 * bounce * feed, P.sHand.z + .225 * feed)
         if (sg.handL && sg.handL.morphTargetInfluences) sg.handL.morphTargetInfluences[0] = feed * .8
       }

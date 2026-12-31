@@ -9,6 +9,7 @@
 //   'road', on rails)  ·  Part E: the river docks, the container yard, the warehouse and the boat (map 'docks')
 import * as T from 'three'
 import * as A from './audio.js'
+import { SPECS } from './weapons.js'
 import { Soldier } from './actors.js'
 import { kitMats, table, locker, glow, cone, sandbags, graffiti, crate } from './kit.js'
 import { buildTheatre, TH } from './theatre.js'
@@ -251,7 +252,7 @@ export function objective(ch, key, i) {
     if (i === 3) {
       // the contractor's rifle (if you have not already taken one off a body), and what he had in his pouches
       const st = W.state.carbine
-      if (W.lock === 'pistol') { W.lock = null; st.ammo = 20; st.reserve = 60; W.switchTo('carbine') } else st.reserve = Math.max(st.reserve, 100)
+      if (W.lock === 'pistol') { W.lock = null; st.ammo = SPECS.carbine.mag; st.reserve = 60; W.switchTo('carbine') } else st.reserve = Math.max(st.reserve, 100)
       P.kit.frag = Math.max(P.kit.frag, 1); P.kit.flash = Math.max(P.kit.flash, 1); ch.h.ui.toast('Halberd kit: rifle magazines, a frag and a flashbang')
       A.play('cock', { vol: .5 })
       ch.line('MATTHEWS: Halberd. Same name that was on the crates in that courtyard.', 'v2-matt4', 3.8)

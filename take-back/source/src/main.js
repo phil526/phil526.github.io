@@ -341,7 +341,7 @@ function updatePlayer(dt) {
   // look
   P.yaw -= I.look.x; P.pitch = Math.max(-1.35, Math.min(1.3, P.pitch - I.look.y))
   if (I.pressed.has('crouch')) P.crouched = !P.crouched
-  const sprint = I.sprint && I.move.y < -.3 && !I.aim
+  const sprint = I.sprint && I.move.y < -.3 && !I.aim && !I.fire   // pulling the trigger drops a sprint to a walk so you can shoot on the move
   if (sprint) P.crouched = false
   const speed = (P.crouched ? 1.7 : sprint ? 5.6 : I.aim ? 2.2 : 3.4) * (G.dev.speed || 1) * (G.armour?.speed ?? 1)
   const f = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), r = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw))
@@ -746,7 +746,7 @@ function tick(dt, draw = true) {
       if (!G.crateCall && G.breach.crates.some(c => c.p.distanceTo(P.pos) < 7 && G.world.clear(P.eye, c.p.clone().setY(c.p.y + .5)))) { G.crateCall = G.comms('r', 'ammo', true) }
       G.breach.resupply(P, W, ui)
       if (I.pressed.has('torch') && W.lock !== 'none' && P.torchOK !== false) { P.torch = !P.torch; W.torchOn = P.torch; A.play('torch', { vol: .6, vary: .05 }) }
-      if (I.pressed.has('reload') && W.startReload()) A.play('reload', { vol: .7 })
+      if (I.pressed.has('reload') && W.startReload()) A.play('reload', { vol: .7, rate: 1.5 })
       // night vision goggles flip down and up
       if (I.pressed.has('nv') && P.nvOK !== false) { P.nv = !P.nv; if (P.nv) A.play('nvon', { vol: .5, vary: 0 }); else A.play('nvoff', { vol: .6, vary: .05 }) }
       // grenades: pin out, the gun dips, the throw leaves the hand a moment later
@@ -777,10 +777,10 @@ function tick(dt, draw = true) {
       if (I.pressed.has('w1')) W.switchTo('carbine'); if (I.pressed.has('w2')) W.switchTo('pistol')
       const tapped = I.fire && !G.prevFire
       if (W.lock !== 'none' && W.tryFire(dt, I.fire, tapped)) shoot()
-      if (W.dry) { W.dry = false; A.play('dry', { vol: .6 }); if (W.ammo.reserve > 0 && W.startReload()) A.play('reload', { vol: .7, delay: .2 }) }
+      if (W.dry) { W.dry = false; A.play('dry', { vol: .6 }); if (W.ammo.reserve > 0 && W.startReload()) A.play('reload', { vol: .7, delay: .13, rate: 1.5 }) }
       if (W.reloaded) { W.reloaded = false; A.play('reload-done', { vol: .7 }) }
       G.prevFire = I.fire
-      W.update(dt, { aim: I.aim, sprint: I.sprint && I.move.y < -.3, moving: P.moving, speed: P.speed, look: I.look })
+      W.update(dt, { aim: I.aim, sprint: I.sprint && I.move.y < -.3 && !I.aim && !I.fire, moving: P.moving, speed: P.speed, look: I.look })
       // aim narrows the view a little
       const fov = 74 - W.t.ads * (W.cur === 'carbine' ? 16 : 10)
       if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix() }
